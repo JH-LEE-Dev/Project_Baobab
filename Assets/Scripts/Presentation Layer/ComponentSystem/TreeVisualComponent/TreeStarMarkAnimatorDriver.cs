@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 /// <summary>
 /// 켜져 있는 TreeStarMarkAnimator 전부를 한 번의 Update에서 진행시킨다(표식마다 Update를 받는 호출 비용을 없앤다).
@@ -12,7 +13,13 @@ using UnityEngine;
 ///
 /// 표식의 프레임 타이머는 켜질 때 0에서 시작해 매 프레임 같은 deltaTime을 더하고 frameRate로만 넘긴다. 그래서 같은 Update에서
 /// 합쳐진 같은 frameRate의 표식들은 타이머가 늘 같은 값이고 넘기는 프레임 수도 같다. 이런 표식들을 한 묶음(Bucket)으로 두고
-/// 타이머를 묶음에서 한 번만 같은 식으로 계산한 뒤, 넘길 프레임이 있을 때만 각 표식의 그림을 넘긴다.
+/// 타이머를 묶음에서 한 번만 같은 식으로 계산한 뒤, 넘길 프레임이 있을 때만 각 표식의 프레임 번호를 넘긴다.
+///
+/// 그림(SpriteRenderer.sprite)은 그 자리에서 바꾸지 않는다. 표식은 숲 전체에 수백 개인데 화면에 걸리는 것은 일부라, 넘긴 표식에
+/// 표시(bSpriteStale)만 해 두고 카메라가 그리기 직전(beginCameraRendering)에 그 카메라 시야 안의 표식만 그림을 맞춘다.
+/// 시야 밖 표식의 그림은 화면에 나오지 않고 이 그림을 읽는 다른 코드도 없으므로, 화면에 보이는 결과는 매번 바로 바꿀 때와 같다.
+/// 전제: 표식(나무)은 드라이버 목록에 들어 있는 동안 자리를 옮기지 않는다(풀에서 꺼낼 때 놓이고, 치울 때는 꺼진다).
+/// 시야 판정에는 ViewMarginUnits만큼 여유를 둔다(표식 그림의 크기와 지진 출렁임 같은 작은 움직임을 덮는다).
 /// </summary>
 [DefaultExecutionOrder(-32100)]
 public sealed class TreeStarMarkAnimatorDriver : MonoBehaviour
@@ -32,6 +39,11 @@ public sealed class TreeStarMarkAnimatorDriver : MonoBehaviour
     private static readonly List<TreeStarMarkAnimator> pending = new List<TreeStarMarkAnimator>(256);
     // 이번 Update에서 만든 묶음(합치는 동안만 쓴다).
     private static readonly List<Bucket> mergeBuckets = new List<Bucket>(4);
+
+    // 프레임 번호는 넘어갔는데 그림을 아직 안 맞춘 표식 수. 0이면 그리기 직전 처리가 목록을 훑지 않는다.
+    private static int staleCount;
+    // 시야 판정 여유(월드 유닛). 표식 그림의 반 크기(1유닛 미만)와 지진 출렁임(몇 픽셀)보다 넉넉히 크게 둔다.
+    private const float ViewMarginUnits = 3f;
 
     internal static void Register(TreeStarMarkAnimator _animator)
     {
@@ -58,6 +70,12 @@ public sealed class TreeStarMarkAnimatorDriver : MonoBehaviour
 
         if (false == _animator.bDriverPending && 0 == bucket.members.Count) ReleaseBucket(bucket);
 
+        if (true == _animator.bSpriteStale)
+        {
+            _animator.bSpriteStale = false;
+            staleCount--;
+        }
+
         _animator.driverIndex = -1;
         _animator.bDriverPending = false;
         _animator.driverBucket = null;
@@ -83,6 +101,48 @@ public sealed class TreeStarMarkAnimatorDriver : MonoBehaviour
         go.hideFlags = HideFlags.HideInHierarchy;
         DontDestroyOnLoad(go);
         instance = go.AddComponent<TreeStarMarkAnimatorDriver>();
+
+        RenderPipelineManager.beginCameraRendering -= ApplyStaleSpritesInView;
+        RenderPipelineManager.beginCameraRendering += ApplyStaleSpritesInView;
+    }
+
+    // 카메라가 그리기 직전: 프레임 번호만 넘겨 둔 표식 가운데 이 카메라 시야(여유 포함) 안의 것만 그림을 맞춘다.
+    // 기울어지지 않은 직교 카메라가 아니면(에디터 씬 뷰의 원근 카메라 등) 시야를 따지지 않고 전부 맞춘다.
+    private static void ApplyStaleSpritesInView(ScriptableRenderContext _context, Camera _camera)
+    {
+        if (0 >= staleCount || null == _camera) return;
+
+        Transform cameraTransform = _camera.transform;
+        bool bWholeWorld = false == _camera.orthographic || cameraTransform.rotation != Quaternion.identity;
+        float minX = 0f, maxX = 0f, minY = 0f, maxY = 0f;
+        if (false == bWholeWorld)
+        {
+            Vector3 center = cameraTransform.position;
+            float halfHeight = _camera.orthographicSize + ViewMarginUnits;
+            float halfWidth = _camera.orthographicSize * _camera.aspect + ViewMarginUnits;
+            minX = center.x - halfWidth; maxX = center.x + halfWidth;
+            minY = center.y - halfHeight; maxY = center.y + halfHeight;
+        }
+
+        for (int b = 0; b < buckets.Count; b++)
+        {
+            List<TreeStarMarkAnimator> members = buckets[b].members;
+            for (int i = 0; i < members.Count; i++)
+            {
+                TreeStarMarkAnimator animator = members[i];
+                if (false == animator.bSpriteStale) continue;
+
+                if (false == bWholeWorld)
+                {
+                    Vector2 position = animator.cachedPosition;
+                    if (position.x < minX || position.x > maxX || position.y < minY || position.y > maxY) continue;
+                }
+
+                animator.ApplySprite();
+                animator.bSpriteStale = false;
+                staleCount--;
+            }
+        }
     }
 
     private void Update()
@@ -97,6 +157,8 @@ public sealed class TreeStarMarkAnimatorDriver : MonoBehaviour
                 animator.bDriverPending = false;
                 animator.driverBucket = bucket;
                 animator.driverIndex = bucket.members.Count;
+                // 켜진 뒤 첫 Update 시작이라 나무가 제자리에 놓인 뒤다. 그림은 켜질 때 이미 맞춰져 있다.
+                animator.cachedPosition = animator.transform.position;
                 bucket.members.Add(animator);
             }
             pending.Clear();
@@ -124,7 +186,12 @@ public sealed class TreeStarMarkAnimatorDriver : MonoBehaviour
             List<TreeStarMarkAnimator> members = bucket.members;
             for (int i = 0; i < members.Count; i++)
             {
-                members[i].Advance(advance);
+                TreeStarMarkAnimator animator = members[i];
+                if (true == animator.Advance(advance) && false == animator.bSpriteStale)
+                {
+                    animator.bSpriteStale = true;
+                    staleCount++;
+                }
             }
         }
     }
@@ -149,6 +216,7 @@ public sealed class TreeStarMarkAnimatorDriver : MonoBehaviour
     {
         if (this != instance) return;
 
+        RenderPipelineManager.beginCameraRendering -= ApplyStaleSpritesInView;
         instance = null;
         ResetLists();
     }
@@ -179,10 +247,12 @@ public sealed class TreeStarMarkAnimatorDriver : MonoBehaviour
         _animator.driverIndex = -1;
         _animator.bDriverPending = false;
         _animator.driverBucket = null;
+        _animator.bSpriteStale = false;
     }
 
     private static void ClearAll()
     {
+        staleCount = 0;
         for (int b = 0; b < buckets.Count; b++)
         {
             buckets[b].members.Clear();
@@ -197,6 +267,7 @@ public sealed class TreeStarMarkAnimatorDriver : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
+        RenderPipelineManager.beginCameraRendering -= ApplyStaleSpritesInView;
         instance = null;
         ClearAll();
     }

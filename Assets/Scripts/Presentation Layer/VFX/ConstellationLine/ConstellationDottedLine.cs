@@ -486,7 +486,12 @@ public class ConstellationDottedLine : MonoBehaviour
                 nodeBlendDelay[_nodeIndex] = true == bAnimate ? Mathf.Max(0.0f, felledTransitionDelay) : 0.0f;
             }
 
-            BuildConstellationMesh(activeNodes, isClosedLoop);
+            // 큰 별 여부만 바뀌면 달라지는 것은 정점 색뿐이다(좌표가 그대로라 점의 위치·모양은 같다). 새 타겟으로 좌표가 바뀌었거나
+            // 적어 둔 값이 지금 메쉬와 맞지 않으면 전체를 다시 만든다.
+            if (null != _newTarget || false == RefreshDotColors())
+            {
+                BuildConstellationMesh(activeNodes, isClosedLoop);
+            }
         }
     }
 
