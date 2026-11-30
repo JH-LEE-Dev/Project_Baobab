@@ -168,7 +168,7 @@ public sealed class RoguelikeUICoordinator
         signalHub.Subscribe<RoguelikeWaveProgressSignal>(WaveProgress);
         signalHub.Subscribe<RoguelikePressurePulseSignal>(PressurePulse);
         signalHub.Subscribe<RoguelikeCardSelectionOpenedSignal>(CardSelectionOpened);
-        signalHub.Subscribe<RoguelikeOffersChangedSignal>(OffersChanged);
+        signalHub.Subscribe<RoguelikeOfferSlotChangedSignal>(OfferSlotChanged);
         signalHub.Subscribe<RoguelikeCardPurchasedSignal>(CardPurchased);
         signalHub.Subscribe<RoguelikeCardSelectionSkippedSignal>(CardSelectionSkipped);
         signalHub.Subscribe<RoguelikeCardShopRejectedSignal>(CardShopRejected);
@@ -187,7 +187,7 @@ public sealed class RoguelikeUICoordinator
         signalHub.UnSubscribe<RoguelikeWaveProgressSignal>(WaveProgress);
         signalHub.UnSubscribe<RoguelikePressurePulseSignal>(PressurePulse);
         signalHub.UnSubscribe<RoguelikeCardSelectionOpenedSignal>(CardSelectionOpened);
-        signalHub.UnSubscribe<RoguelikeOffersChangedSignal>(OffersChanged);
+        signalHub.UnSubscribe<RoguelikeOfferSlotChangedSignal>(OfferSlotChanged);
         signalHub.UnSubscribe<RoguelikeCardPurchasedSignal>(CardPurchased);
         signalHub.UnSubscribe<RoguelikeCardSelectionSkippedSignal>(CardSelectionSkipped);
         signalHub.UnSubscribe<RoguelikeCardShopRejectedSignal>(CardShopRejected);
@@ -205,8 +205,8 @@ public sealed class RoguelikeUICoordinator
         {
             cardSelectUI.BuyRequestedEvent -= BuyRequested;
             cardSelectUI.BuyRequestedEvent += BuyRequested;
-            cardSelectUI.RerollRequestedEvent -= RerollRequested;
-            cardSelectUI.RerollRequestedEvent += RerollRequested;
+            cardSelectUI.SlotRerollRequestedEvent -= SlotRerollRequested;
+            cardSelectUI.SlotRerollRequestedEvent += SlotRerollRequested;
         }
 
         // 결과 화면의 두 버튼. 화면은 호환용으로 ConfirmRequestedEvent도 함께 올리지만 구독하지 않는다(두 번 처리되지 않게).
@@ -236,7 +236,7 @@ public sealed class RoguelikeUICoordinator
         if (null != cardSelectUI)
         {
             cardSelectUI.BuyRequestedEvent -= BuyRequested;
-            cardSelectUI.RerollRequestedEvent -= RerollRequested;
+            cardSelectUI.SlotRerollRequestedEvent -= SlotRerollRequested;
         }
 
         if (null != resultUI)
@@ -381,7 +381,7 @@ public sealed class RoguelikeUICoordinator
         }
 
         BuildCardViewData();
-        cardSelectUI.OpenSelection(cardViewBuffer, runInfo.CanReroll);
+        cardSelectUI.OpenSelection(cardViewBuffer);
     }
 
     /// <summary>
@@ -404,12 +404,15 @@ public sealed class RoguelikeUICoordinator
         UnityEngine.Debug.LogError("[RoguelikeUICoordinator] 카드 선택이 열렸는데 고를 수 있는 카드가 없습니다. 런이 카드 선택에서 멈춥니다.");
     }
 
-    private void OffersChanged(RoguelikeOffersChangedSignal _signal)
+    /// <summary>리롤로 한 칸의 카드만 바뀌었다. 그 칸만 다시 뒤집는다(다른 칸 · 포커스는 그대로).</summary>
+    private void OfferSlotChanged(RoguelikeOfferSlotChangedSignal _signal)
     {
         if (null == cardSelectUI) return;
 
         BuildCardViewData();
-        cardSelectUI.ReplaceOffers(cardViewBuffer, runInfo.CanReroll);
+        if (_signal.offerIndex < 0 || _signal.offerIndex >= cardViewBuffer.Count) return;
+
+        cardSelectUI.ReplaceOffer(_signal.offerIndex, cardViewBuffer[_signal.offerIndex]);
     }
 
     private void CardPurchased(RoguelikeCardPurchasedSignal _signal)
@@ -520,7 +523,7 @@ public sealed class RoguelikeUICoordinator
     // // UI → 시스템
 
     private void BuyRequested(int _offerIndex) => signalHub.Publish(new RoguelikeCardBuyRequestedSignal(_offerIndex));
-    private void RerollRequested() => signalHub.Publish(new RoguelikeCardRerollRequestedSignal());
+    private void SlotRerollRequested(int _offerIndex) => signalHub.Publish(new RoguelikeCardRerollRequestedSignal(_offerIndex));
     private void OnCardPresentationDone()
     {
         // 카드 선택 화면은 닫힌 뒤(Hide) 이 콜백을 부른다. 화면 아래에서 기다리던 달성 팝업을 이때 띄운다.
@@ -683,6 +686,7 @@ public sealed class RoguelikeUICoordinator
                 bNewCard = offer.bNewCard,
                 bFirstSeen = offer.bFirstSeen,
                 bRare = CardRarity.IsRare(offer.displayGrade),
+                bCanReroll = runInfo.CanRerollSlot(i),
             });
         }
     }

@@ -210,7 +210,15 @@ public struct RoguelikeCardBuyRequestedSignal
     }
 }
 
-public struct RoguelikeCardRerollRequestedSignal { }
+/// <summary>제시된 offerIndex번 칸의 카드 한 장을 바꿔 달라(카드 칸마다 1회, 기획서 v3.4 4-1).</summary>
+public struct RoguelikeCardRerollRequestedSignal
+{
+    public int offerIndex;
+    public RoguelikeCardRerollRequestedSignal(int _offerIndex)
+    {
+        offerIndex = _offerIndex;
+    }
+}
 
 /// <summary>카드 UI가 선택·소멸 연출을 다 보여 줬다. 시스템은 이 신호를 받고서야 다음 단계로 넘어간다.</summary>
 public struct RoguelikeCardSelectionPresentationDoneSignal { }
@@ -238,8 +246,15 @@ public struct RoguelikeResultConfirmedSignal
 /// <summary>카드 선택 단계가 열렸다. 제시 카드는 IRoguelikeRunInfo.CurrentOffers.</summary>
 public struct RoguelikeCardSelectionOpenedSignal { }
 
-/// <summary>리롤로 제시 카드가 바뀌었다.</summary>
-public struct RoguelikeOffersChangedSignal { }
+/// <summary>리롤로 제시된 offerIndex번 칸의 카드만 바뀌었다. 새 카드는 IRoguelikeRunInfo.CurrentOffers[offerIndex].</summary>
+public struct RoguelikeOfferSlotChangedSignal
+{
+    public int offerIndex;
+    public RoguelikeOfferSlotChangedSignal(int _offerIndex)
+    {
+        offerIndex = _offerIndex;
+    }
+}
 
 /// <summary>
 /// 카드를 고르지 않은 채 선택이 닫혔다(선택 화면이 열린 채 포기·게임오버로 런이 끊긴 경우). v2.4에는 건너뛰기가 없어
@@ -247,7 +262,7 @@ public struct RoguelikeOffersChangedSignal { }
 /// </summary>
 public struct RoguelikeCardSelectionSkippedSignal { }
 
-/// <summary>선택·리롤 요청이 거절됐다(리롤을 이미 씀, 고를 수 없는 칸 등).</summary>
+/// <summary>선택·리롤 요청이 거절됐다(그 칸의 리롤을 이미 씀 · 바꿀 후보가 없음, 고를 수 없는 칸 등). offerIndex는 요청한 칸.</summary>
 public struct RoguelikeCardShopRejectedSignal
 {
     public ECardShopResult reason;

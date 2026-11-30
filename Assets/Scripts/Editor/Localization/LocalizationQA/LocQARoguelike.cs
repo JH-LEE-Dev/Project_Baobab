@@ -30,7 +30,8 @@ namespace LocalizationQA
         private const BindingFlags FLAGS = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
         private static readonly string[] RecordTabKeys = { "Roguelike_Records_TabRecent", "Roguelike_Records_TabClear", "Roguelike_Records_TabUnlimit" };
-        private static readonly string[] RerollKeys = { "Roguelike_CardSelect_Reroll", "Roguelike_CardSelect_RerollDesc", "Roguelike_CardSelect_Unavailable" };
+        // 칸별 리롤 버튼에 포커스가 있을 때 설명 패널이 보여 주는 문구(UIView_RoguelikeCardSelect.GetSlotRerollInfo). 사용 불가는 그 칸 리롤을 이미 쓴 상태.
+        private static readonly string[] RerollKeys = { "Roguelike_CardSelect_RerollCard", "Roguelike_CardSelect_RerollCardDesc", "Roguelike_CardSelect_Unavailable" };
         private static readonly string[] MainMenuButtonFields = { "loadGameButton", "newGameButton", "roguelikeButton", "optionButton", "creditButton", "exitButton" };
         private const string MaxLevelKey = "Roguelike_CardLevel_Max";
 
@@ -123,7 +124,7 @@ namespace LocalizationQA
             };
         }
 
-        // UIView_RoguelikeCardSelect.OnOffersPresented(PlaceSlots → UpdateControls → LayoutControls → SetFocus) + OnLanguageChanged
+        // UIView_RoguelikeCardSelect.OnOffersPresented(PlaceSlots → LayoutControls → SetFocus) + OnLanguageChanged
         // 카드 등장(뒤집기) 연출은 끝난 상태로 둔다. (Bind가 앞면으로 맞춘다)
         private static LocQAHostPlan CardSelect(MonoBehaviour _view, Transform _target, string _key)
         {
@@ -151,9 +152,15 @@ namespace LocalizationQA
                 }
             }
 
+            // 리롤 문구는 첫 칸의 리롤 버튼에 포커스를 둔다. 사용 불가 문구면 그 칸 리롤을 이미 쓴 상태로 채운다.
             bool _reroll = Array.IndexOf(RerollKeys, _key) >= 0;
+            for (int i = 0; i < _offers.Count; i++)
+            {
+                RoguelikeCardViewData _offer = _offers[i];
+                _offer.bCanReroll = false == (0 == i && "Roguelike_CardSelect_Unavailable" == _key);
+                _offers[i] = _offer;
+            }
             Call(_view, "CopyOffers", _offers);
-            SetProperty(_view, "bCanReroll", "Roguelike_CardSelect_Unavailable" != _key);
             _view.GetType().GetMethod("SetWave")?.Invoke(_view, new object[] { 12, false, 0 });
 
             Array _slots = Get(_view, "slots") as Array;
@@ -163,7 +170,8 @@ namespace LocalizationQA
             Call(_view, "SetControlsVisible", true);
 
             MonoBehaviour _desc = Get(_view, "descPanel") as MonoBehaviour;
-            object _relay = true == _reroll || 0 == _count ? Get(_view, "rerollRelay") : ((UI_RoguelikeCardSlot)_slots.GetValue(0)).Relay;
+            UI_RoguelikeCardSlot _firstSlot = 0 < _count ? (UI_RoguelikeCardSlot)_slots.GetValue(0) : null;
+            object _relay = null == _firstSlot ? null : (true == _reroll ? (object)_firstSlot.RerollRelay : _firstSlot.Relay);
 
             // 키 안내 줄은 패드 모드에서만 보인다. (RefreshPadGuide) 그 줄의 문구면 아이콘도 패드로.
             RectTransform _padRow = Get(_view, "padGuideRow") as RectTransform;
@@ -179,7 +187,6 @@ namespace LocalizationQA
                     Set(_view, "localizationManager", _loc);
                     if (null != _desc) ((UI_RoguelikeCardDescPanel)_desc).Initialize(_loc);
                     Call(_view, "ApplyStaticTexts");
-                    Call(_view, "UpdateControls");
                     Call(_view, "LayoutControls");
                     Set(_view, "focusedRelay", null);
                     Call(_view, "SetFocus", _relay, true);
@@ -211,6 +218,7 @@ namespace LocalizationQA
                 }
                 _slot.Bind(i, _offers[i]);
                 _slot.SetPosition(new Vector2(_left + Mathf.Round(i * (_width + _gap)), _rowY));
+                _slot.SetRerollAvailable(_offers[i].bCanReroll);
             }
         }
 

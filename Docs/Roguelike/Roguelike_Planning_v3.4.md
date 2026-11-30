@@ -1193,11 +1193,7 @@
 
 ## C-1. 구현 대기 · 검증 대기 (확정)
 
-> 🟥 아래 1건은 규칙이 확정되어 있고 구현만 남았다. 각 줄은 규칙 한 줄과 구현 가이드 번호다. 코드 위치와 순서는 C-3을 본다. 2026-11-23 일괄 반영(G-1 ~ G-3 · G-5 ~ G-11)은 C-4로 옮겼다.
-
-| 번호 | 항목 | 확정 규칙 | 가이드 |
-|---|---|---|---|
-| **G-12** | 🔄 **카드별 리롤** | 리롤은 카드 칸마다 1회이고 누른 칸의 카드 한 장만 균등 랜덤으로 바꾼다. 이번 선택에 이미 나온 카드는 다시 나오지 않고, 바꾸는 카드가 유일한 액티브면 액티브로 바꾸며, 후보가 없으면 횟수를 쓰지 않는다. 카드마다 새로고침 버튼을 두고 공용 리롤 버튼은 없앤다 (4-1, 4-2, 10-2) | C-3 G-12 |
+> 🟥 지금 구현 대기 중인 확정 규칙은 없다. 2026-11-23 일괄 반영(G-1 ~ G-3 · G-5 ~ G-11)과 2026-11-30 G-12(카드별 리롤)는 C-4로 옮겼다.
 
 ## C-2. 추후 수정할 가능성이 있는 항목
 
@@ -1311,27 +1307,7 @@
 
 ### G-12. 카드별 리롤
 
-규칙은 4-1 · 4-2 · 10-2다. **UI 쪽(Presentation)은 먼저 반영된다.** 뷰가 새 이벤트를 구독하는 코디네이터를 만나면 칸별 모드로, 아니면 예전 공용 버튼 모드로 그려지므로 아래 순서대로 바꾸면 된다. 줄 번호는 2026-11-26 기준이다. **구현은 GC 할당 없이 한다**(LINQ · 람다 금지).
-
-① **밸런스 값**: `RoguelikeBalanceSO.rerollsPerSelection`(121줄 · 306줄 기본값)의 의미를 "카드 칸마다 쓸 수 있는 횟수"로 바꾸고 툴팁을 고친다. 이름 변경(`rerollsPerSlot` 권장)은 구현 담당이 정한다.
-
-② **`CardShop`**(`CardShop.cs`): `RerollsLeft`(48줄)를 칸별 남은 횟수 배열(크기 = `offerCount`, `Open`에서 모두 채우고 `Close` · `ResetRun`에서 0)로 바꾼다. `CanRerollSlot(int)`와 `TryRerollSlot(int _offerIndex)`를 추가한다. 이번 선택 단계에 나온 카드 목록(재사용 `List`)은 `Open`에서 비우고, 카드를 제시하거나 교체할 때 쌓는다. 후보가 없으면 `RerollNotAllowed`를 돌려주고 횟수를 쓰지 않는다. 기존 `TryReroll`(130줄) · `CanReroll`(51줄) · `RerollsLeft`는 삭제한다.
-
-③ **`CardOfferGenerator`**(`CardOfferGenerator.cs`): 한 칸만 뽑는 메서드를 추가한다. 순서는 `BuildCandidates`(136줄) → 이번 선택에 나온 카드 제거 → 바꾸는 카드가 유일한 액티브면 `PickUniform(ECardKind.Active)`(477줄), 아니면 균등 추첨 → `_offers[_index] = CreateOffer(..., false)`(119줄) → `MarkSeen`이다. 셔플하지 않는다. 기존 `bReroll` 분기(93줄) · `FillUniformRandom`(500줄) · `CardOfferContext.bReroll`(29줄) · `CardShop.Regenerate(bool _bReroll)`(156줄)의 인자는 쓰이지 않게 되므로 삭제한다.
-
-④ **시그널**(`RoguelikeSystemSignals.cs`): `RoguelikeCardRerollRequestedSignal`(213줄)에 `offerIndex`를 추가한다. 칸 교체 완료 시그널(예: `RoguelikeOfferSlotChangedSignal(int offerIndex)`)을 새로 두거나 `RoguelikeOffersChangedSignal`(242줄)에 인덱스(-1 = 전체)를 넣는다. 거절은 기존 `RoguelikeCardShopRejectedSignal(result, offerIndex)`(251줄)에 칸 인덱스를 넣는다.
-
-⑤ **`RoguelikeSystem`**: `CardRerollRequested`(525줄)는 `shop.TryRerollSlot(_signal.offerIndex)`를 부르고, 거절 신호에 칸 인덱스를 넣는다. `CanReroll`(283줄)과 `IRoguelikeRunInfo.CanReroll`(23줄)은 `CanRerollSlot(int)`로 바꾼다.
-
-⑥ **`RoguelikeUICoordinator`**: `cardSelectUI.RerollRequestedEvent`(208 · 209 · 239줄)와 `RerollRequested`(523줄) 대신 `cardSelectUI.SlotRerollRequestedEvent`(`Action<int>`)를 구독해 인덱스를 담아 시그널을 보낸다. `BuildCardViewData`(659줄)에서 `RoguelikeCardViewData.bCanReroll = runInfo.CanRerollSlot(i)`를 채운다. 칸 교체 시그널을 받으면 `cardSelectUI.ReplaceOffer(index, cardViewBuffer[index])`를 부른다(`OffersChanged` 407줄이 기존 전체 교체 경로). `OpenSelection`(384줄) · `ReplaceOffers`(412줄)의 `_bCanReroll` 인자는 칸별 모드에서 뷰가 읽지 않는다.
-
-⑦ **디버그**: `RoguelikeSystem.Debug.DebugReroll`(72줄)이 칸 인덱스를 받도록 바꾸고, 호출하는 `RoguelikeDebugWindow.cs`(125 ~ 127줄, `CanReroll` 읽기 · "리롤 (이번 선택 1회)" 문구)도 칸별로 맞춘다.
-
-⑧ **반영 후 UI 정리**(UI 담당): 공용 리롤 버튼 · `RerollRequestedEvent` · `ReplaceOffers` · 호환 분기를 삭제하고, `LocQARoguelike.cs`(33 · 154 · 156 · 166줄)의 리롤 경로를 갱신한다.
-
-⑨ **플레이 확인**: 칸마다 1회만 눌리는지 · 다른 칸이 그대로인지 · 이번 선택에 나온 카드가 다시 나오지 않는지 · 유일한 액티브를 바꾸면 액티브가 나오는지 · 첫 선택은 액티브만 나오는지 · 프리즘 / MAX를 바꾸면 다음 선택에 다시 나오는지 · 후보가 없을 때 횟수가 줄지 않는지 · 레어로 교체하면 그 칸만 레어 연출을 하는지 확인한다.
-
-> UI 쪽에서 추가되는 이름(`SlotRerollRequestedEvent`, `ReplaceOffer(int, RoguelikeCardViewData)`, `RoguelikeCardViewData.bCanReroll`)은 UI 작업에서 이 이름으로 만든다.
+구현 완료. 적용 내용과 플레이 확인 항목은 C-4를 본다.
 
 ## C-4. 작업 완료
 
@@ -1354,3 +1330,4 @@
 | 🔊 **레어 카드 등장 효과음 4종** (10-2, 10-3, C-3 G-9) | `UI_RoguelikeRareRevealFx.PlaySoundCues`(두근 3회 · 틱 · 만남 차임, 지나친 박자마다 한 번), `SoundID` 4종 추가(`RareRevealBeat` · `RareRevealTick` · `RareRevealChime` · `RoguelikePressurePulse`), 기존 클립 임시 연결(C-2 행). 팡은 `AbilityAppear` 그대로 | 레어 등장에서 두근 3번 · 틱 · 차임이 박자에 맞는지, 같은 박자에 겹쳐 울리지 않는지, 프레임이 끊겨도 소리가 몰리지 않는지 | 미커밋 |
 | 📚 **카드 도감 기록 · 도감 완성 도전과제** (8-3, 8-4, C-3 G-10) | `RoguelikeCollection.CardIds`(26장), `RoguelikeRecordData`의 `collectionCardIds` · `collectionSeenCardIds` · `collectionCompleteCelebrated`와 `BackfillCollection`(저장 로드 때 소급), `RoguelikeRecordRepository.SaveCollectionSeen`, `CollectionAll` 도전과제, 도감 빌더 · 창 · 메인메뉴 연결 | 새 저장 파일에서 카드 1장을 고르면 도감에 앞면으로 보이는지, 예전 기록 파일은 NEW 없이 소급되는지, 26장 달성 팝업, 이미 26장이면 팝업 없이 달성, 최초 완성 축하 한 번만 | 미커밋 |
 | 🩸 **유예 시간 삭제 · 스태미너 손실 전환** (3-2, 6-3, 6-4, 10-1, A-2, C-3 G-11) | `StaminaPressureLogic`(안전 / 손실 중 2상태, 1초 펄스, `ReducedLoss`), `WaveRow.staminaLossPerSecond` 30행, `maxStaminaLossReducePercent` 70, `lethalWarningSeconds` 4, `ERunEffect.StaminaLossReducePercent`(43), `Character.DrainRoguelikeStamina`, `RoguelikePressurePulseSignal`, 임계치 바 · 스태미너 바 펄스. 카드 2장(패시브 손실 감소 4 / 5 / 7 / 9 / 10, 인내의 시간 50) 데이터 · 18개 언어 문구 교체. 유예 타이머 HUD · 스프라이트 · 빌더 블록 삭제. 초당 손실 숫자 표시는 만들지 않았다(C-2) | 넘는 순간 바로 깎이는지, 내려가면 즉시 멈추는지, 감소 합 −70%에서 막히는지, 27웨이브 시작 직후 손실, 언리밋이 N웨이브 값을 쓰는지(Unlimit-3 진입 시 초당 0.70), 스태미너 바가 1초 펄스로만 반응하는지(1% 잔상이 눈에 띄는지), 스태미너 0 이하 게임오버, 남은 스태미너 ≤ 초당 손실 × 4초에서 경고 | 미커밋 |
+| 🔄 **카드별 리롤** (4-1, 4-2, 10-2, C-3 G-12) | `RoguelikeBalanceSO.rerollsPerSlot`(옛 이름 `rerollsPerSelection`, `FormerlySerializedAs`로 값 유지, 1). `CardShop`: 칸별 남은 횟수 배열 · 이번 선택에 나온 카드 목록(`shownThisSelection`) · `CanRerollSlot` · `TryRerollSlot`. `CardOfferGenerator.RerollSlot`(후보에서 이번 선택에 나온 카드 · 지금 나와 있는 카드 제외, 유일한 액티브면 액티브 균등, 아니면 전체 균등, 후보 없으면 거절), 옛 전체 리롤 분기 · `bReroll` · `FillUniformRandom` 삭제. 시그널: `RoguelikeCardRerollRequestedSignal.offerIndex`, `RoguelikeOfferSlotChangedSignal`(옛 `RoguelikeOffersChangedSignal` 대체). `IRoguelikeRunInfo.CanRerollSlot`, 코디네이터 `SlotRerollRequestedEvent` 구독 · `ReplaceOffer` 호출, 디버그 창 칸별 리롤 버튼. UI 정리: 공용 리롤 버튼(프리팹 · 빌더) · `RerollRequestedEvent` · `ReplaceOffers` · 호환 분기 삭제, `LocQARoguelike.cs` · 리뷰 항목을 칸별 리롤 문구로 갱신. 옛 문구 키 `Roguelike_CardSelect_Reroll` · `Roguelike_CardSelect_RerollDesc`는 미사용으로 남김 | 칸마다 1회만 눌리는지, 다른 칸이 그대로인지, 이번 선택에 나온 카드가 다시 나오지 않는지, 유일한 액티브를 바꾸면 액티브가 나오는지, 첫 선택은 액티브만 나오는지, 후보가 없을 때 거절 흔들림 · 횟수 유지, 다음 선택에서 횟수가 다시 채워지는지, 프리즘 · MAX 카드를 바꾸면 다음 선택에 다시 나오는지, 설명 패널 위치가 예전과 같은지 | 미커밋 |

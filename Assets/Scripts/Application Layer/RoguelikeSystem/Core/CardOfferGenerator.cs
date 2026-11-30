@@ -25,8 +25,6 @@ public struct CardOfferContext
     public RunBuildState build;
     public RoguelikeBalanceSO balance;
     public bool bFirstPick;
-    /// <summary>같은 선택 단계 안의 리롤인지. 리롤은 우선순위 없이 진짜 랜덤으로 뽑는다(기획서 v2.5 4-2 "리롤").</summary>
-    public bool bReroll;
 }
 
 /// <summary>
@@ -41,9 +39,9 @@ public struct CardOfferContext
 ///   4. 가중치 랜덤: 남은 칸을 종류 비중 × 업그레이드 우선 × 파트너 유도(편향 상한 적용)로 뽑는다.
 ///   5. 액티브 최소 1장: 제시에 액티브가 없으면 랜덤 칸 하나를 액티브 1장으로 바꾼다(일반 랜덤 칸 → 집중 카드 칸 순).
 ///
-/// 리롤은 위 우선순위를 쓰지 않는다: 제외만 거친 노출 가능 카드에서 균등하게 진짜 랜덤으로 뽑고, 액티브 최소 1장 보장만 적용한다.
-/// 방금 나온 카드도 다시 나올 수 있고, 한 선택 안에서는 같은 카드가 두 번 나오지 않는다. 리롤로 나오지 않은 프리즘 · MAX는
-/// 조건이 유지되는 동안 다음 선택에 다시 보장된다.
+/// 리롤(RerollSlot, 기획서 v3.4 4-2)은 누른 칸 한 장만 바꾸고 위 우선순위를 쓰지 않는다: 제외만 거친 노출 가능 카드에서 이번 선택에
+/// 이미 나온 카드(지금 다른 칸에 있는 카드, 바꿔서 사라진 카드)를 빼고 균등하게 뽑는다. 바꾸는 카드가 제시 중 유일한 액티브면 액티브 중에서 뽑는다.
+/// 다시 섞지 않는다. 바꿔서 사라진 프리즘 · MAX는 조건이 유지되는 동안 다음 선택에 다시 보장된다(교체로 들어온 카드는 보장 카드가 아니다).
 ///
 /// 후보가 모자라면 있는 만큼만 넣는다(MAX 카드나 보유 계약으로 채우지 않는다).
 /// 리스트는 모두 재사용하므로 호출마다 할당이 없다.
@@ -90,22 +88,13 @@ public sealed class CardOfferGenerator
 
         BuildCandidates(in _ctx);
 
-        if (_ctx.bReroll)
-        {
-            FillUniformRandom(in _ctx, slots, _results);
-            // 리롤은 4칸 모두 랜덤 칸이다.
-            EnsureActive(in _ctx, _results, 0, true);
-        }
-        else
-        {
-            FillGuaranteed(in _ctx, slots, _results);
-            FillForcedPartner(in _ctx, slots, _results);
-            int randomStart = _results.Count;
-            // 집중 카드 칸 뒤에 일반 랜덤 칸이 붙는다. 액티브 보장은 맨 뒤 칸부터 바꾸므로 일반 랜덤 칸이 먼저 바뀐다.
-            FillFocus(in _ctx, slots, _results);
-            FillWeighted(in _ctx, slots, _results);
-            EnsureActive(in _ctx, _results, randomStart, false);
-        }
+        FillGuaranteed(in _ctx, slots, _results);
+        FillForcedPartner(in _ctx, slots, _results);
+        int randomStart = _results.Count;
+        // 집중 카드 칸 뒤에 일반 랜덤 칸이 붙는다. 액티브 보장은 맨 뒤 칸부터 바꾸므로 일반 랜덤 칸이 먼저 바뀐다.
+        FillFocus(in _ctx, slots, _results);
+        FillWeighted(in _ctx, slots, _results);
+        EnsureActive(in _ctx, _results, randomStart);
 
         Shuffle(_results);
 
@@ -451,9 +440,9 @@ public sealed class CardOfferGenerator
     /// 제시에 액티브(에메랄드 액티브 MAX 카드 포함)가 한 장도 없으면, 노출 가능한 액티브 1장으로 랜덤 칸 하나를 바꾼다.
     /// 프리즘 · MAX 보장 칸과 파트너 확정 칸은 바꾸지 않는다. 랜덤 칸이 없거나 노출 가능한 액티브가 없으면 그대로 둔다.
     /// _randomStart는 랜덤 칸이 시작하는 인덱스(셔플 전, 프리즘 · MAX · 파트너 확정 노출 다음)다. 랜덤 칸은 집중 카드 칸 → 일반 랜덤 칸 순으로
-    /// 쌓여 있어 맨 뒤 칸을 바꾸면 일반 랜덤 칸이 먼저 바뀐다. 리롤은 진짜 랜덤이라 균등하게 뽑는다.
+    /// 쌓여 있어 맨 뒤 칸을 바꾸면 일반 랜덤 칸이 먼저 바뀐다. (리롤의 액티브 보장은 RerollSlot이 따로 한다.)
     /// </summary>
-    private void EnsureActive(in CardOfferContext _ctx, List<CardOffer> _results, int _randomStart, bool _bUniform)
+    private void EnsureActive(in CardOfferContext _ctx, List<CardOffer> _results, int _randomStart)
     {
         if (0 == _results.Count) return;
 
@@ -465,7 +454,7 @@ public sealed class CardOfferGenerator
         if (_results.Count <= _randomStart) return;
         int replace = _results.Count - 1;
 
-        int pick = _bUniform ? PickUniform(ECardKind.Active) : PickWeighted(in _ctx, ECardKind.Active);
+        int pick = PickWeighted(in _ctx, ECardKind.Active);
         if (pick < 0) return;
 
         CardDefinitionSO card = candidates[pick];
@@ -494,18 +483,43 @@ public sealed class CardOfferGenerator
         return -1;
     }
 
-    // // 리롤: 진짜 랜덤
+    // // 리롤: 칸 한 장만 진짜 랜덤 (기획서 v3.4 4-2)
 
-    /// <summary>제외만 거친 후보에서 가중치·보장 없이 균등하게 뽑는다(기획서 v2.5 4-2 "리롤").</summary>
-    private void FillUniformRandom(in CardOfferContext _ctx, int _slots, List<CardOffer> _results)
+    /// <summary>
+    /// _offers[_index] 한 장만 다른 카드로 바꾼다. 제외(0단계)를 거친 후보에서 _shownThisSelection(이번 선택에 나온 카드)과 지금 제시 중인 카드를 빼고
+    /// 가중치 · 보장 없이 균등하게 뽑는다. 바꾸는 카드가 제시 중 유일한 액티브면 액티브 중에서 뽑는다. 다른 칸과 순서는 그대로다(섞지 않는다).
+    /// 뽑을 카드가 없으면 아무것도 바꾸지 않고 false를 돌려준다.
+    /// </summary>
+    public bool RerollSlot(in CardOfferContext _ctx, List<CardOffer> _offers, int _index, List<CardDefinitionSO> _shownThisSelection)
     {
-        while (_results.Count < _slots && candidates.Count > 0)
+        if (null == _ctx.database || null == _ctx.build || null == _ctx.balance || null == _offers) return false;
+        if (_index < 0 || _index >= _offers.Count || false == _offers[_index].IsValid) return false;
+
+        BuildCandidates(in _ctx);
+
+        if (null != _shownThisSelection)
         {
-            int pick = rng.Next(candidates.Count);
-            CardDefinitionSO card = candidates[pick];
-            candidates.RemoveAt(pick);
-            _results.Add(CreateOffer(in _ctx, card, false));
+            for (int i = 0; i < _shownThisSelection.Count; i++) candidates.Remove(_shownThisSelection[i]);
         }
+
+        bool bOnlyActive = ECardKind.Active == _offers[_index].card.kind;
+        for (int i = 0; i < _offers.Count; i++)
+        {
+            if (false == _offers[i].IsValid) continue;
+
+            candidates.Remove(_offers[i].card);
+            if (i != _index && ECardKind.Active == _offers[i].card.kind) bOnlyActive = false;
+        }
+
+        int pick;
+        if (bOnlyActive) pick = PickUniform(ECardKind.Active);
+        else pick = candidates.Count > 0 ? rng.Next(candidates.Count) : -1;
+        if (pick < 0) return false;
+
+        CardDefinitionSO card = candidates[pick];
+        _offers[_index] = CreateOffer(in _ctx, card, false);
+        _ctx.build.MarkSeen(card);
+        return true;
     }
 
     // // 공통

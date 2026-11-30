@@ -280,7 +280,7 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
     public bool IsCardSelectionOpen => shop.IsOpen;
     public bool IsFirstPick => shop.IsFirstPick;
     public IReadOnlyList<CardOffer> CurrentOffers => shop.Offers;
-    public bool CanReroll => shop.CanReroll;
+    public bool CanRerollSlot(int _offerIndex) => shop.CanRerollSlot(_offerIndex);
     public IReadOnlyList<int> LastDiscardedOfferIndices => discardedOfferIndices;
     public RunBuildState Build => build;
     public CardDatabaseSO CardDatabase => cardDatabase;
@@ -526,14 +526,14 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
     {
         if (ERunPhase.CardSelect != phase) return;
 
-        ECardShopResult result = shop.TryReroll();
+        ECardShopResult result = shop.TryRerollSlot(_signal.offerIndex);
         if (ECardShopResult.Success != result)
         {
-            signalHub.Publish(new RoguelikeCardShopRejectedSignal(result, -1));
+            signalHub.Publish(new RoguelikeCardShopRejectedSignal(result, _signal.offerIndex));
             return;
         }
 
-        signalHub.Publish(new RoguelikeOffersChangedSignal());
+        signalHub.Publish(new RoguelikeOfferSlotChangedSignal(_signal.offerIndex));
     }
 
     // // 처치

@@ -69,7 +69,7 @@ public partial class RoguelikeSystem
     }
 
     public void DebugBuyOffer(int _offerIndex) => CardBuyRequested(new RoguelikeCardBuyRequestedSignal(_offerIndex));
-    public void DebugReroll() => CardRerollRequested(new RoguelikeCardRerollRequestedSignal());
+    public void DebugRerollSlot(int _offerIndex) => CardRerollRequested(new RoguelikeCardRerollRequestedSignal(_offerIndex));
 
     /// <summary>결과 화면의 버튼과 같은 요청을 보낸다(다시 도전 / 메인메뉴). 결과 화면이 떠 있을 때만 받는다.</summary>
     public void DebugResultChoice(ERoguelikeResultChoice _choice) => signalHub.Publish(new RoguelikeResultConfirmedSignal(_choice));

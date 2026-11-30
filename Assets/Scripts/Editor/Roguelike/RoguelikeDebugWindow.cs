@@ -119,12 +119,17 @@ public class RoguelikeDebugWindow : EditorWindow
             CardOffer offer = _system.CurrentOffers[i];
             string label = $"[{offer.displayGrade}] {offer.card.name}  →Lv.{offer.levelAfterPurchase}/{offer.card.EffectiveMaxLevel}" +
                 (offer.bGuaranteed ? "  (보장)" : string.Empty);
-            if (GUILayout.Button(label)) _system.DebugBuyOffer(i);
-        }
+            bool bCanReroll = _system.CanRerollSlot(i);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button(label)) _system.DebugBuyOffer(i);
 
-        using (new EditorGUI.DisabledScope(false == _system.CanReroll))
-        {
-            if (GUILayout.Button(_system.CanReroll ? "리롤 (이번 선택 1회)" : "리롤 (사용함)")) _system.DebugReroll();
+                // 카드 칸마다 1회(기획서 v3.4 4-1). 후보가 없으면 시스템이 거절하고 횟수를 쓰지 않는다.
+                using (new EditorGUI.DisabledScope(false == bCanReroll))
+                {
+                    if (GUILayout.Button(bCanReroll ? "리롤" : "리롤 (사용함)", GUILayout.Width(90f))) _system.DebugRerollSlot(i);
+                }
+            }
         }
     }
 

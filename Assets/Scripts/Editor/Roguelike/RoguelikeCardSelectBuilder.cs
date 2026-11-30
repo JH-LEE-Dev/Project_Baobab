@@ -44,12 +44,11 @@ public static class RoguelikeCardSelectBuilder
     private const int ContentOffsetY = -10;
     // 줄 높이(px). 가장 큰 글자 높이(Lorem 계열 위 17 + 아래 4) 기준에 여백을 더한 값(결과 · 기록 화면과 같은 규격).
     private const float PlateHeight = 25f;
-    private const float RerollHeight = 28f;
     private const float GuideHeight = 18f;
     private const float KeyIconSize = 16f;
     private const float EdgeMargin = 12f;
     private const float WaveBadgeWidth = 104f;
-    // 칸별 리롤 버튼(칸별 모드): 카드 바로 아래 가운데 20x20, 카드 바닥에서 5px 떨어진다. 아이콘 14x14.
+    // 칸별 리롤 버튼: 카드 바로 아래 가운데 20x20, 카드 바닥에서 5px 떨어진다. 아이콘 14x14.
     private const float SlotRerollSize = 20f;
     private const float SlotRerollGap = 5f;
     private const float SlotRerollIconSize = 14f;
@@ -60,8 +59,7 @@ public static class RoguelikeCardSelectBuilder
     private static readonly Color CreamColor = new Color(0.95f, 0.89f, 0.77f, 1f);
     private static readonly Color GoldColor = new Color(1f, 0.83f, 0.35f, 1f);
     private static readonly Color ShadowColor = new Color(0.16f, 0.1f, 0.06f, 1f);
-    private static readonly Color DarkTextColor = new Color(0.23f, 0.14f, 0.09f, 1f);
-    // 공용 리롤 버튼 배경 대기 색(UIView_RoguelikeCardSelect.RerollIdleColor · UI_RoguelikeCardSlot.RerollIdleColor와 같은 값).
+    // 칸별 리롤 버튼 배경 대기 색(UI_RoguelikeCardSlot.RerollIdleColor와 같은 값).
     private static readonly Color RerollIdleColor = new Color(0.9f, 0.88f, 0.84f, 1f);
 
     [MenuItem("LumberBoy/UI/Build Roguelike Card Select")]
@@ -88,7 +86,7 @@ public static class RoguelikeCardSelectBuilder
 
         BuildSlotPrefab(cardPrefab, rerollIcon, basicButtonSprite);
         GameObject slotPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SlotPrefabPath);
-        BuildViewPrefab(slotPrefab, font, rerollIcon);
+        BuildViewPrefab(slotPrefab, font);
 
         AssetDatabase.SaveAssets();
         Debug.Log("[RoguelikeCardSelectBuilder] 완료: " + SlotPrefabPath + " / " + ViewPrefabPath);
@@ -183,15 +181,14 @@ public static class RoguelikeCardSelectBuilder
 
     // // 화면
 
-    private static void BuildViewPrefab(GameObject _slotPrefab, TMP_FontAsset _font, Sprite _rerollIcon)
+    private static void BuildViewPrefab(GameObject _slotPrefab, TMP_FontAsset _font)
     {
         Sprite titlePlateSprite = AssetDatabase.LoadAssetAtPath<Sprite>(OwnedDir + "Title_Plate.png");
         Sprite infoPanelSprite = AssetDatabase.LoadAssetAtPath<Sprite>(OwnedDir + "Panel_Info.png");
-        Sprite basicButtonSprite = AssetDatabase.LoadAssetAtPath<Sprite>(BasicButtonPath);
         KeyIconDatabase keyIcons = AssetDatabase.LoadAssetAtPath<KeyIconDatabase>(KeyIconDatabasePath);
-        if (null == titlePlateSprite || null == infoPanelSprite || null == basicButtonSprite || null == keyIcons)
+        if (null == titlePlateSprite || null == infoPanelSprite || null == keyIcons)
         {
-            Debug.LogError("[RoguelikeCardSelectBuilder] 명판 · 정보 패널 · 기본 버튼 그림 또는 키 아이콘 DB를 찾지 못했습니다. 보관함 구성기(Build Roguelike Owned Cards)를 먼저 실행하십시오.");
+            Debug.LogError("[RoguelikeCardSelectBuilder] 명판 · 정보 패널 그림 또는 키 아이콘 DB를 찾지 못했습니다. 보관함 구성기(Build Roguelike Owned Cards)를 먼저 실행하십시오.");
             return;
         }
 
@@ -288,44 +285,7 @@ public static class RoguelikeCardSelectBuilder
         AddShadow(waveText);
         waveBadge.gameObject.SetActive(false);
 
-        // 리롤 버튼: 카드 줄 바로 아래 가운데(Content 기준 - 위치는 스크립트가 카드 줄에 맞춰 잡는다). 판정(투명) → 기본 버튼 바탕 → 아이콘 · 글자 · 남은 횟수 배지.
-        // 포커스 표시는 공용 커서 박스만 쓴다(별도 테두리 없음). 폭은 스크립트가 18개 언어 중 가장 긴 문구 기준 최소 폭과 현재 문구 폭 중 큰 값으로 잡는다.
-        RectTransform rerollRect = AnchoredRect("RerollButton", content, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(140f, RerollHeight));
-        Image rerollHit = rerollRect.gameObject.AddComponent<Image>();
-        rerollHit.color = new Color(1f, 1f, 1f, 0f);
-        rerollHit.raycastTarget = true;
-        Button rerollButton = rerollRect.gameObject.AddComponent<Button>();
-        rerollButton.transition = Selectable.Transition.None;
-        rerollButton.targetGraphic = rerollHit;
-        CanvasGroup rerollGroup = rerollRect.gameObject.AddComponent<CanvasGroup>();
-        UI_RoguelikeSelectRelay rerollRelay = rerollRect.gameObject.AddComponent<UI_RoguelikeSelectRelay>();
-
-        Image rerollBg = CreateStretchImage("Background", rerollRect, Color.white);
-        rerollBg.sprite = basicButtonSprite;
-        rerollBg.type = Image.Type.Sliced;
-        rerollBg.raycastTarget = false;
-
-        Image rerollIcon = RoguelikeCardBuilder.CreateImage("Icon", rerollRect, _rerollIcon, Vector2Int.zero, _rerollIcon.rect.size);
-        rerollIcon.raycastTarget = false;
-        RectTransform rerollIconRect = rerollIcon.rectTransform;
-        rerollIconRect.anchorMin = new Vector2(0f, 0.5f);
-        rerollIconRect.anchorMax = new Vector2(0f, 0.5f);
-        rerollIconRect.pivot = new Vector2(0f, 0.5f);
-        // 리롤 그림(13x13)은 위쪽에 투명 1행이 붙어 14x14다. 피벗이 세로 가운데라 그림 아래 모서리를 예전 자리(가운데 - 6.5)에 두려면 0.5 올린다.
-        rerollIconRect.anchoredPosition = new Vector2(9f, 0.5f);
-
-        TMP_Text rerollLabel = CreateText("Label", rerollRect, _font, string.Empty, TextAlignmentOptions.MidlineLeft, DarkTextColor, false, TextOverflowModes.Overflow);
-        StretchRect(rerollLabel.rectTransform);
-        rerollLabel.rectTransform.offsetMin = new Vector2(26f, 1f);
-        rerollLabel.rectTransform.offsetMax = new Vector2(-26f, 0f);
-
-        RectTransform countBadge = AnchoredRect("CountBadge", rerollRect, new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(14f, 14f));
-        Image countImage = countBadge.gameObject.AddComponent<Image>();
-        countImage.color = DarkTextColor;
-        countImage.raycastTarget = false;
-        TMP_Text rerollCount = CreateText("Count", countBadge, _font, "1", TextAlignmentOptions.Midline, GoldColor, false, TextOverflowModes.Overflow);
-        StretchRect(rerollCount.rectTransform);
-        rerollCount.rectTransform.offsetMin = new Vector2(0f, 1f);
+        // 리롤은 카드마다 슬롯 프리팹의 리롤 버튼(BuildSlotPrefab)이 맡는다. 화면에는 공용 리롤 버튼이 없다(기획서 v3.4 10-2).
 
         // 레어 카드 아크릴 케이스: 받침은 Content 맨 뒤, 덮개 · 번쩍 · 광택 · 입자는 Content 맨 앞(고른 카드 슬롯을 사이에 끼운다). 연출 전에는 꺼 둔다.
         UI_RoguelikeAcrylicCase acrylicCase = BuildAcrylicCase(content);
@@ -380,13 +340,6 @@ public static class RoguelikeCardSelectBuilder
         viewSo.FindProperty("pillarFx").objectReferenceValue = pillarFx;
         viewSo.FindProperty("flashImage").objectReferenceValue = flash;
         viewSo.FindProperty("descGroup").objectReferenceValue = descGroup;
-        viewSo.FindProperty("rerollButton").objectReferenceValue = rerollButton;
-        viewSo.FindProperty("rerollGroup").objectReferenceValue = rerollGroup;
-        viewSo.FindProperty("rerollRelay").objectReferenceValue = rerollRelay;
-        viewSo.FindProperty("rerollIconRect").objectReferenceValue = rerollIconRect;
-        viewSo.FindProperty("rerollBackground").objectReferenceValue = rerollBg;
-        viewSo.FindProperty("rerollLabel").objectReferenceValue = rerollLabel;
-        viewSo.FindProperty("rerollCountText").objectReferenceValue = rerollCount;
         viewSo.FindProperty("titlePlate").objectReferenceValue = titlePlate;
         viewSo.FindProperty("titleText").objectReferenceValue = titleText;
         viewSo.FindProperty("titleAnimator").objectReferenceValue = titleAnimator;

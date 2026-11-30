@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 
-/// <summary>제시 파이프라인과 선택·리롤(기획서 v2.4 4장 "카드 선택").</summary>
+/// <summary>제시 파이프라인과 선택·칸별 리롤(기획서 v3.4 4장 "카드 선택").</summary>
 public class CardOfferAndShopTests
 {
     private RoguelikeTestFactory factory;
@@ -33,54 +33,107 @@ public class CardOfferAndShopTests
     }
 
     [Test]
-    public void FirstPick_OnlyActives_WithOneReroll()
+    public void FirstPick_OnlyActives_RerollPerSlot()
     {
         CardDefinitionSO p1 = factory.CreateCard("p1", ECardKind.Passive);
-        CardDefinitionSO a1 = factory.CreateCard("a1", ECardKind.Active, ERoguelikeSkill.Spin);
-        CardDefinitionSO a2 = factory.CreateCard("a2", ECardKind.Active, ERoguelikeSkill.Drone);
         CardDefinitionSO r1 = factory.CreateCard("r1", ECardKind.Ruby);
-        InitShop(factory.CreateDatabase(p1, a1, a2, r1));
+        List<CardDefinitionSO> cards = new List<CardDefinitionSO> { p1, r1 };
+        for (int i = 0; i < 5; i++) cards.Add(factory.CreateCard("a" + i, ECardKind.Active, ERoguelikeSkill.Spin));
+        InitShop(factory.CreateDatabase(cards.ToArray()));
 
         shop.Open(true);
 
-        Assert.AreEqual(2, shop.Offers.Count);
+        Assert.AreEqual(4, shop.Offers.Count);
         for (int i = 0; i < shop.Offers.Count; i++)
         {
             Assert.AreEqual(ECardKind.Active, shop.Offers[i].card.kind);
+            Assert.IsTrue(shop.CanRerollSlot(i));
         }
 
-        // 첫 선택에도 리롤 1회(기획서 4-1 "첫 선택").
-        Assert.IsTrue(shop.CanReroll);
-        Assert.AreEqual(ECardShopResult.Success, shop.TryReroll());
-        Assert.IsFalse(shop.CanReroll);
-        Assert.AreEqual(ECardShopResult.RerollNotAllowed, shop.TryReroll());
+        // 첫 선택에도 칸마다 리롤 1회(기획서 v3.4 4-1 "첫 선택"). 교체 카드도 액티브만.
+        Assert.AreEqual(ECardShopResult.Success, shop.TryRerollSlot(0));
+        Assert.AreEqual(ECardKind.Active, shop.Offers[0].card.kind);
+        Assert.IsFalse(shop.CanRerollSlot(0));
+        Assert.AreEqual(ECardShopResult.RerollNotAllowed, shop.TryRerollSlot(0));
+
+        // 남은 액티브는 모두 이번 선택에 나왔다: 후보가 없으면 거절하고 횟수를 쓰지 않는다(4-2 "리롤 후보 없음").
+        Assert.AreEqual(ECardShopResult.RerollNotAllowed, shop.TryRerollSlot(1));
+        Assert.IsTrue(shop.CanRerollSlot(1));
 
         Assert.AreEqual(ECardShopResult.Success, shop.TryBuy(0, out _, null));
         Assert.AreEqual(1, build.PickCount);
+        Assert.IsFalse(shop.CanRerollSlot(1));
     }
 
     [Test]
-    public void Reroll_OncePerSelection_NotCarriedOver()
+    public void Reroll_PerSlot_OnlyThatSlot_NotCarriedOver()
     {
         List<CardDefinitionSO> cards = new List<CardDefinitionSO>();
         for (int i = 0; i < 12; i++) cards.Add(factory.CreateCard("c" + i, ECardKind.Passive));
         InitShop(factory.CreateDatabase(cards.ToArray()));
 
-        // 리롤을 쓰지 않고 고른 다음 선택도 1회뿐이다(이월하지 않는다).
+        // 리롤을 쓰지 않고 고른 다음 선택도 칸마다 1회뿐이다(이월하지 않는다).
         shop.Open(false);
-        Assert.AreEqual(1, shop.RerollsLeft);
-        Assert.AreEqual(ECardShopResult.Success, shop.TryBuy(0, out _, null));
-
-        shop.Open(false);
-        Assert.AreEqual(1, shop.RerollsLeft);
-        Assert.AreEqual(ECardShopResult.Success, shop.TryReroll());
-        Assert.AreEqual(ECardShopResult.RerollNotAllowed, shop.TryReroll());
         Assert.AreEqual(4, shop.Offers.Count);
         Assert.AreEqual(ECardShopResult.Success, shop.TryBuy(0, out _, null));
 
-        // 다음 선택에서는 다시 1회.
         shop.Open(false);
-        Assert.IsTrue(shop.CanReroll);
+        HashSet<CardDefinitionSO> shown = new HashSet<CardDefinitionSO>();
+        CardDefinitionSO[] before = new CardDefinitionSO[shop.Offers.Count];
+        for (int i = 0; i < before.Length; i++)
+        {
+            before[i] = shop.Offers[i].card;
+            shown.Add(before[i]);
+            Assert.IsTrue(shop.CanRerollSlot(i));
+        }
+
+        Assert.AreEqual(ECardShopResult.Success, shop.TryRerollSlot(2));
+        // 누른 칸만 바뀌고 다른 칸의 카드와 위치는 그대로다.
+        for (int i = 0; i < before.Length; i++)
+        {
+            if (2 == i) continue;
+            Assert.AreSame(before[i], shop.Offers[i].card);
+            Assert.IsTrue(shop.CanRerollSlot(i));
+        }
+        Assert.IsTrue(shown.Add(shop.Offers[2].card), "이번 선택에 나온 카드는 다시 나오지 않는다");
+        Assert.IsFalse(shop.CanRerollSlot(2));
+        Assert.AreEqual(ECardShopResult.RerollNotAllowed, shop.TryRerollSlot(2));
+
+        // 나머지 칸도 한 번씩. 바꿔서 사라진 카드까지 포함해 한 선택에 같은 카드는 두 번 나오지 않는다.
+        int[] others = { 0, 1, 3 };
+        for (int k = 0; k < others.Length; k++)
+        {
+            Assert.AreEqual(ECardShopResult.Success, shop.TryRerollSlot(others[k]));
+            Assert.IsTrue(shown.Add(shop.Offers[others[k]].card), "칸 " + others[k]);
+            Assert.IsFalse(shop.Offers[others[k]].bGuaranteed);
+        }
+
+        Assert.AreEqual(4, shop.Offers.Count);
+        Assert.AreEqual(ECardShopResult.Success, shop.TryBuy(0, out _, null));
+
+        // 다음 선택에서는 다시 칸마다 1회.
+        shop.Open(false);
+        for (int i = 0; i < shop.Offers.Count; i++) Assert.IsTrue(shop.CanRerollSlot(i));
+    }
+
+    [Test]
+    public void Reroll_NoCandidate_DoesNotConsume()
+    {
+        // 노출 가능 6장 · 제시 4장: 교체 후보는 2장뿐이다. 세 번째 칸부터는 이번 선택에 나온 카드만 남아 거절된다.
+        List<CardDefinitionSO> cards = new List<CardDefinitionSO>();
+        for (int i = 0; i < 6; i++) cards.Add(factory.CreateCard("c" + i, ECardKind.Passive));
+        InitShop(factory.CreateDatabase(cards.ToArray()));
+
+        shop.Open(false);
+        Assert.AreEqual(ECardShopResult.Success, shop.TryRerollSlot(0));
+        Assert.AreEqual(ECardShopResult.Success, shop.TryRerollSlot(1));
+
+        CardDefinitionSO slot2 = shop.Offers[2].card;
+        Assert.AreEqual(ECardShopResult.RerollNotAllowed, shop.TryRerollSlot(2));
+        Assert.AreSame(slot2, shop.Offers[2].card);
+        Assert.IsTrue(shop.CanRerollSlot(2));
+        Assert.AreEqual(ECardShopResult.InvalidIndex, shop.TryRerollSlot(4));
+        Assert.AreEqual(ECardShopResult.InvalidIndex, shop.TryRerollSlot(-1));
     }
 
     [Test]
@@ -314,35 +367,47 @@ public class CardOfferAndShopTests
     }
 
     [Test]
-    public void Reroll_IsTrueRandom_NoGuaranteedSlots()
+    public void Reroll_GuaranteedCardReplaceable_ReturnsNextSelection()
     {
-        // 리롤은 우선순위(프리즘 · MAX · 패시브 보장)를 쓰지 않는다. 에메랄드도 보장으로 나오지 않고 랜덤으로만 섞인다.
+        // 프리즘 · MAX(에메랄드)도 바꿀 수 있다. 교체로 들어온 카드는 보장 카드가 아니고, 다른 칸을 바꿔도 이미 나온 에메랄드는 다시 나오지 않는다.
         CardDefinitionSO target = factory.CreateCard("target", ECardKind.Active, ERoguelikeSkill.Boomerang);
         List<CardDefinitionSO> cards = new List<CardDefinitionSO> { target };
         for (int i = 0; i < 30; i++) cards.Add(factory.CreateCard("a" + i, ECardKind.Active, ERoguelikeSkill.Spin));
         InitShop(factory.CreateDatabase(cards.ToArray()));
         for (int i = 0; i < 6; i++) shop.GrantDirect(target);
 
-        int targetMissing = 0;
         for (int round = 0; round < 40; round++)
         {
             shop.Open(false);
-            Assert.AreEqual(ECardShopResult.Success, shop.TryReroll());
 
-            bool bFound = false;
+            int targetIndex = -1;
+            for (int i = 0; i < shop.Offers.Count; i++)
+            {
+                if (shop.Offers[i].card == target) targetIndex = i;
+            }
+
+            Assert.GreaterOrEqual(targetIndex, 0, "에메랄드는 보장 노출");
+            Assert.IsTrue(shop.Offers[targetIndex].bGuaranteed);
+
+            Assert.AreEqual(ECardShopResult.Success, shop.TryRerollSlot(targetIndex));
+            Assert.AreNotSame(target, shop.Offers[targetIndex].card);
+            Assert.IsFalse(shop.Offers[targetIndex].bGuaranteed);
+
+            for (int i = 0; i < shop.Offers.Count; i++)
+            {
+                if (i == targetIndex) continue;
+                Assert.AreEqual(ECardShopResult.Success, shop.TryRerollSlot(i));
+            }
+
             HashSet<CardDefinitionSO> seen = new HashSet<CardDefinitionSO>();
             for (int i = 0; i < shop.Offers.Count; i++)
             {
-                Assert.IsFalse(shop.Offers[i].bGuaranteed);
+                Assert.AreNotSame(target, shop.Offers[i].card, "바꿔서 사라진 카드는 이번 선택에 다시 나오지 않는다");
                 Assert.IsTrue(seen.Add(shop.Offers[i].card), "한 선택에 같은 카드는 한 번만");
-                bFound |= shop.Offers[i].card == target;
             }
 
-            if (false == bFound) targetMissing++;
             shop.Close();
         }
-
-        Assert.Greater(targetMissing, 0, "리롤에서는 에메랄드가 보장되지 않는다");
 
         // 리롤로 빠졌어도 다음 선택에는 다시 보장으로 나온다.
         shop.Open(false);
@@ -354,24 +419,40 @@ public class CardOfferAndShopTests
     [Test]
     public void ActiveAtLeastOne_EveryOfferAndReroll()
     {
-        // 기획서 v3.0 4-2 ④: 패시브 · 계약이 훨씬 많아도 제시와 리롤 모두 액티브가 최소 1장 나온다.
-        CardDefinitionSO active = factory.CreateCard("active", ECardKind.Active, ERoguelikeSkill.Spin);
-        List<CardDefinitionSO> cards = new List<CardDefinitionSO> { active };
-        for (int i = 0; i < 30; i++) cards.Add(factory.CreateCard("p" + i, ECardKind.Passive));
-        for (int i = 0; i < 30; i++) cards.Add(factory.CreateCard("r" + i, ECardKind.Ruby));
+        // 기획서 v3.0 4-2 ④: 패시브 · 계약이 훨씬 많아도 제시에 액티브가 최소 1장 나온다.
+        // v3.4 4-2 "리롤 액티브 보장": 유일한 액티브를 바꾸면 새 카드도 액티브다. 액티브가 아닌 칸을 바꿔도 액티브는 남아 있다.
+        List<CardDefinitionSO> cards = new List<CardDefinitionSO>();
+        // 한 선택에 나오는 카드는 최대 8장(제시 4 + 교체 4)이라 액티브 20장이면 교체할 액티브가 늘 남는다.
+        for (int i = 0; i < 20; i++) cards.Add(factory.CreateCard("active" + i, ECardKind.Active, ERoguelikeSkill.Spin));
+        for (int i = 0; i < 60; i++) cards.Add(factory.CreateCard("p" + i, ECardKind.Passive));
+        for (int i = 0; i < 60; i++) cards.Add(factory.CreateCard("r" + i, ECardKind.Ruby));
         balance.kindWeights = new List<float> { 1f, 1f, 1f, 1f };
         InitShop(factory.CreateDatabase(cards.ToArray()), 3);
 
+        int onlyActiveRerolls = 0;
         for (int round = 0; round < 40; round++)
         {
             shop.Open(false);
             Assert.AreEqual(4, shop.Offers.Count);
-            Assert.AreEqual(1, CountKind(ECardKind.Active), "제시 " + round);
+            Assert.GreaterOrEqual(CountKind(ECardKind.Active), 1, "제시 " + round);
 
-            Assert.AreEqual(ECardShopResult.Success, shop.TryReroll());
-            Assert.AreEqual(1, CountKind(ECardKind.Active), "리롤 " + round);
+            for (int i = 0; i < shop.Offers.Count; i++)
+            {
+                bool bOnlyActive = ECardKind.Active == shop.Offers[i].card.kind && 1 == CountKind(ECardKind.Active);
+                Assert.AreEqual(ECardShopResult.Success, shop.TryRerollSlot(i));
+                if (bOnlyActive)
+                {
+                    onlyActiveRerolls++;
+                    Assert.AreEqual(ECardKind.Active, shop.Offers[i].card.kind, "유일한 액티브 교체 " + round);
+                }
+
+                Assert.GreaterOrEqual(CountKind(ECardKind.Active), 1, "리롤 " + round + " 칸 " + i);
+            }
+
             shop.Close();
         }
+
+        Assert.Greater(onlyActiveRerolls, 0);
     }
 
     [Test]

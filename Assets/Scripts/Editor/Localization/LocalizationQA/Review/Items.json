@@ -5253,7 +5253,7 @@
             "contextGuid": "bd53942b5fcb5594c857c1bf09b67b8b",
             "contextPath": "Content/DescPanel/Description",
             "contextDepth": 0,
-            "entryId": "RoguelikeUI/Roguelike_CardSelect_RerollDesc",
+            "entryId": "RoguelikeUI/Roguelike_CardSelect_RerollCardDesc",
             "source": "코드분석",
             "template": "",
             "samples": ""
@@ -5583,7 +5583,7 @@
             "contextGuid": "bd53942b5fcb5594c857c1bf09b67b8b",
             "contextPath": "Content/DescPanel/Name",
             "contextDepth": 0,
-            "entryId": "RoguelikeUI/Roguelike_CardSelect_Reroll",
+            "entryId": "RoguelikeUI/Roguelike_CardSelect_RerollCard",
             "source": "코드분석",
             "template": "",
             "samples": ""
@@ -5881,17 +5881,6 @@
             "contextPath": "Content/DescPanel/Name",
             "contextDepth": 0,
             "entryId": "RoguelikeUI/Roguelike_Card_ruby_patience",
-            "source": "코드분석",
-            "template": "",
-            "samples": ""
-        },
-        {
-            "slotGuid": "bd53942b5fcb5594c857c1bf09b67b8b",
-            "slotPath": "Content/RerollButton/Label",
-            "contextGuid": "bd53942b5fcb5594c857c1bf09b67b8b",
-            "contextPath": "Content/RerollButton/Label",
-            "contextDepth": 0,
-            "entryId": "RoguelikeUI/Roguelike_CardSelect_Reroll",
             "source": "코드분석",
             "template": "",
             "samples": ""
@@ -8672,24 +8661,6 @@
         },
         {
             "slotGuid": "bd53942b5fcb5594c857c1bf09b67b8b",
-            "slotPath": "Content/RerollButton/CountBadge/Count",
-            "contextGuid": "bd53942b5fcb5594c857c1bf09b67b8b",
-            "contextPath": "Content/RerollButton/CountBadge/Count",
-            "contextDepth": 0,
-            "defaultText": "1",
-            "ignored": true
-        },
-        {
-            "slotGuid": "bd53942b5fcb5594c857c1bf09b67b8b",
-            "slotPath": "Content/RerollButton/Label",
-            "contextGuid": "bd53942b5fcb5594c857c1bf09b67b8b",
-            "contextPath": "Content/RerollButton/Label",
-            "contextDepth": 0,
-            "defaultText": "",
-            "ignored": false
-        },
-        {
-            "slotGuid": "bd53942b5fcb5594c857c1bf09b67b8b",
             "slotPath": "Content/TitlePlate/Title",
             "contextGuid": "bd53942b5fcb5594c857c1bf09b67b8b",
             "contextPath": "Content/TitlePlate/Title",
@@ -9068,6 +9039,14 @@
         "a623ac0844e86ca4699b60b86e5a1ce4|Border/RebindText|OptionUI/pressGamepadPrompt"
     ],
     "unused": [
+        {
+            "entryId": "RoguelikeUI/Roguelike_CardSelect_Reroll",
+            "reason": "공용 리롤 버튼 삭제(기획서 v3.4 G-12 카드별 리롤), 칸별 버튼은 Roguelike_CardSelect_RerollCard를 씀"
+        },
+        {
+            "entryId": "RoguelikeUI/Roguelike_CardSelect_RerollDesc",
+            "reason": "공용 리롤 버튼 삭제(기획서 v3.4 G-12 카드별 리롤), 칸별 버튼은 Roguelike_CardSelect_RerollCardDesc를 씀"
+        },
         {
             "entryId": "AbilityUI/ShieldExplosionRange1_Name",
             "reason": "특성 노드 데이터(데모·정식)에 없는 노드라 툴팁에 나오지 않음"

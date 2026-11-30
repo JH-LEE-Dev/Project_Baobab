@@ -19,8 +19,8 @@ public interface IRoguelikeRunInfo
     bool IsCardSelectionOpen { get; }
     bool IsFirstPick { get; }
     IReadOnlyList<CardOffer> CurrentOffers { get; }
-    /// <summary>이번 선택 단계에 리롤이 남아 있는지(선택 단계마다 1회, 기획서 v2.4 4-1).</summary>
-    bool CanReroll { get; }
+    /// <summary>제시된 _offerIndex번 칸에 리롤이 남아 있는지(카드 칸마다 1회, 기획서 v3.4 4-1).</summary>
+    bool CanRerollSlot(int _offerIndex);
 
     /// <summary>방금 선택으로 함께 사라져야 하는 배타 카드의 제시 인덱스.</summary>
     IReadOnlyList<int> LastDiscardedOfferIndices { get; }

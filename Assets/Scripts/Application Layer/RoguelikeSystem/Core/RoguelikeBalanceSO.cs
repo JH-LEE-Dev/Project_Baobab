@@ -117,8 +117,9 @@ public class RoguelikeBalanceSO : ScriptableObject
     public int guaranteedSlotCap = 2;
     [Tooltip("첫 선택(웨이브 1)은 액티브만 제시.")]
     public bool firstPickActiveOnly = true;
-    [Tooltip("선택 단계마다 쓸 수 있는 리롤 횟수(첫 선택 포함). 쓰지 않아도 다음 선택으로 이월하지 않는다(기획서 4-1). 리롤은 우선순위 없는 진짜 랜덤이다(4-2).")]
-    public int rerollsPerSelection = 1;
+    [Tooltip("카드 칸마다 쓸 수 있는 리롤 횟수(첫 선택 포함). 4장이면 한 선택에 최대 4 × 이 값. 쓰지 않아도 다음 선택으로 이월하지 않는다(기획서 v3.4 4-1). 리롤은 누른 칸의 카드 한 장만 우선순위 없이 균등하게 바꾼다(4-2).")]
+    [UnityEngine.Serialization.FormerlySerializedAs("rerollsPerSelection")]
+    public int rerollsPerSlot = 1;
 
     [Header("노출 가중치")]
     public float baseWeight = 1f;
@@ -303,7 +304,7 @@ public class RoguelikeBalanceSO : ScriptableObject
         offerCount = 4;
         guaranteedSlotCap = 2;
         firstPickActiveOnly = true;
-        rerollsPerSelection = 1;
+        rerollsPerSlot = 1;
 
         // 종류 비중: 액티브 1.0 / 공통 패시브 1.0 / 계약 0.3(v2.5에서 0.15 → 0.3) / 프리즘(보장 노출이라 가중치 추첨에 거의 오지 않는다) 1.0.
         baseWeight = 1f;

@@ -275,7 +275,7 @@ MonoBehaviour:
   offerCount: 4
   guaranteedSlotCap: 2
   firstPickActiveOnly: 1
-  rerollsPerSelection: 1
+  rerollsPerSlot: 1
   baseWeight: 1
   kindWeights:
   - 1
