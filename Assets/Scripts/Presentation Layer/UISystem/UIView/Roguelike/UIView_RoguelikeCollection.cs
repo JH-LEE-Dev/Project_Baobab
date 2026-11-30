@@ -143,6 +143,9 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
     private const float NewStart = 1.7f;
     private const float NewGap = 0.3f;
     private const int NewSwapOffset = 6;
+    // E4 뒤집힘 소리(SFXCardSelectNormal, 데이터 기본 볼륨 1 · 최고점 0dB)의 도감 전용 볼륨 배율. 카드 선택 화면은 그대로 1이다.
+    // 0.3이면 50ms 최대 음량이 약 -32dB로 도감의 클릭(-26dB) · 호버(-36dB) 사이에 온다(이전 -21dB).
+    private const float NewFlipVolume = 0.3f;
     private const int ParticleMin = 8;
     private const int ParticleMax = 12;
     private const int ParticleLife = 18;
@@ -1049,7 +1052,7 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
         {
             if (false == slotNew[i]) continue;
 
-            if (frame == slotFlip[i]) Sound.PlayUI(SoundID.SFXCardSelectNormal);
+            if (frame == slotFlip[i]) Sound.PlayUI(SoundID.SFXCardSelectNormal, NewFlipVolume);
             if (frame == slotFlip[i] + NewSwapOffset) SpawnBurst(i);
         }
 
