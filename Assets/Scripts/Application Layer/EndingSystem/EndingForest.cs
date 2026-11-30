@@ -122,6 +122,7 @@ public class EndingForest : MonoBehaviour
     private TileBase[] rowDecoTiles;
     private TileBase[] rowBloomTiles;
     private Vector2 picnicCenter;
+    private Material originalGroundMaterial;
 
     /// <summary>셀 한 줄(진행 방향으로 한 칸)을 지날 때 월드에서 움직이는 거리.</summary>
     public Vector3 RowStep => null != grid ? grid.CellToWorld(new Vector3Int(0, -1, 0)) - grid.CellToWorld(Vector3Int.zero) : new Vector3(0.5f, -0.25f, 0f);
@@ -158,6 +159,38 @@ public class EndingForest : MonoBehaviour
         rowDecoTiles = new TileBase[width];
         rowBloomTiles = new TileBase[width];
     }
+
+    #region Stage Ambience
+
+    /// <summary>
+    /// 1스테이지(풀빛너른숲) 분위기 연출을 본편 던전과 같은 함수·같은 설정(tileData)으로 켠다: 돌풍(풀 눕기·나무 흔들림),
+    /// 돌풍에 실린 꽃잎, 흐르는 구름 그림자(큰 구름 아래 비 포함), 색보정. 바닥 타일맵도 본편처럼 잔디 바람 머티리얼로 그린다
+    /// (TileMapGenerator.ApplyGroundMaterialForStage와 같은 규칙). 물이 없는 숲이라 물 연출은 켜도 그릴 곳이 없다.
+    /// 씬이 열릴 때 전역값이 꺼지므로(StageAmbienceShaderGlobals.HandleSceneLoaded) 그 뒤(Start)에 부른다.
+    /// 메인메뉴 씬이 열리면 같은 훅이 다시 끈다.
+    /// </summary>
+    public void ApplyStageAmbience()
+    {
+        if (null == tileData) return;
+
+        StageAmbienceShaderGlobals.Apply(tileData, gameObject.scene.name);
+
+        if (null == groundTilemap) return;
+        TilemapRenderer groundRenderer = groundTilemap.GetComponent<TilemapRenderer>();
+        if (null == groundRenderer) return;
+
+        if (null == originalGroundMaterial) originalGroundMaterial = groundRenderer.sharedMaterial;
+        Material overrideMaterial = StageAmbienceShaderGlobals.GetGroundMaterialOverride(tileData);
+        groundRenderer.sharedMaterial = null != overrideMaterial ? overrideMaterial : originalGroundMaterial;
+    }
+
+    private void OnDestroy()
+    {
+        // 엔딩 씬이 내려갈 때 다음 씬 로드 훅보다 먼저 지워도 결과는 같다(던전 TileMapGenerator.OnDestroy와 같다).
+        StageAmbienceShaderGlobals.Clear();
+    }
+
+    #endregion
 
     #region Road
 

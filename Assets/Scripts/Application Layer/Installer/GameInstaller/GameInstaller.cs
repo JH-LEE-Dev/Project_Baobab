@@ -344,6 +344,8 @@ public class GameInstaller : MonoBehaviour
 
     private void EndingDeparted()
     {
+        // 엔딩 마지막 기록 화면에 띄울 누적 기록(떠나기 직전 자동저장과 같은 값).
+        EndingContext.playStats = PlayStatsTracker.Snapshot();
         bootStrapProvider.GoToEndingScene();
     }
 

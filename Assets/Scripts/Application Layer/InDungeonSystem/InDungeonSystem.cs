@@ -151,6 +151,8 @@ public class InDungeonSystem : MonoBehaviour
 
         currentMapType = _sceneChangeData.mapType;
         currentForestType = _sceneChangeData.forestType;
+        // 엔딩 기록 화면의 가장 많이 방문한 숲(원정 시작마다 1, 다시 하기 포함, 게임 동작과 무관).
+        PlayStatsTracker.AddForestVisit(currentForestType);
 
         inDungeonObjectManager.SetDungeonData(dungeonDataBase.GetDungeonData(currentMapType));
         inDungeonObjectManager.SetupForMapType(currentMapType);

@@ -14,9 +14,13 @@ using UnityEngine.Rendering;
 ///   2. 크레딧: 검은 패널이 오른쪽에서 들어오고 카메라가 함께 옮겨가 차가 왼쪽 영역 가운데에 온다.
 ///      크레딧은 건너뛸 수 없고, 아무 키나 누르고 있으면 빨라진다(EndingCreditRoll).
 ///   3. 퇴장: 크레딧이 끝나면 패널이 오른쪽으로 빠지고 차가 다시 화면 가운데로 온 뒤, 카메라는 멈추고 차만 가속해 화면 밖으로 나간다.
-///   4. 소풍: 페이드 아웃 → 풀빛너른숲 3의 빈터에서 캐릭터와 강아지가 돗자리에 앉아 있다. "플레이 해주셔서 감사합니다"와
-///      (최초 해제 때만) "로그라이크 모드 해제!"를 보여 준다. 강아지는 본편 SitLookAtOwner처럼 주인을 보고 앉아
-///      꼬리를 흔들고, 문구가 떠오를 때 한 번 짖는다.
+///   4. 소풍: 페이드 아웃 → 풀빛너른숲 3의 빈터에서 캐릭터와 강아지가 돗자리에 앉아 소풍하는 모습이 페이드 인된다.
+///      잠시 뒤 본편 원정 결과창처럼 배경이 어두워지며 "플레이 해주셔서 감사합니다"·(최초 해제 때만) "로그라이크 모드 해제!"와
+///      플레이 기록(플레이 시간·탈진 횟수·벌목한 나무·발견한 황금/다이아/프리즘 나무·가장 많이 방문한 지역)이 차례로 나오며 숫자가 차오른다
+///      (EndingResultPanel). 다 나오면 OK 버튼이 나오고, 누르면 결과창처럼 걷힌 뒤 메인메뉴로 돌아간다.
+///      강아지는 감사 문구가 떠오를 때 한 번 짖는다.
+///   1스테이지 분위기: 엔딩 내내 본편 1스테이지와 같은 돌풍·꽃잎·구름 그림자·색보정을 켜 두고(EndingForest.ApplyStageAmbience),
+///      숲길에서는 1스테이지 새 그림자 떼가 차와 같은 방향으로 따라 날아간다(EndingBirdShadows).
 ///   5. 메인메뉴 복귀: 본편 마을 → 메인메뉴(TownSystem.GoToMainMenuRequested → TownProductionManager.StartGoToMainMenu)와 같다.
 ///      BGM 페이드아웃, 메인메뉴 패널이 위에서 내려오고(BootStrap.BeginMainMenuReturnFromEnding), 구름이 메인메뉴 모드로 아래에서 덮고,
 ///      카메라가 yOffset만큼 올라간다(SkyCameraProductionManager.PlayAscendOut). 상승이 끝나면 메인메뉴 씬으로 바뀌며
@@ -31,6 +35,8 @@ public class EndingDirector : MonoBehaviour
     [SerializeField] private EndingForest forest;
     [SerializeField] private EndingOffroadVisual car;
     [SerializeField] private EndingCreditRoll credits;
+    [SerializeField] private EndingResultPanel resultPanel;
+    [SerializeField] private EndingBirdShadows birdShadows;
     [SerializeField] private CinemachineCamera virtualCamera;
     [SerializeField] private Camera worldCamera;
     [Tooltip("엔딩 씬을 에디터에서 바로 켰을 때만 쓴다(평소에는 마을에서 만든 덮개가 넘어온다).")]
@@ -114,6 +120,8 @@ public class EndingDirector : MonoBehaviour
         }
 
         ApplyShadowColor();
+        if (null != forest) forest.ApplyStageAmbience();
+        if (null != birdShadows) birdShadows.SetReferenceSpeed(driveSpeed);
 
         if (null != picnicRoot) picnicRoot.gameObject.SetActive(false);
 
@@ -171,6 +179,7 @@ public class EndingDirector : MonoBehaviour
 
         // 본편 던전처럼 하강이 끝난 뒤 스테이지 BGM을 켠다.
         Sound.PlayBGM(SoundID.Stage1BGM);
+        if (null != birdShadows) birdShadows.Begin();
 
         if (null != forest) forest.ShrinkRoadBehind();
         yield return new WaitForSeconds(introDriveSeconds);
@@ -210,6 +219,12 @@ public class EndingDirector : MonoBehaviour
 
         // 4. 소풍
         bCarDriving = false;
+        // 소풍 장면은 차가 서 있으므로 새 떼는 본편처럼 제 속도로 지나간다.
+        if (null != birdShadows)
+        {
+            birdShadows.ClearFlocks();
+            birdShadows.SetReferenceSpeed(0f);
+        }
         BuildPicnic();
 
         if (null != cover) yield return WaitTween(cover.FadeBlack(0f, picnicFadeInSeconds));
@@ -217,6 +232,19 @@ public class EndingDirector : MonoBehaviour
 
         bool bUnlock = EndingContext.bShowRoguelikeUnlockMessage;
         EndingContext.bShowRoguelikeUnlockMessage = false;
+        if (null != resultPanel)
+        {
+            GetMessages(out string title, out string unlockTitle);
+            bool bConfirmed = false;
+            resultPanel.Open(EndingPlayStatsText.FormatTitle(title), bUnlock ? EndingPlayStatsText.FormatUnlock(unlockTitle) : null,
+                EndingPlayStatsText.BuildRows(EndingContext.playStats), () => bConfirmed = true);
+            if (null != picnicPuppy) DOVirtual.DelayedCall(puppyBarkDelay, () => Sound.Play(SoundID.PuppyBark, picnicPuppy.position));
+            while (false == bConfirmed) yield return null;
+
+            yield return ReturnToMainMenu();
+            yield break;
+        }
+
         if (null != credits)
         {
             GetMessages(out string thanks, out string unlock);

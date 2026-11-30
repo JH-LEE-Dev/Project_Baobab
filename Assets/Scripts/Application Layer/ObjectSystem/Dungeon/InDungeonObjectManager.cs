@@ -2082,6 +2082,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         TreeDeadEvent?.Invoke(deadTreeType, bKilledByPlayer);
 
         inDungeonResultManager.IncreaseTreeKillCnt();
+        // 엔딩 기록 화면의 벌목한 나무 수(본편만, 원정 결과창 벌목 수와 같은 기준, 게임 동작과 무관).
+        if (null == runTreeRules) PlayStatsTracker.AddTreeKill();
     }
 
     // // 오브젝트 풀 콜백
@@ -2463,6 +2465,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
         // 4스테이지 불씨 - 희귀나무는 등급이 바뀔 때마다 불씨를 떨어뜨린다(마지막 파괴는 OnTreeDead).
         itemManager?.SpawnEmberDrop(_treeObj.transform.position);
+
+        // 엔딩 기록 화면의 발견한 보석 나무 수(본편만, 게임 동작과 무관).
+        if (null == runTreeRules) PlayStatsTracker.AddGemTreeStage(_treeObj.gemStage);
 
         // VFX 유무와 무관하게 외부(UI 등)에 어떤 나무가 변했는지 알린다.
         TreeGemTransformedEvent?.Invoke(_treeObj);
@@ -2997,6 +3002,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         if (RunEndState != ERunEndState.None) return;
 
         RunEndState = ERunEndState.EndingByDeath;
+        // 엔딩 기록 화면의 탈진 횟수(본편만, 게임 동작과 무관).
+        if (null == runTreeRules) PlayStatsTracker.AddExhaustion();
 
         // 쓰러지는 순간 공중에 있던 전리품의 획득 데이터를 지금 확정한다(연출은 그대로 시체로 빨려 든다).
         // 마지막으로 벤 나무에서 나온 전리품도 이번 원정의 획득으로 남는다(결과창 집계·영구 획득 여부).

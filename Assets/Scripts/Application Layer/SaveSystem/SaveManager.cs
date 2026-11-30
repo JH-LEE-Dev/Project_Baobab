@@ -277,7 +277,16 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     /// </summary>
     private void Update()
     {
-        if (true == IsAutoSaveEnabled()) return;
+        // 본편 플레이 시간: 마을·던전에 있는 동안만 센다(일시정지 포함 실제 시간). BootStrap에 붙은 SaveManager만 센다
+        // (GameInstaller 프리팹에 남은 SaveManager가 같이 세면 두 배가 된다). 로그라이크는 PlayStatsTracker가 거른다.
+        bool bAutoSave = IsAutoSaveEnabled();
+        if (null != bootstrap && false == bootstrap.IsSceneTransitioning
+            && (SceneType.Town == bootstrap.CurrentSceneType || SceneType.DungeonScene == bootstrap.CurrentSceneType))
+        {
+            PlayStatsTracker.AddPlaySeconds(Time.unscaledDeltaTime);
+        }
+
+        if (true == bAutoSave) return;
 
         UnityEngine.InputSystem.Keyboard _keyboard = UnityEngine.InputSystem.Keyboard.current;
 
@@ -418,6 +427,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         // 0-1. 엔딩 시청 / 로그라이크 해금
         cachedSaveData.bEndingSeen = bEndingSeen;
         cachedSaveData.bRoguelikeUnlocked = bRoguelikeUnlocked;
+        cachedSaveData.playStats = PlayStatsTracker.ToSaveData();
 
         // 1. 스킬 데이터 추출 (리스트 재사용)
         if (null != skillSystem && null != skillSystem.skillManager)
@@ -832,6 +842,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
 
         bEndingSeen = false;
         bRoguelikeUnlocked = false;
+        PlayStatsTracker.Reset();
 
         Debug.Log("[SaveManager] Existing save data deleted for New Game.");
     }
@@ -841,6 +852,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         // 읽을 세이브가 없으면 엔딩 상태도 처음부터다. 읽으면 ApplyLoadedData에서 덮어쓴다.
         bEndingSeen = false;
         bRoguelikeUnlocked = false;
+        PlayStatsTracker.Reset();
 
         string path = GetSaveFilePath();
         string backupPath = GamePaths.GameSaveBackupFile;
@@ -949,6 +961,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         // 0. 엔딩 시청 / 로그라이크 해금
         bEndingSeen = _data.bEndingSeen;
         bRoguelikeUnlocked = _data.bRoguelikeUnlocked;
+        PlayStatsTracker.Load(_data.playStats);
 
         // 1. 스킬 데이터 복구
         if (skillSystem != null && skillSystem.skillManager != null)

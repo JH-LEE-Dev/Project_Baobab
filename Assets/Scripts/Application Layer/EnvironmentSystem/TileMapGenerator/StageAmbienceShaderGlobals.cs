@@ -99,7 +99,8 @@ public static class StageAmbienceShaderGlobals
     public static string AmbienceSceneName => GameModeContext.IsRoguelike ? RoguelikeSceneName : DungeonSceneName;
 
     // // 퍼블릭 제어 메서드
-    public static void Apply(StageTileDataSO _tileData)
+    /// <param name="_sceneNameOverride">연출 오브젝트를 둘 씬. 비우면 AmbienceSceneName(던전·로그라이크 씬). 엔딩 씬이 1스테이지 연출을 띄울 때만 넘긴다.</param>
+    public static void Apply(StageTileDataSO _tileData, string _sceneNameOverride = null)
     {
         if (null == _tileData)
         {
@@ -109,7 +110,7 @@ public static class StageAmbienceShaderGlobals
 
         // 로그라이크 필드는 지형 컨셉(본편 스테이지)의 연출을 그대로 쓰되, 게임 판정과 이어진 연출(나무 열기 차오름·포자막)은 뺀다.
         bool bRoguelike = GameModeContext.IsRoguelike;
-        string sceneName = AmbienceSceneName;
+        string sceneName = string.IsNullOrEmpty(_sceneNameOverride) ? AmbienceSceneName : _sceneNameOverride;
         bool bRoguelikeLava = bRoguelike && null != _tileData.WaterMagma && _tileData.WaterMagma.enabled;
 
         Shader.SetGlobalFloat(PixelsPerUnitID, TilePixelsPerUnit);
