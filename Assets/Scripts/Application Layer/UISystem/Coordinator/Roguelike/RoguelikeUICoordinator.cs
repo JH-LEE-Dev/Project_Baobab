@@ -51,8 +51,6 @@ public sealed class RoguelikeUICoordinator
     // 스태미너 바·붉은 화면 경고도 바뀔 때만 HUD에 넣는다(임계점을 넘었는지 / 손실 경고 초 안에 바닥나는지).
     private bool bLastPressureExceeded;
     private bool bLastPressureLethal;
-    // 손실 펄스(1초마다)가 스태미너 바에 알리는 손실 비율. 최대 스태미너가 이 계층에 없어 스태미너 바의 최소 반응 비율(1%)로 고정한다.
-    private const float PressurePulseLossRatio = 0.01f;
     // 보관함 트레이 숫자판(레어 · 일반 장수)도 바뀔 때만 넣는다. -1이면 다음 계산 값을 반드시 넣는다.
     private int lastRareCount = -1;
     private int lastNormalCount = -1;
@@ -387,7 +385,7 @@ public sealed class RoguelikeUICoordinator
 
     private void PressurePulse(RoguelikePressurePulseSignal _signal)
     {
-        hudUI?.PlayPressurePulse(PressurePulseLossRatio);
+        hudUI?.PlayPressurePulse();
     }
 
     private void CardSelectionOpened(RoguelikeCardSelectionOpenedSignal _signal)

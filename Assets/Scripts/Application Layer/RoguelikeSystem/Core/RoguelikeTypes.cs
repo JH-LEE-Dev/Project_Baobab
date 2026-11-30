@@ -180,7 +180,7 @@ public enum EPressureState
     /// <summary>나무 수가 T 미만. 손실 없음.</summary>
     Safe = 0,
     // 1은 폐지된 유예(Grace) 자리다. v3.3에서 유예가 없어졌다. 다시 쓰지 않는다.
-    /// <summary>나무 수가 T 이상. 초당 스태미너 손실이 프레임마다 깎인다.</summary>
+    /// <summary>나무 수가 T 이상. 손실 중 1초가 찰 때마다 1초 몫의 스태미너 손실이 한 번에 깎인다(넘은 순간에는 깎지 않음).</summary>
     Losing = 2,
 }
 

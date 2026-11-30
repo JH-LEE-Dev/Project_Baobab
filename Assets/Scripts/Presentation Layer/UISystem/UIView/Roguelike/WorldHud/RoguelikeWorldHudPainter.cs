@@ -322,14 +322,15 @@ public sealed class RoguelikeWorldHudPainter
     public void PaintStaminaBand(int _fill, int _trail, in RoguelikeWorldHudTone _tone, int _flashFrom, int _flashTo, bool _bAlternateRim)
     {
         RoguelikeWorldHudTone rim = true == _bAlternateRim ? RoguelikeWorldHudPalette.RimFlash : RoguelikeWorldHudPalette.Rim;
-        PaintStaminaBand(_fill, _trail, in _tone, _flashFrom, _flashTo, in rim, StaminaDefaultHeadWidth, RoguelikeWorldHudGeometry.A0, RoguelikeWorldHudGeometry.A1);
+        PaintStaminaBand(_fill, _trail, in _tone, _flashFrom, _flashTo, in rim, StaminaDefaultHeadWidth, RoguelikeWorldHudGeometry.A0, RoguelikeWorldHudGeometry.A1, in RoguelikeWorldHudPalette.Trail);
     }
 
     /// <summary>
     /// 스태미너 띠 연출판: _rim = 테 3톤(펄스 때 (흰, RIM_FAR, RIM)), _headWidth = 채움 끝 흰 머리 폭(차오르는 동안 4, 평소 2),
     /// [_revealLo, _revealHi) = 보이는 A 범위(등장 · 퇴장). revealHi가 A1보다 작으면 끝 6값이 흰 머리.
+    /// _trailTone = 잔상(방금 깎인 구간) 3톤. 평소 Trail(흰 물빛), 임계점 손실 중에는 Hot(빨강)이라 깎인 덩어리가 붉게 보였다가 사라진다.
     /// </summary>
-    public void PaintStaminaBand(int _fill, int _trail, in RoguelikeWorldHudTone _tone, int _flashFrom, int _flashTo, in RoguelikeWorldHudTone _rim, int _headWidth, int _revealLo, int _revealHi)
+    public void PaintStaminaBand(int _fill, int _trail, in RoguelikeWorldHudTone _tone, int _flashFrom, int _flashTo, in RoguelikeWorldHudTone _rim, int _headWidth, int _revealLo, int _revealHi, in RoguelikeWorldHudTone _trailTone)
     {
         for (int i = 0; bandCount > i; i++)
         {
@@ -347,7 +348,7 @@ public sealed class RoguelikeWorldHudPainter
             Color32 color;
             bool bOutline = false;
             if (true == TryRimColor(a, b, RoguelikeWorldHudGeometry.A0, RoguelikeWorldHudGeometry.A1, in _rim, out Color32 rimColor, out bOutline)) color = rimColor;
-            else color = StaminaCellColor(a - RoguelikeWorldHudGeometry.A0 - 2 * RoguelikeWorldHudGeometry.RimThickness, b - RoguelikeWorldHudGeometry.B0 - 2 * RoguelikeWorldHudGeometry.RimThickness, _fill, _trail, in _tone, _flashFrom, _flashTo, _headWidth);
+            else color = StaminaCellColor(a - RoguelikeWorldHudGeometry.A0 - 2 * RoguelikeWorldHudGeometry.RimThickness, b - RoguelikeWorldHudGeometry.B0 - 2 * RoguelikeWorldHudGeometry.RimThickness, _fill, _trail, in _tone, _flashFrom, _flashTo, _headWidth, in _trailTone);
 
             if (RoguelikeWorldHudGeometry.A1 > _revealHi && _revealHi - RevealHeadWidth <= a && false == bOutline) color = RoguelikeWorldHudPalette.White;
 
@@ -437,7 +438,7 @@ public sealed class RoguelikeWorldHudPainter
     }
 
     /// <summary>스태미너 띠 칸 색(반전 전 좌표). _a = 안쪽 A(0 ~ 417), _b = 안쪽 B.</summary>
-    private static Color32 StaminaCellColor(int _a, int _b, int _fill, int _trail, in RoguelikeWorldHudTone _tone, int _flashFrom, int _flashTo, int _headWidth)
+    private static Color32 StaminaCellColor(int _a, int _b, int _fill, int _trail, in RoguelikeWorldHudTone _tone, int _flashFrom, int _flashTo, int _headWidth, in RoguelikeWorldHudTone _trailTone)
     {
         if (RoguelikeWorldHudGeometry.StaminaPitch - 2 <= _a % RoguelikeWorldHudGeometry.StaminaPitch) return RoguelikeWorldHudPalette.Segment;
 
@@ -448,7 +449,7 @@ public sealed class RoguelikeWorldHudPainter
             return PickTone(in _tone, _b);
         }
 
-        if (_a < _trail) return PickTone(in RoguelikeWorldHudPalette.Trail, _b);
+        if (_a < _trail) return PickTone(in _trailTone, _b);
         return PickTone(in RoguelikeWorldHudPalette.Empty, _b);
     }
 

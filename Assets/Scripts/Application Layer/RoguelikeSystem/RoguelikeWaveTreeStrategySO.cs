@@ -10,7 +10,8 @@ using UnityEngine;
 ///     섬 가장자리(물 · 용암 칸에서 edgeInsetCells칸 안)는 빼 둔다 - 맵 끝 나무가 HUD 밖으로 나가 보이지 않게.
 ///   - 등장: 묘목 단계를 건너뛰고 다 자란 나무로 심은 뒤, 본편의 "다 자랄 때" 연출(성장 스케일 + 플래시)을 바로 재생한다.
 ///   - 초기 나무: 웨이브 전투가 시작될 때 현재 임계치의 절반이 필드 곳곳에 솟아난 채로 시작한다(목표 처치 수에 포함).
-///   - 스폰: 웨이브가 진행 중일 때만, 묶음 주기마다 초당 스폰 × 주기만큼 한꺼번에(소수는 다음 묶음으로 이월).
+///   - 스폰: 웨이브가 진행 중일 때만, 묶음 주기마다 초당 스폰 × 주기만큼(소수는 다음 묶음으로 이월). 한 묶음은 한 프레임에 다 솟지 않고
+///     첫 나무부터 staggerStepSeconds 간격으로 순차 등장하며, 나무가 많으면 간격을 줄여 staggerMaxSeconds(0.2초) 안에 다 솟는다.
 ///     스폰 총량에는 제한이 없다 - 목표 처치 수와 상관없이 웨이브가 끝날 때까지 계속 심는다(처치가 늦으면 임계치를 넘는다).
 ///   - 상한 도달 후: 묶음이 스폰 상한(T + 추가 개수)을 넘으면 상한까지만 심고 넘치는 몫은 버린다. 죽은 자리는 다음 묶음 때 채운다.
 ///   - 생성 위치: 필드 곳곳에 분산(TreeSpawnRules). 다른 나무와 최소 간격을 두고, 플레이어 바로 옆에는 심지 않는다.
@@ -30,6 +31,11 @@ public class RoguelikeWaveTreeStrategySO : TreeGenerationStrategySO
 
     [Tooltip("true면 심는 순간 성장 연출(묘목 → 나무로 커지는 스케일 + 플래시)을 재생한다. 묘목 단계는 항상 건너뛴다.")]
     [SerializeField] private bool bPlayGrowUpOnSpawn = true;
+
+    [Tooltip("한 묶음(초기 나무 포함)을 한 프레임에 다 심지 않고 나무 사이에 두는 간격(초). 첫 나무는 바로 솟는다.")]
+    [SerializeField, Min(0f)] private float staggerStepSeconds = 0.02f;
+    [Tooltip("한 묶음이 다 솟아나기까지 걸리는 최대 시간(초). 나무가 많으면 간격을 줄여 이 시간 안에 다 심는다.")]
+    [SerializeField, Min(0f)] private float staggerMaxSeconds = 0.2f;
 
     private readonly List<Vector3> fieldPositions = new List<Vector3>(1024);
     // 필드 칸을 모을 때 같은 칸(잔디 목록과 지연 개방 목록에 함께 든 칸)이 두 번 들어가지 않게 거른다.
@@ -61,6 +67,10 @@ public class RoguelikeWaveTreeStrategySO : TreeGenerationStrategySO
     private int waveBatchSize;
     private float waveBatchSeconds;
     private Transform playerTransform;
+    // 순차 등장 대기열: 아직 심지 않은 나무 수, 다음 나무까지 남은 시간(게임 시간), 나무 사이 간격.
+    private int pendingSpawnCount;
+    private float pendingSpawnTimer;
+    private float pendingSpawnStep;
 
     public int FieldPositionCount => fieldPositions.Count;
 
@@ -93,10 +103,11 @@ public class RoguelikeWaveTreeStrategySO : TreeGenerationStrategySO
         waveBatchSeconds = Mathf.Max(0f, _batchSeconds);
         batchTimer = BatchSeconds;
         batchCarry = 0f;
+        ClearPendingSpawns();
 
         ResetSpawnPositions(_manager);
 
-        // 초기 나무도 한 묶음처럼 필드 곳곳에 흩어 심는다(기획서 v2.5 3-1).
+        // 초기 나무도 한 묶음처럼 필드 곳곳에 흩어 심는다(기획서 v2.5 3-1). 첫 나무는 바로, 나머지는 0.2초 안에 순차로 솟는다.
         SpawnBatch(_manager, Mathf.Max(0, _initialTrees));
 
         bSpawning = true;
@@ -114,6 +125,8 @@ public class RoguelikeWaveTreeStrategySO : TreeGenerationStrategySO
         bSpawning = false;
         batchTimer = 0f;
         batchCarry = 0f;
+        // 순차 등장 대기 중이던 나무도 심지 않는다.
+        ClearPendingSpawns();
     }
 
     /// <summary>_position에서 가장 가까운 나무까지의 거리(월드, 등각 보정). 나무가 없으면 float.MaxValue. 허탕 이동 측정용.</summary>
@@ -162,10 +175,13 @@ public class RoguelikeWaveTreeStrategySO : TreeGenerationStrategySO
                 continue;
             }
 
+            // 순차 등장 대기열을 먼저 진행한다(게임 시간 - 일시정지 중에는 멈춘다).
+            TickPendingSpawns(_manager, Time.deltaTime);
+
             // 필드가 비면 묶음 주기를 기다리지 않고 바로 한 묶음을 심고 주기를 처음부터 센다(기획서 v3.0 11-12).
             // 나무 사망 처리(OnTreeDead → 목록에서 빼기)는 그 자리에서 끝나므로 이 코루틴이 도는 시점의 목록은 이미 정리돼 있다.
-            // 목표 달성으로 StopSpawning 된 뒤에는 위에서 걸러진다.
-            if (0 == _manager.ActiveTrees.Count)
+            // 목표 달성으로 StopSpawning 된 뒤에는 위에서 걸러진다. 순차 등장 대기 중인 나무가 있으면 아직 비지 않은 것으로 본다.
+            if (0 == _manager.ActiveTrees.Count && 0 == pendingSpawnCount)
             {
                 batchTimer = BatchSeconds;
                 SpawnBatch(_manager, 0 < waveBatchSize ? waveBatchSize : TreeSpawnRules.TakeBatch(ref batchCarry, spawnInterval, BatchSeconds));
@@ -202,20 +218,65 @@ public class RoguelikeWaveTreeStrategySO : TreeGenerationStrategySO
     private Vector3 PlayerPosition => null != playerTransform ? playerTransform.position : fieldCenter;
 
     /// <summary>
-    /// _count그루를 필드 곳곳에 같은 프레임에 심는다(한 묶음이 "팍" 솟아난다). 스폰 상한에 닿으면 거기서 멈추고 남은 몫은 버린다.
+    /// _count그루를 필드 곳곳에 심도록 순차 등장 대기열에 넣는다. 첫 나무는 바로 솟고, 나머지는 staggerStepSeconds 간격으로 솟는다.
+    /// 나무가 많아 간격대로면 staggerMaxSeconds를 넘으면 간격을 줄여 그 안에 다 심는다(0 ~ 0.2초 순차 등장).
+    /// 스폰 상한은 이미 서 있는 나무 + 대기 중인 나무로 따지고, 넘치는 몫은 버린다. 심을 자리는 심는 순간 고른다(그때 서 있는 나무와 간격을 지킨다).
     /// </summary>
     private void SpawnBatch(InDungeonObjectManager _manager, int _count)
     {
-        int room = Mathf.Min(_count, spawnCap - _manager.ActiveTrees.Count);
+        int room = Mathf.Min(_count, spawnCap - _manager.ActiveTrees.Count - pendingSpawnCount);
         if (room <= 0) return;
 
-        // 간격 판정용 위치 목록. 이번 묶음에 심은 나무는 SpawnOne이 뒤에 더한다.
-        CollectTreePositions(_manager);
+        bool bWasIdle = 0 == pendingSpawnCount;
+        pendingSpawnCount += room;
 
-        for (int i = 0; i < room; i++)
+        float step = Mathf.Max(0f, staggerStepSeconds);
+        if (1 < pendingSpawnCount && 0f < staggerMaxSeconds)
         {
-            if (false == SpawnOne(_manager)) break;
+            step = Mathf.Min(step, staggerMaxSeconds / (pendingSpawnCount - 1));
         }
+        pendingSpawnStep = step;
+
+        if (true == bWasIdle) pendingSpawnTimer = 0f;
+
+        // 첫 나무(이전 묶음이 아직 남아 있으면 그 다음 차례)는 기다리지 않고 바로 심는다.
+        TickPendingSpawns(_manager, 0f);
+    }
+
+    /// <summary>순차 등장 대기열을 _deltaTime만큼 진행하고 차례가 된 나무를 심는다. 상한에 닿거나 심을 자리가 없으면 남은 대기분을 버린다.</summary>
+    private void TickPendingSpawns(InDungeonObjectManager _manager, float _deltaTime)
+    {
+        if (0 >= pendingSpawnCount) return;
+
+        pendingSpawnTimer -= _deltaTime;
+        while (0 < pendingSpawnCount && 0f >= pendingSpawnTimer)
+        {
+            if (spawnCap <= _manager.ActiveTrees.Count)
+            {
+                ClearPendingSpawns();
+                return;
+            }
+
+            // 간격 판정용 위치 목록. 앞서 순차로 심은 나무도 이미 서 있으므로 매번 다시 모은다.
+            CollectTreePositions(_manager);
+            if (false == SpawnOne(_manager))
+            {
+                ClearPendingSpawns();
+                return;
+            }
+
+            pendingSpawnCount--;
+            pendingSpawnTimer += pendingSpawnStep;
+        }
+
+        if (0 == pendingSpawnCount) pendingSpawnTimer = 0f;
+    }
+
+    private void ClearPendingSpawns()
+    {
+        pendingSpawnCount = 0;
+        pendingSpawnTimer = 0f;
+        pendingSpawnStep = 0f;
     }
 
     /// <summary>

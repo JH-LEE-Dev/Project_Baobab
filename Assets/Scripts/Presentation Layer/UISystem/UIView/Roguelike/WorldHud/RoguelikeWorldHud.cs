@@ -4,8 +4,8 @@ using UnityEngine;
 /// 로그라이크 월드 HUD(WorldHUD_Plan.md). 섬 둘레 물 위에 놓이는 띠 2개(좌상단 임계치 / 우상단 스태미너)와 숫자 4개(좌상단 웨이브 / 임계치 / 스태미너 + 대쉬 칸 / 위 가운데 남은 벌목 수), 연출 입자 2장이다.
 /// 값 · 연출 상태기계와 그리기는 순수 C# 클래스 RoguelikeWorldHudPresenter(+ RoguelikeWorldHudPainter 1배 픽셀 페인터)가 맡고, 이 컴포넌트는 시계를 먹이고
 /// 그려진 Color32[] 버퍼를 런타임 텍스처 8장으로 올려 SpriteRenderer(PPU 32 = 640x360 기준 1px)로 보여 주며 숫자 렌더러를 정수 px 옮기기만 한다.
-///   띠 2개     고정 Sorting Layer TreeShadow, Order -32768(short.MinValue). Y 정렬을 쓰지 않는다. 나무 · 나무 그림자 · 충격파 · Objects 층 이상(액터 · 이펙트 · 물 장식 포함)은 전부 띠 위에 그려지고,
-///              띠 아래에는 물 · 지형(Bridge 이하 층)만 깔린다.
+///   띠 2개     고정 Sorting Layer TreeShadow, Order -32768(short.MinValue). Y 정렬을 쓰지 않는다. 나무 · 나무 그림자 · 충격파 · Objects 층 이상(액터 · 이펙트)은 전부 띠 위에 그려지고,
+///              띠 아래에는 물 · 지형(Bridge 이하 층)과 물 장식(RoguelikeWaterDeco가 Bridge 층으로 내림 - HUD가 장식을 덮는다)만 깔린다.
 ///   숫자 4개   Sorting Layer WorldUI, Order 0: 나무 · 떨어지는 아이템 위. 입자 2장은 같은 층 Order -1(숫자보다 아래).
 /// 연출(10장): 켜면 등장(띠가 그려지고 칸이 켜지고 숫자가 들어옴), 끄면 퇴장 0.45초 뒤 렌더러를 끈다. 값이 바뀌면 칸 번쩍임 · 숫자 튐 · 불꽃 · 돌파 훑기 · 손실 펄스 · 목표 달성.
 /// 위치: 로그라이크 전투 중 카메라는 섬 중앙에 고정된다(RoguelikeSystem.Flow.cs LockFieldCamera). 그래서 켤 때(SetVisible(true))와 SetWave 때 메인 카메라 위치를 1/32 격자에 맞춰 루트를 옮긴다.
@@ -131,7 +131,7 @@ public sealed class RoguelikeWorldHud : MonoBehaviour
     }
 
     /// <summary>
-    /// 필드 나무 수 / 임계치 T. 손실 중(나무 수 >= T)이면 초과 토막 채움이 빨강이 되고 숫자 두 개가 경고색이 된다. 스태미너 띠 채움도 손실 중에는 빨강이다.
+    /// 필드 나무 수 / 임계치 T. 손실 중(나무 수 >= T)이면 초과 토막 채움이 빨강이 되고 숫자 두 개가 경고색이 된다. 스태미너 띠 채움은 손실 중에도 원래 초록이고, 1초마다 한 번에 깎인 덩어리만 붉은 잔상으로 보인다.
     /// 나무 수가 늘면 새 칸 번쩍임 + 숫자 튐, 줄면 불꽃(웨이브 클리어 뒤에는 물방울), T를 넘는 순간 돌파 훑기(10-3).
     /// </summary>
     public void SetThreshold(int _trees, int _threshold)

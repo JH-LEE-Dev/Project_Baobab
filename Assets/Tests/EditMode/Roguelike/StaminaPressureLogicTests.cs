@@ -1,6 +1,9 @@
 using NUnit.Framework;
 
-/// <summary>기획서 v3.3 3-2 "스태미너 손실 판정 흐름"을 검증한다(안전 / 손실 중 2상태, 1초 펄스, 감소 합 상한).</summary>
+/// <summary>
+/// 스태미너 손실 판정 흐름을 검증한다(안전 / 손실 중 2상태, 손실 중 1초가 찰 때마다 1초 몫을 한 번에 깎는 초당 피해, 감소 합 상한).
+/// 들어가는 순간에는 깎지 않아 1초 안에 T 미만으로 내리면 피해가 없다(버저비터).
+/// </summary>
 public class StaminaPressureLogicTests
 {
     private StaminaPressureLogic logic;
@@ -23,61 +26,78 @@ public class StaminaPressureLogicTests
     }
 
     [Test]
-    public void AtThreshold_EntersLosing_ImmediatePulse_LossIsRateTimesDelta()
+    public void AtThreshold_EntersLosing_NoImmediateLoss_NoPulse()
     {
         float loss = logic.Tick(0.5f, 40, out bool bPulse);
 
         Assert.AreEqual(EPressureState.Losing, logic.State);
-        Assert.IsTrue(bPulse);
-        Assert.AreEqual(2f * 0.5f, loss, 0.0001f);
+        Assert.IsFalse(bPulse);
+        Assert.AreEqual(0f, loss);
     }
 
     [Test]
-    public void DroppingBelowThreshold_StopsImmediately_ReenteringLosesAndPulsesAgain()
+    public void Losing_OneSecond_DealsOneSecondOfLossAtOnce_WithPulse()
     {
-        logic.Tick(0.3f, 45, out bool _);
-        float stopped = logic.Tick(0.1f, 39, out bool bStopPulse);
+        logic.Tick(0.016f, 45, out bool _);
 
+        float half = logic.Tick(0.5f, 45, out bool bHalf);
+        Assert.AreEqual(0f, half);
+        Assert.IsFalse(bHalf);
+
+        float hit = logic.Tick(0.5f, 45, out bool bHit);
+        Assert.IsTrue(bHit);
+        Assert.AreEqual(2f, hit, 0.0001f);
+
+        // 다음 1초가 차기 전에는 깎지 않는다.
+        float none = logic.Tick(0.9f, 45, out bool bNone);
+        Assert.AreEqual(0f, none);
+        Assert.IsFalse(bNone);
+
+        float second = logic.Tick(0.1f, 45, out bool bSecond);
+        Assert.IsTrue(bSecond);
+        Assert.AreEqual(2f, second, 0.0001f);
+    }
+
+    [Test]
+    public void DroppingBelowThresholdWithinOneSecond_NoDamage_TimerRestarts()
+    {
+        logic.Tick(0.016f, 45, out bool _);
+        logic.Tick(0.9f, 45, out bool _);
+
+        // 1초가 차기 전에 T 미만: 피해 없이 안전으로.
+        float stopped = logic.Tick(0.05f, 39, out bool bStopPulse);
         Assert.AreEqual(0f, stopped);
         Assert.IsFalse(bStopPulse);
         Assert.AreEqual(EPressureState.Safe, logic.State);
 
-        // 다시 T 이상: 기다림 없이 바로 손실 + 첫 펄스.
-        float loss = logic.Tick(0.1f, 45, out bool bPulse);
-        Assert.AreEqual(EPressureState.Losing, logic.State);
-        Assert.IsTrue(bPulse);
-        Assert.AreEqual(0.2f, loss, 0.0001f);
+        // 다시 T 이상: 1초를 처음부터 센다.
+        logic.Tick(0.016f, 45, out bool _);
+        float early = logic.Tick(0.9f, 45, out bool bEarly);
+        Assert.AreEqual(0f, early);
+        Assert.IsFalse(bEarly);
+
+        float hit = logic.Tick(0.1f, 45, out bool bHit);
+        Assert.IsTrue(bHit);
+        Assert.AreEqual(2f, hit, 0.0001f);
     }
 
     [Test]
-    public void Losing_PulsesOncePerSecond()
-    {
-        logic.Tick(0.016f, 50, out bool bFirst);
-        Assert.IsTrue(bFirst);
-
-        // 0.5초 + 0.6초 = 1.1초가 지나야 두 번째 펄스(한 번).
-        logic.Tick(0.5f, 50, out bool bHalf);
-        Assert.IsFalse(bHalf);
-        logic.Tick(0.6f, 50, out bool bSecond);
-        Assert.IsTrue(bSecond);
-
-        // 남은 0.1초 + 0.5초는 아직 1초 미만.
-        logic.Tick(0.5f, 50, out bool bNone);
-        Assert.IsFalse(bNone);
-    }
-
-    [Test]
-    public void LargeDelta_PulsesOnlyOnce()
+    public void LargeDelta_DealsAllElapsedSeconds_PulsesOnlyOnce()
     {
         logic.Tick(0.016f, 50, out bool _);
 
-        float loss = logic.Tick(3f, 50, out bool bPulse);
+        float loss = logic.Tick(3.5f, 50, out bool bPulse);
         Assert.IsTrue(bPulse);
         Assert.AreEqual(6f, loss, 0.0001f);
 
-        // 큰 프레임 직후에도 펄스가 몰려 나오지 않는다.
-        logic.Tick(0.016f, 50, out bool bNext);
+        // 남은 0.5초 + 0.4초는 아직 1초 미만이라 펄스가 몰려 나오지 않는다.
+        float next = logic.Tick(0.4f, 50, out bool bNext);
         Assert.IsFalse(bNext);
+        Assert.AreEqual(0f, next);
+
+        float after = logic.Tick(0.1f, 50, out bool bAfter);
+        Assert.IsTrue(bAfter);
+        Assert.AreEqual(2f, after, 0.0001f);
     }
 
     [Test]
@@ -86,6 +106,7 @@ public class StaminaPressureLogicTests
         logic.Configure(40, -1f);
 
         Assert.AreEqual(0f, logic.LossPerSecond);
+        logic.Tick(0.016f, 50, out bool _);
         Assert.AreEqual(0f, logic.Tick(1f, 50, out bool _));
     }
 

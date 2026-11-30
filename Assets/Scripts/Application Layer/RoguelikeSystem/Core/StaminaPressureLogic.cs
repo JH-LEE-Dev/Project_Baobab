@@ -2,8 +2,10 @@
 /// 임계치 스태미너 손실 판정. 기획서 v3.3 3-2 "스태미너 손실 판정 흐름".
 ///
 ///   안전   : 나무 수 &lt; T. 손실 없음.
-///   손실 중: 나무 수 ≥ T. 초당 스태미너 손실(감소 반영)을 프레임마다 깎는다. T 미만이 되면 즉시 안전(초기화할 타이머 없음).
-/// 손실 중에는 1초마다 펄스(연출 신호)를 낸다. 들어가는 순간 첫 펄스, 이후 1초마다. 펄스는 손실 계산과 무관하다.
+///   손실 중: 나무 수 ≥ T. 손실 중에 1초가 찰 때마다 초당 스태미너 손실(감소 반영) 1초 몫을 한 번에 깎는다(초당 N 피해).
+///            들어가는 순간에는 깎지 않는다 - 1초 안에 나무를 베어 T 미만으로 내리면 피해 없이 넘긴다(버저비터).
+///            T 미만이 되면 즉시 안전으로 돌아가고 1초 타이머도 처음부터 다시 센다.
+/// 손실 중에는 깎이는 순간마다 펄스(연출 신호)를 낸다(첫 펄스는 들어가고 1초 뒤).
 ///
 /// 게임 시간과 무관한 순수 판정이다. 시간 흐름(dt)과 나무 수는 매 틱 바깥에서 넣어 준다.
 /// 런 컨트롤러는 웨이브 전투 중에만 Tick을 부르므로, 카드 선택·연출 대기 중에는 판정이 멈춘다.
@@ -48,8 +50,8 @@ public sealed class StaminaPressureLogic
     }
 
     /// <summary>
-    /// _deltaTime만큼 시간을 흘리고 이번 틱에 깎을 스태미너 양을 돌려준다(안전이면 0). _bPulse는 이번 틱에 펄스가 났는지.
-    /// 프레임이 크게 튀어도 펄스는 한 번만 난다.
+    /// _deltaTime만큼 시간을 흘리고 이번 틱에 한 번에 깎을 스태미너 양을 돌려준다(1초가 차지 않았거나 안전이면 0). _bPulse는 이번 틱에 깎였는지(펄스).
+    /// 프레임이 크게 튀어 1초가 여러 번 차면 그 횟수만큼의 손실을 한 번에 돌려주고 펄스는 한 번만 난다(총 손실은 시간에 비례하는 그대로).
     /// </summary>
     public float Tick(float _deltaTime, int _treeCount, out bool _bPulse)
     {
@@ -65,22 +67,19 @@ public sealed class StaminaPressureLogic
 
         if (EPressureState.Safe == State)
         {
-            // 임계치를 넘는 순간: 바로 손실 중으로 들어가고 첫 펄스를 낸다.
+            // 임계치를 넘는 순간: 손실 중으로 들어가고 1초를 세기 시작한다. 이 순간에는 깎지 않는다.
             State = EPressureState.Losing;
             PulseElapsed = 0f;
-            _bPulse = true;
-        }
-        else
-        {
-            PulseElapsed += _deltaTime;
-            if (PulseElapsed >= PulseInterval)
-            {
-                PulseElapsed -= PulseInterval;
-                if (PulseElapsed >= PulseInterval) PulseElapsed %= PulseInterval;
-                _bPulse = true;
-            }
+            return 0f;
         }
 
-        return LossPerSecond * _deltaTime;
+        PulseElapsed += _deltaTime;
+        if (PulseElapsed < PulseInterval) return 0f;
+
+        int ticks = (int)(PulseElapsed / PulseInterval);
+        PulseElapsed -= ticks * PulseInterval;
+        _bPulse = true;
+
+        return LossPerSecond * PulseInterval * ticks;
     }
 }

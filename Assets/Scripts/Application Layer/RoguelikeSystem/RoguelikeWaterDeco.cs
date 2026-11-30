@@ -280,6 +280,7 @@ public sealed class RoguelikeWaterDeco
         else
         {
             instance = UnityEngine.Object.Instantiate(_prefab, pos, Quaternion.identity, root);
+            LowerBelowWorldHud(instance);
         }
 
         instance.transform.localScale = _bAnimate ? Vector3.zero : _prefab.transform.localScale;
@@ -289,6 +290,22 @@ public sealed class RoguelikeWaterDeco
         active[_cell] = deco;
         if (_bAnimate) anims.Add(new DecoAnim { deco = deco, bOut = false });
     }
+
+    /// <summary>
+    /// 월드 HUD 띠(TreeShadow 층 맨 아래, RoguelikeWorldHud)가 물 장식을 덮도록, 장식을 바로 아래 층(Bridge)으로 내린다.
+    /// 프리팹은 Objects 층이라 섬 둘레 물 위에 놓인 띠 위로 연잎 · 거품이 올라와 보였다. Bridge는 물 · 지형 층 위라 물 위 표시는 그대로다.
+    /// order는 CustomSortable이 계속 Y로 매긴다(층만 바꾼다). 로그라이크가 만든 인스턴스만 바꾸며 본편 프리팹 · 장식은 그대로다. 풀로 다시 쓰는 인스턴스는 처음 만들 때 한 번만 바꾼다.
+    /// </summary>
+    private static void LowerBelowWorldHud(DecoSpritePatternAnimator _instance)
+    {
+        SpriteRenderer[] spriteRenderers = _instance.GetComponentsInChildren<SpriteRenderer>(true);
+        for (int i = 0; i < spriteRenderers.Length; i++)
+        {
+            spriteRenderers[i].sortingLayerName = WaterDecoSortingLayerName;
+        }
+    }
+
+    private const string WaterDecoSortingLayerName = "Bridge";
 
     private void Despawn(ActiveDeco _deco)
     {

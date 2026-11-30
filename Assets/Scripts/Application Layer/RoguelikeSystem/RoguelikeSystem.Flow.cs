@@ -523,7 +523,7 @@ public partial class RoguelikeSystem
         {
             UpdateConditionalBonuses();
 
-            bool bLosing = 0f < pressure.Tick(Time.deltaTime, FieldTreeCount, out bool bPulse);
+            float pressureLoss = pressure.Tick(Time.deltaTime, FieldTreeCount, out bool bPulse);
             MeasureIdleMove(ref waveCombatSeconds, ref waveIdleMoveSeconds);
 
             if (pressure.State != prevState)
@@ -532,12 +532,13 @@ public partial class RoguelikeSystem
                 signalHub.Publish(new RoguelikePressureStateChangedSignal(prevState));
             }
 
-            // 손실 중에는 프레임마다 초당 손실을 깎는다(피해 연출 이벤트 없음). 1초 펄스는 연출 신호만 낸다.
-            if (true == bLosing && null != character)
+            // 손실 중 1초가 찰 때마다 1초 몫을 한 번에 깎는다(초당 N 피해, 넘은 순간에는 깎지 않음). 깎인 양은 피해 이벤트로 HUD에 알려져
+            // 스태미너 띠에 붉은 잔상이 남는다. 같은 순간 펄스(테 번쩍임 · 숫자 흔들림 · 효과음)도 낸다.
+            if (0f < pressureLoss && null != character && null != character.pHealthComponent)
             {
-                float beforeStamina = null != character.pHealthComponent ? character.pHealthComponent.GetCurrentStamina() : 0f;
-                character.DrainRoguelikeStamina(pressure.LossPerSecond);
-                if (null != character.pHealthComponent && character.pHealthComponent.GetCurrentStamina() < beforeStamina)
+                float beforeStamina = character.pHealthComponent.GetCurrentStamina();
+                character.TakeEnvironmentalStaminaDamage(pressureLoss);
+                if (character.pHealthComponent.GetCurrentStamina() < beforeStamina)
                 {
                     bTookStaminaDamageThisRun = true;
                 }

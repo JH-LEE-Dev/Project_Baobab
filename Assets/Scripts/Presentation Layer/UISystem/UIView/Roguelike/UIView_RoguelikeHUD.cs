@@ -118,13 +118,12 @@ public class UIView_RoguelikeHUD : UIView
     }
 
     /// <summary>
-    /// 스태미너 손실 중 1초 펄스(기획서 v3.3 3-2). 손실은 프레임마다 조용히 깎이고, 이 메서드가 1초마다 임계치 띠 초과 토막 테 번쩍임 + 스태미너 잔상 + 효과음만 낸다.
-    /// _lossRatio는 이번 펄스가 나타낼 최대 스태미너 대비 손실 비율이다(스태미너 쪽이 이 비율보다 작은 값은 무시한다).
+    /// 스태미너 손실 펄스. 손실 중 1초가 찰 때마다 스태미너가 한 번에 깎이는 순간 불린다. 임계치 띠 초과 토막 · 스태미너 띠 테 번쩍임 + 스태미너 숫자 흔들림 + 효과음을 낸다.
+    /// 깎인 덩어리의 붉은 잔상은 실제 피해 이벤트(PHealthComponent.StaminaDamagedEvent → UIView_HUD)가 깎인 양 그대로 낸다.
     /// </summary>
-    public virtual void PlayPressurePulse(float _lossRatio)
+    public virtual void PlayPressurePulse()
     {
         if (null != worldHud) worldHud.PlayPulse();
-        if (null != staminaBar) staminaBar.PlayDamaged(_lossRatio);
         // 임시 연결(ZoomTick) - 전용 클립 수급 후 교체(기획서 C-2).
         Sound.PlayUI(SoundID.RoguelikePressurePulse);
     }

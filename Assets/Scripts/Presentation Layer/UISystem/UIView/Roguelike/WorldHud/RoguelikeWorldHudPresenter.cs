@@ -413,9 +413,12 @@ public sealed class RoguelikeWorldHudPresenter
         hash = Mix(Mix(hash, bAlternateRim ? 1 : 0), bPulseRim ? 1 : 0);
         if (true == IsChanged(StaminaBandIndex, hash))
         {
-            RoguelikeWorldHudTone tone = true == bInvincible ? RoguelikeWorldHudPalette.Invincible : (true == bOver ? RoguelikeWorldHudPalette.Hot : RoguelikeWorldHudPalette.Stamina);
+            // 임계점 손실 중에도 채움은 원래 초록이다(빨강은 임계치 띠 초과 토막만 써서 두 띠가 같은 색으로 묻히지 않게).
+            // 손실 중에는 1초마다 한 번에 깎이는 덩어리(잔상)를 빨강으로 그려 피해를 보여 준다. 테는 손실 펄스 · 강제 경고 점멸 그대로.
+            RoguelikeWorldHudTone tone = true == bInvincible ? RoguelikeWorldHudPalette.Invincible : RoguelikeWorldHudPalette.Stamina;
+            RoguelikeWorldHudTone trailTone = true == bOver ? RoguelikeWorldHudPalette.Hot : RoguelikeWorldHudPalette.Trail;
             RoguelikeWorldHudTone rim = true == bPulseRim ? RoguelikeWorldHudPalette.RimPulse : (true == bAlternateRim ? RoguelikeWorldHudPalette.RimFlash : RoguelikeWorldHudPalette.Rim);
-            painter.PaintStaminaBand(staminaFill, staminaTrail, in tone, staminaFlashFrom, staminaFlashTo, in rim, staminaHeadWidth, RoguelikeWorldHudGeometry.A0, revealHi);
+            painter.PaintStaminaBand(staminaFill, staminaTrail, in tone, staminaFlashFrom, staminaFlashTo, in rim, staminaHeadWidth, RoguelikeWorldHudGeometry.A0, revealHi, in trailTone);
             mask |= 1 << StaminaBandIndex;
         }
 
