@@ -962,11 +962,13 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
     /// <summary>
     /// 마우스 휠 한 칸(위 +1 / 아래 -1): 목표를 16px 옮긴다. 실제 위치는 AdvanceScroll이 보간으로 따라간다. 내용이 본문보다 짧으면 받지 않는다.
     /// 장치 모드는 보지 않는다: 장치 전환은 Update에서 폴링으로 정해져 휠 이벤트보다 늦으므로, 패드 모드에서 굴린 첫 칸도 받아야 버려지지 않는다(예전 ScrollRect 휠과 같다).
+    /// 끌기로 던진 관성이 남아 있으면 먼저 멈춘다: 관성이 도는 동안은 AdvanceScroll이 그 위치를 받아들이기만 해서 휠 목표가 덮여 버린다. 목표는 관성이 멈춘 그 자리에서 잡는다.
     /// </summary>
     private void OnScrollNotch(int _direction)
     {
         if (false == IsVisible || null == rowRoot || null == bodyScroll || false == bodyScroll.vertical) return;
 
+        if (0f < bodyScroll.velocity.sqrMagnitude) bodyScroll.StopMovement();
         AdoptExternalScroll();
         scrollTarget = Mathf.Clamp(scrollTarget - _direction * WheelNotchPixels, 0f, GetMaxScroll());
     }
