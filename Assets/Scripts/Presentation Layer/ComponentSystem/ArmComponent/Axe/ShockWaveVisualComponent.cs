@@ -12,6 +12,10 @@ public class ShockWaveVisualComponent : MonoBehaviour
     [SerializeField] private float visualAngleMultiplier = 1f;
     // 효과 레이어 재질(일반 충격파 ShockWaveFx: 발밑 충격·흙먼지·소멸 흩날림 / 과열 충격파 OverheatShockWaveFx: 점화·마루 불꽃 혀·잔불·불씨). 비어 있으면 그리지 않는다.
     [SerializeField] private Material fxMaterial;
+    // [로그라이크] 연사되는 원형(360도) 충격파 본체만 쓰는 HDR 발광 상한(재질 원래 값 2.4)과 등장 번쩍임 배율(1 = 원래).
+    // RunCombatOverrides.bShockWaveCircleSoftGlow가 꺼진 본편에서는 쓰지 않는다.
+    [SerializeField] private float circleSoftGlowMax = 1.6f;
+    [SerializeField] private float circleSoftFlashScale = 0.55f;
 
     private ShockWave shockWave;
     private SpriteRenderer sourceRenderer;
@@ -81,7 +85,10 @@ public class ShockWaveVisualComponent : MonoBehaviour
             VisualStartThickness = visualStartThickness,
             VisualAngleMultiplier = visualAngleMultiplier,
             TrailSeed = UnityEngine.Random.Range(0f, 1000f),
-            FxMaterial = fxMaterial
+            FxMaterial = fxMaterial,
+            bSoftGlow = RunCombatOverrides.bShockWaveCircleSoftGlow && shockWave.angle >= 179.9f,
+            SoftGlowMax = circleSoftGlowMax,
+            SoftFlashScale = circleSoftFlashScale
         });
     }
 
@@ -137,6 +144,10 @@ public class ShockWaveVisualRunner : MonoBehaviour
         public float VisualAngleMultiplier;
         public float TrailSeed;
         public Material FxMaterial;
+        // [로그라이크] 원형 충격파 눈부심 완화(본편은 항상 false)
+        public bool bSoftGlow;
+        public float SoftGlowMax;
+        public float SoftFlashScale;
     }
 
     private const float SpriteRadius = 4f;
@@ -158,6 +169,9 @@ public class ShockWaveVisualRunner : MonoBehaviour
     private float visualFullRadius;
     private Vector2 cachedDirection = Vector2.right;
     private bool isPlaying;
+    // 속성 블록에 눈부심 완화 값(_GlowMax·_FlashScale)을 넣은 적이 있는지. 러너는 본편·로그라이크가 같은 풀을 쓰므로,
+    // 넣은 적이 있는 러너가 완화하지 않는 충격파를 그릴 때는 재질 원래 값으로 되돌려 넣는다(넣은 적 없는 러너는 예전 경로 그대로).
+    private bool bSoftGlowInBlock;
     private Action<ShockWaveVisualRunner> onStopped; // 재생 종료 시 공용 풀로 자신을 되돌리는 콜백
 
     private static readonly int MinRadiusID = Shader.PropertyToID("_MinRadius");
@@ -175,6 +189,8 @@ public class ShockWaveVisualRunner : MonoBehaviour
     private static readonly int FxTimeID = Shader.PropertyToID("_T");
     private static readonly int FxSeedID = Shader.PropertyToID("_Seed");
     private static readonly int FxTintID = Shader.PropertyToID("_Tint");
+    private static readonly int GlowMaxID = Shader.PropertyToID("_GlowMax");
+    private static readonly int FlashScaleID = Shader.PropertyToID("_FlashScale");
 
     public void SetOnStopped(Action<ShockWaveVisualRunner> _onStopped)
     {
@@ -384,6 +400,18 @@ public class ShockWaveVisualRunner : MonoBehaviour
         propertyBlock.SetFloat(TrailSeedID, data.TrailSeed);
         propertyBlock.SetVector(CenterID, new Vector4(center.x, center.y, visualFullRadius, PixelsPerUnit));
         propertyBlock.SetVector(EchoID, echo);
+        if (data.bSoftGlow)
+        {
+            propertyBlock.SetFloat(GlowMaxID, data.SoftGlowMax);
+            propertyBlock.SetFloat(FlashScaleID, data.SoftFlashScale);
+            bSoftGlowInBlock = true;
+        }
+        else if (bSoftGlowInBlock && data.Material != null)
+        {
+            // 블록 항목은 하나씩 지울 수 없고 블록을 비우면 엔진이 넣은 텍스처 항목까지 사라지므로, 재질 원래 값을 넣어 같은 그림으로 만든다.
+            propertyBlock.SetFloat(GlowMaxID, data.Material.HasProperty(GlowMaxID) ? data.Material.GetFloat(GlowMaxID) : 0f);
+            propertyBlock.SetFloat(FlashScaleID, data.Material.HasProperty(FlashScaleID) ? data.Material.GetFloat(FlashScaleID) : 1f);
+        }
         spriteRenderer.SetPropertyBlock(propertyBlock);
     }
 

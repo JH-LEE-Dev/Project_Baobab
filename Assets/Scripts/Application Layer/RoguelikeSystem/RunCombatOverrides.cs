@@ -45,6 +45,12 @@ public static class RunCombatOverrides
     public static Color ShockWaveTint { get; private set; } = Color.white;
 
     /// <summary>
+    /// true면 원형(360도) 충격파 본체의 HDR 발광 상한과 등장 번쩍임을 낮춰 그린다(연사될 때 눈부심 완화). 모양·색 단계·판정·피해·범위는 그대로다.
+    /// false(본편)면 원래 그림 그대로.
+    /// </summary>
+    public static bool bShockWaveCircleSoftGlow { get; private set; }
+
+    /// <summary>
     /// true면 도끼 이외의 공격(회전베기 360도·충격파·부메랑·드론 레이저)도 IRunSkillHitTarget(로그라이크 별)을 친다(스텔라 III).
     /// false(본편)면 그런 대상은 예전처럼 건너뛴다.
     /// </summary>
@@ -130,6 +136,11 @@ public static class RunCombatOverrides
         ShockWaveTint = _bTinted ? _tint : Color.white;
     }
 
+    public static void SetShockWaveCircleSoftGlow(bool _bOn)
+    {
+        bShockWaveCircleSoftGlow = _bOn;
+    }
+
     public static void SetSkillsHitRunTargets(bool _bOn)
     {
         bSkillsHitRunTargets = _bOn;
@@ -151,6 +162,7 @@ public static class RunCombatOverrides
         ShockWaveDamageScale = 1f;
         bShockWaveTinted = false;
         ShockWaveTint = Color.white;
+        bShockWaveCircleSoftGlow = false;
         bSkillsHitRunTargets = false;
         bWhirlwindSkipsShockWave = false;
         AxeExtraStrikes = 0;

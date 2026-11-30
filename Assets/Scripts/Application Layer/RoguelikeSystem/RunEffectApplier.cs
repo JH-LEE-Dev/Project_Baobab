@@ -219,6 +219,9 @@ public sealed class RunEffectApplier
         // 포자 충격파: 충격파 색이 초록으로 바뀐다(기획서 v2.5 6-2, 기본 능력은 그대로 · 색만 변경).
         RunCombatOverrides.SetShockWaveTint(_mods.IsComboActive(ERoguelikeCombo.SporeShockwave), sporeShockwaveColor);
 
+        // 원형(360도) 충격파는 연사되면 화면이 번쩍여 눈이 아프므로 발광 상한·등장 번쩍임만 낮춰 그린다(모양·판정 그대로). 리셋은 RemoveAll의 ResetAll.
+        RunCombatOverrides.SetShockWaveCircleSoftGlow(true);
+
         // 충격파 그루당 피해 배율(기획서 v2.8 A-4 기준 곡선: 10 / 19 / 38 / 40 / 75 / 110 / 72(2회 다단 합 115)). 피해%와 따로 곱한다.
         RunCombatOverrides.SetShockWaveDamageScale(Mathf.Max(0.01f, 1f + _mods.GetForSkill(ERunEffect.ShockwaveDamageScalePercent, ERoguelikeSkill.Shockwave) / 100f));
 
