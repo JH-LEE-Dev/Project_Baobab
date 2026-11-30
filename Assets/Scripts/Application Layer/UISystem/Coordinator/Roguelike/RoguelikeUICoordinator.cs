@@ -37,6 +37,7 @@ public sealed class RoguelikeUICoordinator
     private Action cardPresentationDoneHandler;
     private Action ownedCardsHiddenHandler;
     private Action<bool> escChallengesVisibilityHandler;
+    private Action<bool> escVisibilityHandler;
 
     // 보유 카드 창이 건 일시정지(기획서 5-2 "전투 중에도 확인" → 여는 동안 정지). 열기 직전 timeScale을 기억했다가
     // 닫힐 때 되돌린다. ESC 메뉴는 닫을 때 timeScale을 1로 되돌리므로, 창이 열린 채 ESC 메뉴가 닫히면 Tick이 다시 건다.
@@ -91,6 +92,7 @@ public sealed class RoguelikeUICoordinator
         cardPresentationDoneHandler = OnCardPresentationDone;
         ownedCardsHiddenHandler = OnOwnedCardsHidden;
         escChallengesVisibilityHandler = OnEscChallengesVisibilityChanged;
+        escVisibilityHandler = OnEscVisibilityChanged;
 
         SubscribeSignals();
         BindEvents();
@@ -228,7 +230,12 @@ public sealed class RoguelikeUICoordinator
         {
             escUI.ChallengesViewVisibilityChangedEvent -= escChallengesVisibilityHandler;
             escUI.ChallengesViewVisibilityChangedEvent += escChallengesVisibilityHandler;
+            escUI.VisibilityChangedEvent -= escVisibilityHandler;
+            escUI.VisibilityChangedEvent += escVisibilityHandler;
         }
+
+        // 지금 ESC 메뉴가 떠 있는지로 처음 상태를 맞춘다(이후로는 열림/닫힘 통지가 맞춘다).
+        cardSelectUI?.SetOverlayInputBlocked(null != escUI && true == escUI.IsVisible);
     }
 
     private void ReleaseEvents()
@@ -245,7 +252,18 @@ public sealed class RoguelikeUICoordinator
             resultUI.MainMenuRequestedEvent -= ResultMainMenuRequested;
         }
         if (null != ownedCardsUI) ownedCardsUI.HiddenEvent -= ownedCardsHiddenHandler;
-        if (null != escUI) escUI.ChallengesViewVisibilityChangedEvent -= escChallengesVisibilityHandler;
+        if (null != escUI)
+        {
+            escUI.ChallengesViewVisibilityChangedEvent -= escChallengesVisibilityHandler;
+            escUI.VisibilityChangedEvent -= escVisibilityHandler;
+        }
+        cardSelectUI?.SetOverlayInputBlocked(false);
+    }
+
+    /// <summary>ESC 메뉴가 열려 있는 동안(옵션 · 도전과제 · 경고 창 포함, 닫기 연출이 끝날 때까지) 카드 선택 화면의 호버 · 선택 · 클릭을 막는다.</summary>
+    private void OnEscVisibilityChanged(bool _bVisible)
+    {
+        cardSelectUI?.SetOverlayInputBlocked(_bVisible);
     }
 
     /// <summary>ESC 메뉴에서 연 도전과제 창이 열리고 닫힐 때 카드 선택 화면을 보유 카드 창과 같은 연출로 숨기고 되돌린다.</summary>

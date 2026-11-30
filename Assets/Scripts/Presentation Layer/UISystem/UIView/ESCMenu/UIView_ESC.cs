@@ -22,6 +22,8 @@ public class UIView_ESC : UIView
     public event Action<bool> UIInputLockChangedEvent;
     // 도전과제 창 표시 통지(true = 열림, false = 닫힘). 카드 선택 화면이 보유 카드 창과 같은 연출로 가라앉고 돌아오게 하는 데 쓴다.
     public event Action<bool> ChallengesViewVisibilityChangedEvent;
+    // ESC 메뉴 표시 통지(true = 열림(OnShow), false = 닫기 연출까지 끝나 완전히 닫힘(OnHide)). 로그라이크 카드 선택 화면이 그동안 입력을 막는 데 쓴다.
+    public event Action<bool> VisibilityChangedEvent;
 
     [Header("UI References")]
     [SerializeField] private Transform uiRoot;
@@ -172,6 +174,7 @@ public class UIView_ESC : UIView
         SaveGameButtonClickedEvent = null;
         UIInputLockChangedEvent = null;
         ChallengesViewVisibilityChangedEvent = null;
+        VisibilityChangedEvent = null;
 
         if (null != roguelikeChallengesView && null != cachedChallengesViewClosed)
         {
@@ -223,6 +226,12 @@ public class UIView_ESC : UIView
 
     public override void Hide()
     {
+        HideWithProduction(true);
+    }
+
+    /// <summary>닫기 연출로 닫는다. _bPlayCloseSound = false는 계속하기 버튼으로 닫을 때(버튼 클릭음과 닫힘음이 겹치지 않게).</summary>
+    private void HideWithProduction(bool _bPlayCloseSound)
+    {
         if (false == IsVisible || true == isClosing || true == isOpeningOption || true == isOpeningChallenges) return;
 
         // 아래 PlayCloseProduction()이 아직 재생 중인 등장 연출을 죽이면서 그 완료 콜백(=잠금 해제)을
@@ -248,7 +257,7 @@ public class UIView_ESC : UIView
             if (null == cachedCloseProductionFinished)
                 cachedCloseProductionFinished = OnCloseProductionFinished;
 
-            escapeMenu.PlayCloseProduction(cachedCloseProductionFinished);
+            escapeMenu.PlayCloseProduction(cachedCloseProductionFinished, _bPlayCloseSound);
         }
         else
         {
@@ -315,6 +324,8 @@ public class UIView_ESC : UIView
 
             escapeMenu.PlayOpenProduction(cachedMenuAppearCompleted);
         }
+
+        VisibilityChangedEvent?.Invoke(true);
     }
 
     protected override void OnHide()
@@ -335,6 +346,8 @@ public class UIView_ESC : UIView
             Sound.ReleaseAudioDuck();
             Sound.SetGameplayAudioMuted(false);
         }
+
+        VisibilityChangedEvent?.Invoke(false);
     }
 
     private void OnMenuAppearCompleted()
@@ -362,7 +375,8 @@ public class UIView_ESC : UIView
     {
         if (true == isClosing || true == isOpeningOption) return;
 
-        Hide();
+        // 버튼 클릭음이 이미 났으므로 닫힘음은 내지 않는다.
+        HideWithProduction(false);
         if (null != ResumeButtonClickedEvent)
         {
             ResumeButtonClickedEvent.Invoke();
@@ -386,7 +400,7 @@ public class UIView_ESC : UIView
             if (null == cachedOptionMenuCloseCompleted)
                 cachedOptionMenuCloseCompleted = OnOptionMenuCloseCompleted;
 
-            escapeMenu.PlayCloseProduction(cachedOptionMenuCloseCompleted);
+            escapeMenu.PlayCloseProduction(cachedOptionMenuCloseCompleted, false);
         }
         else
         {
@@ -484,7 +498,7 @@ public class UIView_ESC : UIView
             if (null == cachedChallengesMenuCloseCompleted)
                 cachedChallengesMenuCloseCompleted = OnChallengesMenuCloseCompleted;
 
-            escapeMenu.PlayCloseProduction(cachedChallengesMenuCloseCompleted);
+            escapeMenu.PlayCloseProduction(cachedChallengesMenuCloseCompleted, false);
         }
         else
         {

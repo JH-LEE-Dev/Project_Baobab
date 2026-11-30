@@ -850,8 +850,10 @@ public class UI_EscapeMenu : MonoBehaviour
 
     /// <summary>
     /// 버튼과 백그라운드를 되감기(Rewind)하듯이 역순으로 축소/퇴장시키는 역모션 연출을 재생합니다.
+    /// _bPlayCloseSound = false: 메뉴 버튼(계속하기 · 옵션 · 도전과제 · 메인메뉴/로비 · 게임 종료)을 눌러 닫힐 때. 버튼 클릭음(MainClick)이 이미 나므로
+    /// 닫힘음(ResultUIClose)을 겹쳐 내지 않는다. ESC 키 · 패드 B로 닫을 때만 닫힘음이 난다.
     /// </summary>
-    public void PlayCloseProduction(Action _onComplete)
+    public void PlayCloseProduction(Action _onComplete, bool _bPlayCloseSound = true)
     {
         KillProductionSequences();
         isMenuOpen = false;
@@ -863,7 +865,7 @@ public class UI_EscapeMenu : MonoBehaviour
             warningPopup.Hide();
         }
 
-        if (soundsEnabled)
+        if (soundsEnabled && _bPlayCloseSound)
             Sound.PlayUI(SoundID.ResultUIClose);
 
         onCloseCompleteAction = _onComplete;
@@ -1357,7 +1359,7 @@ public class UI_EscapeMenu : MonoBehaviour
 
         if (null != warningPopup && null != localizationManager)
         {
-            PlayCloseProduction(null);
+            PlayCloseProduction(null, false);
             string _warningMsg = localizationManager.GetText(bLobbyMode ? lobbyWarningKey : mainMenuWarningKey);
             warningPopup.ShowWarning(
                 _warningMsg,
@@ -1381,7 +1383,7 @@ public class UI_EscapeMenu : MonoBehaviour
 
         if (null != warningPopup && null != localizationManager)
         {
-            PlayCloseProduction(null);
+            PlayCloseProduction(null, false);
             string _warningMsg = localizationManager.GetText(exitWarningKey);
             warningPopup.ShowWarning(
                 _warningMsg,

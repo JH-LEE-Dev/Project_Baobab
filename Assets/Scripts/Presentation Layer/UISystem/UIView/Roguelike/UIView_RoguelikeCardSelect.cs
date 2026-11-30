@@ -193,6 +193,9 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     private bool bCovered;
     private float coverAmount;
     private float coverBaseY;
+    // 입력 차단 사유. 덮임(보유 카드 · ESC 도전과제 창)과 ESC 메뉴가 따로 걸고 풀며, 하나라도 켜져 있으면 막는다(ApplyInputBlocked).
+    private bool bCoverInputBlocked;
+    private bool bOverlayInputBlocked;
     private bool bWaveSet;
     private Action<EInputDeviceType> deviceChangedHandler;
     private readonly System.Text.StringBuilder waveBuilder = new System.Text.StringBuilder(16);
@@ -410,10 +413,41 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     /// <summary>덮임 입력 차단. 덮여 있는 동안 화면 안의 카드 · 리롤이 마우스 · 제출을 받지 않게 한다.</summary>
     private void SetCoverInputBlocked(bool _bBlocked)
     {
+        bCoverInputBlocked = _bBlocked;
+        ApplyInputBlocked();
+    }
+
+    /// <summary>
+    /// ESC 메뉴(옵션 · 도전과제 · 경고 창 포함)가 이 화면 위에 떠 있는 동안 카드 · 리롤이 호버 · 선택 · 클릭 · 패드 이동을 받지 않게 한다(true).
+    /// 코디네이터가 ESC 메뉴가 열릴 때 true, 완전히 닫힐 때 false로 부른다. 화면이 닫혀 있어도 상태는 기억해 다음에 열릴 때 그대로 적용된다.
+    /// 막혀 있지 않으면 ESC 메뉴 틈으로 카드를 골라 구매가 진행되고, 카드 선택 화면이 닫히며 Gameplay로 돌려놓은 입력 모드를
+    /// ESC 메뉴가 닫힐 때 열기 직전 값(UI)으로 되돌려 조작이 먹통이 됐다.
+    /// 포커스 중이던 카드의 모양(올라감 · 커서 박스)은 그대로 두고, 이 화면 안에 잡혀 있던 EventSystem 선택만 비운다(키보드 · 패드 제출 · 이동이 카드로 가지 않게).
+    /// </summary>
+    public void SetOverlayInputBlocked(bool _bBlocked)
+    {
+        if (_bBlocked == bOverlayInputBlocked) return;
+
+        bOverlayInputBlocked = _bBlocked;
+        ApplyInputBlocked();
+
+        if (false == _bBlocked) return;
+
+        EventSystem eventSystem = EventSystem.current;
+        if (null != eventSystem && null != eventSystem.currentSelectedGameObject && eventSystem.currentSelectedGameObject.transform.IsChildOf(transform))
+        {
+            eventSystem.SetSelectedGameObject(null);
+        }
+    }
+
+    /// <summary>덮임 · ESC 메뉴 중 하나라도 막고 있으면 화면 전체의 레이캐스트 · 상호작용을 끈다.</summary>
+    private void ApplyInputBlocked()
+    {
         if (null == screenGroup) return;
 
-        screenGroup.blocksRaycasts = false == _bBlocked;
-        screenGroup.interactable = false == _bBlocked;
+        bool bBlocked = true == bCoverInputBlocked || true == bOverlayInputBlocked;
+        screenGroup.blocksRaycasts = false == bBlocked;
+        screenGroup.interactable = false == bBlocked;
     }
 
     /// <summary>덮임 연출 진행(unscaled). Out은 EaseIn(t²)로 가라앉고, In은 같은 곡선을 거꾸로 되짚어 EaseOut으로 떠오른다. Content는 정수 픽셀로만 움직인다.</summary>
@@ -438,7 +472,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         if (null == focusedRelay) return;
 
         ShowCursor(focusedRelay);
-        if (null != viewCtx && null != viewCtx.inputManager && true == viewCtx.inputManager.IsGamepadMode && true == CanRestoreSelection(EventSystem.current)) SelectInEventSystem(focusedRelay);
+        if (false == bOverlayInputBlocked && null != viewCtx && null != viewCtx.inputManager && true == viewCtx.inputManager.IsGamepadMode && true == CanRestoreSelection(EventSystem.current)) SelectInEventSystem(focusedRelay);
     }
 
     /// <summary>덮임 상태를 처음으로 돌린다(투명도 · Content 위치 · 입력). 덮인 채 강제로 닫혀도 다음 열기에 남지 않게 열기/닫기/복귀 완료에서 부른다.</summary>
@@ -481,7 +515,8 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
         UI_RoguelikeSelectRelay first = count > 0 ? slots[0].Relay : null;
         SetFocus(first, true);
-        SelectInEventSystem(first);
+        // ESC 메뉴가 떠 있으면 그 메뉴의 선택을 빼앗지 않는다(메뉴가 닫히면 Update가 패드 모드에서 되돌린다).
+        if (false == bOverlayInputBlocked) SelectInEventSystem(first);
 
         // 처음 포커스한 카드의 설명 높이로 바로 맞춘다(열리자마자 높이가 바뀌는 연출이 보이지 않게).
         descPanel.SnapHeight();
@@ -898,7 +933,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
     private void OnRelayFocused(UI_RoguelikeSelectRelay _relay)
     {
-        if (bLocked) return;
+        if (bLocked || bOverlayInputBlocked) return;
 
         SetFocus(_relay, false);
         SelectInEventSystem(_relay);
@@ -906,7 +941,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
     private void OnSlotClicked(UI_RoguelikeCardSlot _slot)
     {
-        if (bLocked) return;
+        if (bLocked || bOverlayInputBlocked) return;
 
         RequestBuy(_slot.OfferIndex);
     }
@@ -931,7 +966,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
     private void OnSlotRerollClicked(UI_RoguelikeCardSlot _slot)
     {
-        if (bLocked) return;
+        if (bLocked || bOverlayInputBlocked) return;
         // 그 칸이 뒤집히는 중이면 무시한다(새 카드가 드러나기 전에 또 바꾸지 못하게).
         if (true == _slot.IsIntroPlaying) return;
 
@@ -1518,8 +1553,9 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         UpdateSummon();
         UpdateImpact();
 
-        // 보유 카드 창에 덮여 있는 동안에는 선택 복구를 하지 않는다(그 창이 선택을 쥐고 있다).
-        if (true == IsCoverActive) return;
+        // 보유 카드 창에 덮여 있거나 ESC 메뉴가 떠 있는 동안에는 선택 복구를 하지 않는다(그 창이 선택을 쥐고 있다).
+        // ESC 메뉴는 등장 연출이 끝나야 자기 버튼을 선택하므로, 그 사이 비어 있는 선택을 카드가 다시 가져가지 않게 막는다.
+        if (true == IsCoverActive || true == bOverlayInputBlocked) return;
 
         // 선택 중이던 것이 비활성화되면 EventSystem 선택이 null이 되어 패드 조작이 먹통이 된다. 포커스가 있으면 되돌려 준다.
         // 패드 모드에서만 되돌리고, ESC 메뉴 · 옵션 창처럼 이 화면 위에 뜬 UI가 선택을 쥐고 있는 동안에는 빼앗지 않는다(CanRestoreSelection).
