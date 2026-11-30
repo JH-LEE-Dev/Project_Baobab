@@ -57,6 +57,10 @@ public class UI_RoguelikeRecordSpotlight : MonoBehaviour
     private const float StampDelay = 0.95f;
     private const float StampSeconds = 0.10f;
     private const float StampDrop = 6f;
+    // 도장 소리(SFXInCardSleeve): 원본이 최고 -1.1dBFS로 기록실의 다른 소리(최고 -13 ~ -22dB)보다 12 ~ 20dB 튀어 이 화면에서만 0.25배(약 -12dB)로 낸다(카드 상점 등 다른 사용처 · 오디오 데이터 기본 볼륨은 그대로).
+    // 원본 앞쪽 약 0.095초가 무음이라 "뚝"이 착지보다 늦게 들리므로, 착지까지 남은 실제 시간이 그만큼일 때 미리 낸다.
+    private const float StampVolume = 0.25f;
+    private const float StampSoundLead = 0.095f;
     private const float BlinkSeconds = 0.4f;
     private const float GoldShinePeriod = 2.6f;
     private const float SilverShinePeriod = 3.6f;
@@ -209,6 +213,7 @@ public class UI_RoguelikeRecordSpotlight : MonoBehaviour
     private bool bLanded;
     private bool bFlagFired;
     private bool bStampLanded;
+    private bool bStampSoundPlayed;
     private int lastTickValue;
     private float lastTickTime;
     private int lastEmberPip;
@@ -237,6 +242,9 @@ public class UI_RoguelikeRecordSpotlight : MonoBehaviour
         ApplyContent(_emptyMessage);
         mode = EPlayMode.Intro;
         startTime = Time.unscaledTime;
+        // 바로 아래 RenderFrame이 LocalTime을 쓰므로 0으로 되돌린다. 지난 연출의 끝 시간이 남아 있으면 창을 다시 열거나 탭을 넘긴 순간
+        // 메달 · 도장이 이미 착지한 것으로 처리돼 소리 · 흔들림이 즉시 나고, 정작 도장이 떨어질 때는 소리가 나지 않았다.
+        LocalTime = 0f;
         ResetOnceFlags();
         RenderShutter(0f);
         if (null != fx) fx.Clear();
@@ -278,6 +286,7 @@ public class UI_RoguelikeRecordSpotlight : MonoBehaviour
         bLanded = true;
         bFlagFired = true;
         bStampLanded = true;
+        bStampSoundPlayed = true;
         lastTickValue = current.keyValue;
         lastShineCycle = Mathf.FloorToInt(SnapSeconds / (0 == current.tier ? GoldShinePeriod : SilverShinePeriod));
         RenderShutter(0f);
@@ -297,6 +306,7 @@ public class UI_RoguelikeRecordSpotlight : MonoBehaviour
         bLanded = false;
         bFlagFired = false;
         bStampLanded = false;
+        bStampSoundPlayed = false;
         lastTickValue = int.MinValue;
         lastTickTime = -1f;
         lastEmberPip = 0;
@@ -744,6 +754,15 @@ public class UI_RoguelikeRecordSpotlight : MonoBehaviour
         if (null == stampRect || null == stampImage || null == stampImage.sprite) return;
 
         float t = _lt - StampDelay;
+
+        // 소리는 착지까지 남은 실제 시간(선택 변경은 1.6배속이라 연출 시간 / 1.6)이 원본 앞 무음(StampSoundLead) 이하가 되면 낸다 - "뚝"이 착지 순간에 들린다.
+        float speed = EPlayMode.Selection == mode ? SelectionSpeed : 1f;
+        if (false == bStampSoundPlayed && StampSoundLead * speed >= StampSeconds - t)
+        {
+            bStampSoundPlayed = true;
+            Sound.PlayUI(SoundID.SFXInCardSleeve, StampVolume);
+        }
+
         bool bVisible = 0f <= t;
         if (stampRect.gameObject.activeSelf != bVisible) stampRect.gameObject.SetActive(bVisible);
         if (false == bVisible) return;
@@ -755,7 +774,6 @@ public class UI_RoguelikeRecordSpotlight : MonoBehaviour
         if (1f > p || true == bStampLanded) return;
 
         bStampLanded = true;
-        Sound.PlayUI(SoundID.SFXInCardSleeve);
         StampLandedEvent?.Invoke();
         Vector2 size = stampRect.sizeDelta;
         float left = stampBase.x;
