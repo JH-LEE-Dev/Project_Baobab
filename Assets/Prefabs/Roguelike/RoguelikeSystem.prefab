@@ -153,10 +153,43 @@ MonoBehaviour:
   characterDropSeconds: 0.45
   skillController: {fileID: 6092421280983671155}
   bAttackSpeedAffectsAxe: 1
-  waveClearSaplingVanishSeconds: 1
-  saplingTopOverrides:
-  - treeType: 5
-    saplingTop: {fileID: 21300000, guid: 6b344182da9255f4fbd13797d14bb6f6, type: 3}
+  waveClearSweepSettings:
+    groundMaterial: {fileID: 2100000, guid: 7bddf7eb42a8edf4c9f5d1e5627ecae2, type: 2}
+    sunMaterial: {fileID: 2100000, guid: 2ea647c7e4670f54083ea8e87abd4453, type: 2}
+    ringSeconds: 0.6
+    ringCoolStart: 0.6
+    shoreFlashSeconds: 0.55
+    rippleDistance: 3.2
+    rippleSeconds: 0.8
+    echoDelay: 0.16
+    sunRevealSeconds: 0.45
+    sunHoldSeconds: 0.15
+    sunFadeSeconds: 0.8
+    toneGain: 0.06
+    toneRiseSeconds: 0.3
+    toneHoldSeconds: 0.35
+    toneFadeSeconds: 0.9
+    holdAfterRingSeconds: 0.55
+    groundSortingLayer: Tiles
+    groundSortingOrder: 20
+    sunSortingLayer: Portal
+    sunSortingOrder: 30000
+    ringWhite: {r: 1, g: 1, b: 1, a: 1}
+    ringLight: {r: 1, g: 0.95, b: 0.8, a: 0.6}
+    ringMid: {r: 1, g: 0.86, b: 0.58, a: 0.34}
+    ringDark: {r: 0.92, g: 0.72, b: 0.44, a: 0.2}
+    waterWhite: {r: 1, g: 1, b: 1, a: 1}
+    waterLight: {r: 0.82, g: 0.96, b: 1, a: 0.6}
+    waterMid: {r: 0.56, g: 0.86, b: 1, a: 0.36}
+    waterDark: {r: 0.38, g: 0.64, b: 0.92, a: 0.22}
+    lavaWhite: {r: 1, g: 0.96, b: 0.78, a: 1}
+    lavaLight: {r: 1, g: 0.8, b: 0.38, a: 0.65}
+    lavaMid: {r: 1, g: 0.52, b: 0.16, a: 0.42}
+    lavaDark: {r: 0.82, g: 0.26, b: 0.08, a: 0.26}
+    startSound: 1178485515
+    shoreSound: 0
+    burstSound: -794509328
+    burstSoundInterval: 0.06
   fallbackLobbyEntrySeconds: 0.3
   fallbackTierTransitionSeconds: 0.5
   fallbackWaveClearSeconds: 0.6
@@ -218,15 +251,6 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 1024
   vfxAssets:
-    whirlwindFrames:
-    - {fileID: -5408193984500294317, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-    - {fileID: -7408280920834179055, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-    - {fileID: 1757503365097481093, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-    - {fileID: 8909519306989496007, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-    - {fileID: -6337279227023466627, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-    - {fileID: -629048883709668978, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-    - {fileID: 7538441034235752720, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-    - {fileID: -5038717723868688837, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
     sporeBombSprite: {fileID: 6479773223036287334, guid: 68778ea41741e954bb9369fdee6555dc, type: 3}
     sporeBombThrowSeconds: 0.45
     sporeBombArcHeight: 1.6

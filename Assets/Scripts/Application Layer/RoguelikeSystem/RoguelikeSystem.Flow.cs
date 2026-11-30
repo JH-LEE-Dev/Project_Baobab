@@ -572,7 +572,7 @@ public partial class RoguelikeSystem
         waveStrategy?.StopSpawning();
         signalHub.Publish(new RoguelikeWaveClearedSignal(_spec));
 
-        // 30웨이브: 클리어 기록·RunClear 연출. 나무는 일반 웨이브처럼 목표 달성 순간 묘목으로 돌아가 있다(v3.0 11-12 줌인 연출 삭제).
+        // 30웨이브: 클리어 기록·RunClear 연출. 나무는 일반 웨이브처럼 목표 달성 순간 정리 연출로 터지는 중이다(v3.0 11-12 줌인 연출 삭제).
         if (IsFinalWave(in _spec))
         {
             yield return RunClearRoutine();
@@ -585,10 +585,11 @@ public partial class RoguelikeSystem
             characterTransform = null != character ? character.transform : null,
         });
 
-        // 묘목이 다 사라진 뒤에 회수한다(회수하면 그 자리에서 바로 없어진다).
-        while (Time.time < saplingVanishEndTime) yield return null;
+        // 빛 고리가 모든 나무를 터뜨리고 물가가 빛난 뒤에 회수한다. 막 터진 나무 이펙트는 끝까지 보이게 거두지 않는다.
+        while (false == waveClearSweep.IsTreeSweepDone) yield return null;
+        waveClearSweep.BurstRemaining();
 
-        inDungeonObjectManager.ClearTreesForRun();
+        inDungeonObjectManager.ClearTreesForRun(true);
         // 본편 나무 정리가 땅 별·점선 그림까지 거둔다. 노바 때까지 남는 별(스텔라+드론)의 그림을 다시 그린다.
         skillController?.RestoreKeptStarVisuals();
 
@@ -764,6 +765,7 @@ public partial class RoguelikeSystem
         {
             environmentSystem.GenerateRoguelikeField(field.forestType, field.mapType, centerSafeZoneRadius, islandRadiusX, islandRadiusY,
                 _positions => grassPositions = _positions, islandShape);
+            waveClearSweep.InvalidateField();
         }
         finally
         {

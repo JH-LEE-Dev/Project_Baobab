@@ -560,10 +560,40 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     }
 
     /// <summary>
+    /// [로그라이크] 웨이브 클리어 순간 필드의 모든 나무를 "정리 대기" 상태로 둔다(그림은 그대로, 이 순간부터 피해·골드가 없다).
+    /// 정리 연출(빛 고리)이 지나가며 BurstTreeForRun으로 하나씩 터뜨리고, 회수(ClearTreesForRun)는 그 뒤에 한다.
+    /// </summary>
+    public void FreezeAllTreesForRun()
+    {
+        for (int i = activeTrees.Count - 1; i >= 0; i--)
+        {
+            if (null != activeTrees[i]) activeTrees[i].FreezeForRunClear();
+        }
+    }
+
+    /// <summary>
+    /// [로그라이크] 정리 연출: 나무를 쓰러질 때와 같은 사망 이펙트로 터뜨리고 그 자리에서 감춘다. 연출만 한다 - 벌목 수·드랍·사망 이벤트·
+    /// 충돌 타일은 건드리지 않는다(회수는 ClearTreesForRun). 이미 회수됐거나 쓰러진 나무면 false.
+    /// </summary>
+    public bool BurstTreeForRun(TreeObj _tree)
+    {
+        if (null == _tree || _tree.IsPooled || _tree.bDead) return false;
+
+        if (null != inDungeonVFXManager && null != _tree.treeVisualComponent)
+        {
+            inDungeonVFXManager.PlayTreeDeadVFX(_tree.treeVisualComponent, _tree.treeData.type, _tree.gemStage);
+        }
+
+        _tree.HideForRun();
+        return true;
+    }
+
+    /// <summary>
     /// [로그라이크] 필드의 나무를 드랍 없이 전부 회수한다. 성장 루틴은 멈추지 않는다 - 로그라이크 전략의 성장 루틴은
     /// 웨이브가 진행 중일 때만 심으므로, 웨이브 사이에는 스스로 쉬고 있다가 다음 웨이브에 그대로 이어서 쓴다.
+    /// _bKeepPlayingVfx면 재생 중인 단발 이펙트를 거두지 않는다(웨이브 클리어 정리 연출에서 막 터진 나무 이펙트가 끝까지 보이게).
     /// </summary>
-    public void ClearTreesForRun()
+    public void ClearTreesForRun(bool _bKeepPlayingVfx = false)
     {
         StopDelayedGrassOpen();
 
@@ -573,7 +603,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
             if (null != activeTrees[i]) activeTrees[i].RestoreAfterVanishForRun();
         }
 
-        ClearTrees();
+        ClearTrees(false == _bKeepPlayingVfx);
     }
 
     /// <summary>
@@ -1611,7 +1641,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         return false;
     }
 
-    private void ClearTrees()
+    // _bStopPooledVfx: 재생 중인 단발 이펙트도 풀로 되돌린다. 로그라이크 웨이브 클리어 정리만 false로 부른다(본편은 항상 true).
+    private void ClearTrees(bool _bStopPooledVfx = true)
     {
         // 전량 반환 중에는 나무마다 cullingGroup 개수를 다시 세지 않고, 충돌 타일 쓰기도 모아둔다.
         // 둘 다 루프가 끝난 직후 한 번에 반영한다. 루프 안의 다른 처리(걷기 가능 복원, 밀도 카운트,
@@ -1668,7 +1699,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
             // 재생 중이던 피격/사망 등 단발 VFX도 전부 풀로 되돌린다. 나무가 사라진 자리에 남을 이유가 없고,
             // 남겨두면 다음 런의 풀 상한을 잠식한다.
-            inDungeonVFXManager.StopAllPooledVFX();
+            if (_bStopPooledVfx) inDungeonVFXManager.StopAllPooledVFX();
         }
         manifestationBrandWraps.Clear();
 

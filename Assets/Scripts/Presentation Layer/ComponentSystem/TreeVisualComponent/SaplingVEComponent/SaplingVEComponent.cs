@@ -137,6 +137,31 @@ public class SaplingVEComponent : MonoBehaviour
             .OnComplete(onRevertTreeShrunk);
     }
 
+    /// <summary>
+    /// [로그라이크 전용] 웨이브 클리어 정리 연출에서 빛 고리가 지나간 나무를 그 자리에서 바로 감춘다(터지는 이펙트가 대신 보인다).
+    /// 크기를 0으로 두고 원래 크기는 기억해 둔다(RestoreScaleForRun이 되돌린다). 본편에서는 호출되지 않는다.
+    /// </summary>
+    public void HideForRun()
+    {
+        if (saplingTransform == null) return;
+
+        // 막 자라는 중이면 트윈이 수렴할 크기를 원래 크기로 친다(AnimateReverseGrowAndVanishForRun과 같은 기준).
+        bool bGrowing = null != scaleTween && scaleTween.IsActive() && scaleTween.IsPlaying() && scaleTweenTarget == saplingTransform;
+
+        KillScaleTweenOn(saplingTransform);
+        scalePeakCallback = null;
+        bScalePeakFired = true;
+        revertShrunkCallback = null;
+
+        if (false == bVanishedForRun)
+        {
+            scaleBeforeVanish = bGrowing ? targetScaleVector : saplingTransform.localScale;
+            bVanishedForRun = true;
+        }
+
+        saplingTransform.localScale = zeroScaleVector;
+    }
+
     private static float GetRevertDuration(float _seconds) => Mathf.Max(0.05f, _seconds);
 
     /// <summary>[로그라이크 전용] AnimateReverseGrowAndVanishForRun(_seconds)에서 나무가 다 줄어 묘목 그림으로 바뀌기까지의 시간(초).</summary>

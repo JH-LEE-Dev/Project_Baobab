@@ -108,19 +108,9 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
     [Tooltip("공통 패시브 '공격속도 증가'가 도끼에도 붙는지. 기획서 6-3은 붙는다.")]
     [SerializeField] private bool bAttackSpeedAffectsAxe = true;
 
-    [Header("웨이브 클리어 묘목 연출(기획서 3-1 \"달성 즉시\")")]
-    [Tooltip("남은 나무가 묘목으로 돌아가 톡 튀었다가 작아지며 사라지는 시간(초). 나무 회수는 이 연출이 끝난 뒤에 한다.")]
-    [SerializeField] private float waveClearSaplingVanishSeconds = 1.0f;
-    [Tooltip("묘목으로 돌아갈 때 쓸 나무 종류별 묘목 위쪽 그림(기획서 v2.7 3-1 \"원래 묘목 그대로\"). 공용 나무 데이터(Tree Visual Data Base)의 묘목 그림이 " +
-        "다른 종류 것으로 들어 있는 종류만 넣는다(예: 균사 나무 → FluffyMyceliumTree_Baby_Top). 본편 데이터는 바꾸지 않는다.")]
-    [SerializeField] private List<SaplingSpriteOverride> saplingTopOverrides = new List<SaplingSpriteOverride>();
-
-    [Serializable]
-    private struct SaplingSpriteOverride
-    {
-        public TreeType treeType;
-        public Sprite saplingTop;
-    }
+    [Header("웨이브 클리어 정리 연출(기획서 3-1 \"달성 즉시\")")]
+    [Tooltip("목표 달성 순간 캐릭터에서 빛 고리가 퍼지며 남은 나무를 터뜨리고, 물가가 빛나며 바다로 빛 물결이 퍼지고, 햇살이 내려왔다 걷힌다. 나무 회수는 고리가 지나간 뒤에 한다.")]
+    [SerializeField] private RoguelikeWaveClearSweepSettings waveClearSweepSettings = new RoguelikeWaveClearSweepSettings();
 
     [Header("연출 핸들러가 없을 때 기다리는 시간(초)")]
     [SerializeField] private float fallbackLobbyEntrySeconds = 0.3f;
@@ -164,6 +154,7 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
     private readonly RoguelikeTileWaveFeedback tileWaveFeedback = new RoguelikeTileWaveFeedback();
     private readonly RoguelikeWaterDeco waterDeco = new RoguelikeWaterDeco();
     private readonly RoguelikeCloudFade cloudFade = new RoguelikeCloudFade();
+    private readonly RoguelikeWaveClearSweep waveClearSweep = new RoguelikeWaveClearSweep();
     private Coroutine tileWaveCoroutine;
     // 티어 전환 때 직전 지형의 분위기 연출을 끄고 새 지형의 연출을 켜는 코루틴(AmbienceCrossfadeRoutine)
     private Coroutine ambienceCrossfadeCoroutine;
@@ -207,11 +198,6 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
     // 허탕 이동 측정(기획서 v2.3 C-2): 이 판의 웨이브 전투 시간 합과 그중 나무 없이 이동한 시간.
     private float combatSecondsForIdle;
     private float idleMoveSeconds;
-    // 웨이브 클리어 묘목 연출이 끝나는 게임 시간. 나무 회수는 이 뒤에 한다.
-    private float saplingVanishEndTime;
-    // 웨이브 클리어 역성장에서 나무가 묘목 그림으로 바뀌는 게임 시간. 묘목 등장음을 이때 낸다.
-    private float saplingAppearSoundTime;
-    private bool bSaplingAppearSoundPending;
     private bool bExitingToMainMenu;
     // 본편 HUD(스태미너 바 · 대쉬 게이지)를 PopupUIDownSignal로 내려 둔 상태. 결과 화면부터 입장 연출까지 내려 두고 첫 전투에서 올린다.
     // 내림 신호가 두 번 오면 HUD 내림 모션이 처음부터 다시 재생되고(효과음도 두 번) 화면이 튀므로, 내림·올림은 이 플래그를 거친다.
@@ -356,6 +342,7 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
         tileWaveFeedback.Initialize(tileWave, tileWaveFeedbackSettings, transform);
         waterDeco.Initialize(environmentSystem, waterDecoSettings, transform);
         cloudFade.Initialize(environmentSystem, transform);
+        waveClearSweep.Initialize(environmentSystem, inDungeonObjectManager, waveClearSweepSettings, transform);
 
         // 이펙트 담당이 이 프리팹 아래에 붙여 둔 연출 핸들러를 모은다.
         GetComponentsInChildren(true, handlerBuffer);
@@ -408,6 +395,7 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
         tileWaveCoroutine = null;
         tileWave.Release();
         tileWaveFeedback.Release();
+        waveClearSweep.Release();
         productionGate.CancelAll();
         RoguelikeScreenTransition.ClearIfCovering();
 
@@ -559,56 +547,28 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
 
         if (waveKills < currentWave.killTarget) return;
 
-        // 목표 달성 즉시: 스폰을 멈추고 남은 나무를 묘목으로 돌린다(이 순간부터 피해가 없다). 기획서 3-1 "달성 즉시".
+        // 목표 달성 즉시: 스폰을 멈추고 남은 나무를 정리 연출로 터뜨린다(이 순간부터 피해가 없다). 기획서 3-1 "달성 즉시".
         // 30웨이브도 같다(v3.0 11-12 줌인 연출 삭제).
         waveStrategy?.StopSpawning();
-        RevertFieldTreesToSapling();
+        StartWaveClearSweep();
 
         SetPhase(ERunPhase.WaveClear);
     }
 
-    // 묘목 그림 보정 조회(웨이브 클리어마다 델리게이트를 새로 만들지 않도록 한 번만 만든다).
-    private Func<TreeType, Sprite> saplingTopOverrideHandler;
-
-    /// <summary>나무 종류의 보정 묘목 그림. 보정이 없으면 null(공용 데이터 그대로).</summary>
-    private Sprite GetSaplingTopOverride(TreeType _treeType)
+    /// <summary>
+    /// 웨이브 클리어 정리 연출(기획서 3-1). 남은 나무의 피해를 바로 막고(이 순간부터 도트·폭발로도 죽지 않고 골드도 없다) HP 바를 내린 뒤,
+    /// 캐릭터 발밑에서 빛 고리를 퍼뜨린다. 고리가 지나는 나무가 터지고, 회수는 고리가 지나간 뒤 WaveClearRoutine이 한다.
+    /// </summary>
+    private void StartWaveClearSweep()
     {
-        for (int i = 0; i < saplingTopOverrides.Count; i++)
-        {
-            if (saplingTopOverrides[i].treeType == _treeType) return saplingTopOverrides[i].saplingTop;
-        }
-
-        return null;
-    }
-
-    /// <summary>남은 나무가 묘목으로 돌아가 사라진다(기획서 3-1). 나무 회수는 연출이 끝난 뒤 WaveClearRoutine이 한다.</summary>
-    private void RevertFieldTreesToSapling()
-    {
-        float seconds = Mathf.Max(0f, waveClearSaplingVanishSeconds);
-        if (null == saplingTopOverrideHandler) saplingTopOverrideHandler = GetSaplingTopOverride;
-        inDungeonObjectManager.RevertAllTreesToSaplingForRun(seconds, saplingTopOverrideHandler);
-        saplingVanishEndTime = Time.time + seconds;
-        // 남은 나무의 HP 바를 바로 내린다(그대로 두면 마지막 타격 뒤 노출 시간 동안 회수된 자리에 남는다).
+        inDungeonObjectManager.FreezeAllTreesForRun();
+        // 남은 나무의 HP 바를 바로 내린다(그대로 두면 마지막 타격 뒤 노출 시간 동안 터진 자리에 남는다).
         signalHub.Publish(new RoguelikeFieldTreesRevertedSignal());
 
-        // 본편 묘목 등장음은 나무가 줄어들어 묘목 그림으로 바뀌는 순간에 낸다(TickSaplingAppearSound).
-        saplingAppearSoundTime = Time.time + (seconds > 0f ? SaplingVEComponent.GetRevertShrinkSeconds(seconds) : 0f);
-        // 웨이브 클리어 단계로 넘어가기 전에 불리므로(OnTreeKilled) 여기서 바로 내지 않고 Update에서 낸다.
-        bSaplingAppearSoundPending = true;
-    }
-
-    /// <summary>
-    /// 웨이브 클리어 묘목 등장음. 나무마다 내면 수십 개가 겹치므로 섬 중앙에서 한 번만 낸다.
-    /// 기다리는 사이 런이 끊겨 단계가 바뀌었거나 나무가 회수됐으면 내지 않는다.
-    /// </summary>
-    private void TickSaplingAppearSound()
-    {
-        if (false == bSaplingAppearSoundPending || Time.time < saplingAppearSoundTime) return;
-
-        bSaplingAppearSoundPending = false;
-        // 30웨이브는 묘목으로 돌아가는 동안 RunClear 단계를 거친다(v3.0 11-12 줌인 연출 삭제 뒤 묘목 복귀가 RunClear 연출과 겹친다).
-        if (ERunPhase.WaveClear != phase && ERunPhase.RunClear != phase) return;
-        if (inDungeonObjectManager.ActiveTrees.Count > 0 && null != cameraAnchor) Sound.Play(SoundID.TreeSmallGrow, cameraAnchor.position);
+        Vector3 islandCenter = tileWave.WaveCenter;
+        Vector3 origin = null != character ? character.transform.position : islandCenter;
+        bool bLava = MapType.MagmaForest == GetTierField(currentFieldTierIndex).mapType;
+        waveClearSweep.Play(origin, GetFieldViewRect(islandCenter, 1f), bLava, null != cameraAnchor ? cameraAnchor.position : origin);
     }
 
     // // 게임오버·포기·메인메뉴
@@ -653,6 +613,7 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
         StopTileWave();
         productionGate.CancelAll();
         waveStrategy?.StopSpawning();
+        waveClearSweep.Stop();
         skillController?.EndCombat();
         pressure.Reset();
 
@@ -802,7 +763,7 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
             playTimeSeconds += Time.deltaTime;
         }
 
-        TickSaplingAppearSound();
+        waveClearSweep.Tick(Time.deltaTime);
         uiCoordinator.Tick();
         waterDeco.Tick(tileWave, Time.deltaTime);
         cloudFade.Tick(tileWave, Time.deltaTime);

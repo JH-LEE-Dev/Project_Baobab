@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_RoguelikeWaveClearSweep
+  m_Shader: {fileID: 4800000, guid: dfc682e5ad5ed7249b7d1fbae5c2ab85, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _FieldTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _GlowMax: 2.2
+    - _GlowMin: 0.8
+    - _RingRimPx: 3
+    - _RingThickPx: 30
+    - _RippleWidth: 0.7
+    - _ShoreWidth: 0.75
+    m_Colors:
+    - _CellInv: {r: 1, g: 2, b: -1, a: 2}
+    - _CellOrigin: {r: 0, g: 0, b: 0, a: 0}
+    - _Echo: {r: 0, g: 0, b: 0, a: 0}
+    - _FieldMap: {r: 0, g: 0, b: 1, a: 1}
+    - _Ring: {r: 0, g: 0, b: 0, a: 0}
+    - _RingDark: {r: 0.92, g: 0.72, b: 0.44, a: 0.2}
+    - _RingLight: {r: 1, g: 0.95, b: 0.8, a: 0.6}
+    - _RingMid: {r: 1, g: 0.86, b: 0.58, a: 0.34}
+    - _RingWhite: {r: 1, g: 1, b: 1, a: 1}
+    - _Shore: {r: 0, g: 0, b: 0, a: 0}
+    - _ShoreDark: {r: 0.38, g: 0.64, b: 0.92, a: 0.22}
+    - _ShoreLight: {r: 0.82, g: 0.96, b: 1, a: 0.6}
+    - _ShoreMid: {r: 0.56, g: 0.86, b: 1, a: 0.36}
+    - _ShoreWhite: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

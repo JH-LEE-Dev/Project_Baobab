@@ -14,7 +14,7 @@ public enum ERoguelikeProduction
     LobbyEntry = 0,
     /// <summary>티어 전환: 바닥 타일 파도(기획서 3-4). 런 입장의 타일 파도와 같은 연출을 공용으로 쓴다.</summary>
     TierTransition = 1,
-    /// <summary>웨이브 클리어: 남은 나무가 묘목으로 돌아가며 사라짐 + 코인 일괄 흡수(동시에 진행, 기획서 3-3 골드 획득 4단계).</summary>
+    /// <summary>웨이브 클리어: 빛 고리가 남은 나무를 터뜨리며 정리(RoguelikeWaveClearSweep) + 코인 일괄 흡수(동시에 진행, 기획서 3-3 골드 획득 4단계).</summary>
     WaveClear = 2,
     /// <summary>30웨이브 클리어(기획서 3-5). 이 연출이 끝나면 언리밋으로 넘어간다.</summary>
     RunClear = 3,

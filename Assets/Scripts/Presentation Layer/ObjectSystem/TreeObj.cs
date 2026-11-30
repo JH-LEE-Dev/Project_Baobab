@@ -746,7 +746,27 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
         if (null != saplingTopOverride) treeVisualComponent.SetSaplingTopSpriteForRun(saplingTopOverride);
     }
 
-    /// <summary>[로그라이크 전용] RevertToSaplingForRun으로 사라진 크기를 되돌린다. 풀로 돌아가기 전에 불러야 재사용 때 보인다.</summary>
+    /// <summary>
+    /// [로그라이크 전용] 웨이브 클리어 순간 남은 나무를 "정리 대기" 상태로 둔다(기획서 3-1 "달성 즉시"). 그림은 그대로 두고 피해만 막는다 -
+    /// 묘목처럼 어떤 피해도 받지 않으므로(bCanApplyDamage) 이 순간부터 도트·폭발로도 죽지 않고 골드도 주지 않는다. 다시 자라지 않게
+    /// 성장 시간을 무한으로 둔다. 빛 고리가 지나가면 HideForRun으로 감추고, 실제 회수(풀 반환)는 연출이 끝난 뒤 매니저가 한다.
+    /// 본편에서는 호출되지 않는다.
+    /// </summary>
+    public void FreezeForRunClear()
+    {
+        if (bDead || IsPooled) return;
+
+        bIsSapling = true;
+        growTime = float.MaxValue;
+    }
+
+    /// <summary>[로그라이크 전용] 웨이브 클리어 정리 연출: 나무를 그 자리에서 바로 감춘다. 크기는 RestoreAfterVanishForRun이 되돌린다.</summary>
+    public void HideForRun()
+    {
+        if (saplingVEComponent != null) saplingVEComponent.HideForRun();
+    }
+
+    /// <summary>[로그라이크 전용] RevertToSaplingForRun·HideForRun으로 사라진 크기를 되돌린다. 풀로 돌아가기 전에 불러야 재사용 때 보인다.</summary>
     public void RestoreAfterVanishForRun()
     {
         if (saplingVEComponent != null) saplingVEComponent.RestoreScaleForRun();
