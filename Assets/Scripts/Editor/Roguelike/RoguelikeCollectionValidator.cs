@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using TMPro;
 using UnityEditor;
@@ -10,7 +11,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 카드 도감 창(UIView_RoguelikeCollection) 18개 언어 폭 검수.
-///   LumberBoy/UI/Validate Roguelike Collection   18개 언어 x (제목판 · 진행도 줄 · 분류 머리줄 4종 · 상세 종류/이름/설명 · MAX 달성 라벨 · 미발견 문구)를
+///   LumberBoy/UI/Validate Roguelike Collection   18개 언어 x (제목판 · 진행도 줄 · 분류 머리줄 4종 · 상세 종류/이름/설명 · MAX 달성 라벨 · 미발견 문구 · 안내 문구)를
+///   상세 설명은 휠 · RT/LT로 넘기는 모든 단계(1 ~ 최대 레벨)의 "설명 + 그 단계 효과 줄"을 잰다(효과 줄 문구는 게임과 같은 LocalizationManager로 만든다).
 ///   그 언어의 실제 TMP 폰트 에셋으로 재어, 창이 정한 폭(UIView_RoguelikeCollection의 상수와 같은 값)을 넘는 언어를 콘솔 표로 출력한다.
 /// 글자 크기는 프리팹의 각 TMP 글자 크기를 그대로 쓴다. 카드 이름 · 설명은 카드 데이터베이스의 키를 RoguelikeUI.json에서 찾는다.
 /// </summary>
@@ -36,8 +38,10 @@ public static class RoguelikeCollectionValidator
     private const int DetailMaskWidth = DetailWidth - 20;
     private const int DetailMaskHeight = DetailHeight - DetailMaskTop;
     private const int DetailDescTop = 41;
-    private const int DetailBadgeTop = DetailHeight - 16 - DetailMaskTop;
-    private const int DetailBadgeGap = 4;
+    // 단계가 여럿인 카드는 상세 아래에 단계 보기 안내 줄이 있어 설명이 그 줄 위까지만 쓴다.
+    private const int GuideTextLimit = UIView_RoguelikeCollection.DetailGuideTextLimit;
+    private const int KeyIconSize = 16;
+    private const int GuideSpacing = 3;
     private const float DetailDescWidth = 196f;
     private const int MaxNameLines = 2;
     private const int MaxDescLines = 5;
@@ -55,6 +59,8 @@ public static class RoguelikeCollectionValidator
     private const string CompleteKey = "Roguelike_Collection_Complete";
     private const string MaxReachedKey = "Roguelike_Collection_MaxReached";
     private const string UnfoundKey = "Roguelike_Collection_Unfound";
+    private const string PromptKey = "Roguelike_Collection_Prompt";
+    private const string LevelGuideKey = "Roguelike_Collection_LevelGuide";
 
     private static readonly string[] KindKeys =
     {
@@ -120,9 +126,10 @@ public static class RoguelikeCollectionValidator
         TMP_Text detailDesc = so.FindProperty("detailDesc").objectReferenceValue as TMP_Text;
         TMP_Text detailMaxLabel = so.FindProperty("detailMaxLabel").objectReferenceValue as TMP_Text;
         Image detailMaxBadge = so.FindProperty("detailMaxBadge").objectReferenceValue as Image;
+        TMP_Text levelGuideText = so.FindProperty("levelGuideText").objectReferenceValue as TMP_Text;
         SerializedProperty idsProperty = so.FindProperty("collectionCardIds");
         if (null == plateText || null == progressLabel || null == progressCount || null == progressPercent || null == headerTitle || null == headerCount
-            || null == detailKind || null == detailName || null == detailDesc || null == detailMaxLabel || null == idsProperty)
+            || null == detailKind || null == detailName || null == detailDesc || null == detailMaxLabel || null == levelGuideText || null == idsProperty)
         {
             Debug.LogError("[RoguelikeCollectionValidator] 프리팹의 글자 참조가 비어 있습니다.");
             return null;
@@ -135,7 +142,7 @@ public static class RoguelikeCollectionValidator
         List<CardDefinitionSO> cards = new List<CardDefinitionSO>(cardCount);
         List<string> nameKeys = new List<string>(cardCount);
         List<string> descKeys = new List<string>(cardCount);
-        List<bool> hasBadge = new List<bool>(cardCount);
+        List<bool> browsable = new List<bool>(cardCount);
         for (int i = 0; cardCount > i; i++)
         {
             string cardId = idsProperty.GetArrayElementAtIndex(i).stringValue;
@@ -146,7 +153,7 @@ public static class RoguelikeCollectionValidator
             cards.Add(card);
             nameKeys.Add(card.nameKey);
             descKeys.Add(card.descriptionKey);
-            hasBadge.Add(ECardKind.Active == card.kind || ECardKind.Passive == card.kind);
+            browsable.Add(1 < MaxLevelOf(card));
         }
 
         GameObject canvasObject = new GameObject("CollectionValidateCanvas", typeof(Canvas));
@@ -159,17 +166,22 @@ public static class RoguelikeCollectionValidator
         measure.richText = true;
         measure.enableAutoSizing = false;
 
+        LocalizationManager localization = CreateLocalization(canvasObject);
+        StringBuilder benefit = new StringBuilder(128);
+        StringBuilder demerit = new StringBuilder(64);
+
         StringBuilder report = new StringBuilder(8192);
         report.AppendLine("[카드 도감 검수] 카드 " + nameKeys.Count + "장, 글자 크기 제목판 " + plateText.fontSize + " / 진행도 " + progressLabel.fontSize + " / 머리줄 " + headerTitle.fontSize
             + " / 상세 종류 " + detailKind.fontSize + " 이름 " + detailName.fontSize + " 설명 " + detailDesc.fontSize + " / MAX 라벨 " + detailMaxLabel.fontSize);
         report.AppendLine("한도: 제목판 " + PanelWidth + ", 막대 최소 " + BarMinWidth + ", 머리줄 선 최소 " + HeaderLineMinWidth + ", 상세 종류 " + DetailMaskWidth + ", 이름 폭 " + DetailDescWidth + " 최대 " + MaxNameLines + "줄, 설명 폭 " + DetailDescWidth + " 최대 " + MaxDescLines
-            + "줄 (설명 아래끝 한도: MAX 배지 있는 카드 " + (DetailBadgeTop - 2) + " · 그 밖 " + DetailMaskHeight + "), MAX 줄 폭 " + DetailMaskWidth);
-        report.AppendLine("언어 | 폰트 | 제목판 폭 | 진행 막대 | 머리줄 선 최소 | 종류 최대 | 이름 줄 최대 | 설명 줄/아래끝 최대 | 미발견 높이 | MAX 줄 폭 | 없는 글자 | 판정");
+            + "줄 (설명 아래끝 한도: 단계 보기 안내 줄이 있는 카드 " + GuideTextLimit + " · 그 밖 " + DetailMaskHeight + "), 종류 + MAX 줄 폭 " + DetailDescWidth + ", 안내 줄 폭 " + DetailMaskWidth);
+        report.AppendLine("언어 | 폰트 | 제목판 폭 | 진행 막대 | 머리줄 선 최소 | 종류 최대 | 이름 줄 최대 | 설명 줄/아래끝 최대(모든 단계, 가장 긴 카드) | 미발견 높이 | 안내 높이 | 종류+MAX 줄 폭 | 단계 안내 줄 폭(패드) | 없는 글자 | 판정");
 
         Array languages = Enum.GetValues(typeof(Language));
         for (int li = 0; languages.Length > li; li++)
         {
             Language language = (Language)languages.GetValue(li);
+            LoadLanguage(localization, language);
             TMP_FontAsset font = table.GetFont(language);
             if (null == font) font = baseFont;
             measure.font = font;
@@ -204,6 +216,7 @@ public static class RoguelikeCollectionValidator
             // 분류 머리줄: 제목 + 수치 + 선(한 줄, 8px 여유)
             float headerLineMin = float.MaxValue;
             float kindMax = 0f;
+            float browsableKindMax = 0f;
             for (int k = 0; KindKeys.Length > k; k++)
             {
                 string kind = Resolve(entries, KindKeys[k], language);
@@ -211,6 +224,7 @@ public static class RoguelikeCollectionValidator
                 float countWidth = MeasureWidth(measure, CountSamples[k], headerCount.fontSize);
                 headerLineMin = Mathf.Min(headerLineMin, HeaderRight - titleWidth - countWidth - HeaderLineGap);
                 kindMax = Mathf.Max(kindMax, MeasureWidth(measure, kind, detailKind.fontSize) + TextWidthSlack);
+                if (2 > k) browsableKindMax = Mathf.Max(browsableKindMax, MeasureWidth(measure, kind, detailKind.fontSize)); // 액티브 · 패시브만 MAX 달성이 붙는다
                 missing += CountMissing(font, kind);
             }
 
@@ -228,26 +242,71 @@ public static class RoguelikeCollectionValidator
             bool bNameOver = false;
             bool bDescLinesOver = false;
             bool bDescOver = false;
+            string descLongest = string.Empty;
+            StringBuilder overList = new StringBuilder(64);
+            StringBuilder linesOnlyList = new StringBuilder(64);
+            StringBuilder guideHiddenList = new StringBuilder(64);
+            int compactCount = 0;
             for (int i = 0; nameKeys.Count > i; i++)
             {
                 string name = Resolve(entries, nameKeys[i], language);
                 string desc = Resolve(entries, descKeys[i], language);
                 if (0 == name.Length || 0 == desc.Length) missingKeys++;
-                desc = RoguelikeCardEffectText.FormatDescription(cards[i], 1, false, null, desc);
-                desc = StripMarkers(desc);
 
                 MeasureWrapped(measure, name, detailName.fontSize, DetailDescWidth, out int nameLines, out float nameHeight);
-                MeasureWrapped(measure, desc, detailDesc.fontSize, DetailDescWidth, out int lines, out float height, descLineSpacing);
                 nameLinesMax = Mathf.Max(nameLinesMax, nameLines);
-                descLinesMax = Mathf.Max(descLinesMax, lines);
-                float descTop = DetailDescTop + Mathf.Max(0f, nameHeight - singleNameHeight);
-                float descBottom = descTop + height;
-                descBottomMax = Mathf.Max(descBottomMax, descBottom);
-                float limit = true == hasBadge[i] ? DetailBadgeTop - 2 : DetailMaskHeight;
                 if (MaxNameLines < nameLines) bNameOver = true;
-                if (MaxDescLines < lines) bDescLinesOver = true;
-                if (limit < descBottom) bDescOver = true;
-                missing += CountMissing(font, name) + CountMissing(font, desc);
+                missing += CountMissing(font, name);
+                float descTop = DetailDescTop + Mathf.Max(0f, nameHeight - singleNameHeight);
+                float limit = true == browsable[i] ? GuideTextLimit : DetailMaskHeight;
+
+                // 상세가 보여 주는 모든 화면: 0 = 기본(1레벨 수치 설명), 1 ~ 최대 = 그 단계(UIView_RoguelikeCollection.BuildLevelDescription과 같은 조합). 단계가 하나뿐인 카드는 기본만 있다.
+                int maxLevel = MaxLevelOf(cards[i]);
+                int lastLevel = 1 < maxLevel ? maxLevel : 0;
+                for (int level = 0; lastLevel >= level; level++)
+                {
+                    string levelDesc;
+                    int lines;
+                    float height;
+                    int usedCompact = 0;
+                    if (0 == level)
+                    {
+                        levelDesc = StripMarkers(RoguelikeCardEffectText.FormatDescription(cards[i], 1, false, localization, desc));
+                        MeasureWrapped(measure, levelDesc, detailDesc.fontSize, DetailDescWidth, out lines, out height, descLineSpacing);
+                    }
+                    else
+                    {
+                        levelDesc = FitLevelText(measure, cards[i], level, desc, localization, benefit, demerit, detailDesc.fontSize, descLineSpacing, limit - descTop, out lines, out height, out usedCompact);
+                    }
+
+                    // UIView_RoguelikeCollection.ApplyDetail과 같은 물러서기: 줄여도 안내 줄 위에 들지 않으면 그 화면만 안내 줄을 숨기고 상세 아래 끝까지 쓴다.
+                    float levelLimit = limit;
+                    if (true == browsable[i] && descTop + height > limit)
+                    {
+                        levelLimit = DetailMaskHeight;
+                        guideHiddenList.Append(cards[i].cardId).Append(" Lv").Append(level).Append(' ');
+                        if (0 != level) levelDesc = FitLevelText(measure, cards[i], level, desc, localization, benefit, demerit, detailDesc.fontSize, descLineSpacing, levelLimit - descTop, out lines, out height, out usedCompact);
+                    }
+
+                    if (0 < usedCompact)
+                    {
+                        compactCount++;
+                        if (UIView_RoguelikeCollection.CompactLevels - 1 == usedCompact) linesOnlyList.Append(cards[i].cardId).Append(" Lv").Append(level).Append(' ');
+                    }
+
+                    float descBottom = descTop + height;
+                    if (descBottom > descBottomMax) descLongest = cards[i].cardId + " Lv" + level;
+                    descLinesMax = Mathf.Max(descLinesMax, lines);
+                    descBottomMax = Mathf.Max(descBottomMax, descBottom);
+                    // 줄 수 한도(기획 5줄)는 기본 화면에만 적용한다.
+                    if (0 == level && MaxDescLines < lines) bDescLinesOver = true;
+                    if (levelLimit < descBottom)
+                    {
+                        bDescOver = true;
+                        overList.Append(cards[i].cardId).Append(" Lv").Append(level).Append('(').Append(Mathf.CeilToInt(descBottom)).Append('/').Append(levelLimit).Append(") ");
+                    }
+                    missing += CountMissing(font, levelDesc);
+                }
             }
 
             if (true == bNameOver) problems.Append("이름줄 ");
@@ -261,20 +320,40 @@ public static class RoguelikeCollectionValidator
             if (DetailMaskHeight - DetailDescTop < unfoundHeight) problems.Append("미발견 ");
             missing += CountMissing(font, unfound);
 
-            // MAX 달성 줄: 배지 + 간격 + 라벨
+            // 안내 문구(아무 칸도 보고 있지 않을 때, "? ? ?" 아래)
+            string prompt = Resolve(entries, PromptKey, language);
+            MeasureWrapped(measure, prompt, detailDesc.fontSize, DetailDescWidth, out int promptLines, out float promptHeight, descLineSpacing);
+            if (0 == prompt.Length) problems.Append("안내키없음 ");
+            if (DetailMaskHeight - DetailDescTop < promptHeight) problems.Append("안내 ");
+            missing += CountMissing(font, prompt);
+
+            // 종류 줄: 왼쪽 종류 이름 + 오른쪽 끝 MAX 달성(배지 + 간격 + 라벨)이 최소 간격(배지 간격)을 두고 설명 폭 안에 들어가야 한다.
             string maxLabel = Resolve(entries, MaxReachedKey, language);
-            float maxLine = badgeWidth + DetailBadgeGap + MeasureWidth(measure, maxLabel, detailMaxLabel.fontSize) + TextWidthSlack;
-            if (DetailMaskWidth < maxLine) problems.Append("MAX줄 ");
+            float maxLine = browsableKindMax + UIView_RoguelikeCollection.DetailBadgeGap + badgeWidth + UIView_RoguelikeCollection.DetailBadgeGap + MeasureWidth(measure, maxLabel, detailMaxLabel.fontSize);
+            if (DetailDescWidth < maxLine) problems.Append("MAX줄 ");
             missing += CountMissing(font, maxLabel);
+
+            // 단계 보기 안내 줄(패드가 더 넓다: LT + RT + 문구)
+            string levelGuide = Resolve(entries, LevelGuideKey, language);
+            float guideLine = KeyIconSize * 2 + GuideSpacing * 2 + MeasureWidth(measure, levelGuide, levelGuideText.fontSize);
+            if (0 == levelGuide.Length) problems.Append("단계안내키없음 ");
+            if (DetailMaskWidth < guideLine) problems.Append("단계안내 ");
+            missing += CountMissing(font, levelGuide);
 
             if (0 < missing) _missingLanguages++;
             if (0 < problems.Length) _overflowLanguages++;
 
             report.Append(language).Append(" | ").Append(font.name).Append(" | ").Append(plateWidth).Append(" | ").Append(barWidth).Append(" | ")
                 .Append(Mathf.FloorToInt(headerLineMin)).Append(" | ").Append(Mathf.CeilToInt(kindMax)).Append(" | ").Append(nameLinesMax).Append(" | ")
-                .Append(descLinesMax).Append('/').Append(Mathf.CeilToInt(descBottomMax)).Append(" | ").Append(unfoundLines).Append('/').Append(Mathf.CeilToInt(unfoundHeight)).Append(" | ")
-                .Append(Mathf.CeilToInt(maxLine)).Append(" | ").Append(missing).Append(" | ")
-                .Append(0 < problems.Length ? problems.ToString().Trim() : "OK").AppendLine();
+                .Append(descLinesMax).Append('/').Append(Mathf.CeilToInt(descBottomMax)).Append(" (").Append(descLongest).Append(") | ").Append(unfoundLines).Append('/').Append(Mathf.CeilToInt(unfoundHeight)).Append(" | ")
+                .Append(promptLines).Append('/').Append(Mathf.CeilToInt(promptHeight)).Append(" | ")
+                .Append(Mathf.CeilToInt(maxLine)).Append(" | ").Append(Mathf.CeilToInt(guideLine)).Append(" | ").Append(missing).Append(" | ")
+                .Append(0 < problems.Length ? problems.ToString().Trim() : "OK");
+            if (0 < overList.Length) report.Append(" | 넘침: ").Append(overList.ToString().Trim());
+            if (0 < compactCount) report.Append(" | 줄인 단계 화면 ").Append(compactCount).Append("개");
+            if (0 < linesOnlyList.Length) report.Append(" (효과 줄만: ").Append(linesOnlyList.ToString().Trim()).Append(')');
+            if (0 < guideHiddenList.Length) report.Append(" | 안내 줄 숨김: ").Append(guideHiddenList.ToString().Trim());
+            report.AppendLine();
         }
 
         UnityEngine.Object.DestroyImmediate(canvasObject);
@@ -302,6 +381,84 @@ public static class RoguelikeCollectionValidator
         _measure.ForceMeshUpdate();
         _lines = Mathf.Max(1, _measure.textInfo.lineCount);
         _height = Mathf.Ceil(_measure.GetPreferredValues(_text, _width, Unbounded).y);
+    }
+
+    // // 단계별 설명
+
+    // UIView_RoguelikeCollection.FitLevelDescription과 같은 줄이기(줄바꿈 잇기 → 띄어 잇기 → 효과 줄만): _available 안에 들 때까지 줄인다.
+    private static string FitLevelText(TextMeshProUGUI _measure, CardDefinitionSO _card, int _level, string _description, LocalizationManager _localization, StringBuilder _benefit, StringBuilder _demerit,
+        float _fontSize, float _lineSpacing, float _available, out int _lines, out float _height, out int _usedCompact)
+    {
+        string text = string.Empty;
+        _lines = 0;
+        _height = 0f;
+        _usedCompact = 0;
+        for (int compact = 0; UIView_RoguelikeCollection.CompactLevels > compact; compact++)
+        {
+            _usedCompact = compact;
+            text = BuildLevelText(_card, _level, _description, _localization, _benefit, _demerit, compact, out bool bCanCompact);
+            MeasureWrapped(_measure, text, _fontSize, DetailDescWidth, out _lines, out _height, _lineSpacing);
+            if (false == bCanCompact || _height <= _available) break;
+        }
+
+        return text;
+    }
+
+    private static int MaxLevelOf(CardDefinitionSO _card)
+    {
+        if (null == _card || null == _card.levels || 0 == _card.levels.Count) return 1;
+        return Mathf.Clamp(_card.EffectiveMaxLevel, 1, _card.levels.Count);
+    }
+
+    // UIView_RoguelikeCollection.BuildLevelDescription과 같은 조합(색 태그는 폭에 영향이 없어 빼고 글자만 잇는다)
+    private static string BuildLevelText(CardDefinitionSO _card, int _level, string _description, LocalizationManager _localization, StringBuilder _benefit, StringBuilder _demerit, int _compact, out bool _bCanCompact)
+    {
+        RoguelikeCardViewData data = new RoguelikeCardViewData { card = _card, kind = _card.kind, levelAfterPurchase = _level };
+        RoguelikeCardEffectText.Build(in data, _localization, _benefit, _demerit, UIView_RoguelikeCollection.EffectLineSeparator);
+        bool bHasLines = 0 < _benefit.Length || 0 < _demerit.Length;
+
+        StringBuilder text = new StringBuilder(256);
+        bool bDescription = true == UIView_RoguelikeCollection.ShowsDescriptionAtLevel(_card.kind, bHasLines, _description);
+        _bCanCompact = true == bDescription && true == bHasLines;
+        if (true == bDescription && (false == bHasLines || UIView_RoguelikeCollection.CompactLevels - 1 > _compact))
+        {
+            text.Append(StripMarkers(RoguelikeCardEffectText.FormatDescription(_card, _level, false, _localization, _description)));
+        }
+
+        string joint = 0 == _compact ? "\n" : " ";
+        if (0 < _benefit.Length) text.Append(0 < text.Length ? joint : string.Empty).Append(_benefit);
+        if (0 < _demerit.Length) text.Append(0 < text.Length ? joint : string.Empty).Append(_demerit);
+        return text.ToString();
+    }
+
+    // 효과 줄 문구용 LocalizationManager. Initialize는 폰트 교체(FontLocalizer) 전역 상태를 건드리므로 부르지 않고 내부 표만 만든다(현지화 QA 도구와 같은 방식).
+    private static LocalizationManager CreateLocalization(GameObject _host)
+    {
+        LocalizationManager localization = _host.AddComponent<LocalizationManager>();
+        SetField(localization, "masterTable", new Dictionary<int, string>(4096));
+        SetField(localization, "enumToKeyMap", new Dictionary<long, int>(128));
+        SetField(localization, "stringToKeyMap", new Dictionary<string, int>(1024, StringComparer.OrdinalIgnoreCase));
+        SetField(localization, "loadedJsons", new List<string>(32));
+        SetField(localization, "stringBuilder", new StringBuilder(128));
+        return localization;
+    }
+
+    // 게임 번역 파일 전부(Resources/Localization)를 _language로 다시 읽는다.
+    private static void LoadLanguage(LocalizationManager _localization, Language _language)
+    {
+        SetField(_localization, "currentLanguage", _language);
+        SetField(_localization, "masterTable", new Dictionary<int, string>(4096));
+        TextAsset[] files = Resources.LoadAll<TextAsset>("Localization");
+        for (int i = 0; files.Length > i; i++)
+        {
+            if (null != files[i]) _localization.LoadLocalizationJson(files[i].text);
+        }
+    }
+
+    private static void SetField(object _target, string _name, object _value)
+    {
+        FieldInfo field = _target.GetType().GetField(_name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+        if (null != field) field.SetValue(_target, _value);
     }
 
     // 색 마커 {+} {-} {/}를 걷어 낸다(폭 계산에 영향 없는 리치텍스트 태그로 바뀌므로 글자만 남긴다).

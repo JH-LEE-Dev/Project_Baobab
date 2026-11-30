@@ -55,12 +55,28 @@ public static partial class RoguelikeLobbyUIBuilder
     private const int DetailW = 218;
     private const int DetailH = 250;
 
+    // 상세 카드 자리(카드 견본 루트 50x81, 상세 패널 기준 왼쪽 위 (84, 14)): 안내 점선 상자 · 단계 화살표가 이 자리를 기준으로 놓인다.
+    private const int DetailCardX = 84;
+    private const int DetailCardTop = 14;
+    private const int DetailCardW = 50;
+    private const int DetailCardH = 81;
+    private const int DashLength = 4;
+    private const int DashGap = 3;
+    // 단계 화살표(옵션 선택지와 같은 24x24 그림, 글자 모양은 (7,5)~(16,19)): 카드 가운데 높이, 카드 양옆으로 대칭(모양 가운데가 카드 가운데에서 ±53).
+    private const int LevelArrowTop = 42;
+    private const int LevelArrowLeftX = 44;
+    private const int LevelArrowRightX = 151;
+    // 단계 보기 안내 줄(휠 · 패드 LT/RT + 문구): 상세 패널 아래 테두리(3px) 바로 위(아이콘 16px = 230~246), 글자 시작 x와 같은 왼쪽 10. 이 줄이 보이면 설명은 윗변 - 2까지만 쓴다(UIView_RoguelikeCollection.DetailGuideTop).
+    private const int LevelGuideX = 10;
+    private const int LevelGuideTop = 230;
+
     // 시뮬레이션 색
     private static readonly Color32 SimMuted = new Color32(0x9A, 0x82, 0x6A, 255);
     private static readonly Color32 SimGold = new Color32(0xF3, 0xCC, 0x59, 255);
     private static readonly Color32 SimCream = new Color32(0xF1, 0xE4, 0xC8, 255);
     private static readonly Color32 SimLine = new Color32(0x3A, 0x29, 0x1F, 255);
     private static readonly Color32 SimSheen = new Color32(0xFF, 0xF6, 0xC8, 255);
+    private static readonly Color32 SimDim = new Color32(0x6B, 0x55, 0x45, 255);
 
     [MenuItem("LumberBoy/UI/Build Roguelike Collection")]
     public static void BuildCollection()
@@ -219,6 +235,38 @@ public static partial class RoguelikeLobbyUIBuilder
             Image maxBadge = badgeRect.GetComponent<Image>();
             TMP_Text maxLabel = Text("MaxLabel", detailMask, a.font, TextAlignmentOptions.TopLeft, SimGold);
 
+            // ---- 안내 상세(보는 칸이 없을 때): 카드 자리의 점선 상자 + 가운데 "?" ----
+            RectTransform placeholder = TopLeft("Placeholder", detailContent, DetailCardW, DetailCardH);
+            placeholder.anchoredPosition = new Vector2(DetailCardX, -DetailCardTop);
+            BuildDashedBox(placeholder, DetailCardW, DetailCardH, SimDim);
+            TMP_Text question = Text("Question", placeholder, a.font, TextAlignmentOptions.TopLeft, SimDim);
+            // 물음표는 기본 폰트 크기의 2배. 언어 폰트로 바뀌면(FontLocalizer) 글자 모양이 달라지므로 런타임이 그 폰트의 글자 범위로 상자 가운데에 다시 놓는다
+            // (UIView_RoguelikeCollection.CenterPlaceholderQuestion). 여기 위치는 기본 폰트 기준 초기값이다.
+            question.fontSize = a.font.faceInfo.pointSize * 2f;
+            question.text = "?";
+            Vector2 questionSize = question.GetPreferredValues("?", 10000f, 10000f);
+            int questionW = Mathf.CeilToInt(questionSize.x);
+            int questionH = Mathf.CeilToInt(questionSize.y);
+            question.rectTransform.sizeDelta = new Vector2(questionW, questionH);
+            question.rectTransform.anchoredPosition = new Vector2((DetailCardW - questionW) / 2, -((DetailCardH - questionH) / 2));
+            placeholder.gameObject.SetActive(false);
+
+            // ---- 단계 화살표(보는 카드에 이전 / 다음 단계가 있을 때만 켠다) ----
+            RectTransform levelPrevRect = IconRect("LevelPrev", detailContent, a.arrowLeft, a.arrowLeft.rect.width, a.arrowLeft.rect.height);
+            levelPrevRect.anchoredPosition = new Vector2(LevelArrowLeftX, -LevelArrowTop);
+            levelPrevRect.gameObject.SetActive(false);
+            RectTransform levelNextRect = IconRect("LevelNext", detailContent, a.arrowRight, a.arrowRight.rect.width, a.arrowRight.rect.height);
+            levelNextRect.anchoredPosition = new Vector2(LevelArrowRightX, -LevelArrowTop);
+            levelNextRect.gameObject.SetActive(false);
+
+            // ---- 단계 보기 안내 줄: 마우스 = 휠 아이콘, 패드 = LT · RT(RT는 패드 모드에서만 켠다) + 문구 ----
+            RectTransform levelGuide = GuideRow("LevelGuide", detailContent);
+            levelGuide.anchoredPosition = new Vector2(LevelGuideX, -LevelGuideTop);
+            UI_KeyboardImage levelKey = KeyImage("LevelKey", levelGuide, a.keyIcons, EOtherKey.MouseMiddle, EGamepadButton.LeftTrigger_LT_L2);
+            UI_KeyboardImage levelNextKey = KeyImage("LevelNextKey", levelGuide, a.keyIcons, EOtherKey.None, EGamepadButton.RightTrigger_RT_R2);
+            TMP_Text levelGuideText = GuideText("LevelGuideText", levelGuide, a.font);
+            levelGuide.gameObject.SetActive(false);
+
             // ---- 뒤로 버튼 (판 아래 왼쪽, 시뮬레이션 (56, 323)) ----
             UI_OptionButton backButton = CreateBackButton(panel, a, out UI_KeyboardImage backKey);
             if (null == backButton) return;
@@ -298,9 +346,15 @@ public static partial class RoguelikeLobbyUIBuilder
             Set(viewSo, "detailDesc", detailDesc);
             Set(viewSo, "detailMaxBadge", maxBadge);
             Set(viewSo, "detailMaxLabel", maxLabel);
+            Set(viewSo, "detailPlaceholder", placeholder);
+            Set(viewSo, "placeholderQuestion", question);
+            Set(viewSo, "levelPrevArrow", levelPrevRect.GetComponent<Image>());
+            Set(viewSo, "levelNextArrow", levelNextRect.GetComponent<Image>());
+            Set(viewSo, "levelGuide", levelGuide);
+            Set(viewSo, "levelGuideText", levelGuideText);
             Set(viewSo, "backButton", backButton);
-            SetArray(viewSo, "padOnlyItems", backKey.transform);
-            SetArray(viewSo, "keyGuideImages", backKey);
+            SetArray(viewSo, "padOnlyItems", backKey.transform, levelNextKey.transform);
+            SetArray(viewSo, "keyGuideImages", backKey, levelKey, levelNextKey);
             viewSo.ApplyModifiedPropertiesWithoutUndo();
 
             // 슬롯의 칸 그림 · 배지 스프라이트 연결
@@ -394,6 +448,56 @@ public static partial class RoguelikeLobbyUIBuilder
         image.color = _color;
         image.raycastTarget = false;
         return rect;
+    }
+
+    /// <summary>
+    /// _width x _height 점선 상자(1px 선). 네 모서리는 둥글게 꺾이는 조각(가로 3 · 대각 1 · 세로 3)이고,
+    /// 그 사이 변마다 길이 DashLength 조각을 간격 DashGap 안팎으로 고르게 놓는다(모든 조각이 정수 픽셀 단색 사각형이다).
+    /// </summary>
+    private static void BuildDashedBox(RectTransform _parent, int _width, int _height, Color32 _color)
+    {
+        int right = _width - 1;
+        int bottom = _height - 1;
+
+        // 모서리 꺾임: 가로 (2~4) · 대각 (1,1) · 세로 (2~4)를 네 귀퉁이에 거울로 놓는다.
+        for (int c = 0; 4 > c; c++)
+        {
+            bool bRight = 1 == (c & 1);
+            bool bBottom = 2 <= c;
+            int edgeX = true == bRight ? right : 0;
+            int edgeY = true == bBottom ? bottom : 0;
+            int inX = true == bRight ? right - 1 : 1;
+            int inY = true == bBottom ? bottom - 1 : 1;
+            DashPixel(_parent, "Corner" + c + "H", true == bRight ? right - 4 : 2, edgeY, 3, 1, _color);
+            DashPixel(_parent, "Corner" + c + "D", inX, inY, 1, 1, _color);
+            DashPixel(_parent, "Corner" + c + "V", edgeX, true == bBottom ? bottom - 4 : 2, 1, 3, _color);
+        }
+
+        // 변: 모서리 조각 다음 칸(5)부터 반대편 모서리 조각 앞(길이 - 6)까지
+        DashEdge(_parent, "Top", 5, _width - 6, true, 0, _color);
+        DashEdge(_parent, "Bottom", 5, _width - 6, true, bottom, _color);
+        DashEdge(_parent, "Left", 5, _height - 6, false, 0, _color);
+        DashEdge(_parent, "Right", 5, _height - 6, false, right, _color);
+    }
+
+    private static void DashEdge(RectTransform _parent, string _name, int _from, int _to, bool _bHorizontal, int _fixed, Color32 _color)
+    {
+        int span = _to - _from + 1;
+        int count = Mathf.Max(1, (span - DashGap) / (DashLength + DashGap));
+        float gap = (span - count * DashLength) / (float)(count + 1);
+        for (int i = 0; count > i; i++)
+        {
+            int start = _from + Mathf.RoundToInt(gap + i * (DashLength + gap));
+            if (true == _bHorizontal) DashPixel(_parent, _name + i, start, _fixed, DashLength, 1, _color);
+            else DashPixel(_parent, _name + i, _fixed, start, 1, DashLength, _color);
+        }
+    }
+
+    private static void DashPixel(RectTransform _parent, string _name, int _x, int _y, int _width, int _height, Color32 _color)
+    {
+        RectTransform rect = SolidTopLeft(_name, _parent, _color);
+        rect.sizeDelta = new Vector2(_width, _height);
+        rect.anchoredPosition = new Vector2(_x, -_y);
     }
 
     /// <summary>분류 머리줄(280x14) 하나. 문구 · 위치는 런타임이 채우고, 광택 복사본(Sheen*)은 띠(RectMask2D) 안에서만 보인다.</summary>

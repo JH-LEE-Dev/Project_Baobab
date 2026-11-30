@@ -82,6 +82,18 @@ public class UI_RoguelikeCollectionSlot : MonoBehaviour, IPointerEnterHandler, I
         if (null != newBadgeImage) newBadgeImage.enabled = false;
     }
 
+    /// <summary>
+    /// 마우스 판정만 좌우로 _horizontal px, 위아래로 _vertical px씩 넓힌다(그림 · 칸 간격은 그대로). 옆 칸 · 위아래 줄과 판정이 맞닿게 해,
+    /// 칸 사이를 지날 때 호버가 풀렸다 다시 잡히지 않게 한다(raycastPadding = 왼쪽 · 아래 · 오른쪽 · 위, 음수가 넓힘).
+    /// </summary>
+    public void SetHitPadding(float _horizontal, float _vertical)
+    {
+        Graphic hit = null != button ? button.targetGraphic : null;
+        if (null == hit) return;
+
+        hit.raycastPadding = new Vector4(-_horizontal, -_vertical, -_horizontal, -_vertical);
+    }
+
     /// <summary>칸 데이터를 넣는다. 면(앞 / 뒤)은 SetFront가 정한다(NEW 연출은 뒷면으로 시작해 뒤집히며 앞면이 된다).</summary>
     public void SetData(in RoguelikeCollectionViewData _data, bool _bFront)
     {

@@ -22,6 +22,9 @@ using UnityEngine.UI;
 /// [조작 - ControllerSupport_UI가이드.md 3-7 · 3-8] 닫기 = 딤 클릭 · 뒤로 버튼 · 패드 B(UICancelEvent) · Esc(SetStandaloneClose(true)로 직접 받는다).
 ///   패드: 열릴 때 · 패드로 바뀔 때 선택 칸 복구, 칸 사이는 시뮬레이션 행 규칙(Explicit 탐색), 선택이 null이 되면 복구, 마우스 모드로 바뀌면 선택 해제.
 ///   마우스: 선택 · 커서 없이 열리고, 칸에 올리면 그 칸이 선택된다(0.92초부터). 포커스 표시는 커서 상자(viewCtx.cursorBoxUI)다.
+///     칸 밖이면 상세는 안내(카드 자리에 점선 상자 + "?", "? ? ?" + "카드를 확인해 보세요!")다. 칸 판정은 좌우 · 같은 분류의 위아래 줄과 맞닿아 있어(SetHitPadding) 옆 칸 · 위아래 칸으로 옮길 때 안내로 깜빡이지 않는다.
+///   단계 보기: 앞면 칸을 보는 동안 휠(위 = 다음) · 패드 RT/LT로 상세를 기본(설명) → I → … → MAX 단계로 넘긴다. 보는 칸이 바뀌면 기본으로 돌아간다.
+///     단계가 여럿인 카드는 카드 양옆에 남은 방향 화살표, 상세 아래에 안내 줄(휠 · LT/RT + "단계별 카드 보기")을 보인다. "MAX 달성"은 종류 줄 오른쪽 끝이다.
 ///   E9 도중 0.6초 뒤부터 A · 클릭은 끝 상태로 건너뛴다.
 /// </summary>
 public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
@@ -96,10 +99,22 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
     private const int DetailDescTop = 41;
     private const int DetailMaskWidth = DetailWidth - 20;
     private const int DetailMaskHeight = DetailHeight - DetailMaskTop;
-    private const int DetailBadgeTop = DetailHeight - 16 - DetailMaskTop;
-    private const int DetailBadgeLabelTop = DetailHeight - 18 - DetailMaskTop;
-    private const int DetailBadgeGap = 4;
-    private const int DetailMaxLevel = 5;
+    // "MAX 달성"(배지 + 라벨)은 종류 줄 오른쪽 끝에 붙는다(라벨 오른쪽 끝 = 설명 폭). 배지는 라벨보다 2px 아래다.
+    private const int DetailBadgeLabelTop = DetailKindTop;
+    private const int DetailBadgeTop = DetailKindTop + 2;
+    public const int DetailBadgeGap = 4;
+    // 단계 보기 안내 줄(상세 패널 기준 윗변 230, 빌더 LevelGuideTop). 보이는 동안 설명은 이 줄 윗변 - 2까지만 쓴다(글자 판 기준 한도).
+    // 줄여도 그 한도를 넘는 화면(긴 액티브 설명 · 줄 높이가 큰 폰트)은 안내 줄을 숨기고 상세 아래 끝까지 쓴다.
+    private const int DetailGuideTop = 230;
+    public const int DetailGuideTextLimit = DetailGuideTop - 2 - DetailMaskTop;
+    private const int DetailMaxLevel = 5;            // 기본 화면(단계 0)에서 MAX를 찍은 카드의 MAX 배지용
+    private const string LevelValuePlaceholder = "{0}";
+    // 단계 화면 효과 줄 구분(카드 선택 화면 설명 패널과 같은 " · " 잇기 - 상세 칸 높이 안에 들어가게 한다)
+    public const string EffectLineSeparator = " · ";
+    // 단계 화면 글이 넘칠 때 줄이는 단계 수(줄바꿈 잇기 → 띄어 잇기 → 효과 줄만)
+    public const int CompactLevels = 3;
+    private const int DetailPlaceholderKey = -1;
+    private const int DetailLevelSlots = 16;         // 상세 키 = (칸 x 2 + 앞면) x 16 + 단계(0 ~ 7)   // 아무 칸도 보고 있지 않을 때(마우스가 칸 밖) 상세 = 뒷면 카드 + "? ? ?" + 안내 문구
     private const float DetailDescWidth = 196f;
     private const float TallFontLineHeightThreshold = 18f;
     private const float TallFontLineSpacing = -15f;
@@ -199,12 +214,17 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
     private const string KindRubyKey = "Roguelike_Collection_KindRuby";
     private const string UnfoundKey = "Roguelike_Collection_Unfound";
     private const string MaxReachedKey = "Roguelike_Collection_MaxReached";
+    private const string PromptKey = "Roguelike_Collection_Prompt";
+    private const string LevelGuideKey = "Roguelike_Collection_LevelGuide";
     private const string UnknownName = "? ? ?";
 
     // 설명 색 마커
     private const string BenefitColorTag = "<color=#F2D27A>";
     private const string DemeritColorTag = "<color=#E86A6A>";
     private const string ColorEndTag = "</color>";
+    // 단계별 효과 줄은 카드 선택 화면 설명 패널과 같은 색(오르는 효과 초록 · 계약 디메리트 붉은색)이다.
+    private const string EffectBenefitColorTag = "<color=" + UI_RoguelikeCardDescPanel.UpgradeColorHex + ">";
+    private const string EffectDemeritColorTag = "<color=" + UI_RoguelikeCardDescPanel.FailColorHex + ">";
     private const string BenefitMarker = "{+}";
     private const string DemeritMarker = "{-}";
     private const string EndMarker = "{/}";
@@ -256,6 +276,12 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
     [SerializeField] private TMP_Text detailDesc;
     [SerializeField] private Image detailMaxBadge;
     [SerializeField] private TMP_Text detailMaxLabel;
+    [SerializeField, Tooltip("보는 칸이 없을 때 카드 자리에 보이는 점선 상자 + \"?\".")] private RectTransform detailPlaceholder;
+    [SerializeField, Tooltip("점선 상자 가운데 \"?\"(왼쪽 위 피벗). 언어 폰트로 바뀌면 그 폰트의 글자 범위로 가운데에 다시 놓는다.")] private TMP_Text placeholderQuestion;
+    [SerializeField, Tooltip("단계 보기 화살표: 이전 단계가 있을 때만 켠다.")] private Image levelPrevArrow;
+    [SerializeField, Tooltip("단계 보기 화살표: 다음 단계가 있을 때만 켠다.")] private Image levelNextArrow;
+    [SerializeField, Tooltip("상세 아래 단계 보기 안내 줄(마우스 휠 · 패드 LT/RT + 문구). 단계가 여럿인 앞면 카드를 볼 때만 켠다.")] private RectTransform levelGuide;
+    [SerializeField] private TMP_Text levelGuideText;
 
     [Header("뒤로 · 패드 아이콘")]
     [SerializeField] private UI_OptionButton backButton;
@@ -276,6 +302,9 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
     private CursorMotionSettings cursorMotion;
     private readonly List<RoguelikeCollectionViewData> items = new List<RoguelikeCollectionViewData>(32);
     private readonly StringBuilder markerBuilder = new StringBuilder(256);
+    private readonly StringBuilder benefitBuilder = new StringBuilder(128);
+    private readonly StringBuilder demeritBuilder = new StringBuilder(64);
+    private readonly StringBuilder detailBuilder = new StringBuilder(384);
     private readonly BurstParticle[] particles = new BurstParticle[ParticleCapacity];
 
     //상태 변수
@@ -321,12 +350,18 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
     private int prevLiftIndex = -1;
     private int liftFrame;
     private int cursorIndex = -1;
+    // 칸을 떠난 마우스: 같은 이벤트 처리 안에서 옆 칸에 들어오면 무시하고, 아니면 다음 Update에서 선택을 푼다(커서 · 상세가 깜빡이지 않게).
+    private bool bExitPending;
+    // 상세가 보여 주는 단계(0 = 기본 설명, 1 ~ 카드 최대 레벨). 휠 · 패드 RT/LT로 바꾸고, 보는 칸이 바뀌면 0으로 돌아간다.
+    private int detailLevel;
+    private int detailLevelIndex = int.MinValue;
 
     // 문구 캐시
     private string titleString = string.Empty;
     private string completeTitleString = string.Empty;
     private string completeString = string.Empty;
     private string unfoundString = string.Empty;
+    private string promptString = string.Empty;
     private float spaceWidth;
     private int barX;
     private int barWidth;
@@ -347,6 +382,7 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
     private int lastBarGlint = int.MinValue;
     private float lastPanelDimAlpha = -1f;
     private int lastDetailKey = int.MinValue;
+    private TMP_FontAsset placeholderQuestionFont;
     private int lastDetailFrame;
     private int lastDetailOffsetX = int.MinValue;
     private int lastDetailOffsetY = int.MinValue;
@@ -363,6 +399,7 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
     private Action escHandler;
     private Action languageChangedHandler;
     private Action<EInputDeviceType> deviceChangedHandler;
+    private Action<int> scrollNotchHandler;
     private Action<UI_RoguelikeCollectionSlot, bool> slotFocusedHandler;
     private Action<UI_RoguelikeCollectionSlot> slotExitedHandler;
     private Action<UI_RoguelikeCollectionSlot> slotClickedHandler;
@@ -386,6 +423,7 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
         escHandler = RequestClose;
         languageChangedHandler = OnLanguageChanged;
         deviceChangedHandler = OnDeviceChanged;
+        scrollNotchHandler = OnScrollNotch;
         slotFocusedHandler = OnSlotFocused;
         slotExitedHandler = OnSlotExited;
         slotClickedHandler = OnSlotClicked;
@@ -415,6 +453,7 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
             if (null == slot) continue;
 
             slot.Initialize();
+            slot.SetHitPadding((SlotStep - UI_RoguelikeCollectionSlot.SlotSize) * 0.5f, (SlotRowStep - UI_RoguelikeCollectionSlot.SlotSize) * 0.5f);
             slot.FocusedEvent -= slotFocusedHandler;
             slot.FocusedEvent += slotFocusedHandler;
             slot.ExitedEvent -= slotExitedHandler;
@@ -500,6 +539,8 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
             if (true == bStandaloneClose) inputManager.inputReader.ESCButtonPressedEvent += escHandler;
             inputManager.inputReader.InputDeviceChangedEvent -= deviceChangedHandler;
             inputManager.inputReader.InputDeviceChangedEvent += deviceChangedHandler;
+            inputManager.inputReader.UIScrollNotchEvent -= scrollNotchHandler;
+            inputManager.inputReader.UIScrollNotchEvent += scrollNotchHandler;
         }
 
         if (null != localizationManager)
@@ -516,6 +557,7 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
         HideCursor();
         bClosing = false;
         hoveredIndex = -1;
+        bExitPending = false;
         bSelectionActive = false;
         ClearParticles();
         if (null != plateFx) plateFx.HideAll();
@@ -602,6 +644,9 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
         liftFrame = 0;
         cursorIndex = -1;
         bSelectionActive = false;
+        bExitPending = false;
+        detailLevel = 0;
+        detailLevelIndex = int.MinValue;
         ClearParticles();
         InvalidateCaches();
 
@@ -611,6 +656,8 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
         AssignNewInfo();
         ApplyStaticTexts();
         LayoutAll();
+        // 패드 전용 표시(뒤로 B · 단계 보기 RT)는 장치가 바뀔 때만 갱신되므로, 열 때 지금 장치에 맞춘다(마우스 모드에서 RT 빈자리가 남지 않게).
+        RefreshPadGuide();
 
         for (int i = 0; slots.Length > i; i++)
         {
@@ -767,9 +814,11 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
         completeTitleString = Localize(CompleteTitleKey);
         completeString = Localize(CompleteKey);
         unfoundString = Localize(UnfoundKey);
+        promptString = Localize(PromptKey);
 
         if (null != progressLabel) progressLabel.text = Localize(FoundKey);
         if (null != detailMaxLabel) detailMaxLabel.text = Localize(MaxReachedKey);
+        if (null != levelGuideText) levelGuideText.text = Localize(LevelGuideKey);
 
         for (int s = 0; sectionCount > s; s++)
         {
@@ -1011,6 +1060,9 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
         }
 
         if (CursorStartFrame == frame && true == bSelectionActive && true == IsGamepadMode) ShowCursor(selectedIndex);
+
+        // 마우스: 커서가 뜨기 전부터 칸 위에 있던 마우스는 움직이지 않아도 이 순간 그 칸을 잡는다.
+        if (CursorStartFrame == frame && false == IsGamepadMode && 0 <= hoveredIndex && slotCount > hoveredIndex) ApplySelection(hoveredIndex);
 
         StepParticles();
     }
@@ -1589,18 +1641,41 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
 
         if (false == bVisible) return;
 
-        int index = Mathf.Clamp(selectedIndex, 0, slotCount - 1);
-        RoguelikeCollectionViewData data = items[index];
-        bool bFront = true == data.bFound && (false == slotNew[index] || _n >= slotFlip[index] + NewSwapOffset);
-        int key = index * 2 + (true == bFront ? 1 : 0);
+        // 보는 칸이 없으면(마우스가 칸 밖 · 열린 직후) 안내 상세(뒷면 카드 + "? ? ?" + 안내 문구)를 보인다. 패드는 늘 선택 칸이 있다.
+        int index = DetailIndex;
+        if (index != detailLevelIndex)
+        {
+            detailLevelIndex = index;
+            detailLevel = 0;
+        }
+
+        bool bFront = false;
+        int key = DetailPlaceholderKey;
+        if (0 <= index)
+        {
+            bFront = IsDetailFront(index, _n);
+            int level = true == bFront ? Mathf.Clamp(detailLevel, 0, MaxLevelOf(items[index])) : 0;
+            key = (index * 2 + (true == bFront ? 1 : 0)) * DetailLevelSlots + level;
+        }
+
         if (key != lastDetailKey)
         {
+            // 같은 칸 · 같은 면에서 단계만 바뀌면(휠 · RT/LT) 등장 연출(튀어 오름 · 글 닦임)을 다시 하지 않고 내용만 바꾼다.
+            bool bLevelOnly = 0 <= key && 0 <= lastDetailKey && key / DetailLevelSlots == lastDetailKey / DetailLevelSlots;
             lastDetailKey = key;
-            lastDetailFrame = _n;
+            if (false == bLevelOnly) lastDetailFrame = _n;
             lastDetailOffsetX = int.MinValue;
             lastDetailOffsetY = int.MinValue;
             lastDetailClip = -1;
-            ApplyDetail(in data, bFront);
+            if (0 <= index)
+            {
+                RoguelikeCollectionViewData data = items[index];
+                ApplyDetail(in data, bFront, Mathf.Clamp(detailLevel, 0, MaxLevelOf(in data)));
+            }
+            else
+            {
+                ApplyPlaceholder();
+            }
         }
 
         int age = _n - lastDetailFrame;
@@ -1616,8 +1691,9 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
 
         int offsetX = 0;
         int offsetY = 0;
+        // 안내 상세(index < 0)는 카드를 숨기고 점선 상자만 보이므로 흔들지 않는다.
         if (true == bFront) offsetY = RoundHalfUp(Track(DetailFrontOffsets, age));
-        else offsetX = RoundHalfUp(Track(DetailBackOffsets, age));
+        else if (0 <= index) offsetX = RoundHalfUp(Track(DetailBackOffsets, age));
 
         if ((offsetX != lastDetailOffsetX || offsetY != lastDetailOffsetY) && null != detailCard)
         {
@@ -1635,21 +1711,160 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
         }
     }
 
-    /// <summary>선택한 칸의 상세(카드 그림 · 종류 · 이름 · 설명 · MAX 표시)를 채운다. 앞면이 아니면 뒷면 카드와 "? ? ?"를 보인다.</summary>
-    private void ApplyDetail(in RoguelikeCollectionViewData _data, bool _bFront)
+    /// <summary>상세가 보여 줄 칸(없으면 -1 = 안내 상세). 마우스는 칸 위에 있을 때만, 패드는 늘 선택 칸이다.</summary>
+    private int DetailIndex => true == bSelectionActive && 0 < slotCount ? Mathf.Clamp(selectedIndex, 0, slotCount - 1) : -1;
+
+    /// <summary>상세가 앞면인가: 발견한 칸이고, NEW 칸이면 뒤집힘이 앞면으로 바뀐 뒤다.</summary>
+    private bool IsDetailFront(int _index, int _n)
     {
+        return true == items[_index].bFound && (false == slotNew[_index] || _n >= slotFlip[_index] + NewSwapOffset);
+    }
+
+    /// <summary>카드의 단계 수(액티브 7 · 공통 패시브 5 · 계약 · 프리즘 1). 레벨 데이터보다 많이 넘기지 않는다.</summary>
+    private static int MaxLevelOf(in RoguelikeCollectionViewData _data)
+    {
+        CardDefinitionSO card = _data.card;
+        if (null == card || null == card.levels || 0 == card.levels.Count) return 1;
+        return Mathf.Clamp(card.EffectiveMaxLevel, 1, card.levels.Count);
+    }
+
+    /// <summary>
+    /// 보고 있는 칸의 단계를 한 칸 옮긴다(휠 · 패드 RT/LT). 앞면이고 단계가 여럿인 카드만, 끝에서는 더 가지 않고 소리도 없다.
+    /// 소리는 최초 실행 언어 설정에서 휠로 언어를 넘길 때와 같은 클릭음(OptionClick)이다.
+    /// </summary>
+    private void StepDetailLevel(int _direction)
+    {
+        if (0 == _direction || true == bClosing || false == IsVisible || DetailStartFrame > frame) return;
+
+        int index = DetailIndex;
+        if (0 > index || index != detailLevelIndex || false == IsDetailFront(index, frame)) return;
+
+        // 0 = 기본(설명) → 1 ~ 최대 레벨. 단계가 하나뿐인 카드(계약 · 프리즘)는 기본만 있다.
+        int maxLevel = MaxLevelOf(items[index]);
+        if (1 >= maxLevel) return;
+
+        int level = Mathf.Clamp(detailLevel + (0 < _direction ? 1 : -1), 0, maxLevel);
+        if (level == detailLevel) return;
+
+        detailLevel = level;
+        Sound.PlayUI(SoundID.OptionClick);
+        bDirty = true;
+    }
+
+    /// <summary>휠 한 칸: 위 = 다음 단계, 아래 = 이전 단계. 마우스가 칸 위에 있을 때만 받는다.</summary>
+    private void OnScrollNotch(int _direction)
+    {
+        if (true == IsGamepadMode || 0 > hoveredIndex) return;
+
+        StepDetailLevel(_direction);
+    }
+
+    /// <summary>패드 RT = 다음 단계, LT = 이전 단계(도감 창 전용 입력이라 본편 액션 맵을 건드리지 않고 장치를 직접 읽는다).</summary>
+    private void PollTriggerLevel()
+    {
+        UnityEngine.InputSystem.Gamepad pad = UnityEngine.InputSystem.Gamepad.current;
+        if (null == pad) return;
+
+        if (true == pad.rightTrigger.wasPressedThisFrame) StepDetailLevel(1);
+        else if (true == pad.leftTrigger.wasPressedThisFrame) StepDetailLevel(-1);
+    }
+
+    /// <summary>상세 카드 견본과 안내 점선 상자는 같은 자리를 번갈아 쓴다.</summary>
+    private void SetDetailCardVisible(bool _bVisible)
+    {
+        if (null != detailCard && _bVisible != detailCard.gameObject.activeSelf) detailCard.gameObject.SetActive(_bVisible);
+        if (null != detailPlaceholder && _bVisible == detailPlaceholder.gameObject.activeSelf) detailPlaceholder.gameObject.SetActive(false == _bVisible);
+    }
+
+    /// <summary>
+    /// "?"를 점선 상자 가운데(정수 픽셀)에 놓는다. 언어 폰트(FontLocalizer, 상자가 켜질 때 트래커가 바꾼다)마다 글자 모양 · 기준선이 달라
+    /// 지금 폰트의 글자 범위로 잰다. 폰트가 바뀌었을 때만 다시 잰다.
+    /// </summary>
+    private void CenterPlaceholderQuestion()
+    {
+        if (null == placeholderQuestion || null == detailPlaceholder || placeholderQuestion.font == placeholderQuestionFont) return;
+
+        placeholderQuestionFont = placeholderQuestion.font;
+        RectTransform rect = placeholderQuestion.rectTransform;
+        rect.anchoredPosition = Vector2.zero;
+        placeholderQuestion.ForceMeshUpdate();
+        if (0 == placeholderQuestion.textInfo.characterCount) return;
+
+        // 글자 범위(글자 상자 왼쪽 위 기준, 아래쪽 +)
+        TMP_CharacterInfo glyph = placeholderQuestion.textInfo.characterInfo[0];
+        float left = glyph.bottomLeft.x;
+        float top = -glyph.topLeft.y;
+        float width = glyph.topRight.x - left;
+        float height = -glyph.bottomLeft.y - top;
+        Vector2 box = detailPlaceholder.sizeDelta;
+        float x = Mathf.Round((box.x - width) * 0.5f - left);
+        float y = Mathf.Round((box.y - height) * 0.5f - top);
+        rect.anchoredPosition = new Vector2(x, -y);
+    }
+
+    /// <summary>단계 보기 표시: 화살표는 그 방향에 단계가 남아 있을 때만(기본 화면이면 왼쪽 없음 · 마지막 단계면 오른쪽 없음), 안내 줄은 단계를 넘길 수 있는 동안 늘 켠다.</summary>
+    private void SetLevelControls(bool _bBrowsable, int _level, int _maxLevel)
+    {
+        SetActiveIfChanged(levelPrevArrow, true == _bBrowsable && 0 < _level);
+        SetActiveIfChanged(levelNextArrow, true == _bBrowsable && _maxLevel > _level);
+        if (null != levelGuide && _bBrowsable != levelGuide.gameObject.activeSelf) levelGuide.gameObject.SetActive(_bBrowsable);
+    }
+
+    private static void SetActiveIfChanged(Component _component, bool _bActive)
+    {
+        if (null != _component && _bActive != _component.gameObject.activeSelf) _component.gameObject.SetActive(_bActive);
+    }
+
+    /// <summary>아무 칸도 보고 있지 않을 때의 상세: 카드 대신 점선 상자 + "?", 이름 자리 "? ? ?", 아래 문구는 안내("카드를 확인해 보세요!")다. 종류 줄은 비운다.</summary>
+    private void ApplyPlaceholder()
+    {
+        SetDetailCardVisible(false);
+        CenterPlaceholderQuestion();
+        SetLevelControls(false, 0, 0);
+
+        SetDetailText(detailKind, string.Empty, DimTextColor, DetailKindTop);
+        int nameExtra = SetDetailName(UnknownName, MutedColor);
+        SetDetailText(detailDesc, promptString, CreamColor, DetailDescTop + nameExtra);
+
+        if (null != detailMaxBadge) detailMaxBadge.gameObject.SetActive(false);
+        if (null != detailMaxLabel) detailMaxLabel.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// 선택한 칸의 상세(카드 그림 · 종류 · 이름 · 설명 · MAX 표시)를 채운다. 앞면이 아니면 뒷면 카드와 "? ? ?"를 보인다.
+    /// 앞면 _level 0 = 기본(1레벨 수치 설명, 레벨 배지 없음 · MAX를 찍은 카드는 에메랄드 + MAX 배지).
+    /// _level 1 ~ 최대 = 그 단계: 카드 그림의 등급 · 레벨 배지는 카드 선택 화면에서 그 단계 카드와 같고, 글은 BuildLevelDescription이다.
+    /// </summary>
+    private void ApplyDetail(in RoguelikeCollectionViewData _data, bool _bFront, int _level)
+    {
+        // 단계가 여럿인 앞면 카드만 단계 보기(화살표 · 안내 줄)를 켠다. 안내 줄이 보이면 설명은 그 줄 위까지만 쓴다.
+        int maxLevel = MaxLevelOf(in _data);
+        bool bBrowsable = true == _bFront && 1 < maxLevel;
+        SetDetailCardVisible(true);
+        SetLevelControls(bBrowsable, _level, maxLevel);
+        int textLimit = true == bBrowsable ? DetailGuideTextLimit : DetailMaskHeight;
+
         if (null != detailCard)
         {
             detailCard.ResetMotion();
             if (true == _bFront)
             {
-                ECardDisplayGrade grade = ECardDisplayGrade.Bronze;
-                if (true == _data.bMaxed) grade = ECardDisplayGrade.Emerald;
-                else if (ECardKind.Prism == _data.kind) grade = ECardDisplayGrade.Prism;
-                else if (ECardKind.Ruby == _data.kind) grade = ECardDisplayGrade.Ruby;
+                if (0 == _level)
+                {
+                    ECardDisplayGrade grade = ECardDisplayGrade.Bronze;
+                    if (true == _data.bMaxed) grade = ECardDisplayGrade.Emerald;
+                    else if (ECardKind.Prism == _data.kind) grade = ECardDisplayGrade.Prism;
+                    else if (ECardKind.Ruby == _data.kind) grade = ECardDisplayGrade.Ruby;
 
-                int level = true == _data.bMaxed ? DetailMaxLevel : 0;
-                detailCard.SetCard(_data.icon, _data.kind, grade, level, DetailMaxLevel, ECardKind.Ruby == _data.kind);
+                    int badgeLevel = true == _data.bMaxed ? DetailMaxLevel : 0;
+                    detailCard.SetCard(_data.icon, _data.kind, grade, badgeLevel, DetailMaxLevel, ECardKind.Ruby == _data.kind);
+                }
+                else
+                {
+                    ECardDisplayGrade grade = CardRarity.GetDisplayGrade(_data.card, _level);
+                    detailCard.SetCard(_data.icon, _data.kind, grade, _level, MaxLevelOf(in _data), ECardKind.Ruby == _data.kind);
+                }
+
                 detailCard.SetFaceDown(false);
             }
             else
@@ -1663,8 +1878,16 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
         {
             SetDetailText(detailKind, kindName, KindColor(_data.kind), DetailKindTop);
             int nameExtra = SetDetailName(Localize(_data.nameKey), true == _data.bMaxed ? GoldColor : CreamColor);
-            string formattedDesc = RoguelikeCardEffectText.FormatDescription(_data.card, 1, false, localizationManager, Localize(_data.descKey));
-            SetDetailText(detailDesc, ApplyColorMarkers(formattedDesc), CreamColor, DetailDescTop + nameExtra);
+            int descTop = DetailDescTop + nameExtra;
+            string description = BuildDetailDescription(in _data, _level, textLimit - descTop);
+            if (true == bBrowsable && false == FitsDetailDescription(description, textLimit - descTop))
+            {
+                // 줄여도 안내 줄 위에 들어가지 않으면 이 화면만 안내 줄을 숨기고 상세 아래 끝까지 쓴다(화살표는 그대로).
+                if (null != levelGuide) levelGuide.gameObject.SetActive(false);
+                description = BuildDetailDescription(in _data, _level, DetailMaskHeight - descTop);
+            }
+
+            SetDetailText(detailDesc, description, CreamColor, descTop);
         }
         else
         {
@@ -1673,21 +1896,23 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
             SetDetailText(detailDesc, unfoundString, DimTextColor, DetailDescTop + nameExtra);
         }
 
-        bool bMaxBadge = true == _bFront && true == _data.bMaxed && (ECardKind.Active == _data.kind || ECardKind.Passive == _data.kind);
+        // "MAX 달성" 기록은 기본 화면에서만, 종류 줄 오른쪽 끝에 보인다(단계 화면은 그 단계 카드 그림의 레벨 배지가 단계를 말해 준다).
+        bool bMaxBadge = true == _bFront && 0 == _level && true == _data.bMaxed && (ECardKind.Active == _data.kind || ECardKind.Passive == _data.kind);
         if (null != detailMaxBadge)
         {
             detailMaxBadge.gameObject.SetActive(bMaxBadge);
             if (true == bMaxBadge && null != detailMaxBadge.sprite)
             {
                 Vector2 size = detailMaxBadge.sprite.rect.size;
+                float labelWidth = null != detailMaxLabel ? MeasureWidth(detailMaxLabel, detailMaxLabel.text) : 0f;
+                float labelX = Mathf.Round(DetailDescWidth - labelWidth);
                 RectTransform badgeRect = detailMaxBadge.rectTransform;
                 badgeRect.sizeDelta = size;
-                badgeRect.anchoredPosition = new Vector2(0f, -DetailBadgeTop);
+                badgeRect.anchoredPosition = new Vector2(labelX - DetailBadgeGap - size.x, -DetailBadgeTop);
                 if (null != detailMaxLabel)
                 {
                     detailMaxLabel.gameObject.SetActive(true);
-                    float labelWidth = MeasureWidth(detailMaxLabel, detailMaxLabel.text);
-                    PlaceText(detailMaxLabel, size.x + DetailBadgeGap, DetailBadgeLabelTop, labelWidth + TextWidthSlack);
+                    PlaceText(detailMaxLabel, labelX, DetailBadgeLabelTop, labelWidth + TextWidthSlack);
                 }
             }
             else if (null != detailMaxLabel)
@@ -1695,6 +1920,94 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
                 detailMaxLabel.gameObject.SetActive(false);
             }
         }
+    }
+
+    /// <summary>
+    /// 단계 화면에 기본 설명을 함께 쓰는가. 효과 줄이 없으면 늘 쓴다. 액티브는 설명이 길어(2~3줄) 효과 줄(최대 4줄)과 함께면 상세 칸을 넘치므로
+    /// 그 단계 효과 줄만 보인다(설명은 기본 화면에 있다). 다만 설명에 단계 수치 자리({0}, 회전베기 발동 주기)가 있으면 효과 줄에 없는 값이라 함께 쓴다.
+    /// 패시브는 설명이 곧 그 단계 수치라 함께 쓴다. 검수 도구(RoguelikeCollectionValidator)도 이 규칙으로 잰다.
+    /// </summary>
+    public static bool ShowsDescriptionAtLevel(ECardKind _kind, bool _bHasEffectLines, string _rawDescription)
+    {
+        if (false == _bHasEffectLines || ECardKind.Active != _kind) return true;
+        return false == string.IsNullOrEmpty(_rawDescription) && 0 <= _rawDescription.IndexOf(LevelValuePlaceholder, StringComparison.Ordinal);
+    }
+
+    /// <summary>앞면 상세의 설명 글: 기본 화면(_level 0)은 1레벨 수치 설명, 단계 화면은 _available px 안에 맞춰 줄인 그 단계 글(FitLevelDescription)이다.</summary>
+    private string BuildDetailDescription(in RoguelikeCollectionViewData _data, int _level, float _available)
+    {
+        if (0 != _level) return FitLevelDescription(in _data, _level, _available);
+
+        return ApplyColorMarkers(RoguelikeCardEffectText.FormatDescription(_data.card, 1, false, localizationManager, Localize(_data.descKey)));
+    }
+
+    /// <summary>설명 글이 _available px 높이 안에 드는가(상세 설명 줄간격 규칙으로 잰다).</summary>
+    private bool FitsDetailDescription(string _text, float _available)
+    {
+        if (null == detailDesc) return true;
+
+        detailDesc.lineSpacing = ResolveDetailDescLineSpacing(detailDesc, DetailDescWidth);
+        return Mathf.Ceil(detailDesc.GetPreferredValues(_text, DetailDescWidth, Unbounded).y) <= _available;
+    }
+
+    /// <summary>
+    /// 단계 화면의 설명 글을 상세 칸 아래 끝(_available px) 안에 넣는다. 넘치면 차례로 줄인다(CompactLevels):
+    /// 0 = 설명 / 효과 줄을 줄을 바꿔 잇기 → 1 = 한 칸 띄어 잇기 → 2 = 효과 줄만(설명은 기본 화면에 있다). 마지막 단계는 넘쳐도 그대로 쓴다.
+    /// </summary>
+    private string FitLevelDescription(in RoguelikeCollectionViewData _data, int _level, float _available)
+    {
+        if (null != detailDesc) detailDesc.lineSpacing = ResolveDetailDescLineSpacing(detailDesc, DetailDescWidth);
+
+        string text = string.Empty;
+        for (int compact = 0; CompactLevels > compact; compact++)
+        {
+            text = BuildLevelDescription(in _data, _level, compact, out bool bCanCompact);
+            if (false == bCanCompact || null == detailDesc) break;
+            if (Mathf.Ceil(detailDesc.GetPreferredValues(text, DetailDescWidth, Unbounded).y) <= _available) break;
+        }
+
+        return text;
+    }
+
+    /// <summary>
+    /// _level 단계의 글: 그 단계에서 오르는 효과 줄(초록) · 계약 디메리트 줄(붉은색) - 카드 선택 화면 설명 패널의 "고르면 적용되는 효과"와 같은 문구(RoguelikeCardEffectText.Build)다.
+    /// ShowsDescriptionAtLevel이면 그 단계 수치의 기본 설명(색 마커 적용)을 앞에 둔다(_compact는 FitLevelDescription 참고).
+    /// _bCanCompact = 설명과 효과 줄이 함께 있어 더 줄일 수 있는가.
+    /// </summary>
+    private string BuildLevelDescription(in RoguelikeCollectionViewData _data, int _level, int _compact, out bool _bCanCompact)
+    {
+        RoguelikeCardViewData effectData = new RoguelikeCardViewData { card = _data.card, kind = _data.kind, levelAfterPurchase = _level };
+        RoguelikeCardEffectText.Build(in effectData, localizationManager, benefitBuilder, demeritBuilder, EffectLineSeparator);
+        bool bHasLines = 0 < benefitBuilder.Length || 0 < demeritBuilder.Length;
+
+        string description = string.Empty;
+        string rawDescription = Localize(_data.descKey);
+        bool bDescription = true == ShowsDescriptionAtLevel(_data.kind, bHasLines, rawDescription);
+        _bCanCompact = true == bDescription && true == bHasLines;
+        if (true == bDescription && (false == bHasLines || CompactLevels - 1 > _compact))
+        {
+            string formattedDesc = RoguelikeCardEffectText.FormatDescription(_data.card, _level, false, localizationManager, rawDescription);
+            description = ApplyColorMarkers(formattedDesc);
+        }
+
+        if (false == bHasLines) return description;
+
+        char joint = 0 == _compact ? '\n' : ' ';
+        detailBuilder.Clear();
+        detailBuilder.Append(description);
+        if (0 < benefitBuilder.Length)
+        {
+            if (0 < detailBuilder.Length) detailBuilder.Append(joint);
+            detailBuilder.Append(EffectBenefitColorTag).Append(benefitBuilder).Append(ColorEndTag);
+        }
+
+        if (0 < demeritBuilder.Length)
+        {
+            if (0 < detailBuilder.Length) detailBuilder.Append(joint);
+            detailBuilder.Append(EffectDemeritColorTag).Append(demeritBuilder).Append(ColorEndTag);
+        }
+
+        return detailBuilder.ToString();
     }
 
     /// <summary>이름: 폭 182에서 줄바꿈한다(기획 최대 2줄). 두 번째 줄부터 늘어난 높이를 돌려줘 설명을 그만큼 아래로 민다.</summary>
@@ -1818,6 +2131,7 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
             inputManager.inputReader.UICancelEvent -= cancelHandler;
             inputManager.inputReader.ESCButtonPressedEvent -= escHandler;
             inputManager.inputReader.InputDeviceChangedEvent -= deviceChangedHandler;
+            inputManager.inputReader.UIScrollNotchEvent -= scrollNotchHandler;
         }
 
         if (null != localizationManager) localizationManager.OnLanguageChanged -= languageChangedHandler;
@@ -1838,17 +2152,32 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
 
         RefreshPadGuide();
 
+        // hoveredIndex는 패드 모드에서도 마우스 진입 · 떠남으로 계속 맞춰 둔다(마우스로 돌아올 때 이미 올라가 있는 칸을 잡으려고).
         if (EInputDeviceType.Gamepad == _device)
         {
-            hoveredIndex = -1;
+            bExitPending = false;
             RestoreSelection();
             return;
         }
 
         ReleaseSelection();
+        bExitPending = false;
+
+        // 마우스가 이미 칸 위에 있으면 진입 이벤트가 다시 오지 않으므로 그 칸을 바로 잡는다(호버 소리 없이 - 장치만 바뀐 것이다).
+        if (0 <= hoveredIndex && slotCount > hoveredIndex && CursorStartFrame <= frame)
+        {
+            selectedIndex = hoveredIndex;
+            bSelectionActive = true;
+            SetLift(hoveredIndex);
+            ShowCursor(hoveredIndex);
+            bDirty = true;
+            return;
+        }
+
         HideCursor();
         bSelectionActive = false;
         SetLift(-1);
+        bDirty = true;
     }
 
     /// <summary>제목 · 칸 이름은 이 창이 번역하므로 새 언어로 다시 읽고 글자 폭에 의존하는 배치를 다시 잡는다(폰트 교체가 끝난 뒤 불린다).</summary>
@@ -1901,9 +2230,22 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
         hoveredIndex = -1;
         if (true == IsGamepadMode || true == bClosing) return;
 
+        // 칸 판정이 좌우로 맞닿아 있어 옆 칸으로 옮기면 같은 이벤트 처리 안에서 바로 들어온다. 그때 커서 · 상세가 꺼졌다 켜지지 않게 풀기를 Update로 미룬다.
+        bExitPending = true;
+    }
+
+    /// <summary>미뤄 둔 칸 떠남을 처리한다: 그 사이 다른 칸에 들어왔으면 아무것도 하지 않고, 아니면 커서 · 들림 · 선택을 풀어 상세가 안내로 돌아간다.</summary>
+    private void ResolvePendingExit()
+    {
+        if (false == bExitPending) return;
+
+        bExitPending = false;
+        if (0 <= hoveredIndex || true == IsGamepadMode || true == bClosing) return;
+
         HideCursor();
         bSelectionActive = false;
         SetLift(-1);
+        bDirty = true;
     }
 
     private void ApplySelection(int _index)
@@ -1983,6 +2325,9 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
         base.Update();
 
         if (false == IsVisible) return;
+
+        ResolvePendingExit();
+        if (false == bClosing && true == IsGamepadMode && true == bSelectionActive) PollTriggerLevel();
 
         accumulator += Mathf.Min(MaxCatchUpSeconds, Time.unscaledDeltaTime);
         bool bStepped = false;
