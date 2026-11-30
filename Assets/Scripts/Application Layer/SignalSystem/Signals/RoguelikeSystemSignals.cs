@@ -322,7 +322,7 @@ public enum ERoguelikeSkillVfx
     // 15는 폐지된 포자 연막 연장(SporeZoneExtended) 자리다. v2.4에서 연막이 오염으로 바뀌었다.
     /// <summary>스텔라 V 별 폭발 2회 연속의 뒤이은 폭발. 별은 첫 폭발(StarBlast) 때 이미 사라졌다. position, radius, id=그 별 번호.</summary>
     StarBlastRepeat = 16,
-    /// <summary>포자 폭탄이 떨어져 본편 포자 대폭발이 일어남. 범위 안 나무는 오염된다. position=폭발 중심, radius=대폭발 범위(등각 타원 장반경), id=포자폭탄 레벨 단계(1~3).</summary>
+    /// <summary>포자 폭탄이 떨어져 본편 포자 대폭발이 일어남. 범위 안 나무는 오염된다. position=폭발 중심, radius=대폭발 범위(등각 타원 장반경), id=포자폭탄 레벨 단계(1~3), duration=1이면 캐릭터가 던진 포자 수류탄(본편 대폭발음 · 강화 연출), 0이면 포자 조합 대폭발.</summary>
     SporeBigExplosion = 17,
     /// <summary>별이 도끼 범위(인디케이터) 안에 들어와 나무처럼 아웃라인으로 강조됨. position=별 위치, id=별 번호. 범위에서 빠지면 StarHighlightOff.</summary>
     StarHighlightOn = 18,

@@ -51,7 +51,7 @@ public class RoguelikeSkillController : MonoBehaviour
     }
 
     /// <summary>
-    /// 던진 포자 폭탄. 떨어지면(landTime) 대폭발 연출이 시작되고, blastTime에 범위 안 나무를 오염시킨다.
+    /// 던진 포자 폭탄. landTime(던진 폭탄은 착지 + 착지 대기)에 대폭발 연출이 시작되고, blastTime에 범위 안 나무를 오염시킨다.
     /// 포자 조합 3종의 대폭발도 던지지 않고 그 자리에 바로 떨어진 폭탄으로 여기에 들어온다.
     /// </summary>
     private struct SporeBomb
@@ -61,6 +61,8 @@ public class RoguelikeSkillController : MonoBehaviour
         public float landTime;
         public float blastTime;
         public bool bLanded;
+        // 캐릭터가 던진 포자 수류탄인지(조합 대폭발은 false). 던진 것만 본편 대폭발음 · 강화 연출을 낸다.
+        public bool bThrown;
     }
 
     /// <summary>돌진 중인 오프로드 한 대. 차마다 맞힌 나무를 따로 세어, 여러 대가 같은 나무를 각각 칠 수 있다.</summary>
@@ -1063,12 +1065,13 @@ public class RoguelikeSkillController : MonoBehaviour
         {
             SporeBomb bomb = sporeBombs[i];
 
-            // 떨어지는 순간 본편 대폭발 연출이 시작된다(응집한 뒤 터진다). 판정은 터지는 순간(blastTime)에 한다.
+            // landTime에 본편 대폭발 연출이 시작된다(응집한 뒤 터진다). 판정은 터지는 순간(blastTime)에 한다.
             if (false == bomb.bLanded && _now >= bomb.landTime)
             {
                 bomb.bLanded = true;
                 sporeBombs[i] = bomb;
-                Publish(ERoguelikeSkillVfx.SporeBigExplosion, bomb.position, bomb.position, bomb.radius, 0f, SporeTier());
+                // duration 1 = 던진 수류탄(본편 대폭발음 + 강화 연출), 0 = 포자 조합 대폭발(기존 연출 그대로).
+                Publish(ERoguelikeSkillVfx.SporeBigExplosion, bomb.position, bomb.position, bomb.radius, true == bomb.bThrown ? 1f : 0f, SporeTier());
             }
 
             if (_now < bomb.blastTime) continue;
@@ -1312,14 +1315,17 @@ public class RoguelikeSkillController : MonoBehaviour
 
         float radius = tuning.sporeRadius * RangeMul(ERoguelikeSkill.SporeBomb);
         float flight = Mathf.Max(0f, vfxAssets.sporeBombThrowSeconds);
+        // 떨어진 수류탄이 출렁이는 모습이 먼저 보이도록, 대폭발 연출(응집)은 착지 뒤 이만큼 기다렸다 시작한다.
+        float hold = Mathf.Max(0f, vfxAssets.sporeBombLandHoldSeconds);
 
         sporeBombs.Add(new SporeBomb
         {
             position = target,
             radius = radius,
-            landTime = _now + flight,
-            blastTime = _now + flight + Mathf.Max(0f, tuning.sporeExplosionDelay),
+            landTime = _now + flight + hold,
+            blastTime = _now + flight + hold + Mathf.Max(0f, tuning.sporeExplosionDelay),
             bLanded = false,
+            bThrown = true,
         });
 
         Publish(ERoguelikeSkillVfx.SporeBombThrown, target, character.transform.position, radius, flight, 0);

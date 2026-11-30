@@ -254,11 +254,45 @@ MonoBehaviour:
     sporeBombSprite: {fileID: 6479773223036287334, guid: 68778ea41741e954bb9369fdee6555dc, type: 3}
     sporeBombThrowSeconds: 0.45
     sporeBombArcHeight: 1.6
+    sporeBombLandHoldSeconds: 0.2
     sporeBombSpinSpeed: 720
+    sporeBombGroundSortHeight: 0.5
+    sporeBombBodyMaterial: {fileID: 2100000, guid: b67fe07a84e38264994e6c435bb30cc5, type: 2}
+    sporeBombOutlineWriterMaterial: {fileID: 2100000, guid: 67c8457d7d1724949b53898558092902, type: 2}
+    sporeBombOutlineMaterial: {fileID: 2100000, guid: 64f63e48c1f342b4d8f6c58ce44af751, type: 2}
+    sporeBombOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    sporeBombShadowSprite: {fileID: -6133725493358166398, guid: 04908f31946a9954b83cad9a062f1ef5, type: 3}
+    sporeBombShadowMaterial: {fileID: 2100000, guid: 4c79fd3498b61aa4b83b66ba9ff1fd7c, type: 2}
+    sporeBombShadowOffsetY: -0.2
+    sporeBombAuraMaterial: {fileID: 2100000, guid: a5637ff4bc157eb41987a368f3a178f0, type: 2}
+    sporeBombAuraSize: 1.25
+    sporeBombTrailMaterial: {fileID: 2100000, guid: 44775be4dbab0514084c59717c575f6a, type: 2}
+    sporeBombTrailCoreSpacingPixels: 1
+    sporeBombTrailCoreLifetime: 0.11
+    sporeBombTrailCoreSizePixels: 2
+    sporeBombTrailCoreColor: {r: 0.88, g: 1, b: 0.84, a: 1}
+    sporeBombTrailSporeEvery: 3
+    sporeBombTrailSporeLifetime: {x: 0.3, y: 0.55}
+    sporeBombTrailSporeSpeed: {x: 0.15, y: 0.45}
+    sporeBombTrailSporeColorA: {r: 0.77, g: 0.97, b: 0.74, a: 1}
+    sporeBombTrailSporeColorB: {r: 0.56, g: 0.85, b: 0.54, a: 1}
     sporeBombFlightStretch: 0.3
     sporeBombLandSeconds: 0.4
     sporeBombLandSquash: 0.45
     sporeBombWobbleFrequency: 9
     sporeBombWobbleDamping: 7
     sporeBombPopScale: 1.35
+    sporeBurstMaterial: {fileID: 2100000, guid: 24eead14b495a184a8b9cba1c3730224, type: 2}
+    sporeBurstFlashSeconds: 0.3
+    sporeBurstShockSeconds: 0.4
+    sporeBurstCloudSeconds: 0.75
+    sporeBurstCloudSparkleCount: 24
+    sporeBurstMoteCount: 36
+    sporeBurstMoteLifetime: {x: 0.6, y: 1.2}
+    sporeBurstMoteRiseSpeed: {x: 1.4, y: 2.8}
+    sporeBurstSparkCount: 24
+    sporeBurstSparkSpewSeconds: 0.4
+    sporeBurstSparkSpeed: {x: 2, y: 7}
+    sporeBurstSparkLifetime: {x: 0.45, y: 0.95}
+    sporeBurstSparkGravity: 0.9
     droneLaserPrefab: {fileID: 9005663251761334064, guid: 269940660a587ae42b4662324dc1fbcd, type: 3}
