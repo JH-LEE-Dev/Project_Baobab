@@ -77,6 +77,9 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     }
 
     private const float IntroIntervalSeconds = 0.13f;
+    // 일반 카드 선택음(SFXCardSelectNormal, 데이터 기본 볼륨 1 · 최고점 +0.9dB)의 이 화면 전용 배율. 1이면 400ms 최대 음량이 약 -24로
+    // 같은 자리에서 나는 레어 선택음(GetItem, 약 -35)보다 12dB 가까이 튀었다. 0.3이면 약 -34로 레어 선택음 · 클릭(-30) 사이에 온다(카드 도감 뒤집힘과 같은 값).
+    private const float NormalSelectVolume = 0.3f;
     // 희귀 카드 등장 연출의 순서(⓪): 일반 카드를 먼저 뒤집고, 마지막 일반 카드 시작 + 0.3초에 희귀 카드를 시작한다. 희귀가 여럿이면 앞 희귀 시작 + 0.9초씩.
     private const float RareAfterNormalSeconds = 0.3f;
     private const float RareIntervalSeconds = 0.9f;
@@ -365,7 +368,8 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         phase = EPhase.PurchaseFade;
         phaseTime = 0f;
         // 일반 카드는 전용 선택음(기획서 v3.1 10-2), 레어 카드(MAX · 프리즘 · 계약)는 기존 공통 소리 그대로.
-        Sound.PlayUI(CardRarity.IsRare(_purchase.displayGrade) ? SoundID.GetItem : SoundID.SFXCardSelectNormal);
+        if (true == CardRarity.IsRare(_purchase.displayGrade)) Sound.PlayUI(SoundID.GetItem);
+        else Sound.PlayUI(SoundID.SFXCardSelectNormal, NormalSelectVolume);
 
         UI_RoguelikeOwnedCardTray tray = GetActiveTray();
         if (null != tray) tray.HoldPreviousCount();

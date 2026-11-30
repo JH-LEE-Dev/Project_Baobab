@@ -57,7 +57,7 @@ public class UI_RoguelikeRecordSpotlight : MonoBehaviour
     private const float StampDelay = 0.95f;
     private const float StampSeconds = 0.10f;
     private const float StampDrop = 6f;
-    // 도장 소리(SFXInCardSleeve): 원본이 최고 -1.1dBFS로 기록실의 다른 소리(최고 -13 ~ -22dB)보다 12 ~ 20dB 튀어 이 화면에서만 0.25배(약 -12dB)로 낸다(카드 상점 등 다른 사용처 · 오디오 데이터 기본 볼륨은 그대로).
+    // 도장 소리(SFXInCardSleeve): 원본이 최고 -1.1dBFS로 기록실의 다른 소리(최고 -13 ~ -22dB)보다 12 ~ 20dB 튀어 이 화면은 0.25배(약 -12dB)로 낸다(카드 보관 슬리브도 같은 0.25 - UI_RoguelikeCardStoreDrop.SleeveVolume, 오디오 데이터 기본 볼륨은 그대로).
     // 원본 앞쪽 약 0.095초가 무음이라 "뚝"이 착지보다 늦게 들리므로, 착지까지 남은 실제 시간이 그만큼일 때 미리 낸다.
     private const float StampVolume = 0.25f;
     private const float StampSoundLead = 0.095f;

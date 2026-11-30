@@ -32,6 +32,9 @@ public class UI_RoguelikeCardStoreDrop : MonoBehaviour
     private const float RiseRatio = 0.3f;
     private const float FallPixels = 250f;
     private const float FallExponent = 2.2f;
+    // 슬리브 소리(SFXInCardSleeve, 데이터 기본 볼륨 1 · 최고점 -1.1dB)의 이 연출 전용 배율. 1이면 400ms 최대 음량이 약 -21로 바로 앞의 선택음보다 튀었다.
+    // 0.25면 약 -33으로 카드 선택음(-34) · 클릭(-30) 사이에 온다(기록실 도장과 같은 값, 데이터 기본 볼륨은 그대로).
+    private const float SleeveVolume = 0.25f;
 
     //내부 의존성 (프리팹에서 연결)
     [SerializeField] private RectTransform sleeveRoot;
@@ -78,7 +81,7 @@ public class UI_RoguelikeCardStoreDrop : MonoBehaviour
         {
             sleeveRoot.gameObject.SetActive(true);
             // 슬리브가 씌워지기 시작하는 순간의 효과음(기획서 v3.1 10-2). 슬리브가 없는 레어 카드는 내지 않는다.
-            Sound.PlayUI(SoundID.SFXInCardSleeve);
+            Sound.PlayUI(SoundID.SFXInCardSleeve, SleeveVolume);
         }
         Evaluate(0f);
     }

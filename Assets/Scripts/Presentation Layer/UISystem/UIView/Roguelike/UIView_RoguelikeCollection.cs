@@ -143,7 +143,7 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
     private const float NewStart = 1.7f;
     private const float NewGap = 0.3f;
     private const int NewSwapOffset = 6;
-    // E4 뒤집힘 소리(SFXCardSelectNormal, 데이터 기본 볼륨 1 · 최고점 0dB)의 도감 전용 볼륨 배율. 카드 선택 화면은 그대로 1이다.
+    // E4 뒤집힘 소리(SFXCardSelectNormal, 데이터 기본 볼륨 1 · 최고점 0dB)의 도감 전용 볼륨 배율. 카드 선택 화면도 같은 0.3을 쓴다(UIView_RoguelikeCardSelect.NormalSelectVolume).
     // 0.3이면 50ms 최대 음량이 약 -32dB로 도감의 클릭(-26dB) · 호버(-36dB) 사이에 온다(이전 -21dB).
     private const float NewFlipVolume = 0.3f;
     private const int ParticleMin = 8;
