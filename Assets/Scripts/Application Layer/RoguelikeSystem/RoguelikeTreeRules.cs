@@ -6,6 +6,7 @@ public sealed class RoguelikeTreeRules : IRunTreeRules
     public bool bForceNormalGrade => true;
     public bool bDisableStageGimmicks => true;
     public bool bSuppressItemDrops => true;
+    public bool bVanishLogDrops => true;
 
     public float TreeHp { get; private set; }
 

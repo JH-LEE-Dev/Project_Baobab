@@ -20,4 +20,10 @@ public interface IRunTreeRules
 
     /// <summary>true면 원목·원석·전리품(구제 드랍 포함)을 떨어뜨리지 않는다. 로그라이크의 보상은 골드뿐이다.</summary>
     bool bSuppressItemDrops { get; }
+
+    /// <summary>
+    /// bSuppressItemDrops일 때 쓰러진 나무의 원목만 본편과 같은 개수·궤적으로 튀기되, 아웃라인 없이 비행 중에 흐려져 착지 전에 사라지게 한다
+    /// (줍지 못하는 벌목 손맛 연출. 원석·불씨·전리품은 여전히 떨어뜨리지 않는다).
+    /// </summary>
+    bool bVanishLogDrops { get; }
 }

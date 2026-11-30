@@ -1967,10 +1967,15 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         //
         // [로그라이크] 보상은 골드뿐이라 원목·원석·전리품을 하나도 떨어뜨리지 않는다(골드는 로그라이크 전략의
         // OnTreeDead가 따로 뿌린다). 본편은 runTreeRules가 null이라 bSuppressDrops가 항상 false다.
+        // 다만 bVanishLogDrops면 원목은 본편과 같은 길(SpawnTreeStageLogs)로 튀기고, 아웃라인 없이 착지 전에 공중에서 사라지게 한다(줍지 못함).
         bool bSuppressDrops = null != runTreeRules && runTreeRules.bSuppressItemDrops;
 
         if (bSuppressDrops)
         {
+            if (true == runTreeRules.bVanishLogDrops)
+            {
+                SpawnTreeStageLogs(_treeObj, _treeObj.gemStage, _treeObj.treeData.grade, dropMultiplier, true);
+            }
         }
         else if (SYSTEM_VAR.GEM_ORE_SYSTEM_ENABLED && _treeObj.bIsGemStage)
         {
@@ -2448,13 +2453,14 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     // 보석 단계 _gemStage(0 일반, 1 황금, 2 다이아, 3 무지개)의 나무가 쓰러질 때의 원목을 _grade 등급으로 떨어뜨린다.
     // 쓰러질 때(OnTreeDead)와 다음 단계로 변할 때(OnTreeGemTransformed, 직전 단계 원목) 모두 이 길로 같은 원목을 뿌린다.
-    private void SpawnTreeStageLogs(TreeObj _treeObj, int _gemStage, TreeGrade _grade, float _dropMultiplier)
+    // _bVanish면 원목이 착지 전에 공중에서 사라진다(로그라이크 벌목 연출, 기본 false면 예전과 같다).
+    private void SpawnTreeStageLogs(TreeObj _treeObj, int _gemStage, TreeGrade _grade, float _dropMultiplier, bool _bVanish = false)
     {
         if (0 < _gemStage)
         {
             // 보석 나무 원목은 단계가 높을수록 더 높이 튄다(비행 시간·착지 자리는 그대로). 다이아 이상은 튄 원목마다 잔광 꼬리가 붙는다.
             gemLaunchedLogs.Clear();
-            itemManager.SpawnLogItem(_treeObj, _dropMultiplier, GetGemLogHeightScale(_gemStage), 2 <= _gemStage ? gemLaunchedLogs : null, _grade);
+            itemManager.SpawnLogItem(_treeObj, _dropMultiplier, GetGemLogHeightScale(_gemStage), 2 <= _gemStage ? gemLaunchedLogs : null, _grade, _bVanish);
             if (0 < gemLaunchedLogs.Count)
             {
                 inDungeonVFXManager?.PlayGemLogTrails(gemLaunchedLogs, _gemStage);
@@ -2463,7 +2469,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
         else
         {
-            itemManager.SpawnLogItem(_treeObj, _dropMultiplier, 1f, null, _grade);
+            itemManager.SpawnLogItem(_treeObj, _dropMultiplier, 1f, null, _grade, _bVanish);
         }
     }
 
