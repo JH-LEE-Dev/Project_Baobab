@@ -13,11 +13,10 @@ using UnityEngine.UI;
 /// 달성한 칸은 금색 6% 틴트 + 금색 강조 줄 + 제목 뒤 금색 리본(제목은 리본 위 INK 색, 리본이 달성 표시다 - 깃발은 없다), 미달성 칸은 CREAM 제목 + 오른쪽 진행 수치(목표 2 이상일 때)다.
 /// 칸 높이 = 6 + 리본 높이 + 4 + 팁 높이 + 7(최소는 화면이 정한다, FitHeight). 리본 높이와 제목 기준선은 화면이 언어별 잉크 높이로 재어 SetRibbonMetrics로 넘긴다.
 ///
-/// 칸 전체가 패드 선택용 대상(Button, 탐색은 Explicit - 화면이 위아래로 잇는다)이다. 눌러도 하는 일은 없다.
-/// 마우스 호버와 패드 선택은 FocusedEvent(칸, 마우스인지)로 알리고, 마우스가 나가면 ExitedEvent로 알린다(UI_RoguelikeRecordRow와 같은 방식).
-/// 보이는 것은 모두 content 아래에 있어 등장 연출(5px 아래에서 올라오며 나타남)이 content만 움직이고, 칸 자신(레이캐스트 · 커서 대상)은 제자리에 있다.
+/// 칸은 읽기 전용이다: 호버 · 선택 · 포커스가 없고(효과음 · 커서 없음) 목록은 휠 · 끌기 · 패드 위아래로 스크롤만 한다. 바탕 Image는 끌기 스크롤용 레이캐스트만 받는다.
+/// 보이는 것은 모두 content 아래에 있어 등장 연출(5px 아래에서 올라오며 나타남)이 content만 움직이고, 칸 자신(레이캐스트 대상)은 제자리에 있다.
 /// </summary>
-public class UI_RoguelikeChallengeRow : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, ISelectHandler
+public class UI_RoguelikeChallengeRow : MonoBehaviour
 {
     // 칸 안쪽 배치(칸 왼쪽 위 기준 px).
     private const int RibbonY = 6;
@@ -55,14 +54,10 @@ public class UI_RoguelikeChallengeRow : MonoBehaviour, IPointerEnterHandler, IPo
     private const float EntranceSeconds = 0.14f;
     private const float EntranceOffset = 5f;
 
-    public event Action<UI_RoguelikeChallengeRow, bool> FocusedEvent;
-    public event Action<UI_RoguelikeChallengeRow> ExitedEvent;
-
     //외부 의존성 (프리팹에서 연결 - LumberBoy/UI/Build Roguelike Challenges)
     [SerializeField] private TMP_Text titleText;
     [SerializeField] private TMP_Text tipText;
-    [SerializeField] private Button button;
-    [SerializeField, Tooltip("칸 바탕 Image(알파 0, 마우스 · 패드 선택을 받는 레이캐스트용).")] private Image background;
+    [SerializeField, Tooltip("칸 바탕 Image(알파 0, 끌기 스크롤을 받는 레이캐스트용).")] private Image background;
     [SerializeField, Tooltip("달성한 칸의 제목 색(리본 위 INK).")] private Color clearedTitleColor = Color.white;
     [SerializeField, Tooltip("달성한 칸의 팁 색.")] private Color clearedTipColor = Color.white;
 
@@ -93,7 +88,6 @@ public class UI_RoguelikeChallengeRow : MonoBehaviour, IPointerEnterHandler, IPo
     private int lastEntranceTick;
 
     public RectTransform Rect => (RectTransform)transform;
-    public Button SelectButton => button;
     /// <summary>마지막 SetChallenge의 달성 여부.</summary>
     public bool IsCleared => bCleared;
 
@@ -419,29 +413,8 @@ public class UI_RoguelikeChallengeRow : MonoBehaviour, IPointerEnterHandler, IPo
         bNormalColorCached = true;
     }
 
-    public void OnPointerEnter(PointerEventData _eventData)
-    {
-        FocusedEvent?.Invoke(this, true);
-    }
-
-    public void OnPointerExit(PointerEventData _eventData)
-    {
-        ExitedEvent?.Invoke(this);
-    }
-
-    public void OnSelect(BaseEventData _eventData)
-    {
-        FocusedEvent?.Invoke(this, false);
-    }
-
     private void OnDisable()
     {
         if (true == bEntrancing) StopEntrance();
-    }
-
-    private void OnDestroy()
-    {
-        FocusedEvent = null;
-        ExitedEvent = null;
     }
 }

@@ -9,7 +9,7 @@ using UnityEngine.UI;
 /// 로비 폐지(시안 v3)에 따른 UI 프리팹 구성기. 여러 번 실행해도 같은 결과로 덮어쓴다.
 ///   LumberBoy/UI/Build Roguelike Result     UIView_RoguelikeResult.prefab  결과 화면(딤 · 판 · 제목 명판 · 웨이브 · 행 · 카드 칸 · 버튼 2개 · 키 안내)
 ///   LumberBoy/UI/Build Roguelike Records    UIView_RoguelikeRecords.prefab 기록 창 - 나이테 기록판(딤 · 판 · 탭 명판(옵션 화살표 · 패드 LB/RB) · 점 3개 · 스포트라이트 · 순위 줄 견본 · 카드 보관함 · 입자 · 뒤로 버튼). 그림은 Graphics/Roguelike/records/
-///   LumberBoy/UI/Build Roguelike Challenges UIView_RoguelikeChallenges.prefab 도전과제 창(기록 창과 같은 판 · 명판 · 스크롤바 · 뒤로 버튼 + 본문 위쪽 머리줄 30 + 칸 목록 뷰포트 220, 칸 템플릿 1개 = 시안 B 리본). 프리팹이 없으면 새로 만든다.
+///   LumberBoy/UI/Build Roguelike Challenges UIView_RoguelikeChallenges.prefab 도전과제 창(기록 창과 같은 판 · 명판 · 스크롤바 · 뒤로 버튼 + 판 아래 오른쪽 정렬 명판 + 본문 위쪽 머리줄 30 + 칸 목록 뷰포트 220, 칸 템플릿 1개 = 시안 B 리본). 프리팹이 없으면 새로 만든다.
 ///   LumberBoy/UI/Build Roguelike Collection UIView_RoguelikeCollection.prefab 카드 도감 창(RoguelikeLobbyUIBuilder.Collection.cs)
 ///   LumberBoy/UI/Build Roguelike Main Menu  UI_MainMenu.prefab에 로그라이크 하위 메뉴(명판 + 버튼 6개), UIView_MainMenu.prefab에 기록 창 · 도전과제 창 · 카드 도감 창 · 카드 DB 연결
 ///   LumberBoy/UI/Build Roguelike Lobby UI (All)  위 셋을 차례로
@@ -963,7 +963,7 @@ public static partial class RoguelikeLobbyUIBuilder
             dimButton.transition = Selectable.Transition.None;
             dimButton.navigation = new Navigation { mode = Navigation.Mode.None };
 
-            // 판 360 x 282, 명판 272, 본문 340 x 250, 스크롤바, 뒤로 버튼은 기록 창과 같은 수치다. 탭 화살표 · LB/RB · 점 · 카드 띠는 없다.
+            // 판 360 x 282, 명판 272, 본문 340 x 250, 스크롤바, 뒤로 버튼은 기록 창과 같은 수치다. 점 · 카드 띠는 없고, 탭 대신 판 아래 오른쪽에 정렬 명판(양 끝 화살표 + LB/RB)이 있다.
             const float panelWidth = 360f;
             const float panelHeight = UIView_RoguelikeRecords.PanelHeight;
             RectTransform panel = Centered("Panel", rootRect, panelWidth, panelHeight);
@@ -1011,6 +1011,29 @@ public static partial class RoguelikeLobbyUIBuilder
             UI_OptionButton backButton = CreateBackButton(panel, a, out UI_KeyboardImage backKey);
             if (null == backButton) return;
 
+            // 정렬 명판(기본 · 달성순 · 미달성순): 판 아래 테두리 바깥 오른쪽 끝(뒤로 버튼 반대편), 뒤로 버튼(아래 4 ~ 36)과 세로 중심을 맞춰 아래 8에서 시작한다.
+            // 기록 창 탭 명판과 같은 모양: 명판 그림 · 양 끝 옵션 화살표(클릭) · 화살표 안쪽 패드 LB / RB 아이콘(패드 모드에서만). 폭은 런타임이 세 정렬 이름 중 가장 넓은 것에 맞춘다.
+            // 명판 자체도 레이캐스트를 받아 화살표 사이를 눌러도 딤(닫기)으로 새지 않는다.
+            RectTransform sortPlate = NewRect("SortPlate", panel);
+            sortPlate.anchorMin = new Vector2(1f, 0f);
+            sortPlate.anchorMax = new Vector2(1f, 0f);
+            sortPlate.pivot = new Vector2(1f, 1f);
+            sortPlate.sizeDelta = new Vector2(ChallengeSortPlateWidth, PlateHeight);
+            sortPlate.anchoredPosition = new Vector2(0f, -ChallengeSortPlateTop);
+            Image sortPlateImage = sortPlate.gameObject.AddComponent<Image>();
+            sortPlateImage.sprite = a.titlePlate;
+            sortPlateImage.type = Image.Type.Sliced;
+            sortPlateImage.raycastTarget = true;
+            TMP_Text sortText = Text("SortName", sortPlate, a.font, TextAlignmentOptions.Midline, CreamColor);
+            AddShadow(sortText);
+            StretchText(sortText);
+            Button sortPrev = ArrowButton("SortPrev", sortPlate, a.arrowLeft, true, out RectTransform sortPrevArrow);
+            Button sortNext = ArrowButton("SortNext", sortPlate, a.arrowRight, false, out RectTransform sortNextArrow);
+            UI_KeyboardImage sortPrevKey = KeyImage("SortPrevKey", sortPlate, a.keyIcons, EOtherKey.None, EGamepadButton.LeftShoulder_LB_L1);
+            PlaceKeyIcon(sortPrevKey.GetComponent<RectTransform>(), true, 22f + 1f);
+            UI_KeyboardImage sortNextKey = KeyImage("SortNextKey", sortPlate, a.keyIcons, EOtherKey.None, EGamepadButton.RightShoulder_RB_R1);
+            PlaceKeyIcon(sortNextKey.GetComponent<RectTransform>(), false, 22f + 1f);
+
             // 튀는 조각 공용 층: 판 전체를 덮고 본문 RectMask2D 밖(Body보다 뒤 형제 = 위에 그려짐)이라 칸 밖으로는 튀되, 본문 뷰포트 밖은 UI_ChallengeClearShards가 코드로 잘라낸다. 마우스를 받지 않는다.
             UI_LootGlowParticles shardsGraphic = CreateGlowGraphic("ClearShards", panel, clearMaterial);
             UI_ChallengeClearShards clearShards = shardsGraphic.gameObject.AddComponent<UI_ChallengeClearShards>();
@@ -1037,8 +1060,14 @@ public static partial class RoguelikeLobbyUIBuilder
             Set(so, "bodyViewport", bodyViewport);
             Set(so, "bodyBar", bodyBar);
             Set(so, "backButton", backButton);
-            SetArray(so, "padOnlyItems", backKey.transform);
-            SetArray(so, "keyGuideImages", backKey);
+            Set(so, "sortPlate", sortPlate);
+            Set(so, "sortText", sortText);
+            Set(so, "sortPrevButton", sortPrev);
+            Set(so, "sortNextButton", sortNext);
+            Set(so, "sortPrevArrow", sortPrevArrow);
+            Set(so, "sortNextArrow", sortNextArrow);
+            SetArray(so, "padOnlyItems", backKey.transform, sortPrevKey.transform, sortNextKey.transform);
+            SetArray(so, "keyGuideImages", backKey, sortPrevKey, sortNextKey);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             PrefabUtility.SaveAsPrefabAsset(root, ChallengesPrefabPath);
@@ -1061,6 +1090,9 @@ public static partial class RoguelikeLobbyUIBuilder
     private const float ChallengeTipX = 16f;
     private const float ChallengeTitleX = 16f;
     private const float ChallengeHeaderTextHeight = 14f;
+    // 정렬 명판 기본 폭(런타임이 정렬 이름 폭에 맞춰 다시 잡는다)과 판 아래 테두리에서 명판 윗변까지 거리.
+    private const float ChallengeSortPlateWidth = 120f;
+    private const float ChallengeSortPlateTop = 8f;
     private static readonly Color InkColor = new Color32(0x3A, 0x1F, 0x10, 255);
     private static readonly Color ClearedTipColor = new Color32(0xCD, 0xB5, 0x8E, 255);
 
@@ -1131,16 +1163,10 @@ public static partial class RoguelikeLobbyUIBuilder
     {
         RectTransform row = TopLeft("RowTemplate", _parent, _width, ChallengeRowHeight);
 
-        // 칸 바탕은 없다: 알파 0 Image가 마우스 · 패드 선택(레이캐스트)만 받는다.
+        // 칸 바탕은 없다: 알파 0 Image가 끌기 스크롤용 레이캐스트만 받는다. 칸은 읽기 전용이라 선택 대상(Button)이 없다(호버 · 포커스 · 효과음 없음).
         Image bg = row.gameObject.AddComponent<Image>();
         bg.color = new Color(0f, 0f, 0f, 0f);
         bg.raycastTarget = true;
-
-        // 칸 전체가 패드 선택 대상이다(눌러도 하는 일은 없다). 탐색은 화면 스크립트가 보이는 칸끼리 위 / 아래로 Explicit으로 잇는다. 포커스 표시는 커서 상자가 한다.
-        Button button = row.gameObject.AddComponent<Button>();
-        button.transition = Selectable.Transition.None;
-        button.targetGraphic = bg;
-        button.navigation = new Navigation { mode = Navigation.Mode.Explicit };
 
         // 보이는 것 전부의 부모: 등장 연출이 이 오브젝트의 위치(5px 아래에서 올라옴)와 알파만 움직이고 칸 자신(레이캐스트 · 커서 대상)은 제자리에 둔다.
         RectTransform content = StretchRect("Content", row);
@@ -1192,7 +1218,6 @@ public static partial class RoguelikeLobbyUIBuilder
         so.FindProperty("clearedTipColor").colorValue = ClearedTipColor;
         Set(so, "titleText", title);
         Set(so, "tipText", tip);
-        Set(so, "button", button);
         Set(so, "background", bg);
         Set(so, "content", content);
         Set(so, "contentGroup", contentGroup);

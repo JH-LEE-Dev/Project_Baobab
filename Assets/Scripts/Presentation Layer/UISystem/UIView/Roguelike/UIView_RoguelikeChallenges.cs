@@ -14,13 +14,16 @@ using UnityEngine.EventSystems;
 ///
 /// [구성] 어두운 딤 위 가운데 한 장(Panel_Book 360x282): 위쪽 가장자리의 명판(폭 272, "도전과제") + 본문 340x250 + 오른쪽 여백의 세로 스크롤바.
 ///   본문은 위쪽 머리줄(높이 30: "달성" 라벨 · "n / 총수" · 백분율 · 달성 게이지) + 칸 목록 뷰포트 340x220(세로 ScrollRect)이다(시안 B 리본, Docs/Roguelike/_Work/ChallengeUI_B_Ribbon_Plan.md).
-///   탭이 하나뿐이라 화살표 · LB/RB · 점 · 카드 띠는 없다. 한 칸은 UI_RoguelikeChallengeRow(최소 높이 42, 간격 0 - 칸 아래 구분선으로 나눔)이다.
+///   한 칸은 UI_RoguelikeChallengeRow(최소 높이 42, 간격 0 - 칸 아래 구분선으로 나눔)이다.
 ///   뒤로 버튼(BTN_Back)은 옵션 창 BTN_Close와 같은 모양(UI_OptionButton)으로 판 아래 테두리 바깥, 판 왼쪽 끝에 놓는다. 패드 모드에서만 버튼 오른쪽에 B 아이콘이 뜬다.
+///   정렬 명판(기본 · 달성순 · 미달성순)은 판 아래 테두리 바깥 오른쪽 끝이다. 기록 창 탭 명판과 같은 모양(양 끝 화살표 클릭, 패드 모드에서만 화살표 안쪽 LB / RB 아이콘)이다.
 ///
-/// [조작 - ControllerSupport_UI가이드.md 3-7 · 3-8] 닫기 = 딤 클릭 · 뒤로 버튼 · 패드 B(UICancelEvent) · Esc(SetStandaloneClose(true)로 직접 받는다 - 메인메뉴는 깊이 관리가 없다).
-///   입력 모드 UI는 모달 공통(RoguelikeModalInput)이 건다. 패드: 패드 모드로 열릴 때 · 패드로 바뀔 때만 첫 칸 선택, 위 / 아래 Explicit 탐색, 선택된 칸이 보이도록 스크롤,
-///   선택이 null이 되면 복구, 마우스 모드로 바뀌면 선택 해제, 닫을 때 선택 비움. 포커스 표시는 커서 상자(viewCtx.cursorBoxUI)이고 칸을 눌러도 하는 일은 없다.
-///   마우스 모드의 호버는 기록 창과 같다: 포인터가 올라간 칸은 hoveredRow에 기록만 하고, 그 칸이 본문 뷰포트 안에 온전히 보이며 본문이 멈춰 있을 때만 "인정"해 효과음 · 커서를 낸다(이미 인정된 칸은 온전히 보이는 동안 스크롤 중에도 유지하고, 효과음은 마우스가 그 칸에 들어온 뒤 1번만 낸다).
+/// [조작] 닫기 = 딤 클릭 · 뒤로 버튼 · 패드 B(UICancelEvent) · Esc(SetStandaloneClose(true)로 직접 받는다 - 메인메뉴는 깊이 관리가 없다).
+///   입력 모드 UI는 모달 공통(RoguelikeModalInput)이 건다. 칸은 읽기 전용이라 호버 · 선택 · 포커스(효과음 · 커서 상자)가 없고, 목록은 위아래로 스크롤만 한다.
+///   마우스: 휠 한 칸 16px을 목표로 부드럽게 따라간다(지수 보간, 그리는 위치는 정수 픽셀 - 장치 모드와 상관없이 받는다). 끌기 · 스크롤바도 그대로 되고,
+///   포인터를 누르는 순간 남은 보간은 그 자리에서 멈춘다. 정렬은 명판 양 끝 화살표 클릭.
+///   패드: 왼쪽 · 오른쪽 스틱과 D패드 위아래로 계속 스크롤(같은 보간), LB / RB = 정렬 바꾸기(UITabShiftEvent, 패드 모드에서만 - 기록 창 탭과 같다).
+///   창이 떠 있는 동안 EventSystem 선택은 비워 둔다(뒤쪽 화면 버튼이 패드 이동으로 움직이지 않게).
 /// </summary>
 public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
 {
@@ -31,13 +34,34 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
     private const float SpecPlateWidth = 272f;
     private const float PlatePadding = 24f;
 
-    // 칸 맞춤 · 자동 스크롤 미끄러짐(unscaled).
-    private const float SlideSeconds = 0.12f;
     private const float SlideEpsilon = 0.01f;
-    // 본문 세로 휠 감도: 입력 모듈은 휠 한 칸을 scrollDelta 6으로 주므로 6 x 8/3 = 한 칸 16px(기록 창과 같다).
-    private const float BodyWheelSensitivity = 8f / 3f;
-    // 커서 상자는 대상보다 사방 2px 크다.
-    private const float CursorPadding = 4f;
+    // 본문 세로 스크롤(unscaled): 휠 한 칸 = 16px(이전 ScrollRect 휠 감도 6 x 8/3과 같은 거리, 기록 창과 같다). 위치는 목표를 지수 보간으로 따라가고(초당 계수 18, 약 0.13초에 95%)
+    // 목표와 0.5px 안이면 붙인다. 패드는 스틱 · D패드 기울기만큼 초당 240px로 목표를 민다(데드존 0.25 바깥을 0~1로 다시 매핑, D패드는 1).
+    private const float WheelNotchPixels = 16f;
+    private const float ScrollSmoothing = 18f;
+    private const float ScrollSnapEpsilon = 0.5f;
+    private const float PadScrollSpeed = 240f;
+    private const float PadStickDeadzone = 0.25f;
+    // ScrollRect 기본 휠은 끈다(이 창이 UIScrollNotchEvent로 받아 보간한다). 끌기 · 관성은 ScrollRect 그대로다.
+    private const float BodyWheelSensitivity = 0f;
+
+    // 정렬: 0 = 기본(정의 순서), 1 = 달성순(달성 칸 먼저), 2 = 미달성순(미달성 칸 먼저). 같은 무리 안은 정의 순서를 지킨다.
+    private const int SortDefault = 0;
+    private const int SortCleared = 1;
+    private const int SortUncleared = 2;
+    private const int SortCount = 3;
+    // 정렬 명판 폭 = 세 정렬 이름 중 가장 넓은 글자 + 양쪽 (화살표 22 + LB/RB 아이콘 자리 17) + 여백 10, 짝수로 올림(기록 창 탭 명판과 같은 공식). 바꿀 때 폭이 흔들리지 않는다.
+    private const float SortArrowWidth = 22f;
+    private const float SortKeyIconWidth = 17f;
+    private const float SortPlateSlack = 10f;
+    // 정렬을 바꿀 때 피드백(기록 창 탭 전환 · 옵션 선택기와 같은 값): 누른 쪽 화살표가 바깥으로 3px 밀렸다가 0.1초 OutQuad로 돌아오고,
+    // 이름은 누른 방향에서 12px 미끄러져 들어오며(0.14초 OutBack) 금색에서 원래 색으로 돌아온다(0.22초).
+    private const float ArrowNudgeDistance = 3f;
+    private const float ArrowNudgeSeconds = 0.1f;
+    private const float SortSlideDistance = 12f;
+    private const float SortSlideSeconds = 0.14f;
+    private const float SortColorSeconds = 0.22f;
+    private static readonly Color SortFlashColor = new Color(1f, 0.835f, 0.31f, 1f);
 
     private const float DimFadeSeconds = 0.18f;
     private const float PanelEnterSeconds = 0.2f;
@@ -78,47 +102,12 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
     private const int ClearShardSeedStep = 977;
     private const int ClearShardSeedBase = 13;
 
-    /// <summary>자동 스크롤의 짧은 미끄러짐(OutCubic, unscaled 시간). 값 형식이라 할당이 없다.</summary>
-    private struct ScrollSlide
-    {
-        public bool bActive;
-        public float from;
-        public float to;
-        public float elapsed;
-
-        public void Begin(float _from, float _to)
-        {
-            bActive = true;
-            from = _from;
-            to = _to;
-            elapsed = 0f;
-        }
-
-        public void Cancel()
-        {
-            bActive = false;
-        }
-
-        /// <summary>_deltaTime만큼 진행한 현재 값. 끝에 닿으면 bActive가 꺼지고 도착점을 그대로 돌려준다.</summary>
-        public float Advance(float _deltaTime)
-        {
-            elapsed += _deltaTime;
-            float t = Mathf.Clamp01(elapsed / SlideSeconds);
-            if (1f <= t)
-            {
-                bActive = false;
-                return to;
-            }
-
-            float inverse = 1f - t;
-            return from + (to - from) * (1f - inverse * inverse * inverse);
-        }
-    }
-
     // 문구 키(RoguelikeUI.json)
     private const string TitleKey = "Roguelike_Menu_Challenges";
     private const string EmptyKey = "Roguelike_Challenges_Empty";
     private const string ClearedLabelKey = "Roguelike_Challenges_ClearedLabel";
+    // 정렬 이름(SortDefault · SortCleared · SortUncleared 순서). 검수 도구(RoguelikeChallengeListValidator)가 같은 배열을 쓴다.
+    public static readonly string[] SortKeys = { "Roguelike_Challenges_Sort_Default", "Roguelike_Challenges_Sort_Cleared", "Roguelike_Challenges_Sort_Uncleared" };
 
     public event Action ClosedEvent;
 
@@ -157,12 +146,21 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
     private RectTransform[] padOnlyItems = new RectTransform[0];
     [SerializeField] private UI_KeyboardImage[] keyGuideImages = new UI_KeyboardImage[0];
 
+    [Header("정렬")]
+    [SerializeField, Tooltip("판 아래 오른쪽의 정렬 명판(기록 창 탭 명판과 같은 그림). 폭은 정렬 이름에 맞춰 런타임이 정한다.")] private RectTransform sortPlate;
+    [SerializeField, Tooltip("지금 정렬 이름(기본 · 달성순 · 미달성순).")] private TMP_Text sortText;
+    [SerializeField, Tooltip("명판 왼쪽 화살표(이전 정렬).")] private Button sortPrevButton;
+    [SerializeField, Tooltip("명판 오른쪽 화살표(다음 정렬).")] private Button sortNextButton;
+    [SerializeField, Tooltip("왼쪽 화살표 그림(누르면 바깥으로 밀렸다 돌아온다).")] private RectTransform sortPrevArrow;
+    [SerializeField, Tooltip("오른쪽 화살표 그림(누르면 바깥으로 밀렸다 돌아온다).")] private RectTransform sortNextArrow;
+
     //내부 의존성
     private LocalizationManager localizationManager;
     private InputManager inputManager;
+    // 받은 목록(정의 순서 그대로)과 지금 정렬로 보이는 순서(challenges의 번호). 칸 i에는 challenges[displayOrder[i]]가 들어간다.
     private readonly List<RoguelikeChallengeViewData> challenges = new List<RoguelikeChallengeViewData>(InitialRowCapacity);
+    private readonly List<int> displayOrder = new List<int>(InitialRowCapacity);
     private readonly List<UI_RoguelikeChallengeRow> rows = new List<UI_RoguelikeChallengeRow>(InitialRowCapacity);
-    private CursorMotionSettings rowCursorMotion;
 
     //상태 변수
     private bool bStandaloneClose;
@@ -174,25 +172,28 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
     private float headerRatio;
     private float openElapsed;
     private int lastGaugeTick = int.MinValue;
-    private ScrollSlide bodySlide;
-    private UI_RoguelikeChallengeRow focusedRow;
-    private UI_RoguelikeChallengeRow hoveredRow;
-    private UI_RoguelikeChallengeRow acceptedRow;
-    private UI_RoguelikeChallengeRow soundedRow;
-    private float lastBodyScroll;
-    private RectTransform cursorTarget;
-    private CursorMotionSettings cursorMotion;
-    private bool bCursorClipped;
-    private readonly Vector3[] targetCorners = new Vector3[4];
-    private readonly Vector3[] clipCorners = new Vector3[4];
+    // 정렬은 창을 닫았다 열어도 유지한다(게임을 끄면 기본으로 돌아온다, 저장하지 않는다).
+    private int currentSort = SortDefault;
+    // 본문 스크롤: 보간 중인 실제 값(소수) · 목표 · 마지막으로 이 창이 rowRoot에 넣은 값(이와 다르면 끌기 · 관성 · 스크롤바가 옮긴 것).
+    private float scrollCurrent;
+    private float scrollTarget;
+    private float lastAppliedScroll;
+    private Vector2 sortTextBasePosition;
+    private Color sortTextBaseColor = Color.white;
+    private bool bSortTextBaseCaptured;
+    private Vector2 sortPrevArrowBase;
+    private Vector2 sortNextArrowBase;
+    private bool bSortArrowBaseCaptured;
 
     // 캐싱 델리게이트
     private Action cancelHandler;
     private Action escHandler;
     private Action languageChangedHandler;
     private Action<EInputDeviceType> deviceChangedHandler;
-    private Action<UI_RoguelikeChallengeRow, bool> rowFocusedHandler;
-    private Action<UI_RoguelikeChallengeRow> rowExitedHandler;
+    private Action<int> tabShiftHandler;
+    private Action<int> scrollNotchHandler;
+    private UnityEngine.Events.UnityAction sortPrevHandler;
+    private UnityEngine.Events.UnityAction sortNextHandler;
     private UnityEngine.Events.UnityAction<Vector2> bodyScrolledHandler;
     private Action<float> bodyBarHandler;
 
@@ -207,11 +208,12 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
 
         cancelHandler = RequestClose;
         escHandler = RequestClose;
-        rowFocusedHandler = OnRowFocused;
-        rowExitedHandler = OnRowExited;
+        tabShiftHandler = OnTabShift;
+        scrollNotchHandler = OnScrollNotch;
+        sortPrevHandler = OnSortPrevClicked;
+        sortNextHandler = OnSortNextClicked;
         bodyScrolledHandler = OnBodyScrolled;
         bodyBarHandler = OnBodyBarRequested;
-        rowCursorMotion = CursorMotionSettings.RowSubtle;
         languageChangedHandler = OnLanguageChanged;
         deviceChangedHandler = OnDeviceChanged;
 
@@ -227,6 +229,16 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
         }
 
         if (null != backButton) backButton.Initialize(RequestClose, SoundID.MainMenuDot01, SoundID.None);
+        if (null != sortPrevButton)
+        {
+            sortPrevButton.onClick.RemoveListener(sortPrevHandler);
+            sortPrevButton.onClick.AddListener(sortPrevHandler);
+        }
+        if (null != sortNextButton)
+        {
+            sortNextButton.onClick.RemoveListener(sortNextHandler);
+            sortNextButton.onClick.AddListener(sortNextHandler);
+        }
 
         if (null != rowTemplate) rowTemplate.gameObject.SetActive(false);
         if (null != bodyScroll)
@@ -260,15 +272,17 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
         Show();
         Sound.PlayUI(SoundID.ResultUIOpen);
 
-        ResetHover();
+        // 칸은 선택 대상이 아니다: 여는 쪽(메인메뉴 · ESC 메뉴)이 남긴 선택과 커서 상자를 걷어 뒤쪽 버튼이 패드 이동으로 움직이지 않게 한다. 닫히면 여는 쪽이 자기 선택을 되돌린다.
+        ClearSelection();
+        viewCtx?.cursorBoxUI?.Hide();
+        ResetSortFeedback();
         ApplyStaticTexts();
         RefreshPadGuide();
         ApplyHeaderValues();
         RefreshRows();
         ResetBodyScroll();
-        PlayClearGlows();
+        PlayClearGlows(true);
         PlayEnter();
-        if (true == IsGamepadMode) SelectFirstRow();
     }
 
     protected override void OnShowContent()
@@ -281,6 +295,10 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
             if (true == bStandaloneClose) inputManager.inputReader.ESCButtonPressedEvent += escHandler;
             inputManager.inputReader.InputDeviceChangedEvent -= deviceChangedHandler;
             inputManager.inputReader.InputDeviceChangedEvent += deviceChangedHandler;
+            inputManager.inputReader.UITabShiftEvent -= tabShiftHandler;
+            inputManager.inputReader.UITabShiftEvent += tabShiftHandler;
+            inputManager.inputReader.UIScrollNotchEvent -= scrollNotchHandler;
+            inputManager.inputReader.UIScrollNotchEvent += scrollNotchHandler;
         }
 
         if (null != localizationManager)
@@ -293,15 +311,11 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
     protected override void OnHideContent()
     {
         UnbindInput();
-        focusedRow = null;
         ReleaseSelection();
-        ResetHover();
-        HideCursor();
-        bodySlide.Cancel();
-        if (null != bodyScroll) bodyScroll.StopMovement();
-        if (null != rowRoot) SetBodyScroll(0f);
+        ResetBodyScroll();
         if (null != dimGroup) dimGroup.DOKill();
         if (null != panelRoot) panelRoot.DOKill();
+        ResetSortFeedback();
         StopClearGlows();
         ClosedEvent?.Invoke();
     }
@@ -312,8 +326,9 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
     /// 창이 열릴 때 1회: 켜진 칸을 위에서부터 훑어 본문 뷰포트에 일부라도 보이는 칸은 순번(보이는 칸 순서)대로 등장 연출을 켜고,
     /// 보이는 달성 칸은 순번(보이는 달성 칸 순서)대로 지연을 주어 리본 펼침을 켠 뒤 튀는 조각을 리본 위로 예약한다(조각 층은 판 아래라 본문 마스크에 잘리지 않는다).
     /// 보이지 않는 칸은 등장 연출 없이 바로 보이고, 보이지 않는 달성 칸은 리본이 이미 펼쳐진 채 반복 연출(광택 · 반짝임)만 돈다. 광택 위상(order)은 달성 칸 전체 순번이다.
+    /// _bUnfurl이 false면(정렬을 바꿀 때) 칸 등장만 다시 하고 리본은 펼쳐진 채로 두며 튀는 조각도 내지 않는다.
     /// </summary>
-    private void PlayClearGlows()
+    private void PlayClearGlows(bool _bUnfurl)
     {
         if (null != clearShards) clearShards.Clear();
         SyncShardView();
@@ -349,9 +364,9 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
             }
 
             float delay = ClearGlowFirstDelay + visibleClearedOrder * ClearGlowStagger;
-            row.PlayClearGlow(delay, order, bVisible);
+            row.PlayClearGlow(delay, order, true == _bUnfurl && true == bVisible);
 
-            if (true == bVisible)
+            if (true == _bUnfurl && true == bVisible)
             {
                 visibleClearedOrder++;
                 if (null != clearShards && null != rowRoot)
@@ -430,23 +445,23 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
         {
             UI_RoguelikeChallengeRow row = Instantiate(rowTemplate, rowRoot);
             row.Initialize();
-            row.FocusedEvent += rowFocusedHandler;
-            row.ExitedEvent += rowExitedHandler;
             rows.Add(row);
         }
         return rows[_index];
     }
 
-    /// <summary>목록대로 칸을 채운다. 칸은 풀로 돌려 쓰고(모자랄 때만 만들고 남는 칸은 끈다) 비면 안내 문구를 켠다.</summary>
+    /// <summary>지금 정렬대로 칸을 채운다. 칸은 풀로 돌려 쓰고(모자랄 때만 만들고 남는 칸은 끈다) 비면 안내 문구를 켠다.</summary>
     private void RefreshRows()
     {
-        int count = challenges.Count;
+        BuildDisplayOrder();
+
+        int count = displayOrder.Count;
         for (int i = 0; count > i; i++)
         {
             UI_RoguelikeChallengeRow row = GetRow(i);
             if (null == row) { count = i; break; }
 
-            RoguelikeChallengeViewData data = challenges[i];
+            RoguelikeChallengeViewData data = challenges[displayOrder[i]];
             row.SetChallenge(in data);
         }
 
@@ -454,6 +469,28 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
         if (null != emptyText) emptyText.gameObject.SetActive(0 == count);
 
         LayoutRows();
+    }
+
+    /// <summary>정렬 순서: 기본은 정의 순서 그대로, 달성순은 달성 칸 → 미달성 칸, 미달성순은 미달성 칸 → 달성 칸(같은 무리 안은 정의 순서). 할당 없음.</summary>
+    private void BuildDisplayOrder()
+    {
+        displayOrder.Clear();
+        int count = challenges.Count;
+        if (SortDefault == currentSort)
+        {
+            for (int i = 0; count > i; i++) displayOrder.Add(i);
+            return;
+        }
+
+        bool bClearedFirst = SortCleared == currentSort;
+        for (int pass = 0; 2 > pass; pass++)
+        {
+            bool bWantCleared = (0 == pass) == bClearedFirst;
+            for (int i = 0; count > i; i++)
+            {
+                if (bWantCleared == challenges[i].bCleared) displayOrder.Add(i);
+            }
+        }
     }
 
     private void LayoutRows()
@@ -465,7 +502,6 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
 
         float width = Mathf.Round(rowRoot.rect.width);
         float y = 0f;
-        UI_RoguelikeChallengeRow previous = null;
         for (int i = 0; rows.Count > i; i++)
         {
             if (false == rows[i].gameObject.activeSelf) continue;
@@ -480,12 +516,7 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
             rows[i].ApplyLayout(width, height);
             rect.anchoredPosition = new Vector2(0f, -y);
             y += height + RowGap;
-
-            SetVerticalNavigation(previous, rows[i]);
-            previous = rows[i];
         }
-
-        if (null != previous) SetVerticalNavigation(previous, null);
 
         // 판은 항상 같은 크기다. 내용이 본문 높이를 넘을 때만 세로 스크롤 + 스크롤바가 켜진다.
         bodyContentHeight = Mathf.Max(0f, y - RowGap);
@@ -494,29 +525,6 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
         if (null != bodyScroll) bodyScroll.vertical = bodyContentHeight > viewportHeight + SlideEpsilon;
         ClampBodyScroll();
         UpdateBodyBar();
-    }
-
-    /// <summary>칸 탐색(Explicit): 보이는 칸끼리 위 / 아래로만 잇는다. _upper의 아래는 _lower, _lower의 위는 _upper다. 목록의 양 끝은 null.</summary>
-    private static void SetVerticalNavigation(UI_RoguelikeChallengeRow _upper, UI_RoguelikeChallengeRow _lower)
-    {
-        if (null != _upper && null != _upper.SelectButton)
-        {
-            Navigation navigation = _upper.SelectButton.navigation;
-            navigation.mode = Navigation.Mode.Explicit;
-            navigation.selectOnDown = null != _lower ? _lower.SelectButton : null;
-            _upper.SelectButton.navigation = navigation;
-        }
-
-        if (null != _lower && null != _lower.SelectButton)
-        {
-            Navigation navigation = _lower.SelectButton.navigation;
-            navigation.mode = Navigation.Mode.Explicit;
-            navigation.selectOnUp = null != _upper ? _upper.SelectButton : null;
-            navigation.selectOnDown = null;
-            navigation.selectOnLeft = null;
-            navigation.selectOnRight = null;
-            _lower.SelectButton.navigation = navigation;
-        }
     }
 
     // // 머리줄
@@ -715,10 +723,24 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
         if (null != titleText) titleText.text = Localize(TitleKey);
         if (null != emptyText) emptyText.text = Localize(EmptyKey);
         if (null != headerLabel) headerLabel.text = Localize(ClearedLabelKey);
+        if (null != sortText) sortText.text = Localize(SortKeys[currentSort]);
         LayoutTitlePlate();
+        LayoutSortPlate();
     }
 
-    /// <summary>뒤로 버튼의 B 아이콘은 패드 모드에서만 보인다. 판 · 명판 크기는 그대로 둔다.</summary>
+    /// <summary>정렬 명판 폭: 이 언어의 세 정렬 이름 중 가장 넓은 글자 + 양쪽 (화살표 + LB/RB 자리) + 여백, 짝수(가운데 글자가 반 픽셀에 걸리지 않게).</summary>
+    private void LayoutSortPlate()
+    {
+        if (null == sortPlate || null == sortText) return;
+
+        float textWidth = 0f;
+        for (int i = 0; SortKeys.Length > i; i++) textWidth = Mathf.Max(textWidth, Mathf.Ceil(sortText.GetPreferredValues(Localize(SortKeys[i]), MeasureWidth, MeasureWidth).x));
+        int even = Mathf.CeilToInt(textWidth + (SortArrowWidth + SortKeyIconWidth) * 2f + SortPlateSlack);
+        if (0 != even % 2) even++;
+        sortPlate.sizeDelta = new Vector2(even, sortPlate.sizeDelta.y);
+    }
+
+    /// <summary>뒤로 버튼의 B 아이콘과 정렬 명판의 LB / RB 아이콘은 패드 모드에서만 보인다. 판 · 명판 크기는 그대로 둔다.</summary>
     private void RefreshPadGuide()
     {
         bool bPad = true == IsGamepadMode;
@@ -732,32 +754,120 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
     {
         if (false == IsVisible) return;
         RefreshPadGuide();
+    }
 
-        if (EInputDeviceType.Gamepad == _device)
-        {
-            ResetHover();
-            RestoreSelection();
-            return;
-        }
+    // // 정렬
 
-        ReleaseSelection();
-        HideCursor();
+    /// <summary>패드 LB / RB: 이전 / 다음 정렬. 키보드 · 마우스 모드는 명판 화살표 클릭만 받는다(기록 창 탭과 같다).</summary>
+    private void OnTabShift(int _direction)
+    {
+        if (false == IsVisible || false == IsGamepadMode || 0 == _direction) return;
+
+        ChangeSort(0 < _direction ? 1 : -1);
+    }
+
+    private void OnSortPrevClicked()
+    {
+        if (false == IsVisible) return;
+        ChangeSort(-1);
+    }
+
+    private void OnSortNextClicked()
+    {
+        if (false == IsVisible) return;
+        ChangeSort(1);
     }
 
     /// <summary>
-    /// 제목 · 팁은 호출한 쪽이 번역해 넘긴 문자열이라 여기서는 명판과 안내 문구만 새 언어로 바꾸고, 칸 높이를 다시 맞춘다.
+    /// 정렬을 한 칸 넘긴다(세 가지를 돈다): 명판 피드백(화살표 밀림 · 이름 미끄러짐 · 금색 번쩍임) · 탭 전환과 같은 클릭음, 칸을 새 순서로 채우고 맨 위로 돌린 뒤
+    /// 보이는 칸의 등장 연출만 다시 한다(리본은 펼쳐진 채, 튀는 조각 없음).
+    /// </summary>
+    private void ChangeSort(int _direction)
+    {
+        currentSort = (currentSort + SortCount + _direction) % SortCount;
+        PlaySortFeedback(_direction);
+        if (null != sortText) sortText.text = Localize(SortKeys[currentSort]);
+        Sound.PlayUI(SoundID.OptionClick);
+
+        RefreshRows();
+        ResetBodyScroll();
+        PlayClearGlows(false);
+    }
+
+    private void CaptureSortFeedbackBase()
+    {
+        if (false == bSortTextBaseCaptured && null != sortText)
+        {
+            sortTextBasePosition = sortText.rectTransform.anchoredPosition;
+            sortTextBaseColor = sortText.color;
+            bSortTextBaseCaptured = true;
+        }
+
+        if (false == bSortArrowBaseCaptured)
+        {
+            if (null != sortPrevArrow) sortPrevArrowBase = sortPrevArrow.anchoredPosition;
+            if (null != sortNextArrow) sortNextArrowBase = sortNextArrow.anchoredPosition;
+            bSortArrowBaseCaptured = true;
+        }
+    }
+
+    /// <summary>정렬 명판 피드백을 멈추고 화살표 · 이름을 제자리 · 원래 색으로 돌린다.</summary>
+    private void ResetSortFeedback()
+    {
+        CaptureSortFeedbackBase();
+        if (null != sortPrevArrow)
+        {
+            sortPrevArrow.DOKill();
+            sortPrevArrow.anchoredPosition = sortPrevArrowBase;
+        }
+        if (null != sortNextArrow)
+        {
+            sortNextArrow.DOKill();
+            sortNextArrow.anchoredPosition = sortNextArrowBase;
+        }
+        if (null == sortText) return;
+
+        sortText.rectTransform.DOKill();
+        sortText.DOKill();
+        sortText.rectTransform.anchoredPosition = sortTextBasePosition;
+        sortText.color = sortTextBaseColor;
+    }
+
+    /// <summary>기록 창 탭 전환과 같은 피드백: 누른 쪽 화살표가 바깥으로 밀렸다 돌아오고, 이름은 누른 방향에서 정수 픽셀로 미끄러져 들어오며 금색에서 원래 색으로 돌아온다(unscaled).</summary>
+    private void PlaySortFeedback(int _direction)
+    {
+        ResetSortFeedback();
+
+        RectTransform arrow = 0 < _direction ? sortNextArrow : sortPrevArrow;
+        if (null != arrow)
+        {
+            Vector2 arrowBase = 0 < _direction ? sortNextArrowBase : sortPrevArrowBase;
+            float outward = 0 < _direction ? 1f : -1f;
+            arrow.anchoredPosition = new Vector2(arrowBase.x + outward * ArrowNudgeDistance, arrowBase.y);
+            arrow.DOAnchorPosX(arrowBase.x, ArrowNudgeSeconds, true).SetEase(Ease.OutQuad).SetUpdate(true);
+        }
+
+        if (null == sortText) return;
+
+        float dir = 0 < _direction ? 1f : -1f;
+        sortText.rectTransform.anchoredPosition = new Vector2(sortTextBasePosition.x + dir * SortSlideDistance, sortTextBasePosition.y);
+        sortText.rectTransform.DOAnchorPosX(sortTextBasePosition.x, SortSlideSeconds, true).SetEase(Ease.OutBack).SetUpdate(true);
+
+        Color from = SortFlashColor;
+        from.a = sortTextBaseColor.a;
+        sortText.color = from;
+        sortText.DOColor(sortTextBaseColor, SortColorSeconds).SetEase(Ease.OutQuad).SetUpdate(true);
+    }
+
+    /// <summary>
+    /// 제목 · 팁은 호출한 쪽이 번역해 넘긴 문자열이라 여기서는 명판 · 정렬 이름 · 안내 문구만 새 언어로 바꾸고, 칸 높이를 다시 맞춘다.
     /// LocalizationManager.SetLanguage가 폰트 교체(FontLocalizer.SetLanguage)를 마친 뒤 이 이벤트를 부르므로 새 폰트 기준으로 잴 수 있다.
     /// </summary>
     private void OnLanguageChanged()
     {
         if (false == IsVisible) return;
         ApplyStaticTexts();
-
-        // 칸 높이가 바뀌면 커서 상자 크기도 달라지므로 숨긴 뒤 다시 띄운다(마우스는 UpdateMouseHover가 다시 인정한다).
         LayoutRows();
-        acceptedRow = null;
-        HideCursor();
-        if (true == IsGamepadMode) RestoreSelection();
     }
 
     private string Localize(string _key)
@@ -772,6 +882,8 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
             inputManager.inputReader.UICancelEvent -= cancelHandler;
             inputManager.inputReader.ESCButtonPressedEvent -= escHandler;
             inputManager.inputReader.InputDeviceChangedEvent -= deviceChangedHandler;
+            inputManager.inputReader.UITabShiftEvent -= tabShiftHandler;
+            inputManager.inputReader.UIScrollNotchEvent -= scrollNotchHandler;
         }
 
         if (null != localizationManager) localizationManager.OnLanguageChanged -= languageChangedHandler;
@@ -779,7 +891,7 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
 
     // // 스크롤 (본문 세로)
 
-    /// <summary>본문 세로 스크롤이 바뀌었다(끌기 · 휠 · 관성 · 스크롤바).</summary>
+    /// <summary>본문 세로 스크롤이 바뀌었다(끌기 · 관성 · 스크롤바 · 보간).</summary>
     private void OnBodyScrolled(Vector2 _normalized)
     {
         UpdateBodyBar();
@@ -793,14 +905,19 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
         bodyBar.Refresh(bodyViewport.rect.height, bodyContentHeight, rowRoot.anchoredPosition.y);
     }
 
+    /// <summary>스크롤바를 누르거나 끌었다: 그 위치로 바로 옮긴다(보간 없이, 목표도 같이).</summary>
     private void OnBodyBarRequested(float _ratio)
     {
         if (null == rowRoot || null == bodyViewport) return;
 
-        float max = Mathf.Max(0f, bodyContentHeight - bodyViewport.rect.height);
-        bodySlide.Cancel();
         if (null != bodyScroll) bodyScroll.StopMovement();
-        SetBodyScroll(Mathf.Round(_ratio * max));
+        JumpBodyScroll(Mathf.Round(_ratio * GetMaxScroll()));
+    }
+
+    private float GetMaxScroll()
+    {
+        float viewportHeight = null != bodyViewport ? bodyViewport.rect.height : bodyContentHeight;
+        return Mathf.Max(0f, bodyContentHeight - viewportHeight);
     }
 
     private void SetBodyScroll(float _scroll)
@@ -808,191 +925,147 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
         if (null == rowRoot) return;
 
         rowRoot.anchoredPosition = new Vector2(rowRoot.anchoredPosition.x, _scroll);
+        lastAppliedScroll = _scroll;
         UpdateBodyBar();
     }
 
-    /// <summary>본문 스크롤을 맨 위로 되돌린다(창을 열 때).</summary>
-    private void ResetBodyScroll()
+    /// <summary>보간 없이 그 자리로 옮기고 목표 · 현재 값을 맞춘다.</summary>
+    private void JumpBodyScroll(float _scroll)
     {
-        bodySlide.Cancel();
-        if (null != bodyScroll) bodyScroll.StopMovement();
-        SetBodyScroll(0f);
+        scrollCurrent = _scroll;
+        scrollTarget = _scroll;
+        SetBodyScroll(_scroll);
     }
 
-    /// <summary>내용이 줄어 스크롤 범위를 벗어난 본문 위치를 범위 안으로 돌린다.</summary>
+    /// <summary>본문 스크롤을 맨 위로 되돌린다(창을 열 때 · 닫을 때 · 정렬을 바꿀 때).</summary>
+    private void ResetBodyScroll()
+    {
+        if (null != bodyScroll) bodyScroll.StopMovement();
+        JumpBodyScroll(0f);
+    }
+
+    /// <summary>내용이 줄어 스크롤 범위를 벗어난 본문 위치와 목표를 범위 안으로 돌린다.</summary>
     private void ClampBodyScroll()
     {
         if (null == rowRoot) return;
 
-        float viewportHeight = null != bodyViewport ? bodyViewport.rect.height : bodyContentHeight;
-        float max = Mathf.Max(0f, bodyContentHeight - viewportHeight);
+        float max = GetMaxScroll();
+        scrollTarget = Mathf.Clamp(scrollTarget, 0f, max);
         float scroll = rowRoot.anchoredPosition.y;
         float clamped = Mathf.Clamp(scroll, 0f, max);
         if (clamped == scroll) return;
 
-        bodySlide.Cancel();
         if (null != bodyScroll) bodyScroll.StopMovement();
-        SetBodyScroll(clamped);
+        JumpBodyScroll(clamped);
     }
 
     /// <summary>
-    /// 본문의 _top ~ _bottom(내용 위쪽 기준 px) 구간이 보이도록 정수 픽셀 위치로 짧게 미끄러져 스크롤한다. 이미 보이면 가만히 둔다.
-    /// 보이는 높이보다 구간이 크면 위쪽을 우선한다.
+    /// 마우스 휠 한 칸(위 +1 / 아래 -1): 목표를 16px 옮긴다. 실제 위치는 AdvanceScroll이 보간으로 따라간다. 내용이 본문보다 짧으면 받지 않는다.
+    /// 장치 모드는 보지 않는다: 장치 전환은 Update에서 폴링으로 정해져 휠 이벤트보다 늦으므로, 패드 모드에서 굴린 첫 칸도 받아야 버려지지 않는다(예전 ScrollRect 휠과 같다).
     /// </summary>
-    private void ScrollBodyTo(float _top, float _bottom)
+    private void OnScrollNotch(int _direction)
     {
-        if (null == rowRoot || null == bodyViewport) return;
+        if (false == IsVisible || null == rowRoot || null == bodyScroll || false == bodyScroll.vertical) return;
 
-        float viewportHeight = bodyViewport.rect.height;
-        float max = Mathf.Max(0f, bodyContentHeight - viewportHeight);
-        float basePosition = true == bodySlide.bActive ? bodySlide.to : rowRoot.anchoredPosition.y;
-        float target = basePosition;
-        if (basePosition + viewportHeight < _bottom - SlideEpsilon) target = _bottom - viewportHeight;
-        if (_top < target - SlideEpsilon) target = _top;
-
-        target = Mathf.Round(Mathf.Clamp(target, 0f, max));
-        if (Mathf.Abs(target - basePosition) < SlideEpsilon) return;
-
-        if (null != bodyScroll) bodyScroll.StopMovement();
-        bodySlide.Begin(rowRoot.anchoredPosition.y, target);
+        AdoptExternalScroll();
+        scrollTarget = Mathf.Clamp(scrollTarget - _direction * WheelNotchPixels, 0f, GetMaxScroll());
     }
 
-    /// <summary>매 프레임(unscaled): 미끄러짐을 진행하고, 본문은 멈춘 뒤 정수 픽셀로 맞춘다. 끌기 · 관성 중에는 위치를 건드리지 않아 포인터를 1:1로 따라간다.</summary>
-    private void AdvanceScroll()
+    /// <summary>끌기 · 관성 · 스크롤바처럼 이 창 밖에서 옮긴 위치를 보간의 현재 값 · 목표로 받아들인다(서로 싸우지 않게).</summary>
+    private bool AdoptExternalScroll()
     {
-        if (true == bodySlide.bActive)
-        {
-            SetBodyScroll(bodySlide.Advance(Time.unscaledDeltaTime));
-            return;
-        }
-
-        if (null == bodyScroll || null == rowRoot || 1f <= bodyScroll.velocity.sqrMagnitude) return;
+        if (null == rowRoot) return false;
 
         float scroll = rowRoot.anchoredPosition.y;
-        float rounded = Mathf.Round(scroll);
-        if (rounded != scroll && 0f <= scroll && scroll <= Mathf.Max(0f, bodyContentHeight - (null != bodyViewport ? bodyViewport.rect.height : 0f))) SetBodyScroll(rounded);
-    }
+        if (Mathf.Abs(scroll - lastAppliedScroll) <= SlideEpsilon) return false;
 
-    // // 포커스 · 선택
-
-    /// <summary>
-    /// 칸에 마우스가 올라왔거나(_bPointer) 패드 선택이 옮겨 왔다.
-    /// 마우스가 올라온 것은 장치 모드와 상관없이 hoveredRow로만 기록하고 반응(효과음 · 포커스 · 커서)은 하지 않는다: 마우스 모드의 반응은 UpdateMouseHover가 칸이 온전히 보이고 본문이 멈췄을 때 한다.
-    /// 패드 모드에서는 본문이 미끄러지며 칸이 멈춰 있는 포인터 아래를 지나가도 PointerEnter가 오는데, 이때 커서를 옮기면 EventSystem 선택과 어긋나므로 커서를 빼앗지 않는다.
-    /// 마우스 모드에서 클릭으로 생긴 선택은 커서를 띄우지 않는다.
-    /// </summary>
-    private void OnRowFocused(UI_RoguelikeChallengeRow _row, bool _bPointer)
-    {
-        if (true == _bPointer)
-        {
-            hoveredRow = _row;
-            return;
-        }
-
-        if (false == IsGamepadMode) return;
-
-        ApplyRowFocus(_row);
-    }
-
-    /// <summary>마우스가 칸에서 나갔다: 호버 기록과 효과음을 낸 칸 기록을 비운다(다시 들어오면 효과음이 난다).</summary>
-    private void OnRowExited(UI_RoguelikeChallengeRow _row)
-    {
-        if (_row == hoveredRow) hoveredRow = null;
-        if (_row == soundedRow) soundedRow = null;
+        scrollCurrent = scroll;
+        scrollTarget = scroll;
+        lastAppliedScroll = scroll;
+        return true;
     }
 
     /// <summary>
-    /// 마우스 모드의 호버 인정. 마우스가 올라간 칸이 본문 뷰포트 안에 온전히 보이고 칸이 켜져 있을 때만 그 칸을 인정한다.
-    /// 새 칸은 본문이 미끄러지거나 끌리거나 관성으로 움직이는 중에는 인정하지 않지만, 이미 인정된 칸은 온전히 보이는 동안 스크롤 중에도 유지한다.
-    /// 인정된 칸이 바뀔 때만 반응한다: 새로 인정되면 커서 상자, 효과음은 마우스가 그 칸에 들어온 뒤 1번만(soundedRow), 인정이 풀리면 커서 상자만 숨긴다(효과음 없음).
+    /// 패드 세로 입력(-1 ~ 1, 위가 +): 왼쪽 · 오른쪽 스틱 중 더 기운 쪽을 데드존 바깥에서 0~1로 다시 매핑하고, D패드가 눌려 있으면 그쪽(1)을 쓴다.
+    /// 이 창 전용 입력이라 본편 액션 맵을 건드리지 않고 장치를 직접 읽는다(카드 도감 LT/RT와 같은 방식).
     /// </summary>
-    private void UpdateMouseHover()
+    private static float ReadPadScrollAxis()
     {
-        float scroll = null != rowRoot ? rowRoot.anchoredPosition.y : 0f;
-        bool bBodyMoving = true == bodySlide.bActive || lastBodyScroll != scroll
-            || (null != bodyScroll && 1f <= bodyScroll.velocity.sqrMagnitude) || (null != bodyBar && true == bodyBar.IsHeld);
-        lastBodyScroll = scroll;
+        UnityEngine.InputSystem.Gamepad pad = UnityEngine.InputSystem.Gamepad.current;
+        if (null == pad) return 0f;
 
-        // 꺼진 칸은 PointerExit을 받지 못하므로 기록을 여기서 지운다.
-        if (null != hoveredRow && false == hoveredRow.gameObject.activeInHierarchy)
+        float dpad = pad.dpad.y.ReadValue();
+        if (0.5f <= Mathf.Abs(dpad)) return Mathf.Sign(dpad);
+
+        float left = pad.leftStick.y.ReadValue();
+        float right = pad.rightStick.y.ReadValue();
+        float stick = Mathf.Abs(left) >= Mathf.Abs(right) ? left : right;
+        float magnitude = Mathf.Abs(stick);
+        if (PadStickDeadzone >= magnitude) return 0f;
+
+        return Mathf.Sign(stick) * Mathf.InverseLerp(PadStickDeadzone, 1f, Mathf.Min(magnitude, 1f));
+    }
+
+    /// <summary>
+    /// 포인터(마우스 왼쪽 · 터치 · 펜)를 누르고 있는지. 누른 채로는 끌기가 시작될 수 있어 보간을 세운다.
+    /// ScrollRect는 끌기 시작 위치 + 포인터 이동량으로 자리를 정하므로, 포인터가 멈춘 사이 보간이 본문을 옮기면 다시 움직이는 순간 되돌아가며 튄다.
+    /// </summary>
+    private static bool IsPointerHeld()
+    {
+        UnityEngine.InputSystem.Pointer pointer = UnityEngine.InputSystem.Pointer.current;
+        return null != pointer && true == pointer.press.isPressed;
+    }
+
+    /// <summary>
+    /// 매 프레임(unscaled): 끌기 · 관성 · 스크롤바 조작 중에는 그 위치를 받아들이기만 한다(포인터를 1:1로 따라간다).
+    /// 포인터를 누르고 있으면 남은 보간을 지금 자리에서 끝낸다(끌기와 싸우지 않게).
+    /// 그 밖에는 패드 입력으로 목표를 밀고, 현재 값이 목표를 지수 보간으로 따라가며, 본문에는 정수 픽셀로 반올림한 값을 넣는다.
+    /// </summary>
+    private void AdvanceScroll()
+    {
+        if (null == rowRoot) return;
+
+        bool bExternal = AdoptExternalScroll();
+        bool bInertia = null != bodyScroll && 1f <= bodyScroll.velocity.sqrMagnitude;
+        if (true == bExternal || true == bInertia || (null != bodyBar && true == bodyBar.IsHeld)) return;
+
+        if (true == IsPointerHeld())
         {
-            if (hoveredRow == soundedRow) soundedRow = null;
-            hoveredRow = null;
-        }
-
-        UI_RoguelikeChallengeRow candidate = null;
-        if (null != hoveredRow && (false == bBodyMoving || hoveredRow == acceptedRow) && true == IsFullyInView(hoveredRow.Rect)) candidate = hoveredRow;
-
-        if (candidate == acceptedRow) return;
-
-        acceptedRow = candidate;
-        if (null == candidate)
-        {
-            HideCursor();
+            scrollCurrent = rowRoot.anchoredPosition.y;
+            scrollTarget = scrollCurrent;
             return;
         }
 
-        if (candidate != soundedRow)
+        float deltaTime = Time.unscaledDeltaTime;
+        float max = GetMaxScroll();
+        if (true == IsGamepadMode && 0f < max)
         {
-            Sound.PlayUI(SoundID.ResultUIHover);
-            soundedRow = candidate;
+            float axis = ReadPadScrollAxis();
+            if (0f != axis) scrollTarget -= axis * PadScrollSpeed * deltaTime;
         }
 
-        focusedRow = candidate;
-        ShowCursor(candidate.Rect, rowCursorMotion);
+        scrollTarget = Mathf.Clamp(scrollTarget, 0f, max);
+        if (scrollCurrent != scrollTarget)
+        {
+            scrollCurrent = Mathf.Lerp(scrollCurrent, scrollTarget, 1f - Mathf.Exp(-ScrollSmoothing * deltaTime));
+            if (ScrollSnapEpsilon > Mathf.Abs(scrollTarget - scrollCurrent)) scrollCurrent = scrollTarget;
+        }
+
+        // 관성이 멈춘 자리처럼 소수 위치에 있으면 정수로 맞춘다.
+        float shown = Mathf.Round(scrollCurrent);
+        if (shown != rowRoot.anchoredPosition.y) SetBodyScroll(shown);
     }
 
-    /// <summary>마우스 호버 기록 · 인정 상태 · 효과음을 낸 칸 기록을 비운다(창 열기 · 창 닫기 · 패드로 바뀔 때). 남은 참조로 엉뚱한 칸이 반응하지 않게 한다.</summary>
-    private void ResetHover()
-    {
-        hoveredRow = null;
-        acceptedRow = null;
-        soundedRow = null;
-    }
+    // // 선택
 
-    private void ApplyRowFocus(UI_RoguelikeChallengeRow _row)
+    /// <summary>EventSystem 선택을 비운다(창을 열 때 - 여는 쪽 버튼이 패드 이동으로 움직이지 않게).</summary>
+    private static void ClearSelection()
     {
-        if (_row != focusedRow) Sound.PlayUI(SoundID.ResultUIHover);
-        focusedRow = _row;
-        if (true == IsGamepadMode) ScrollBodyTo(-_row.Rect.anchoredPosition.y, -_row.Rect.anchoredPosition.y + _row.Rect.rect.height);
-        ShowCursor(_row.Rect, rowCursorMotion);
-    }
-
-    /// <summary>칸을 선택하고 커서를 올린다(이미 같은 칸이 선택되어 있으면 커서만).</summary>
-    private void FocusRow(UI_RoguelikeChallengeRow _row)
-    {
-        if (null == _row) return;
-
-        focusedRow = _row;
         EventSystem eventSystem = EventSystem.current;
-        if (null != eventSystem && eventSystem.currentSelectedGameObject != _row.gameObject) eventSystem.SetSelectedGameObject(_row.gameObject);
-        ApplyRowFocus(_row);
+        if (null != eventSystem && null != eventSystem.currentSelectedGameObject) eventSystem.SetSelectedGameObject(null);
     }
 
-    private void SelectFirstRow()
-    {
-        for (int i = 0; rows.Count > i; i++)
-        {
-            if (false == rows[i].gameObject.activeSelf) continue;
-
-            FocusRow(rows[i]);
-            return;
-        }
-    }
-
-    /// <summary>패드 선택이 사라졌을 때(가이드 3-8 "가장 흔한 버그") · 패드로 바뀔 때의 복구: 마지막 칸(없으면 첫 칸).</summary>
-    private void RestoreSelection()
-    {
-        if (null != focusedRow && true == focusedRow.gameObject.activeInHierarchy)
-        {
-            FocusRow(focusedRow);
-            return;
-        }
-
-        SelectFirstRow();
-    }
-
-    /// <summary>EventSystem 선택이 이 창 안의 것이면 푼다. 마우스 모드에서 칸을 눌러 생긴 선택이 방향키 이동으로 이어지지 않게 한다.</summary>
+    /// <summary>EventSystem 선택이 이 창 안의 것(뒤로 버튼 · 정렬 화살표를 눌러 생긴 선택)이면 푼다.</summary>
     private void ReleaseSelection()
     {
         EventSystem eventSystem = EventSystem.current;
@@ -1000,81 +1073,6 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
         if (false == eventSystem.currentSelectedGameObject.transform.IsChildOf(transform)) return;
 
         eventSystem.SetSelectedGameObject(null);
-    }
-
-    private void ShowCursor(RectTransform _target, CursorMotionSettings _motion)
-    {
-        ICursorBoxUI cursor = viewCtx?.cursorBoxUI;
-        if (null == cursor || null == _target) return;
-
-        cursorTarget = _target;
-        cursorMotion = _motion;
-
-        // 커서 상자는 본문 마스크에 잘리지 않으므로 대상이 뷰포트 안에 온전히 들어와 있을 때만 띄운다. 잘려 있으면 RefreshCursorClip이 온전해질 때 띄운다.
-        if (false == IsFullyInView(_target))
-        {
-            cursor.Hide();
-            bCursorClipped = true;
-            return;
-        }
-
-        bCursorClipped = false;
-        if (true == cursor.IsTarget(_target)) return;
-
-        cursor.Show(_target, _target.rect.size + new Vector2(CursorPadding, CursorPadding), Vector2.zero, _motion);
-    }
-
-    private void HideCursor()
-    {
-        cursorTarget = null;
-        bCursorClipped = false;
-        viewCtx?.cursorBoxUI?.Hide();
-    }
-
-    /// <summary>대상(칸)이 본문 뷰포트 안에 온전히 들어와 있는지 본다. 월드 좌표의 축 정렬 사각형으로 비교하고 코너 배열을 재사용한다.</summary>
-    private bool IsFullyInView(RectTransform _target)
-    {
-        if (null == bodyViewport) return true;
-
-        float epsilon = 0.5f * Mathf.Abs(bodyViewport.lossyScale.x);
-        _target.GetWorldCorners(targetCorners);
-
-        bodyViewport.GetWorldCorners(clipCorners);
-        if (targetCorners[0].x < clipCorners[0].x - epsilon || targetCorners[2].x > clipCorners[2].x + epsilon) return false;
-        return targetCorners[0].y >= clipCorners[0].y - epsilon && targetCorners[2].y <= clipCorners[2].y + epsilon;
-    }
-
-    /// <summary>
-    /// 스크롤(휠 · 끌기 · 패드 이동의 미끄러짐)로 커서 대상이 일부라도 잘리면 커서 상자를 바로 숨기고, 다시 온전히 들어오면 띄운다.
-    /// 마우스 모드에서 호버가 끝나면 OnRowExited가 대상을 비우므로 마우스가 올라가 있는 칸에만 다시 뜬다.
-    /// </summary>
-    private void RefreshCursorClip()
-    {
-        if (null == cursorTarget) return;
-
-        ICursorBoxUI cursor = viewCtx?.cursorBoxUI;
-        if (null == cursor) return;
-
-        if (false == cursorTarget.gameObject.activeInHierarchy)
-        {
-            cursorTarget = null;
-            bCursorClipped = false;
-            return;
-        }
-
-        bool bFull = IsFullyInView(cursorTarget);
-        if (true == bCursorClipped)
-        {
-            if (false == bFull) return;
-
-            bCursorClipped = false;
-            cursor.Show(cursorTarget, cursorTarget.rect.size + new Vector2(CursorPadding, CursorPadding), Vector2.zero, cursorMotion);
-        }
-        else if (false == bFull && true == cursor.IsTarget(cursorTarget))
-        {
-            cursor.Hide();
-            bCursorClipped = true;
-        }
     }
 
     // // 유니티 라이프사이클
@@ -1086,20 +1084,11 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
         if (false == IsVisible) return;
 
         AdvanceScroll();
-        if (false == IsGamepadMode) UpdateMouseHover();
-        RefreshCursorClip();
         TickClearGlows();
         TickHeaderGauge(Time.unscaledDeltaTime);
 
-        // 키보드/마우스 모드는 마우스 전용이다. 칸을 눌러도 UGUI가 그 대상을 선택하므로 선택이 생기면 풀어 방향키가 먹지 않게 한다.
-        if (false == IsGamepadMode)
-        {
-            ReleaseSelection();
-            return;
-        }
-
-        // 패드 모드: 선택 중이던 것이 꺼져 EventSystem 선택이 null이 되면 되돌린다. 이 창 밖의 UI가 선택을 쥔 동안에는 빼앗지 않는다(CanRestoreSelection).
-        if (true == CanRestoreSelection(EventSystem.current)) RestoreSelection();
+        // 뒤로 버튼 · 정렬 화살표를 눌러 생긴 선택은 풀어 둔다(선택할 것이 없는 창이다).
+        ReleaseSelection();
     }
 
     public override void OnDestroy()
@@ -1107,9 +1096,18 @@ public class UIView_RoguelikeChallenges : UIView_RoguelikeModalBase
         UnbindInput();
         if (null != dimGroup) dimGroup.DOKill();
         if (null != panelRoot) panelRoot.DOKill();
+        if (null != sortPrevArrow) sortPrevArrow.DOKill();
+        if (null != sortNextArrow) sortNextArrow.DOKill();
+        if (null != sortText)
+        {
+            sortText.rectTransform.DOKill();
+            sortText.DOKill();
+        }
         if (null != bodyScroll && null != bodyScrolledHandler) bodyScroll.onValueChanged.RemoveListener(bodyScrolledHandler);
         if (null != bodyBar) bodyBar.ScrollRequestedEvent -= bodyBarHandler;
         if (null != dimButton) dimButton.onClick.RemoveListener(RequestClose);
+        if (null != sortPrevButton && null != sortPrevHandler) sortPrevButton.onClick.RemoveListener(sortPrevHandler);
+        if (null != sortNextButton && null != sortNextHandler) sortNextButton.onClick.RemoveListener(sortNextHandler);
         ClosedEvent = null;
         base.OnDestroy();
     }
