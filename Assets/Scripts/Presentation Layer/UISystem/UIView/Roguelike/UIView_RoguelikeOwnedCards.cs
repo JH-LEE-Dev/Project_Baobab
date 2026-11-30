@@ -62,7 +62,9 @@ public class UIView_RoguelikeOwnedCards : UIView_RoguelikeModalBase
     private const float ScrollbarGap = 1f;
     private const float MinThumbHeight = 8f;
     private const float CellGap = 4f;
-    private const float RowGap = 8f;
+    // 줄 간격은 호버한 카드가 출렁이며 솟는 높이(UI_RoguelikeCard.HoverReachPixels - 칸 위끝 기준) 이하로 줄이지 않는다(윗줄 카드와 겹침 방지).
+    // 카드 그림은 칸 안 1px 안쪽이라 실제 그림 사이 틈은 RowGap + 2px이다.
+    private const float RowGap = 12f;
     private const float ScrollMargin = 4f;
     // 마우스 휠 한 칸의 스크롤 양. 프로젝트의 다른 ScrollRect(UI_Option)와 같은 값이다.
     private const float WheelSensitivity = 2f;
@@ -385,7 +387,7 @@ public class UIView_RoguelikeOwnedCards : UIView_RoguelikeModalBase
         PlaceTopLeft(countText.rectTransform, TitlePlatePadding + titleWidth + TitleGap, 0f, countWidth, TitleHeight);
     }
 
-    /// <summary>카드 목록: 마스크 영역 · 스크롤바 · 카드 격자를 놓는다. 위쪽에 카드가 올라갈 여유(HoverLiftPixels)를 둔다.</summary>
+    /// <summary>카드 목록: 마스크 영역 · 스크롤바 · 카드 격자를 놓는다. 위쪽에 호버한 카드가 출렁이며 솟는 여유(HoverReachPixels)를 둔다.</summary>
     private void LayoutBook(float _bookWidth)
     {
         viewportWidth = _bookWidth - BookPadding * 2f;
@@ -400,7 +402,7 @@ public class UIView_RoguelikeOwnedCards : UIView_RoguelikeModalBase
         float gridWidth = columns * UI_RoguelikeOwnedCardCell.CardWidth + (columns - 1) * CellGap;
         float gridLeft = Mathf.Floor((viewportWidth - gridWidth) * 0.5f);
 
-        float lift = UI_RoguelikeOwnedCardCell.HoverLiftPixels;
+        float lift = UI_RoguelikeOwnedCardCell.HoverReachPixels;
         float rowPitch = UI_RoguelikeOwnedCardCell.CardHeight + RowGap;
         int rows = (cellCount + columns - 1) / columns;
 
@@ -655,10 +657,10 @@ public class UIView_RoguelikeOwnedCards : UIView_RoguelikeModalBase
 
     // // 스크롤
 
-    /// <summary>패드로 선택한 칸이 가려져 있으면 보이게 스크롤한다. 호버로 올라가는 만큼(HoverLiftPixels)이 보이게 위쪽 여유를 둔다.</summary>
+    /// <summary>패드로 선택한 칸이 가려져 있으면 보이게 스크롤한다. 호버로 출렁이며 솟는 만큼(HoverReachPixels)이 보이게 위쪽 여유를 둔다.</summary>
     private void ScrollToCell(UI_RoguelikeOwnedCardCell _cell)
     {
-        float cellTop = -((RectTransform)_cell.transform).anchoredPosition.y - UI_RoguelikeOwnedCardCell.HoverLiftPixels;
+        float cellTop = -((RectTransform)_cell.transform).anchoredPosition.y - UI_RoguelikeOwnedCardCell.HoverReachPixels;
         float cellBottom = -((RectTransform)_cell.transform).anchoredPosition.y + UI_RoguelikeOwnedCardCell.CardHeight;
         float scroll = scrollContent.anchoredPosition.y;
 

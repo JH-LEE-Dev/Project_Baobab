@@ -672,7 +672,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.85, g: 0.82, b: 0.76, a: 1}
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -1355,6 +1355,7 @@ GameObject:
   - component: {fileID: 3204950402424970065}
   - component: {fileID: 2804683999630807045}
   - component: {fileID: 74383347672019982}
+  - component: {fileID: 6739142064570621461}
   m_Layer: 5
   m_Name: DescPanel
   m_TagString: Untagged
@@ -1377,6 +1378,7 @@ RectTransform:
   - {fileID: 221453862509087746}
   - {fileID: 5187918220029263760}
   - {fileID: 4257809547113517833}
+  - {fileID: 6660784404764282574}
   m_Father: {fileID: 2276946995854130093}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -1405,14 +1407,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.32941177, g: 0.84705883, b: 0.41568628, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: c75fcce2dcaf1f842a25316204b6a140, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 6e370a7df31c18043b03a039d51cba34, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1451,9 +1453,11 @@ MonoBehaviour:
   nameText: {fileID: 6209167014294846555}
   levelText: {fileID: 4450693252478473145}
   descriptionText: {fileID: 1194094606324314167}
-  divider: {fileID: 0}
+  divider: {fileID: 6660784404764282574}
+  dividerThickness: 2
   bCardSelectMode: 1
   heightTweenSeconds: 0.1
+  background: {fileID: 4085244459027328257}
 --- !u!225 &74383347672019982
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -1462,10 +1466,24 @@ CanvasGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 973811577070448043}
   m_Enabled: 1
-  m_Alpha: 1
-  m_Interactable: 1
-  m_BlocksRaycasts: 1
+  m_Alpha: 0
+  m_Interactable: 0
+  m_BlocksRaycasts: 0
   m_IgnoreParentGroups: 0
+--- !u!114 &6739142064570621461
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 973811577070448043}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 295304bb23399094fb40dbf68cd6f02e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UI_RoguelikeTooltipMotion
+  target: {fileID: 7852650742694470628}
+  canvasGroup: {fileID: 74383347672019982}
 --- !u!1 &990148276904452344
 GameObject:
   m_ObjectHideFlags: 0
@@ -3312,7 +3330,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.95, g: 0.89, b: 0.77, a: 1}
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -7548,7 +7566,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 1, g: 0.83, b: 0.35, a: 1}
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -7993,14 +8011,14 @@ MonoBehaviour:
   contentRoot: {fileID: 2276946995854130093}
   screenGroup: {fileID: 7391046205518830127}
   cardRowY: 6
-  slotGap: 14
+  slotGap: 22
   descPanel: {fileID: 2804683999630807045}
+  descMotion: {fileID: 6739142064570621461}
   acrylicCase: {fileID: 6473503113310594602}
   storeDrop: {fileID: 4351608452892132813}
   dimImage: {fileID: 5846990321519395414}
   pillarFx: {fileID: 8126043876182868633}
   flashImage: {fileID: 4834350425787335260}
-  descGroup: {fileID: 74383347672019982}
   titlePlate: {fileID: 4515989226090933022}
   titleText: {fileID: 2820505455642395926}
   titleAnimator: {fileID: 5036500524544328398}
@@ -9695,6 +9713,81 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Mask
   m_ShowMaskGraphic: 0
+--- !u!1 &6829956550115033600
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6660784404764282574}
+  - component: {fileID: 3041252811922588053}
+  - component: {fileID: 1468601948104372300}
+  m_Layer: 5
+  m_Name: Divider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &6660784404764282574
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6829956550115033600}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7852650742694470628}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 2}
+  m_Pivot: {x: 0, y: 1}
+--- !u!222 &3041252811922588053
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6829956550115033600}
+  m_CullTransparentMesh: 1
+--- !u!114 &1468601948104372300
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6829956550115033600}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.3882353, g: 0.3882353, b: 0.3882353, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: f5a79cda3aae06e45abbe974383ed984, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
 --- !u!1 &7022363855693218366
 GameObject:
   m_ObjectHideFlags: 0

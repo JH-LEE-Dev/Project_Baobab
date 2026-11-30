@@ -19,6 +19,10 @@ using UnityEngine.UI;
 ///   그림자    카드 밑 납작한 그림자는 카드가 올라가면 연해지고 ShadowDropPixels만큼 내려가 떠 있는 느낌을 준다.
 ///   시차      올라갈 때 아이콘이 프레임보다 IconParallaxPixels만큼 더 떠서 깊이를 준다.
 ///   반짝      PlayFlash는 프레임 모양 그대로 짧게 하얗게 번쩍인다(선택하는 순간, 뒤집혀 앞면이 드러나는 순간은 더 약하게).
+///   말랑      카드 그림(FlipRoot, 피벗 아래 가운데)이 찌그러짐(가로로 퍼지며 납작) · 늘어남(세로로 길쭉) · 기울기를 감쇠가 약한 스프링으로 출렁인다(본편 HUD · 툴팁의 쫀쫀한 연출과 맞춤).
+///             호버하면 길쭉하게 솟으며 좌우로 번갈아 기우뚱, 호버를 떼면 살짝 납작, 누르는 동안 납작하게 눌렸다가 떼면 튀어 오르고,
+///             패드 제출 · 착지 · 선택(PlayPop)은 순간 찌그러짐을 준다. 멈추면 정확히 배율 1 · 각도 0으로 돌아온다(쉬는 그림은 원본 픽셀 그대로).
+///             희귀 등장 연출처럼 카드 사각형을 따라 그리는 연출이 도는 동안에는 슬롯이 SetJellyLocked(true)로 출렁임을 끈다(빛이 카드 테두리에서 어긋나지 않게).
 ///
 /// [뒤집힘 연출] 슬롯이 시간에 맞춰 SetFlipWidth(폭)·SetFlipLift(뜀)를 호출하고, 카드는 그에 맞춰 보이는 것을 정한다.
 ///   옆면     폭이 EdgeLineMaxWidth 이하로 얇아지면 카드 두께(4px)가 앞면 테두리 색(어두운 갈색 - 밝은 갈색 - 밝은 갈색 - 어두운 갈색)으로 보인다.
@@ -45,6 +49,12 @@ using UnityEngine.UI;
 public class UI_RoguelikeCard : MonoBehaviour
 {
     public const int HoverLiftPixels = 6;
+    /// <summary>
+    /// 호버할 때 카드 그림 위끝이 칸(50x81) 위끝보다 가장 높이 올라가는 거리(px). 들림 스프링(넘침 포함) + 말랑 늘어남 + 기울기의 최대치를
+    /// 이 클래스의 스프링 수치로 계산한 값(약 12.1px)을 올림했다. 카드를 격자로 늘어놓는 화면은 위쪽 여유 · 줄 간격을 이 값 이상으로 둔다(잘림 · 윗줄과 겹침 방지).
+    /// 스프링 · 출렁임 수치를 바꾸면 다시 계산할 것.
+    /// </summary>
+    public const int HoverReachPixels = 13;
     // maxLevelSprite가 비어 있을 때만 MAX 표기 대신 쓰는 안전 대체 레벨(V)
     private const int FallbackMaxBadgeLevel = 5;
 
@@ -55,6 +65,25 @@ public class UI_RoguelikeCard : MonoBehaviour
     private const float SimStep = 1f / 120f;
     private const float MaxFrameSeconds = 1f / 20f;
     private const float RestEpsilon = 0.02f;
+
+    // 말랑 스프링. 찌그러짐 q(+ = 가로로 퍼지며 납작, - = 세로로 길쭉): 배율 (1 + q, 1 - q). 기울기는 도(+ = 반시계).
+    // 감쇠비를 낮게 둬서 두세 번 출렁이다 멈춘다(약 0.4초).
+    private const float JellyOmega = 26f;
+    private const float JellyDamping = 0.3f;
+    private const float TiltOmega = 20f;
+    private const float TiltDamping = 0.32f;
+    // 순간 출렁임은 첫 정점 크기(배율 · 도)로 적고, 속도로 바꿀 때 감쇠로 줄어드는 몫(약 0.67배)을 되돌려 곱한다(KickToVelocity).
+    private const float KickPeakCompensation = 1.5f;
+    private const float JellyPressSquash = 0.1f;
+    private const float JellyHoverKick = -0.09f;
+    private const float JellyUnhoverKick = 0.04f;
+    private const float JellyPulseKick = 0.09f;
+    private const float JellyLandingKick = 0.07f;
+    private const float JellyPopKick = 0.14f;
+    private const float TiltHoverKick = 4.5f;
+    private const float JellyMaxAmount = 0.22f;
+    private const float JellyRestEpsilon = 0.002f;
+    private const float TiltRestEpsilon = 0.05f;
 
     private const int PressDepthPixels = 2;
     private const float PressPulseSeconds = 0.08f;
@@ -134,6 +163,16 @@ public class UI_RoguelikeCard : MonoBehaviour
 
     private float liftPosition;
     private float liftVelocity;
+    // 말랑 스프링 상태. flipScaleX = 뒤집힘이 정한 가로 배율(찌그러짐과 곱해 FlipRoot에 넣는다).
+    private float jelly;
+    private float jellyVelocity;
+    private float tilt;
+    private float tiltVelocity;
+    private float flipScaleX = 1f;
+    // 호버할 때마다 기우는 방향을 번갈아 바꾼다.
+    private bool bTiltLeft;
+    // true면 출렁임을 받지 않고 배율 1 · 각도 0을 유지한다(SetJellyLocked).
+    private bool bJellyLocked;
     private float simAccumulator;
     private float pressPulseRemaining;
     private float dimAmount;
@@ -162,7 +201,7 @@ public class UI_RoguelikeCard : MonoBehaviour
     public int GradeIndex => gradeIndex;
 
     /// <summary>뒤집힘 연출이 정한 현재 폭(픽셀)과 뜀(픽셀, 음수면 눌림). 희귀 등장 연출이 카드 모양을 따라가는 데 쓴다.</summary>
-    public int FlipWidthPixels => null != flipRoot ? Mathf.RoundToInt(flipRoot.localScale.x * flipRoot.rect.width) : 0;
+    public int FlipWidthPixels => null != flipRoot ? Mathf.RoundToInt(flipScaleX * flipRoot.rect.width) : 0;
     public int FlipLiftPixels => flipLift;
 
     /// <summary>카드 그림이 화면에서 실제로 놓인 자리(x = 떨림, y = 뜀 + 호버 높이, 정수 픽셀).</summary>
@@ -189,6 +228,21 @@ public class UI_RoguelikeCard : MonoBehaviour
     /// <summary>호버(마우스·커서 박스 공통). 그림만 정수 픽셀 위로 올리고 판정은 그대로다.</summary>
     public void SetHovered(bool _bHovered)
     {
+        if (_bHovered != bHovered && false == bFaceDown && false == bSummonHidden)
+        {
+            if (true == _bHovered)
+            {
+                // 길쭉하게 솟으며 기우뚱(방향은 호버마다 번갈아).
+                KickJelly(JellyHoverKick);
+                bTiltLeft = false == bTiltLeft;
+                if (false == bJellyLocked) tiltVelocity += (true == bTiltLeft ? TiltHoverKick : -TiltHoverKick) * TiltOmega * KickPeakCompensation;
+            }
+            else
+            {
+                KickJelly(JellyUnhoverKick);
+            }
+        }
+
         bHovered = _bHovered;
         bMotionActive = true;
 
@@ -206,8 +260,47 @@ public class UI_RoguelikeCard : MonoBehaviour
     public void PlayPressPulse()
     {
         pressPulseRemaining = PressPulseSeconds;
+        KickJelly(JellyPulseKick);
         bMotionActive = true;
     }
+
+    /// <summary>선택하는 순간의 쫀득한 찌그러짐(납작 → 길쭉 → 출렁). 반짝(PlayFlash)과 함께 부른다.</summary>
+    public void PlayPop()
+    {
+        KickJelly(JellyPopKick);
+        bMotionActive = true;
+    }
+
+    /// <summary>
+    /// true면 말랑 출렁임(찌그러짐 · 기울기)을 즉시 멈추고 배율 1 · 각도 0으로 고정한다. 호버 · 누름 · 착지 · 선택의 출렁임도 받지 않는다(들림 · 눌림 높이는 그대로).
+    /// 희귀 등장 연출(UI_RoguelikeRareRevealFx)이 카드 사각형 모양의 빛(테두리 빛 · 충격파 · 테두리를 도는 빛)을 그리는 동안 슬롯이 켠다. ResetMotion이 푼다.
+    /// </summary>
+    public void SetJellyLocked(bool _bLocked)
+    {
+        if (_bLocked == bJellyLocked) return;
+
+        bJellyLocked = _bLocked;
+        if (true == _bLocked)
+        {
+            jelly = 0f;
+            jellyVelocity = 0f;
+            tilt = 0f;
+            tiltVelocity = 0f;
+            ApplyFlipTransform();
+        }
+
+        bMotionActive = true;
+    }
+
+    private void KickJelly(float _peak)
+    {
+        if (true == bJellyLocked) return;
+
+        jellyVelocity += _peak * JellyOmega * KickPeakCompensation;
+    }
+
+    /// <summary>찌그러짐이 향하는 값: 누르는 동안 납작(JellyPressSquash), 아니면 0. 출렁임을 막은 동안은 0.</summary>
+    private float JellyTarget => false == bJellyLocked && (bPressed || 0f < pressPulseRemaining) ? JellyPressSquash : 0f;
 
     /// <summary>true면 어두워진다(다른 카드가 선택 중일 때). 밝기 대비로 선택 중인 카드를 구분한다.</summary>
     public void SetDimmed(bool _bDimmed)
@@ -303,6 +396,11 @@ public class UI_RoguelikeCard : MonoBehaviour
         pressPulseRemaining = 0f;
         liftPosition = 0f;
         liftVelocity = 0f;
+        jelly = 0f;
+        jellyVelocity = 0f;
+        tilt = 0f;
+        tiltVelocity = 0f;
+        bJellyLocked = false;
         simAccumulator = 0f;
         dimAmount = 0f;
         flashTime = -1f;
@@ -321,6 +419,7 @@ public class UI_RoguelikeCard : MonoBehaviour
         if (null != shadowImage) shadowImage.enabled = true;
 
         tint = Color.white;
+        ApplyFlipTransform();
         ApplyFace();
         ApplyVisualPosition();
     }
@@ -345,8 +444,8 @@ public class UI_RoguelikeCard : MonoBehaviour
         if (null == flipRoot) return;
 
         float frameWidth = flipRoot.rect.width;
-        float scaleX = 0f < frameWidth ? Mathf.Max(0f, _width / frameWidth) : 1f;
-        flipRoot.localScale = new Vector3(scaleX, 1f, 1f);
+        flipScaleX = 0f < frameWidth ? Mathf.Max(0f, _width / frameWidth) : 1f;
+        ApplyFlipTransform();
 
         if (null == edgeLineImage) return;
 
@@ -384,6 +483,10 @@ public class UI_RoguelikeCard : MonoBehaviour
     /// <summary>착지 순간 그림자 자리에서 먼지·지면 링·금빛 반짝이 퍼진다.</summary>
     public void PlayLandingDust()
     {
+        // 착지의 쫀득한 납작(먼지가 없어도 출렁인다).
+        KickJelly(JellyLandingKick);
+        bMotionActive = true;
+
         if (null == pixelFx || null == shadowImage) return;
 
         RectTransform shadowRect = shadowImage.rectTransform;
@@ -409,6 +512,7 @@ public class UI_RoguelikeCard : MonoBehaviour
         {
             simAccumulator -= SimStep;
             IntegrateSpring(target);
+            IntegrateJelly();
         }
 
         if (Mathf.Abs(target - liftPosition) < RestEpsilon && Mathf.Abs(liftVelocity) < RestEpsilon)
@@ -420,6 +524,23 @@ public class UI_RoguelikeCard : MonoBehaviour
         {
             bActive = true;
         }
+
+        float jellyTarget = JellyTarget;
+        if (Mathf.Abs(jellyTarget - jelly) < JellyRestEpsilon && Mathf.Abs(jellyVelocity) < JellyRestEpsilon * JellyOmega
+            && Mathf.Abs(tilt) < TiltRestEpsilon && Mathf.Abs(tiltVelocity) < TiltRestEpsilon * TiltOmega)
+        {
+            // 멈추면 정확한 값으로 맞춘다(쉬는 그림은 배율 1 · 각도 0 - 원본 픽셀 그대로).
+            jelly = jellyTarget;
+            jellyVelocity = 0f;
+            tilt = 0f;
+            tiltVelocity = 0f;
+        }
+        else
+        {
+            bActive = true;
+        }
+
+        ApplyFlipTransform();
 
         float dimTarget = bDimTarget ? 1f : 0f;
         if (dimAmount != dimTarget)
@@ -474,6 +595,26 @@ public class UI_RoguelikeCard : MonoBehaviour
         float acceleration = SpringOmega * SpringOmega * (_target - liftPosition) - 2f * damping * SpringOmega * liftVelocity;
         liftVelocity += acceleration * SimStep;
         liftPosition += liftVelocity * SimStep;
+    }
+
+    /// <summary>말랑 스프링 한 단계. 찌그러짐은 누르는 동안 납작(JellyPressSquash)을, 기울기는 0을 향한다.</summary>
+    private void IntegrateJelly()
+    {
+        float jellyTarget = JellyTarget;
+        jellyVelocity += (JellyOmega * JellyOmega * (jellyTarget - jelly) - 2f * JellyDamping * JellyOmega * jellyVelocity) * SimStep;
+        jelly = Mathf.Clamp(jelly + jellyVelocity * SimStep, -JellyMaxAmount, JellyMaxAmount);
+
+        tiltVelocity += (-TiltOmega * TiltOmega * tilt - 2f * TiltDamping * TiltOmega * tiltVelocity) * SimStep;
+        tilt += tiltVelocity * SimStep;
+    }
+
+    /// <summary>뒤집힘 가로 배율 × 말랑 배율(1 + q, 1 - q)과 기울기를 FlipRoot(피벗 아래 가운데)에 넣는다.</summary>
+    private void ApplyFlipTransform()
+    {
+        if (null == flipRoot) return;
+
+        flipRoot.localScale = new Vector3(flipScaleX * (1f + jelly), 1f - jelly, 1f);
+        flipRoot.localEulerAngles = new Vector3(0f, 0f, tilt);
     }
 
     /// <summary>스프링 값과 뒤집힘 뜀을 정수 픽셀로 반올림해 그림·그림자·아이콘에 반영한다.</summary>

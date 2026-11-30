@@ -6,7 +6,15 @@ using UnityEngine;
 /// 카드 선택 화면의 설명 패널. 기획서 v2.3 "카드 아래에 넓은 박스 하나. 커서가 올라간 카드의 이름(첫 줄) + 레벨 + 효과".
 /// 카드뿐 아니라 건너뛰기·리롤 아이콘 버튼의 이름·설명도 여기서 보여 준다(SetInfo) - 버튼에는 글자가 없다.
 ///
-/// 카드 패널은 수치를 보여 주지 않는다. 기본 설명 안의 색 마커 {+}...{/}(강화 구절, 금색) · {-}...{/}(약화 구절, 적색)를 리치텍스트 색으로 바꿔 그린다(ApplyColorMarkers).
+/// 카드 패널은 수치를 보여 주지 않는다. 기본 설명 안의 색 마커 {+}...{/}(강화 구절) · {-}...{/}(약화 구절)를 리치텍스트 색으로 바꿔 그린다(ApplyColorMarkers).
+///
+/// [글자 색 - 본편 인크리멘탈 툴팁 규칙(UI_TentAbilityComponent)과 같다]
+///   업그레이드 · 상승 · 가능  쨍한 초록 #54D86A   강화 구절 · 오르는 효과 줄 · 카드 선택 화면의 레벨(고르면 오르는 레벨)
+///   부족 · 불가 · 실패        쨍하지 않은 붉은색 #B94A42   약화 구절 · 계약 디메리트 줄 · 사용 불가 문구(화면이 SetInfo에 색을 넣는다)
+///   최대 · 가득 · 풀충전      하늘색 #58D7F2   MAX 레벨 표기(카드 선택 · 보유 카드 공통)
+///   보유 카드 화면의 일반 레벨(I~VI)은 "현재 보유 레벨"이라 오르는 값이 아니므로 기본 글자색 그대로 둔다. 루비(±) · 프리즘(표기 없음)도 기본색.
+///
+/// [바탕 틴트] 카드 선택 화면은 본편 툴팁 바탕(NewAbilityToolTip, 흰 테두리)을 쓰고 SetFrameColor로 상태색을 입힌다(고를 수 있음 = 초록, 사용 불가 = 붉은색).
 /// 마커는 번역과 상관없이 고정 토큰이라, 어느 언어(영어 폴백 포함)든 같은 규칙으로 변환된다.
 /// 보유 카드 화면은 기본 설명만 보여 준다(효과 줄 없음).
 /// 문구는 LocalizationManager로 읽는다(카드 이름·설명은 문자열 키, MAX는 LocKeys). 데이터가 아직 없어 비어 있으면 카드 키 문자열을 그대로 보여 준다.
@@ -32,8 +40,12 @@ public class UI_RoguelikeCardDescPanel : MonoBehaviour
     private const char LineBreak = (char)10;
     // 이 코드값 이상은 한중일 부수 · 가나 · 한자 · 전각 기호 영역(U+2E80~)으로 보고 공백 없이 잇는다.
     private const char CjkStartChar = (char)0x2E80;
-    private const string BenefitColorTag = "<color=#F2D27A>";
-    private const string DemeritColorTag = "<color=#E86A6A>";
+    public const string UpgradeColorHex = "#54D86A";
+    public const string FailColorHex = "#B94A42";
+    public const string MaxColorHex = "#58D7F2";
+    private const string BenefitColorTag = "<color=" + UpgradeColorHex + ">";
+    private const string DemeritColorTag = "<color=" + FailColorHex + ">";
+    private const string MaxColorTag = "<color=" + MaxColorHex + ">";
     private const string ColorEndTag = "</color>";
     private const string BenefitMarker = "{+}";
     private const string DemeritMarker = "{-}";
@@ -45,12 +57,12 @@ public class UI_RoguelikeCardDescPanel : MonoBehaviour
     private const float DefaultMaxPanelWidth = 320f;
     private const float PaddingX = 6f;
     private const float PaddingY = 4f;
-    // 카드 선택 화면은 9-슬라이스 바탕(테두리 4px) 위에 글자를 얹으므로 테두리 + 여백만큼 안쪽으로 들인다.
+    // 카드 선택 화면은 9-슬라이스 바탕(본편 툴팁 바탕, 테두리 2px + 둥근 모서리) 위에 글자를 얹으므로 테두리 + 여백만큼 안쪽으로 들인다.
     private const float SelectPaddingX = 12f;
     private const float SelectPaddingY = 8f;
     private const float RowGap = 2f;
-    // 구분선이 있으면 이름 줄과 설명 사이에 선 1칸 + 위아래 3칸씩을 둔다.
-    private const float DividerSpace = 7f;
+    // 구분선이 있으면 이름 줄과 설명 사이에 선(dividerThickness칸) + 위아래 3칸씩을 둔다.
+    private const float DividerMargin = 3f;
     private const float LevelGap = 6f;
     private const float MinLineHeight = 12f;
     private const float Unbounded = 10000f;
@@ -59,11 +71,14 @@ public class UI_RoguelikeCardDescPanel : MonoBehaviour
     [SerializeField] private TMP_Text nameText;
     [SerializeField] private TMP_Text levelText;
     [SerializeField] private TMP_Text descriptionText;
-    // 선택. 있으면 이름 줄 아래에 1칸 구분선을 놓는다(보유 카드 확인 화면). 카드 선택 화면 프리팹에는 없다.
+    // 선택. 있으면 이름 줄 아래에 구분선을 놓는다(보유 카드 확인 화면 1칸, 카드 선택 화면은 본편 툴팁 선 그림 2칸).
     [SerializeField] private RectTransform divider;
+    [SerializeField] private float dividerThickness = 1f;
     [SerializeField, Tooltip("카드 선택 화면 모드: 효과 수치 줄 없음 · 설명 다시 흐르기 · 높이 변화 연출. 보유 카드 확인 화면은 끈다.")]
     private bool bCardSelectMode;
     [SerializeField] private float heightTweenSeconds = 0.1f;
+    [SerializeField, Tooltip("상태색을 입힐 바탕(SetFrameColor). 비어 있으면 이 오브젝트의 Image.")]
+    private UnityEngine.UI.Image background;
 
     //상태 변수
     private LocalizationManager localizationManager;
@@ -77,6 +92,7 @@ public class UI_RoguelikeCardDescPanel : MonoBehaviour
     private float heightFrom;
     private float heightClock = 1f;
     private bool bHeightInitialized;
+    private readonly StringBuilder levelBuilder = new StringBuilder(32);
 
     /// <summary>마지막으로 정한 패널 높이(높이 변화 연출 중에도 도착 높이). 측정에 쓴다.</summary>
     public float TargetHeight => true == bCardSelectMode ? targetHeight : ((RectTransform)transform).sizeDelta.y;
@@ -94,10 +110,26 @@ public class UI_RoguelikeCardDescPanel : MonoBehaviour
         localizationManager = _localizationManager;
     }
 
+    /// <summary>바탕(본편 툴팁 테두리)에 상태색을 입힌다. 알파는 바탕 원래 값을 지킨다(본편 AbilityToolTip.SetBackgroundColor와 같은 방식).</summary>
+    public void SetFrameColor(Color _color)
+    {
+        if (null == background) background = GetComponent<UnityEngine.UI.Image>();
+        if (null == background) return;
+
+        _color.a = background.color.a;
+        background.color = _color;
+    }
+
     /// <summary>패널이 넓어질 수 있는 한계 폭. 화면이 좁으면 화면 폭 안으로 제한한다.</summary>
     public void SetMaxWidth(float _width)
     {
         maxPanelWidth = Mathf.Clamp(_width, MinPanelWidth, DefaultMaxPanelWidth);
+    }
+
+    /// <summary>패널이 넓어질 수 있는 한계 폭을 그대로 정한다(SetMaxWidth의 기본 상한 없이 - 카드 선택 화면 툴팁용). 최소 폭보다 좁아지지는 않는다.</summary>
+    public void SetWidthLimit(float _width)
+    {
+        maxPanelWidth = Mathf.Max(MinPanelWidth, _width);
     }
 
     /// <summary>0보다 크면 내용과 관계없이 이 폭으로 그린다. 0이면 내용에 맞춘 폭.</summary>
@@ -161,13 +193,29 @@ public class UI_RoguelikeCardDescPanel : MonoBehaviour
 
     private void ApplyCardTexts(in RoguelikeCardViewData _data)
     {
-        ApplyTexts(LocalizeCard(_data.nameKey), GetLevelLabel(in _data), BuildDescription(in _data));
+        // 카드 선택 화면의 레벨은 고르면 오르는 레벨이라 업그레이드 색(최대면 최대 색).
+        string levelLabel = ColorLevelLabel(GetLevelLabel(in _data), _data.kind, _data.bRuby, _data.levelAfterPurchase, _data.maxLevel, bCardSelectMode);
+        ApplyTexts(LocalizeCard(_data.nameKey), levelLabel, BuildDescription(in _data));
     }
 
     private void ApplyOwnedTexts(in RoguelikeOwnedCardViewData _data)
     {
         string levelLabel = BuildLevelLabel(localizationManager, _data.kind, _data.bRuby, _data.level, _data.maxLevel);
+        levelLabel = ColorLevelLabel(levelLabel, _data.kind, _data.bRuby, _data.level, _data.maxLevel, false);
         ApplyTexts(LocalizeCard(_data.nameKey), levelLabel, BuildOwnedDescription(in _data));
+    }
+
+    /// <summary>레벨 표기에 색을 입힌다: 최대 레벨은 하늘색, _bUpgrade면 나머지 레벨(I~VI)은 초록. 루비 · 프리즘 · 빈 표기는 그대로.</summary>
+    private string ColorLevelLabel(string _label, ECardKind _kind, bool _bRuby, int _level, int _maxLevel, bool _bUpgrade)
+    {
+        if (string.IsNullOrEmpty(_label) || _bRuby || ECardKind.Ruby == _kind || ECardKind.Prism == _kind) return _label;
+
+        bool bMax = 0 < _maxLevel && Mathf.Max(1, _level) >= _maxLevel;
+        if (false == bMax && false == _bUpgrade) return _label;
+
+        levelBuilder.Clear();
+        levelBuilder.Append(true == bMax ? MaxColorTag : BenefitColorTag).Append(_label).Append(ColorEndTag);
+        return levelBuilder.ToString();
     }
 
     /// <summary>기본 설명 + 현재 보유 레벨까지의 누적 효과 줄(버프는 금색, 계약 디메리트는 붉은색). 효과 줄이 없으면 기본 설명만이다.</summary>
@@ -370,9 +418,10 @@ public class UI_RoguelikeCardDescPanel : MonoBehaviour
         SetTopLeft(nameText.rectTransform, PadX, PadY, nameBoxWidth, nameHeight);
         SetTopLeft(levelText.rectTransform, panelWidth - PadX - levelWidth, PadY, levelWidth, nameHeight);
         bool bDivider = null != divider;
-        float descTop = PadY + nameHeight + (true == bDivider ? DividerSpace : RowGap);
+        float dividerSpace = DividerMargin * 2f + dividerThickness;
+        float descTop = PadY + nameHeight + (true == bDivider ? dividerSpace : RowGap);
         SetTopLeft(descriptionText.rectTransform, PadX, descTop, descBoxWidth, descHeight);
-        if (true == bDivider) SetTopLeft(divider, PadX, PadY + nameHeight + (DividerSpace - 1f) * 0.5f, innerWidth, 1f);
+        if (true == bDivider) SetTopLeft(divider, PadX, PadY + nameHeight + DividerMargin, innerWidth, dividerThickness);
 
         float panelHeight = Mathf.Max(MinPanelHeight, descTop + descHeight + PadY);
         if (false == bCardSelectMode)

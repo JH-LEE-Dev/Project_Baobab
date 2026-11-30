@@ -14,6 +14,8 @@ using UnityEngine.EventSystems;
 public class UI_RoguelikeSelectRelay : MonoBehaviour, IPointerEnterHandler, ISelectHandler, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler, ISubmitHandler
 {
     public event Action<UI_RoguelikeSelectRelay> FocusedEvent;
+    /// <summary>마우스가 이 대상 밖으로 나갔다(IPointerExit). 카드 선택 화면이 마우스 모드에서 포커스를 풀어 툴팁을 숨기는 데 쓴다.</summary>
+    public event Action<UI_RoguelikeSelectRelay> PointerExitedEvent;
     public event Action<bool> PressedEvent;
     public event Action SubmittedEvent;
 
@@ -57,6 +59,7 @@ public class UI_RoguelikeSelectRelay : MonoBehaviour, IPointerEnterHandler, ISel
     public void OnPointerExit(PointerEventData _eventData)
     {
         SetPressed(false);
+        PointerExitedEvent?.Invoke(this);
     }
 
     public void OnSubmit(BaseEventData _eventData)
@@ -80,6 +83,7 @@ public class UI_RoguelikeSelectRelay : MonoBehaviour, IPointerEnterHandler, ISel
     private void OnDestroy()
     {
         FocusedEvent = null;
+        PointerExitedEvent = null;
         PressedEvent = null;
         SubmittedEvent = null;
     }

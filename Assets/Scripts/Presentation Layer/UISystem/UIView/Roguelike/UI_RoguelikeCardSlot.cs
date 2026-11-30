@@ -19,6 +19,7 @@ using UnityEngine.UI;
 ///
 /// [칸별 리롤 버튼] 카드 바로 아래 가운데 20x20 아이콘 버튼(슬롯 루트의 자식 - 호버로 올라가는 카드 그림과 따로 움직인다). 칸별 모드(기획서 4-1)에서만 화면이 켠다.
 ///   누르면 RerollClickedEvent. 사용 여부는 SetRerollAvailable(회색 + 클릭 막음), 포커스 표시는 SetRerollFocused(배경 밝아짐 + 아이콘 1px 뜸).
+///   버튼도 카드처럼 말랑하다: 포커스가 오면 길쭉하게 솟았다 출렁이고, 누르면 본편 툴팁 클릭처럼 납작하게 찌그러졌다 튄다(배율만, 멈추면 정확히 1).
 ///   슬롯 canvasGroup은 구매 연출의 흐려짐에만 쓰고(카드 어둡게 하기는 카드 그림 안의 별도 처리) 버튼은 구매 연출이 시작되면 숨긴다.
 ///
 /// [희귀 등장 연출] 희귀 카드(에메랄드 · 프리즘 · 루비)는 PlayIntro(_delay, true)로 시작하면 rareFx(UI_RoguelikeRareRevealFx)가 함께 돈다.
@@ -63,6 +64,14 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
     private const float RerollFocusSeconds = 0.1f;
     private static readonly Color RerollIdleColor = new Color(0.9f, 0.88f, 0.84f, 1f);
     private static readonly Color RerollFocusColor = Color.white;
+    // 리롤 버튼 말랑 스프링(찌그러짐 q: 배율 (1 + q, 1 - q)). 첫 정점 크기로 적고 속도로 바꿀 때 감쇠 몫(1.5배)을 곱한다.
+    private const float RerollJellyOmega = 30f;
+    private const float RerollJellyDamping = 0.28f;
+    private const float RerollJellyFocusKick = -0.12f;
+    private const float RerollJellyClickKick = 0.2f;
+    private const float RerollJellyKickCompensation = 1.5f;
+    private const float RerollJellyMax = 0.25f;
+    private const float RerollJellyStep = 1f / 120f;
 
     /// <summary>앞면이 된 카드를 눌렀다(구매 요청).</summary>
     public event Action<UI_RoguelikeCardSlot> ClickedEvent;
@@ -114,6 +123,10 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
     private float rerollFocusTarget;
     private float rerollFocusAmount;
     private float rerollIconBaseY;
+    private float rerollJelly;
+    private float rerollJellyVelocity;
+    private float rerollJellyClock;
+    private bool bRerollJellyActive;
 
     public int OfferIndex => offerIndex;
     public RoguelikeCardViewData Data => data;
@@ -190,11 +203,45 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
     /// <summary>칸별 리롤 버튼 포커스 표시: 배경이 밝아지고 아이콘이 1px 뜬다(0.1초, unscaled).</summary>
     public void SetRerollFocused(bool _bFocused)
     {
+        if (true == _bFocused && 1f > rerollFocusTarget) KickRerollJelly(RerollJellyFocusKick);
         rerollFocusTarget = true == _bFocused ? 1f : 0f;
+    }
+
+    private void KickRerollJelly(float _peak)
+    {
+        rerollJellyVelocity += _peak * RerollJellyOmega * RerollJellyKickCompensation;
+        bRerollJellyActive = true;
+    }
+
+    /// <summary>리롤 버튼 말랑 스프링 진행(unscaled, 고정 단계). 멈추면 배율을 정확히 1로 맞춘다.</summary>
+    private void UpdateRerollJelly()
+    {
+        if (false == bRerollJellyActive) return;
+
+        rerollJellyClock += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+        while (RerollJellyStep <= rerollJellyClock)
+        {
+            rerollJellyClock -= RerollJellyStep;
+            rerollJellyVelocity += (-RerollJellyOmega * RerollJellyOmega * rerollJelly - 2f * RerollJellyDamping * RerollJellyOmega * rerollJellyVelocity) * RerollJellyStep;
+            rerollJelly = Mathf.Clamp(rerollJelly + rerollJellyVelocity * RerollJellyStep, -RerollJellyMax, RerollJellyMax);
+        }
+
+        if (Mathf.Abs(rerollJelly) < 0.002f && Mathf.Abs(rerollJellyVelocity) < 0.06f) ResetRerollJelly();
+        else rerollButton.transform.localScale = new Vector3(1f + rerollJelly, 1f - rerollJelly, 1f);
+    }
+
+    private void ResetRerollJelly()
+    {
+        rerollJelly = 0f;
+        rerollJellyVelocity = 0f;
+        rerollJellyClock = 0f;
+        bRerollJellyActive = false;
+        if (null != rerollButton) rerollButton.transform.localScale = Vector3.one;
     }
 
     private void ResetRerollFocus()
     {
+        ResetRerollJelly();
         rerollFocusTarget = 0f;
         rerollFocusAmount = 0f;
         if (null == rerollBackground) return;
@@ -217,6 +264,7 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
 
     private void OnRerollButtonClicked()
     {
+        KickRerollJelly(RerollJellyClickKick);
         RerollClickedEvent?.Invoke(this);
     }
 
@@ -242,10 +290,11 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
         card.SetDimmed(_bDimmed);
     }
 
-    /// <summary>선택하는 순간 프레임이 짧게 번쩍인다.</summary>
+    /// <summary>선택하는 순간 프레임이 짧게 번쩍이며 쫀득하게 찌그러졌다 튄다.</summary>
     public void PlayFlash()
     {
         card.PlayFlash();
+        card.PlayPop();
     }
 
     /// <summary>뒷면으로 있다가 _delay초 뒤 뒤집히며 앞면이 된다.</summary>
@@ -548,6 +597,7 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
     {
         bRareFxActive = false;
         rareShake = 0;
+        card.SetJellyLocked(false);
         if (null == rareFx) return;
 
         rareFx.Stop();
@@ -565,6 +615,8 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
     private void UpdateRareFx()
     {
         rareFx.Tick(Time.unscaledDeltaTime, GetPosition(), canvasGroup.alpha, card.FlipWidthPixels, card.FlipLiftPixels, card.VisualOffset, bRevealed);
+        // 카드 사각형 모양의 빛(테두리 빛 · 충격파 · 테두리를 도는 빛)이 도는 동안(유지 단계 전까지)은 카드 출렁임을 끈다 - 빛이 카드 테두리에서 어긋나지 않게.
+        card.SetJellyLocked(rareFx.IsSpotlight);
 
         Color32 silhouette = rareFx.SilhouetteColor;
         if (silhouette.r != lastSilhouette.r || silhouette.g != lastSilhouette.g || silhouette.b != lastSilhouette.b || silhouette.a != lastSilhouette.a)
@@ -677,7 +729,11 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
         }
 
         if (true == bRareFxActive) UpdateRareFx();
-        if (null != rerollButton) UpdateRerollFocus();
+        if (null != rerollButton)
+        {
+            UpdateRerollFocus();
+            UpdateRerollJelly();
+        }
     }
 
     private void OnDestroy()

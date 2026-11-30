@@ -16,6 +16,7 @@ public class UI_RoguelikeOwnedCardCell : MonoBehaviour
     public const int CardWidth = 50;
     public const int CardHeight = 81;
     public const int HoverLiftPixels = UI_RoguelikeCard.HoverLiftPixels;
+    public const int HoverReachPixels = UI_RoguelikeCard.HoverReachPixels;
 
     //내부 의존성 (프리팹에서 연결)
     [SerializeField] private UI_RoguelikeCard card;

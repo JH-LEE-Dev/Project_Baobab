@@ -36,6 +36,10 @@ public static class RoguelikeCardSelectBuilder
     private const string OwnedDir = "Assets/Graphics/Roguelike/owned/";
     private const string BasicButtonPath = "Assets/Graphics/HUD/Button/BasicButton.png";
     private const string KeyIconDatabasePath = "Assets/Prefabs/UI/Option/KeyIconDatabase.asset";
+    // 본편 특성 툴팁(TentUI ToolTip 프리팹)과 같은 바탕 · 구분선
+    private const string TooltipSpritePath = "Assets/Graphics/HUD/Border/NewBoarder/NewAbilityToolTip.png";
+    private const string TooltipLinePath = "Assets/Graphics/HUD/Border/NewBoarder/AbilityToolTipLine.png";
+    private const float TooltipLineThickness = 2f;
 
     private const int SlotCount = 4;
     private const int CardRowY = 6;
@@ -58,6 +62,9 @@ public static class RoguelikeCardSelectBuilder
     private static readonly Color DimColor = new Color(0.02f, 0.03f, 0.06f, 0.85f);
     private static readonly Color CreamColor = new Color(0.95f, 0.89f, 0.77f, 1f);
     private static readonly Color GoldColor = new Color(1f, 0.83f, 0.35f, 1f);
+    // 본편 툴팁 바탕 색(UI_TentAbilityComponent 가능 상태)과 구분선 색(ToolTip 프리팹 #636363)
+    private static readonly Color TooltipAvailableColor = new Color32(84, 216, 106, 255);
+    private static readonly Color TooltipLineColor = new Color32(0x63, 0x63, 0x63, 255);
     private static readonly Color ShadowColor = new Color(0.16f, 0.1f, 0.06f, 1f);
     // 칸별 리롤 버튼 배경 대기 색(UI_RoguelikeCardSlot.RerollIdleColor와 같은 값).
     private static readonly Color RerollIdleColor = new Color(0.9f, 0.88f, 0.84f, 1f);
@@ -184,11 +191,12 @@ public static class RoguelikeCardSelectBuilder
     private static void BuildViewPrefab(GameObject _slotPrefab, TMP_FontAsset _font)
     {
         Sprite titlePlateSprite = AssetDatabase.LoadAssetAtPath<Sprite>(OwnedDir + "Title_Plate.png");
-        Sprite infoPanelSprite = AssetDatabase.LoadAssetAtPath<Sprite>(OwnedDir + "Panel_Info.png");
+        Sprite tooltipSprite = AssetDatabase.LoadAssetAtPath<Sprite>(TooltipSpritePath);
+        Sprite tooltipLineSprite = AssetDatabase.LoadAssetAtPath<Sprite>(TooltipLinePath);
         KeyIconDatabase keyIcons = AssetDatabase.LoadAssetAtPath<KeyIconDatabase>(KeyIconDatabasePath);
-        if (null == titlePlateSprite || null == infoPanelSprite || null == keyIcons)
+        if (null == titlePlateSprite || null == tooltipSprite || null == tooltipLineSprite || null == keyIcons)
         {
-            Debug.LogError("[RoguelikeCardSelectBuilder] 명판 · 정보 패널 그림 또는 키 아이콘 DB를 찾지 못했습니다. 보관함 구성기(Build Roguelike Owned Cards)를 먼저 실행하십시오.");
+            Debug.LogError("[RoguelikeCardSelectBuilder] 명판 · 본편 툴팁 그림 또는 키 아이콘 DB를 찾지 못했습니다. 보관함 구성기(Build Roguelike Owned Cards)를 먼저 실행하십시오.");
             return;
         }
 
@@ -246,32 +254,49 @@ public static class RoguelikeCardSelectBuilder
             slots[i] = slotObject.GetComponent<UI_RoguelikeCardSlot>();
         }
 
-        // 설명 패널: 카드 줄 바로 아래(위쪽 고정, 아래로 자란다). 9-슬라이스 바탕 + 높이 연출 중 글자가 바탕 밖으로 새지 않게 RectMask2D.
+        // 툴팁(설명 패널): 포커스한 칸 아래에 뜬다(위쪽 고정, 아래로 자란다 - 자리는 스크립트가 잡는다). 본편 특성 툴팁과 같은 바탕(NewAbilityToolTip,
+        // 흰 테두리 - 스크립트가 상태색을 입힌다) · 구분선(AbilityToolTipLine 2px, #636363) · 흰 글자. 높이 연출 중 글자가 바탕 밖으로 새지 않게 RectMask2D.
         RectTransform desc = RoguelikeCardBuilder.CreateRect("DescPanel", content, Vector2Int.zero, new Vector2(DescWidth, DescHeight));
         desc.anchorMin = new Vector2(0.5f, 0.5f);
         desc.anchorMax = new Vector2(0.5f, 0.5f);
         desc.pivot = new Vector2(0.5f, 1f);
         desc.anchoredPosition = new Vector2(0f, CardRowY - 10);
         Image descBg = desc.gameObject.AddComponent<Image>();
-        descBg.sprite = infoPanelSprite;
+        descBg.sprite = tooltipSprite;
         descBg.type = Image.Type.Sliced;
+        descBg.color = TooltipAvailableColor;
         descBg.raycastTarget = false;
         desc.gameObject.AddComponent<RectMask2D>();
-        // 빛기둥 소환이 끝난 뒤 설명 패널이 0.15초에 나타나는 알파.
+        // 툴팁 등장 · 퇴장 연출의 알파(UI_RoguelikeTooltipMotion). 처음에는 숨김.
         CanvasGroup descGroup = desc.gameObject.AddComponent<CanvasGroup>();
+        descGroup.alpha = 0f;
+        descGroup.interactable = false;
+        descGroup.blocksRaycasts = false;
 
         // 세 글자 영역의 위치·크기는 UI_RoguelikeCardDescPanel이 글자에 맞춰 잡는다.
-        TMP_Text nameText = CreateText("Name", desc, _font, string.Empty, TextAlignmentOptions.TopLeft, CreamColor, true, TextOverflowModes.Overflow);
-        TMP_Text levelText = CreateText("Level", desc, _font, string.Empty, TextAlignmentOptions.TopRight, GoldColor, false, TextOverflowModes.Overflow);
-        TMP_Text descText = CreateText("Description", desc, _font, string.Empty, TextAlignmentOptions.TopLeft, new Color(0.85f, 0.82f, 0.76f, 1f), true, TextOverflowModes.Overflow);
+        TMP_Text nameText = CreateText("Name", desc, _font, string.Empty, TextAlignmentOptions.TopLeft, Color.white, true, TextOverflowModes.Overflow);
+        TMP_Text levelText = CreateText("Level", desc, _font, string.Empty, TextAlignmentOptions.TopRight, Color.white, false, TextOverflowModes.Overflow);
+        TMP_Text descText = CreateText("Description", desc, _font, string.Empty, TextAlignmentOptions.TopLeft, Color.white, true, TextOverflowModes.Overflow);
+        Image divider = RoguelikeCardBuilder.CreateImage("Divider", desc, tooltipLineSprite, Vector2Int.zero, new Vector2(100f, TooltipLineThickness));
+        divider.color = TooltipLineColor;
+        divider.raycastTarget = false;
 
         UI_RoguelikeCardDescPanel descPanel = desc.gameObject.AddComponent<UI_RoguelikeCardDescPanel>();
         SerializedObject descSo = new SerializedObject(descPanel);
         descSo.FindProperty("nameText").objectReferenceValue = nameText;
         descSo.FindProperty("levelText").objectReferenceValue = levelText;
         descSo.FindProperty("descriptionText").objectReferenceValue = descText;
+        descSo.FindProperty("divider").objectReferenceValue = divider.rectTransform;
+        descSo.FindProperty("dividerThickness").floatValue = TooltipLineThickness;
+        descSo.FindProperty("background").objectReferenceValue = descBg;
         descSo.FindProperty("bCardSelectMode").boolValue = true;
         descSo.ApplyModifiedPropertiesWithoutUndo();
+
+        UI_RoguelikeTooltipMotion descMotion = desc.gameObject.AddComponent<UI_RoguelikeTooltipMotion>();
+        SerializedObject motionSo = new SerializedObject(descMotion);
+        motionSo.FindProperty("target").objectReferenceValue = desc;
+        motionSo.FindProperty("canvasGroup").objectReferenceValue = descGroup;
+        motionSo.ApplyModifiedPropertiesWithoutUndo();
 
         // WAVE 배지: 화면 왼쪽 위. 시스템이 SetWave를 부르기 전에는 숨긴다.
         RectTransform waveBadge = AnchoredRect("WaveBadge", rootRect, new Vector2(0f, 1f), new Vector2(EdgeMargin, -EdgeMargin), new Vector2(WaveBadgeWidth, PlateHeight));
@@ -332,14 +357,14 @@ public static class RoguelikeCardSelectBuilder
         viewSo.FindProperty("contentRoot").objectReferenceValue = content;
         viewSo.FindProperty("screenGroup").objectReferenceValue = screenGroup;
         viewSo.FindProperty("cardRowY").floatValue = CardRowY;
-        viewSo.FindProperty("slotGap").floatValue = 14f;
+        viewSo.FindProperty("slotGap").floatValue = 22f;
         viewSo.FindProperty("descPanel").objectReferenceValue = descPanel;
         viewSo.FindProperty("acrylicCase").objectReferenceValue = acrylicCase;
         viewSo.FindProperty("storeDrop").objectReferenceValue = storeDrop;
         viewSo.FindProperty("dimImage").objectReferenceValue = dim;
         viewSo.FindProperty("pillarFx").objectReferenceValue = pillarFx;
         viewSo.FindProperty("flashImage").objectReferenceValue = flash;
-        viewSo.FindProperty("descGroup").objectReferenceValue = descGroup;
+        viewSo.FindProperty("descMotion").objectReferenceValue = descMotion;
         viewSo.FindProperty("titlePlate").objectReferenceValue = titlePlate;
         viewSo.FindProperty("titleText").objectReferenceValue = titleText;
         viewSo.FindProperty("titleAnimator").objectReferenceValue = titleAnimator;
