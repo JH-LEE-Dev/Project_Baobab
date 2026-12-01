@@ -131,6 +131,17 @@ public sealed class QuakeObjectRide
     private readonly HashSet<CustomSortable> known = new HashSet<CustomSortable>();
     // 영역 밖에 서 있는 것으로 확인한 나무 정렬기 → 그때의 GroundSerial. 번호가 그대로면 새 물체 찾기에서 다시 보지 않는다.
     private readonly Dictionary<CustomSortable, int> outsideStatic = new Dictionary<CustomSortable, int>(ReferenceComparer.Instance);
+
+    // 제자리에 서 있는 물체(IsStaticGround)의 자리. 자리가 그대로면(GroundSerial) transform.position을 다시 읽지 않는다.
+    // 물결이 끝나도 남겨 둔다(outsideStatic은 영역이 물결마다 달라 물결마다 비운다). 정렬기 훑기에서 가장 비싼 것이 자리 읽기다
+    // (실측 2026-12-01: 정렬기 약 3,000개 중 2,100 ~ 2,300개가 서 있는 물체이고, 자리 읽기가 개당 약 0.6마이크로초).
+    private struct StaticSpot
+    {
+        public int serial;
+        public Vector3 position;
+    }
+
+    private readonly Dictionary<CustomSortable, StaticSpot> staticSpots = new Dictionary<CustomSortable, StaticSpot>(ReferenceComparer.Instance);
     // 지금 옮겨 둔 트랜스폼과 옮기기 전 로컬 자리(되돌릴 때 그대로 쓴다).
     private readonly List<Transform> shifted = new List<Transform>(512);
     private readonly List<Vector3> savedLocal = new List<Vector3>(512);
@@ -401,6 +412,9 @@ public sealed class QuakeObjectRide
             gatherKeys = new float[size];
         }
 
+        // 없어진 물체의 자리가 쌓이지 않게, 켜진 정렬기 수보다 크게 불어나면 비우고 다시 채운다(맵이 바뀐 뒤 한 번).
+        if (staticSpots.Count > count * 2 + 1024) staticSpots.Clear();
+
         gatherCount = 0;
         for (int i = 0; i < count; i++)
         {
@@ -411,7 +425,25 @@ public sealed class QuakeObjectRide
             bool bStatic = sortable.IsStaticGround;
             if (bStatic && outsideStatic.TryGetValue(sortable, out int outsideSerial) && outsideSerial == sortable.GroundSerial) continue;
 
-            Vector3 position = sortable.transform.position;
+            Vector3 position;
+            if (bStatic)
+            {
+                int serial = sortable.GroundSerial;
+                if (staticSpots.TryGetValue(sortable, out StaticSpot spot) && spot.serial == serial)
+                {
+                    position = spot.position;
+                }
+                else
+                {
+                    position = sortable.transform.position;
+                    staticSpots[sortable] = new StaticSpot { serial = serial, position = position };
+                }
+            }
+            else
+            {
+                position = sortable.transform.position;
+            }
+
             if (false == area.Contains(position))
             {
                 if (bStatic) outsideStatic[sortable] = sortable.GroundSerial;
