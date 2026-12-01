@@ -293,6 +293,8 @@ public sealed class QuakeTileRipple
         public Tilemap lift;
         public int floorLayer;
         public Vector2Int offsetPixels;
+        // 이 층에서 뜬 영역의 타일(고르게 나눠 옮길 때만 - PlanEvenCopy가 채운다). 없으면 예전처럼 floorBlocks / blockBuffer를 쓴다.
+        public TileBase[] block;
     }
 
     // 끝난 복제층 비우기 한 번. bAll이면 ClearAllTiles, 아니면 row부터 띠 하나(clearStrip)를 비운다.
@@ -394,6 +396,27 @@ public sealed class QuakeTileRipple
     private readonly List<CopyJob> copyJobs = new List<CopyJob>(8);
     private int copyJob;
     private int copyCell;
+
+    // [고르게 나눠 옮기기] 줄 메쉬가 받는 물결은 옮겨 쓰기를 예전과 같은 Tick 수에, 층마다의 일의 양에 맞춰 고르게 나눈다(PlanEvenCopy).
+    private bool bEvenCopy;
+    private int copyTicksLeft;
+    private float copyTickTarget;
+    // 층마다 칸 하나를 옮기는 일의 양(그 층의 칸 수와 줄 수로 어림한 것)
+    private readonly List<float> copyJobWeights = new List<float>(8);
+    // 물 · 해안선 층에서 뜬 영역의 타일(바닥 층은 floorBlocks)
+    private readonly List<TileBase[]> sideBlocks = new List<TileBase[]>(4);
+    private int[] copyRowStamps = new int[0];
+    private int copyRowStamp;
+    // 줄 하나를 처음 잡고 메쉬로 올리는 일은 칸 하나를 쓰는 일의 약 40배다(실측 2026-12-01: 칸 약 0.2, 줄 5 ~ 8마이크로초).
+    private const float CopyRowWeight = 40f;
+    // 층 하나를 시작하는 일(재질 맞추기)은 칸 약 500개 몫이다(실측: 층당 0.1ms 안팎).
+    private const float CopyJobStartWeight = 500f;
+    // 마지막 Tick에는 복제층 보이기(약 1ms)가 겹친다. 그만큼 옮겨 쓰기를 덜 맡긴다.
+    private const float CopyShowWeight = 4500f;
+    // 타일이 애니메이션인지 최근에 물어본 것 몇 개(같은 타일이 이어서 나오므로 사전을 매번 뒤지지 않는다)
+    private readonly TileBase[] animatedRecentTiles = new TileBase[8];
+    private readonly bool[] animatedRecentFlags = new bool[8];
+    private int animatedRecentNext;
     private bool bPreparing;
     // 옮겨 쓸 칸을 모으는 버퍼(CopyStep).
     private readonly List<Vector3Int> copyPositions = new List<Vector3Int>(4096);
@@ -592,6 +615,7 @@ public sealed class QuakeTileRipple
         SetLiftsVisible(false);
         BuildCopyJobs();
         BeginLiftStrips();
+        PlanEvenCopy();
         bPreparing = true;
         return true;
     }
@@ -1285,6 +1309,8 @@ public sealed class QuakeTileRipple
         liftWritten.Clear();
         copyJob = 0;
         copyCell = 0;
+        // 다시 옮겨 쓰는 것은 예전 방식(Tick마다 CopyCostPerTick)으로 한다. 고르게 나눈 계획은 줄 메쉬가 받을 때의 일의 양으로 세운 것이다.
+        bEvenCopy = false;
         if (bPreparing) return;
 
         // 줄 메쉬에는 이미 지금 상태가 들어 있다. 되살리는 동안의 쓰기는 타일맵에만 한다.
@@ -1335,12 +1361,14 @@ public sealed class QuakeTileRipple
     /// </summary>
     private bool CopyStep()
     {
+        if (bEvenCopy) return CopyStepEven();
+
         int budget = CopyCostPerTick;
         while (copyJob < copyJobs.Count)
         {
             CopyJob job = copyJobs[copyJob];
             if (0 == copyCell) BeginCopyJob(job);
-            TileBase[] tiles = job.floorLayer >= 0 ? floorBlocks[job.floorLayer] : blockBuffer;
+            TileBase[] tiles = null != job.block ? job.block : (job.floorLayer >= 0 ? floorBlocks[job.floorLayer] : blockBuffer);
 
             copyPositions.Clear();
             copyTiles.Clear();
@@ -1379,13 +1407,173 @@ public sealed class QuakeTileRipple
         return copyJob >= copyJobs.Count;
     }
 
+    /// <summary>
+    /// [고르게 나눠 옮기기] 줄 메쉬가 받는 물결의 옮겨 쓰기 계획을 세운다(Begin에서 한 번).
+    /// [왜] 예전 방식은 Tick마다 칸 수(CopyCostPerTick)로 끊는다. 줄 메쉬에 쓸 때의 일은 칸 수보다 줄 수에 달려 있어서(줄마다 메쉬를 잡고
+    ///   올린다), 칸은 적고 줄은 많은 층(물 · 해안선 · 장식)이 몰리는 첫 Tick과 마지막 Tick이 가운데 Tick의 서너 배로 무겁다
+    ///   (실측 2026-12-01: 첫 준비 프레임 2.7 ~ 4.2ms, 가운데 0.8 ~ 1.4ms).
+    /// [어떻게] Tick 수는 예전 방식이 썼을 수와 똑같이 둔다 - 물결이 시작되는 시점이 달라지면 안 된다. 그래서 예전 방식의 끊기를 칸을 쓰지 않고
+    ///   그대로 흉내 내어 Tick 수를 세고(몫이 떨어진 채 칸이 남으면 Tick을 넘기는 것까지), 그 수에 층마다의 일의 양(칸 수 + 줄 수 × CopyRowWeight)을
+    ///   고르게 나눈다. 옮기는 칸과 그 차례는 예전과 같고, 어느 Tick에 옮기는지만 다르다(복제층은 옮겨 쓰는 동안 숨겨져 있다).
+    ///   물 · 해안선 층의 타일은 제 차례가 아니라 여기서 미리 뜬다(세려면 필요하다).
+    /// 줄 메쉬가 받지 않는 물결(로그라이크 · 마을, 줄 메쉬로 못 그리는 물결)은 예전 방식 그대로다.
+    /// </summary>
+    private void PlanEvenCopy()
+    {
+        bEvenCopy = false;
+        if (bLiftTilemapsLive || copyJobs.Count == 0) return;
+
+        int side = 0;
+        for (int j = 0; j < copyJobs.Count; j++)
+        {
+            CopyJob job = copyJobs[j];
+            if (job.floorLayer >= 0)
+            {
+                job.block = floorBlocks[job.floorLayer];
+            }
+            else
+            {
+                while (sideBlocks.Count <= side) sideBlocks.Add(new TileBase[blockBuffer.Length]);
+                if (sideBlocks[side].Length < regionCells) sideBlocks[side] = new TileBase[blockBuffer.Length];
+                ReadBlock(job.source, sideBlocks[side]);
+                job.block = sideBlocks[side];
+                side++;
+            }
+
+            copyJobs[j] = job;
+        }
+
+        int width = region.size.x;
+        int height = region.size.y;
+        if (copyRowStamps.Length < width + height) copyRowStamps = new int[width + height];
+
+        copyJobWeights.Clear();
+        // 예전 방식(CopyStep)이 썼을 Tick 수. 첫 Tick이 돌고 있는 것으로 시작한다.
+        int ticks = 1;
+        int budget = CopyCostPerTick;
+        float total = 0f;
+        for (int j = 0; j < copyJobs.Count; j++)
+        {
+            CopyJob job = copyJobs[j];
+            TileBase[] tiles = job.block;
+            int stamp = ++copyRowStamp;
+            int cellCount = 0;
+            int rowCount = 0;
+            int i = 0;
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++, i++)
+                {
+                    // 몫이 다 떨어졌는데 칸이 남아 있으면(빈 칸뿐이어도) 예전 방식은 그 Tick을 끝내고 다음 Tick에 잇는다
+                    if (budget <= 0)
+                    {
+                        ticks++;
+                        budget = CopyCostPerTick;
+                    }
+
+                    TileBase tile = tiles[i];
+                    if (ReferenceEquals(tile, null)) continue;
+
+                    budget -= IsAnimatedRecent(job.source, tile, i) ? AnimatedCopyCost : 1;
+                    cellCount++;
+                    // 줄 = 칸 x + y가 같은 칸들(줄 메쉬 하나)
+                    int row = x + y;
+                    if (copyRowStamps[row] != stamp)
+                    {
+                        copyRowStamps[row] = stamp;
+                        rowCount++;
+                    }
+                }
+            }
+
+            // 층을 다 썼을 때 몫이 떨어져 있으면 다음 층은 다음 Tick부터다(마지막 층이면 그 Tick에 끝난다)
+            if (budget <= 0 && j < copyJobs.Count - 1)
+            {
+                ticks++;
+                budget = CopyCostPerTick;
+            }
+
+            float work = cellCount + CopyRowWeight * rowCount;
+            copyJobWeights.Add(cellCount > 0 ? work / cellCount : 0f);
+            total += work + CopyJobStartWeight;
+        }
+
+        copyTicksLeft = ticks;
+        copyTickTarget = (total + CopyShowWeight) / ticks;
+        bEvenCopy = true;
+    }
+
+    /// <summary>
+    /// [고르게 나눠 옮기기] CopyStep의 다른 끊기: 이번 Tick의 일의 양(copyTickTarget)이 찰 때까지 옮기고, 계획한 마지막 Tick에는 남은 것을 모두 옮긴다.
+    /// 계획한 Tick 수가 될 때까지는 다 옮겼어도 false를 돌려준다 - 준비 프레임 수가 예전 방식과 같아야 한다.
+    /// </summary>
+    private bool CopyStepEven()
+    {
+        copyTicksLeft--;
+        bool bLast = copyTicksLeft <= 0;
+        float spent = 0f;
+        while (copyJob < copyJobs.Count)
+        {
+            CopyJob job = copyJobs[copyJob];
+            bool bStarted = 0 == copyCell;
+            if (bStarted) BeginCopyJob(job);
+            TileBase[] tiles = job.block;
+            float weight = copyJobWeights[copyJob];
+
+            copyPositions.Clear();
+            copyTiles.Clear();
+            copyAnimatedCells.Clear();
+            int i = copyCell;
+            for (; i < regionCells && (bLast || spent < copyTickTarget); i++)
+            {
+                TileBase tile = tiles[i];
+                if (ReferenceEquals(tile, null)) continue;
+
+                Vector3Int cell = CellOf(i);
+                copyPositions.Add(cell);
+                copyTiles.Add(OffsetTile(tile, job.offsetPixels));
+                if (IsAnimatedRecent(job.source, tile, i)) copyAnimatedCells.Add(cell);
+                spent += weight;
+            }
+
+            copyCell = i;
+            WriteCopied(job);
+            // 층을 시작하는 일(재질 맞추기)의 몫. 칸을 넘긴 뒤에 더한다 - 먼저 더하면 칸을 하나도 못 넘기고 Tick이 끝나 층을 두 번 시작할 수 있다.
+            if (bStarted) spent += CopyJobStartWeight;
+
+            // 이 층을 다 쓰기 전에 이번 몫이 찼다.
+            if (copyCell < regionCells) break;
+
+            copyJob++;
+            copyCell = 0;
+            if (false == bLast && spent >= copyTickTarget) break;
+        }
+
+        return bLast;
+    }
+
+    // IsAnimated와 같은 답. 최근에 물어본 타일은 사전을 뒤지지 않는다(_index = 영역 칸 차례).
+    private bool IsAnimatedRecent(Tilemap _source, TileBase _tile, int _index)
+    {
+        for (int r = 0; r < animatedRecentTiles.Length; r++)
+        {
+            if (ReferenceEquals(animatedRecentTiles[r], _tile)) return animatedRecentFlags[r];
+        }
+
+        bool bAnimated = IsAnimated(_source, _tile, CellOf(_index));
+        animatedRecentTiles[animatedRecentNext] = _tile;
+        animatedRecentFlags[animatedRecentNext] = bAnimated;
+        animatedRecentNext = (animatedRecentNext + 1) % animatedRecentTiles.Length;
+        return bAnimated;
+    }
+
     private void BeginCopyJob(CopyJob _job)
     {
         _job.lift.color = _job.source.color;
         ApplySourceMaterial(_job.source.GetComponent<TilemapRenderer>(), _job.lift.GetComponent<TilemapRenderer>());
 
         // 바닥 층은 Begin에서 이미 떴다(ReadFloorBlocks). 물·해안선은 제 차례에 뜬다(그 층을 다 쓸 때까지 blockBuffer를 쓴다).
-        if (_job.floorLayer < 0) ReadBlock(_job.source, blockBuffer);
+        if (_job.floorLayer < 0 && null == _job.block) ReadBlock(_job.source, blockBuffer);
     }
 
     private void WriteCopied(CopyJob _job)
