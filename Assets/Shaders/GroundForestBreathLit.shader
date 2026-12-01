@@ -1,3 +1,4 @@
+// 주의: 이 셰이더의 첫 패스(Universal2D) 본문은 본편 숲의 바닥·물 줄 메쉬 전용 셰이더(TileRowStripMerged.shader)에도 그대로 들어 있다. 첫 패스를 고치면 그쪽도 똑같이 고칠 것.
 // URP 2D Sprite-Lit-Default와 같은 바닥 타일 셰이더에 숲의 숨결(ForestBreath.hlsl) 물결만 더한 것.
 // 숲의 숨결이 켜진 스테이지에서만 TileMapGenerator가 바닥·풀 장식 타일맵 머티리얼을 이걸로 바꿔 끼우고, 나머지 스테이지는
 // 원래 머티리얼을 그대로 쓴다. 물결이 없을 때는 Sprite-Lit-Default와 같은 결과를 그린다.
