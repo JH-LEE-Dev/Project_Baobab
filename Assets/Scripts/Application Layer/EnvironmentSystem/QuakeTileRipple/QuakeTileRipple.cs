@@ -861,7 +861,10 @@ public sealed class QuakeTileRipple
         CollectVisible(_shore, shoreLayers);
     }
 
-    /// <summary>렌더러가 켜져 있고 스텐실 재질이 아닌 층만 고른다. 스텐실은 실제 층이 제자리에서 그대로 맞다.</summary>
+    /// <summary>
+    /// 렌더러가 켜져 있고 스텐실 재질이 아닌 층만 고른다. 스텐실은 실제 층이 제자리에서 그대로 맞다.
+    /// 바닥·물 층은 줄 메쉬(TileRowStripRenderer)가 대신 그리는 동안 원래 렌더러가 꺼져 있지만 화면에는 보이는 층이라 함께 고른다.
+    /// </summary>
     private static void CollectVisible(List<Tilemap> _from, List<Tilemap> _into)
     {
         _into.Clear();
@@ -873,7 +876,7 @@ public sealed class QuakeTileRipple
             if (null == layer) continue;
 
             TilemapRenderer renderer = layer.GetComponent<TilemapRenderer>();
-            if (null == renderer || false == renderer.enabled) continue;
+            if (null == renderer || (false == renderer.enabled && false == TileRowStripRenderer.IsDrawing(layer))) continue;
 
             Material material = renderer.sharedMaterial;
             if (null != material && null != material.shader && material.shader.name.Contains("Stencil")) continue;

@@ -18,6 +18,8 @@ using UnityEngine.Tilemaps;
 ///     두 타일맵의 줄이 개별 모드처럼 서로 섞여 그려진다.
 ///   - 정점 위치·UV·색은 타일맵에서 칸마다 읽은 값(스프라이트 메쉬, 칸 변환, 칸 색 × 타일맵 색)으로 만든다.
 ///   원래 TilemapRenderer는 끄기만 한다. 타일 데이터는 그대로라 지진 물결(QuakeTileRipple)·충돌·길찾기 등 타일을 읽는 쪽은 바뀌지 않는다.
+///   다만 "렌더러가 켜진 층만 보이는 층"으로 치는 쪽은 꺼진 렌더러를 보고 바닥·물을 빼 버린다. 그런 쪽은 IsDrawing으로 묻는다
+///   (QuakeTileRipple.CollectVisible - 이것이 없던 동안 본편 지진에서 바닥 블록이 출렁이지 않았다).
 ///
 /// [재질]
 ///   TilemapRenderer는 그릴 때 칸의 스프라이트 텍스처를 끼워 준다. 메쉬는 그럴 수 없어 텍스처마다 원본 재질의 사본을 둔다.
@@ -119,6 +121,24 @@ public sealed class TileRowStripRenderer
     private bool bShown;
 
     public bool IsActive => bActive;
+
+    /// <summary>
+    /// 이 타일맵을 지금 줄 메쉬가 대신 그리고 있는지. 원래 렌더러는 꺼져 있지만 화면에는 보이는 층이다.
+    /// 렌더러가 켜졌는지로 보이는 층을 가리는 쪽(QuakeTileRipple)이 꺼진 렌더러를 숨긴 층으로 잘못 보지 않게 묻는다.
+    /// </summary>
+    public static bool IsDrawing(Tilemap _map)
+    {
+        TileRowStripRenderer current = Current;
+        if (null == current || false == current.bActive || false == current.bShown || null == _map) return false;
+
+        for (int l = 0; l < current.layers.Count; l++)
+        {
+            Layer layer = current.layers[l];
+            if (true == layer.bBuilt && ReferenceEquals(layer.map, _map)) return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// 지금 타일맵 내용으로 줄 메쉬를 다시 만들고 원래 렌더러를 끈다. 만들 수 없는 조건이면 원래 타일맵 그대로 둔다.
