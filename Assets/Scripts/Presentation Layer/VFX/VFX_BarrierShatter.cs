@@ -19,11 +19,15 @@ namespace PresentationLayer.VFX
     ///
     /// 파편 궤적은 재생 시작 때 120Hz 표로 한 번 계산하고(튕김은 닫힌 식이 없다), 나머지는 경과 시간만으로 정해진다. 재생 중 힙 할당이 없다.
     /// 픽셀 규칙: 고리는 PixelEllipse 윤곽(JAGGIES), 파편/별가루는 정해진 작은 모양만 쓴다.
+    ///
+    /// 픽셀 채우기(그리기)는 유니티 API를 쓰지 않는 계산이라 PixelVfxWorkQueue에 등록해 일꾼 스레드에서 돌린다. LateUpdate는 시간·위치·정렬·
+    /// 시야 판정을 예전과 같은 시점에 하고, 메쉬에 올리는 일(ApplyDeferred)만 같은 프레임의 조금 뒤(렌더러 갱신 전)로 간다.
+    /// 등록한 뒤에는 그리기가 읽는 필드를 CompleteDeferred 없이 바꾸지 않는다.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(MeshFilter))]
     [RequireComponent(typeof(MeshRenderer))]
-    public class VFX_BarrierShatter : MonoBehaviour
+    public class VFX_BarrierShatter : MonoBehaviour, IPixelVfxDeferred
     {
         [Header("밀도 / 발광")]
         [SerializeField, Range(0.25f, 2.0f), Tooltip("파편, 별가루 개수 배율")] private float density = 1.0f;
@@ -115,10 +119,47 @@ namespace PresentationLayer.VFX
             public float speed;
         }
 
-        private static readonly PixelQuadBuffer buffer = new PixelQuadBuffer(QuadBudget);
+        // 그리기에 쓰는 스레드별 작업 버퍼와 그리개. 픽셀 채우기가 일꾼 스레드에서 돌 수 있어(PixelVfxWorkQueue) 스레드마다 한 벌씩 둔다.
+        // 한 번의 계산 묶음(PixelVfxWorkQueue.Serial) 동안 그 스레드가 맡은 인스턴스들의 그림을 구간으로 이어 담고, 묶음이 바뀌면 비운다.
+        private sealed class Work
+        {
+            [System.ThreadStatic] private static Work current;
+
+            public readonly PixelQuadBuffer buffer = new PixelQuadBuffer(QuadBudget);
+            public readonly PixelPainter painter = new PixelPainter();
+            private int serial;
+            private bool bUsed;
+
+            public static Work ForCurrentThread()
+            {
+                Work work = current;
+                if (null == work)
+                {
+                    work = new Work();
+                    current = work;
+                }
+
+                int queueSerial = PixelVfxWorkQueue.Serial;
+                if (false == work.bUsed || work.serial != queueSerial)
+                {
+                    work.bUsed = true;
+                    work.serial = queueSerial;
+                    work.buffer.Clear();
+                }
+
+                return work;
+            }
+        }
+
+        // 고리 두 개(바닥 고리, 껍질 해방 고리)의 윤곽 점(중심 기준 오프셋). 모양이 단계에만 달려 있어 단계별로 한 번 계산해 두고 읽기만 한다.
+        // 타원 윤곽 도우미(PixelEllipse)는 주 스레드 전용 공용 버퍼를 쓰므로 일꾼 스레드에서 도는 그리기에서는 부를 수 없다.
+        private static int[][] ringDotX;
+        private static int[][] ringDotY;
+        private static int[][] burstDotX;
+        private static int[][] burstDotY;
+        private static bool bRingTablesReady;
 
         //내부 의존성
-        private readonly PixelPainter painter = new PixelPainter();
         private MeshFilter meshFilter;
         private MeshRenderer meshRenderer;
         private Mesh mesh;
@@ -149,9 +190,18 @@ namespace PresentationLayer.VFX
         private int appliedRootSortingLayerID = int.MinValue;
         private int appliedRootSortingOrder = int.MinValue;
 
+        // 미룬 그리기(PixelVfxWorkQueue): LateUpdate가 담아 두는 입력과, ComputeDeferred가 남겨 ApplyDeferred가 메쉬에 올리는 결과
+        private int deferredSlot = -1;            // 대기열 자리. -1이면 미뤄 둔 그리기가 없다
+        private Matrix4x4 deferredWorldToLocal;   // LateUpdate에서 읽은 월드 -> 로컬 변환
+        private float deferredMeshZ;              // LateUpdate에서 읽은 월드 z
+        private PixelPainter.Segment drawSegment;
+
         /// <summary>껍질 위 맞은 자리(월드). 풀에서 꺼낸 직후, 첫 LateUpdate 전에 부른다.</summary>
         public void SetImpact(Vector3 _worldImpact)
         {
+            // 맞은 자리는 그리기(섬광)가 읽는다. 이번 프레임에 미뤄 둔 그리기가 있으면 바꾸기 전에 먼저 끝낸다.
+            CompleteDeferred();
+
             Vector3 origin = transform.position;
             impactLocalPx = new Vector2((_worldImpact.x - origin.x) * PixelsPerUnit, (_worldImpact.y - origin.y) * PixelsPerUnit);
         }
@@ -177,6 +227,41 @@ namespace PresentationLayer.VFX
             meshRenderer.enabled = false;
 
             BuildTones();
+            if (false == bRingTablesReady) BuildRingTables();
+        }
+
+        // 고리 두 개의 단계별 윤곽 점을 한 번 계산해 둔다(주 스레드). 반지름·점선 식은 예전에 매 프레임 RingArc에 넘기던 값 그대로다.
+        private static void BuildRingTables()
+        {
+            ringDotX = new int[RingStepCount][];
+            ringDotY = new int[RingStepCount][];
+            for (int step = 0; step < RingStepCount; step++)
+            {
+                float u = (step + 1) / (float)RingStepCount;
+                float eased = 1.0f - (1.0f - u) * (1.0f - u);
+                int rx = Mathf.RoundToInt(Mathf.Lerp(RingRadiusMin, RingRadiusMax, eased));
+                int ry = Mathf.Max(2, Mathf.RoundToInt(rx * GroundSquashY));
+
+                int dashOn = step < RingStepCount / 2 ? 3 : 1;
+                int dashOff = step < RingStepCount / 2 ? 2 : 3;
+                PixelPainter.CollectRingArc(rx, ry, dashOn, dashOff, step * 2.0f, out ringDotX[step], out ringDotY[step]);
+            }
+
+            burstDotX = new int[BurstStepCount][];
+            burstDotY = new int[BurstStepCount][];
+            for (int step = 0; step < BurstStepCount; step++)
+            {
+                float u = step / (float)(BurstStepCount - 1);
+                float scale = Mathf.Lerp(BurstScaleMin, BurstScaleMax, 1.0f - (1.0f - u) * (1.0f - u));
+                int rx = Mathf.RoundToInt(VFX_TreeBarrier.ShellRadiusXPx * scale);
+                int ry = Mathf.RoundToInt(VFX_TreeBarrier.ShellRadiusYPx * scale);
+
+                int dashOn = step < 2 ? 1 : (step < 5 ? 4 : 2);
+                int dashOff = step < 2 ? 0 : (step < 5 ? 2 : 4);
+                PixelPainter.CollectRingArc(rx, ry, dashOn, dashOff, -step * 3.0f, out burstDotX[step], out burstDotY[step]);
+            }
+
+            bRingTablesReady = true;
         }
 
         private void BuildTones()
@@ -365,13 +450,12 @@ namespace PresentationLayer.VFX
 
         // ---------- 그리기 ----------
 
-        private void RebuildMesh()
+        // 미뤄 둔 그리기: 작업 버퍼의 새 구간에 그린다(일꾼 스레드에서 불릴 수 있다). 예전 RebuildMesh에서 메쉬에 올리는 부분만 뺀 것이고 순서는 같다.
+        void IPixelVfxDeferred.ComputeDeferred()
         {
-            Vector3 pos = transform.position;
-            originX = Mathf.FloorToInt(pos.x * PixelsPerUnit + 0.5f);
-            originY = Mathf.FloorToInt(pos.y * PixelsPerUnit + 0.5f);
-
-            painter.Begin(buffer, transform.worldToLocalMatrix, pos.z);
+            Work work = Work.ForCurrentThread();
+            PixelPainter painter = work.painter;
+            painter.BeginSegment(work.buffer, deferredWorldToLocal, deferredMeshZ);
 
             DrawRing(painter);
             DrawBurst(painter);
@@ -380,10 +464,24 @@ namespace PresentationLayer.VFX
             DrawShards(painter);
             DrawFlash(painter);
 
-            painter.Commit(mesh, meshRenderer, ref meshHash, ref meshVertexCount);
+            painter.EndSegment(out drawSegment);
         }
 
-        // 바닥 고리: 계단식(0.04초마다 한 단계)으로 커지며 색이 식고, 후반에는 점선 간격이 벌어진다.
+        // 미뤄 둔 그리기의 결과를 메쉬에 올린다(주 스레드)
+        void IPixelVfxDeferred.ApplyDeferred()
+        {
+            deferredSlot = -1;
+            PixelPainter.CommitSegment(in drawSegment, mesh, meshRenderer, ref meshHash, ref meshVertexCount);
+            drawSegment.buffer = null;
+        }
+
+        // 미뤄 둔 그리기가 있으면 지금 끝낸다(꺼지거나 맞은 자리가 바뀌기 전에)
+        private void CompleteDeferred()
+        {
+            if (0 <= deferredSlot) PixelVfxWorkQueue.CompleteNow(deferredSlot, this);
+        }
+
+        // 바닥 고리: 계단식(0.04초마다 한 단계)으로 커지며 색이 식고, 후반에는 점선 간격이 벌어진다. 윤곽 점은 단계별로 계산해 둔 표에서 읽는다.
         private void DrawRing(PixelPainter _p)
         {
             float t = elapsed - RingStart;
@@ -392,18 +490,14 @@ namespace PresentationLayer.VFX
             int step = Mathf.FloorToInt(t / RingStepTime);
             if (RingStepCount <= step) return;
 
-            float u = (step + 1) / (float)RingStepCount;
-            float eased = 1.0f - (1.0f - u) * (1.0f - u);
-            int rx = Mathf.RoundToInt(Mathf.Lerp(RingRadiusMin, RingRadiusMax, eased));
-            int ry = Mathf.Max(2, Mathf.RoundToInt(rx * GroundSquashY));
-
             int tone = Mathf.Min(ToneCount - 1, 1 + step / 2);
-            int dashOn = step < RingStepCount / 2 ? 3 : 1;
-            int dashOff = step < RingStepCount / 2 ? 2 : 3;
-            _p.RingArc(originX, originY, rx, ry, dashOn, dashOff, step * 2.0f, toneColors[tone]);
+            Color32 color = toneColors[tone];
+            int[] dotX = ringDotX[step];
+            int[] dotY = ringDotY[step];
+            for (int i = 0; i < dotX.Length; i++) _p.Dot(originX + dotX[i], originY + dotY[i], color);
         }
 
-        // 껍질 해방 고리: 껍질 윤곽 타원이 계단식으로 부풀며 밝음 -> 어두움으로 식고, 뒤로 갈수록 점선이 성겨진다.
+        // 껍질 해방 고리: 껍질 윤곽 타원이 계단식으로 부풀며 밝음 -> 어두움으로 식고, 뒤로 갈수록 점선이 성겨진다. 윤곽 점은 단계별로 계산해 둔 표에서 읽는다.
         private void DrawBurst(PixelPainter _p)
         {
             float t = elapsed - BurstStart;
@@ -412,16 +506,13 @@ namespace PresentationLayer.VFX
             int step = Mathf.FloorToInt(t / BurstStepTime);
             if (BurstStepCount <= step) return;
 
-            float u = step / (float)(BurstStepCount - 1);
-            float scale = Mathf.Lerp(BurstScaleMin, BurstScaleMax, 1.0f - (1.0f - u) * (1.0f - u));
-            int rx = Mathf.RoundToInt(VFX_TreeBarrier.ShellRadiusXPx * scale);
-            int ry = Mathf.RoundToInt(VFX_TreeBarrier.ShellRadiusYPx * scale);
             int cy = originY + Mathf.RoundToInt(VFX_TreeBarrier.ShellCenterYPx);
 
             int tone = Mathf.Min(ToneCount - 1, step / 2);
-            int dashOn = step < 2 ? 1 : (step < 5 ? 4 : 2);
-            int dashOff = step < 2 ? 0 : (step < 5 ? 2 : 4);
-            _p.RingArc(originX, cy, rx, ry, dashOn, dashOff, -step * 3.0f, toneColors[tone]);
+            Color32 color = toneColors[tone];
+            int[] dotX = burstDotX[step];
+            int[] dotY = burstDotY[step];
+            for (int i = 0; i < dotX.Length; i++) _p.Dot(originX + dotX[i], cy + dotY[i], color);
         }
 
         // 빛줄기: 머리는 처음엔 하얗고, 꼬리(조금 전 위치까지의 직선)는 날아가며 하늘색 -> 파랑으로 식는다. 끝에는 깜빡이며 사라진다.
@@ -587,11 +678,20 @@ namespace PresentationLayer.VFX
                 return;
             }
 
-            RebuildMesh();
+            // 픽셀 채우기는 미뤄서 일꾼 스레드에서 돌린다(ComputeDeferred). 그리기가 읽을 위치와 변환은 예전과 같은 시점인 여기서 읽어 둔다.
+            Vector3 pos = transform.position;
+            originX = Mathf.FloorToInt(pos.x * PixelsPerUnit + 0.5f);
+            originY = Mathf.FloorToInt(pos.y * PixelsPerUnit + 0.5f);
+            deferredWorldToLocal = transform.worldToLocalMatrix;
+            deferredMeshZ = pos.z;
+            deferredSlot = PixelVfxWorkQueue.Enqueue(this);
         }
 
         private void OnDisable()
         {
+            // 이번 프레임에 미뤄 둔 그리기가 있으면 끄기 전에 먼저 끝낸다(나중에 반영되면 꺼 둔 렌더러가 다시 켜진다)
+            CompleteDeferred();
+
             if (null != meshRenderer) meshRenderer.enabled = false;
         }
 

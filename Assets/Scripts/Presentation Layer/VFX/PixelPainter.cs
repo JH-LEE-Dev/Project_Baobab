@@ -351,6 +351,39 @@ namespace PresentationLayer.VFX
         }
 
         /// <summary>
+        /// RingArc가 찍을 점의 중심 기준 오프셋을 같은 순서로 배열에 담아 돌려준다(그리지는 않는다). 모양이 정해져 있는 링을 미리 계산해 두고
+        /// 나중에 Dot(중심 + 오프셋)으로 찍으면 RingArc를 부른 것과 같은 그림이 된다. 타원 윤곽 도우미(PixelEllipse)의 공용 버퍼를 쓰므로
+        /// 주 스레드에서만 부른다(돌려준 배열은 읽기만 하면 일꾼 스레드에서 써도 된다).
+        /// </summary>
+        public static void CollectRingArc(int _rx, int _ry, int _dashOn, int _dashOff, float _dashShift, out int[] _offsetX, out int[] _offsetY)
+        {
+            // RingArc 본문과 같은 계산(Dot 대신 배열에 담는다)
+            int count = PixelEllipse.Build(_rx, _ry);
+            int period = _dashOn + _dashOff;
+            int shift = Mathf.FloorToInt(_dashShift);
+            float cellScale = 0 < _dashOff ? Mathf.Max(1, Mathf.RoundToInt(count / (float)period)) / (float)count : 0.0f;
+            float duty = 0 < _dashOff ? _dashOn / (float)period : 1.0f;
+
+            int kept = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (0 < _dashOff && Mathf.Repeat((i + shift) * cellScale, 1.0f) >= duty) continue;
+                kept++;
+            }
+
+            _offsetX = new int[kept];
+            _offsetY = new int[kept];
+            int write = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (0 < _dashOff && Mathf.Repeat((i + shift) * cellScale, 1.0f) >= duty) continue;
+                _offsetX[write] = PixelEllipse.OutX[i];
+                _offsetY[write] = PixelEllipse.OutY[i];
+                write++;
+            }
+        }
+
+        /// <summary>
         /// RingArc에 밝은 구간(머리)을 더한다. _headAngle(라디안, 시계 방향)에서 뒤쪽으로 가까운 점일수록 밝은 색을 쓴다(_c0 가장 밝음 ~ _c3 기본).
         /// 머리는 바닥 원 기준 각도라 속도가 둘레 어디서나 같다.
         /// </summary>
