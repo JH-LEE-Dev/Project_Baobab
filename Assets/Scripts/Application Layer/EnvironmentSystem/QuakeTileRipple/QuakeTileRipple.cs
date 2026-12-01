@@ -368,6 +368,24 @@ public sealed class QuakeTileRipple
     private TileBase[] blockBuffer;
     // 바닥 층마다 영역의 원래 타일(높이를 바꿀 때 사본을 고르는 기준).
     private readonly List<TileBase[]> floorBlocks = new List<TileBase[]>(4);
+
+    // [타일 표] 타일 층 하나의 타일을 맵 단위로 한 번 떠 둔 것(ReadBlock 참고).
+    private sealed class TileSheet
+    {
+        public Tilemap map;
+        public BoundsInt bounds;
+        public TileBase[] tiles = new TileBase[0];
+        public int serial;
+        public bool bValid;
+    }
+
+    private readonly List<TileSheet> tileSheets = new List<TileSheet>(8);
+    // 타일 표를 새로 떠도 되는 때(로딩 중 미리 준비)인지. 플레이 중에는 뜨지 않는다 - 맵 전체를 뜨는 데 수 ms가 든다.
+    private bool bBuildTileSheets;
+    // 타일 표에서 꺼낸 영역을 실제 타일맵과 맞춰 보는 칸 수(지진마다, 층마다)
+    private const int TileSheetCheckCells = 8;
+    // 닿을 수 있는 칸을 덮는 네모에 두는 여유(칸)
+    private const int ReachBoxPad = 2;
     // 복제층마다 옮겨 쓴 칸 수. 하나도 안 쓴 층은 비우지 않는다.
     private readonly Dictionary<Tilemap, int> liftWritten = new Dictionary<Tilemap, int>(8);
     private TileBase[] clearStrip = new TileBase[0];
@@ -589,8 +607,11 @@ public sealed class QuakeTileRipple
     {
         if (IsBusy) return;
 
+        // 로딩 중이다. 타일 표를 여기서 떠 둔다(ReadBlock) - 아래의 Begin과 옮겨 쓰기가 층마다 한 번씩 읽는다.
+        bBuildTileSheets = true;
         if (false == Begin(_grid, _floor, _water, _shore, _center, _viewRect))
         {
+            bBuildTileSheets = false;
             // 물결이 닿을 바닥이 없었다. 새로 만든 복제층이 있으면(렌더러가 켜진 채다) 숨겨 둔다.
             SetLiftsVisible(false);
             return;
@@ -599,6 +620,7 @@ public sealed class QuakeTileRipple
         // 옮겨 쓰기를 끝까지 한다(복제층은 Begin이 숨겨 두었다). 부를 때마다 칸이나 층이 넘어가므로 반드시 끝난다.
         bool bCopied = CopyStep();
         while (false == bCopied) bCopied = CopyStep();
+        bBuildTileSheets = false;
 
         // 물체 모으기도 첫 몫만 돌려 둔다. 모은 것은 아래 Stop에서 모두 돌려놓는다.
         if (NeedsObjectRide)
@@ -1117,7 +1139,113 @@ public sealed class QuakeTileRipple
     /// <summary>바닥 층마다 영역의 원래 타일을 뜬다(물결이 닿는 칸 고르기·높이 사본 고르기의 기준).</summary>
     private void ReadFloorBlocks()
     {
-        for (int l = 0; l < floorLayers.Count; l++) floorLayers[l].GetTilesBlockNonAlloc(region, floorBlocks[l]);
+        for (int l = 0; l < floorLayers.Count; l++) ReadBlock(floorLayers[l], floorBlocks[l]);
+    }
+
+    /// <summary>
+    /// 타일 층에서 영역의 타일을 뜬다(Tilemap.GetTilesBlockNonAlloc(region, _block)과 같은 결과).
+    /// [타일 표] 본편 숲의 바닥 · 물 층은 타일을 다 깐 뒤로 타일이 바뀌지 않는다(그 두 층을 대신 그리는 줄 메쉬 TileRowStripRenderer와
+    ///   같은 전제). 그래서 로딩 중 미리 준비(Prewarm) 때 그 층의 맵 전체를 한 번 떠 두고, 지진마다 그 표에서 영역만 베낀다.
+    ///   타일맵에서 바로 뜨면 바닥 층 한 장이 지진을 거는 프레임에 1ms 넘게 든다(실측 2026-12-01: 영역 약 8,700칸에 1.1 ~ 1.7ms).
+    /// [쓰는 조건] 줄 메쉬가 그 층을 그리고 있고, 표를 뜬 뒤로 줄 메쉬가 다시 만들어지지 않았고(BuildSerial), 타일맵의 칸 범위가 그대로일
+    ///   때만 쓴다. 그 밖에는(장식 · 해안선 층, 로그라이크 · 마을, 미리 준비를 거치지 않은 맵) 타일맵에서 바로 뜬다.
+    ///   장식 층은 쓰지 않는다 - 미리 준비 뒤에도 장식 타일이 더해진다(실측: 표에 없는 장식 타일이 지진 14번 중 11번에서 나왔다).
+    ///   꺼낸 영역은 몇 칸을 실제 타일맵과 맞춰 보고, 다르면 그 표를 버리고 바로 뜬다(전제가 크게 깨졌을 때의 안전장치 - 드문 변화는 못 잡는다).
+    /// </summary>
+    private void ReadBlock(Tilemap _layer, TileBase[] _block)
+    {
+        TileSheet sheet = TileSheetOf(_layer);
+        if (null != sheet && ReadFromSheet(sheet, _block)) return;
+
+        _layer.GetTilesBlockNonAlloc(region, _block);
+    }
+
+    private TileSheet TileSheetOf(Tilemap _layer)
+    {
+        TileRowStripRenderer baseStrips = TileRowStripRenderer.Current;
+        if (null == baseStrips || false == baseStrips.IsActive)
+        {
+            if (tileSheets.Count > 0) tileSheets.Clear();
+            return null;
+        }
+
+        // 줄 메쉬가 대신 그리는 층(바닥 · 물)만 떠 둔다. 그 밖의 층은 플레이 중 타일이 바뀐다.
+        if (false == TileRowStripRenderer.IsDrawing(_layer)) return null;
+
+        TileSheet sheet = null;
+        for (int s = 0; s < tileSheets.Count; s++)
+        {
+            if (ReferenceEquals(tileSheets[s].map, _layer))
+            {
+                sheet = tileSheets[s];
+                break;
+            }
+        }
+
+        BoundsInt cellBounds = _layer.cellBounds;
+        BoundsInt bounds = new BoundsInt(cellBounds.xMin, cellBounds.yMin, 0, cellBounds.size.x, cellBounds.size.y, 1);
+        if (null != sheet && sheet.bValid && sheet.serial == TileRowStripRenderer.BuildSerial && sheet.bounds == bounds) return sheet;
+        if (false == bBuildTileSheets || bounds.size.x <= 0 || bounds.size.y <= 0) return null;
+
+        if (null == sheet)
+        {
+            // 지난 맵의 표(타일맵이 없어졌다)는 버린다
+            for (int s = tileSheets.Count - 1; s >= 0; s--)
+            {
+                if (null == tileSheets[s].map) tileSheets.RemoveAt(s);
+            }
+
+            sheet = new TileSheet { map = _layer };
+            tileSheets.Add(sheet);
+        }
+
+        int count = bounds.size.x * bounds.size.y;
+        if (sheet.tiles.Length < count) sheet.tiles = new TileBase[count];
+        _layer.GetTilesBlockNonAlloc(bounds, sheet.tiles);
+        sheet.bounds = bounds;
+        sheet.serial = TileRowStripRenderer.BuildSerial;
+        sheet.bValid = true;
+        return sheet;
+    }
+
+    /// <summary>타일 표에서 영역을 _block에 베낀다(표 범위 밖은 빈 칸). 몇 칸을 실제 타일맵과 맞춰 보고 다르면 표를 버리고 false.</summary>
+    private bool ReadFromSheet(TileSheet _sheet, TileBase[] _block)
+    {
+        int width = region.size.x;
+        int height = region.size.y;
+        BoundsInt bounds = _sheet.bounds;
+        int sheetWidth = bounds.size.x;
+        // 영역과 표가 겹치는 x 범위(영역 칸 번호)
+        int xFirst = Mathf.Max(0, bounds.xMin - region.xMin);
+        int xEnd = Mathf.Min(width, bounds.xMax - region.xMin);
+        for (int y = 0; y < height; y++)
+        {
+            int row = y * width;
+            int sheetY = region.yMin + y - bounds.yMin;
+            if (sheetY < 0 || sheetY >= bounds.size.y || xEnd <= xFirst)
+            {
+                Array.Clear(_block, row, width);
+                continue;
+            }
+
+            if (xFirst > 0) Array.Clear(_block, row, xFirst);
+            Array.Copy(_sheet.tiles, sheetY * sheetWidth + (region.xMin + xFirst - bounds.xMin), _block, row + xFirst, xEnd - xFirst);
+            if (xEnd < width) Array.Clear(_block, row + xEnd, width - xEnd);
+        }
+
+        // 영역에 고르게 흩은 몇 칸을 실제 타일맵과 맞춰 본다(칸은 지진마다 달라진다. 게임 난수는 쓰지 않는다).
+        int cellCount = width * height;
+        int stride = Mathf.Max(1, cellCount / TileSheetCheckCells);
+        int start = (int)((uint)Time.frameCount * 2654435761u % (uint)stride);
+        for (int i = start; i < cellCount; i += stride)
+        {
+            if (ReferenceEquals(_sheet.map.GetTile(CellOf(i)), _block[i])) continue;
+
+            _sheet.bValid = false;
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -1257,7 +1385,7 @@ public sealed class QuakeTileRipple
         ApplySourceMaterial(_job.source.GetComponent<TilemapRenderer>(), _job.lift.GetComponent<TilemapRenderer>());
 
         // 바닥 층은 Begin에서 이미 떴다(ReadFloorBlocks). 물·해안선은 제 차례에 뜬다(그 층을 다 쓸 때까지 blockBuffer를 쓴다).
-        if (_job.floorLayer < 0) _job.source.GetTilesBlockNonAlloc(region, blockBuffer);
+        if (_job.floorLayer < 0) ReadBlock(_job.source, blockBuffer);
     }
 
     private void WriteCopied(CopyJob _job)
@@ -1559,30 +1687,38 @@ public sealed class QuakeTileRipple
         TileBase[] ground = floorBlocks[0];
         int width = region.size.x;
 
-        for (int i = 0; i < regionCells; i++)
+        // 닿을 수 있는 칸은 진원 둘레의 일부다(영역의 15 ~ 19%). 그 칸들을 덮는 칸 번호 범위만 훑는다(GetReachBox).
+        // 훑는 차례(y 먼저, 줄 안에서는 x)와 판정식은 영역 전체를 훑을 때와 같아 모이는 칸과 그 차례가 같다.
+        GetReachBox(reach, width, region.size.y, out int xFirst, out int xLast, out int yFirst, out int yLast);
+        for (int y = yFirst; y <= yLast; y++)
         {
-            if (null == ground[i]) continue;
-
-            Vector3 pos = cellOrigin + cellStepX * (i % width) + cellStepY * (i / width);
-            // 바닥 평면 거리(아이소는 세로가 절반으로 눌려 보이므로 세로를 두 배로 편다). 진원에서 동심원으로 퍼진다.
-            float key = new Vector2(pos.x - center.x, (pos.y - center.y) * 2f).magnitude;
-            if (key >= reach) continue;
-
-            // 진폭: 진원 둘레(calm)에서 0부터 차오르고, 멀어질수록 reach에서 0으로 잦아든다.
-            float rise = calm > 0f ? Mathf.SmoothStep(0f, 1f, key / calm) : 1f;
-            float falloff = Mathf.Pow(1f - key / reach, Mathf.Max(0.1f, settings.reachFalloffPower));
-            float amplitude = Mathf.Min(maxAmplitude, settings.rippleHeight * rise * falloff * EpicenterScale(key) * StrikeScale(key));
-            // 테두리 진하기 중 진원 거리 몫: 크게 출렁이는 칸일수록 진하다(PoseCell).
-            float strength = settings.rippleHeight > 0f ? Mathf.Clamp01(amplitude / settings.rippleHeight) : 0f;
-
-            cells.Add(new RippleCell
+            int rowStart = y * width;
+            for (int x = xFirst; x <= xLast; x++)
             {
-                index = i,
-                cell = CellOf(i),
-                key = key,
-                amplitude = amplitude,
-                outlineStrength = Mathf.Pow(strength, settings.outlineFalloffPower),
-            });
+                int i = rowStart + x;
+                if (null == ground[i]) continue;
+
+                Vector3 pos = cellOrigin + cellStepX * x + cellStepY * y;
+                // 바닥 평면 거리(아이소는 세로가 절반으로 눌려 보이므로 세로를 두 배로 편다). 진원에서 동심원으로 퍼진다.
+                float key = new Vector2(pos.x - center.x, (pos.y - center.y) * 2f).magnitude;
+                if (key >= reach) continue;
+
+                // 진폭: 진원 둘레(calm)에서 0부터 차오르고, 멀어질수록 reach에서 0으로 잦아든다.
+                float rise = calm > 0f ? Mathf.SmoothStep(0f, 1f, key / calm) : 1f;
+                float falloff = Mathf.Pow(1f - key / reach, Mathf.Max(0.1f, settings.reachFalloffPower));
+                float amplitude = Mathf.Min(maxAmplitude, settings.rippleHeight * rise * falloff * EpicenterScale(key) * StrikeScale(key));
+                // 테두리 진하기 중 진원 거리 몫: 크게 출렁이는 칸일수록 진하다(PoseCell).
+                float strength = settings.rippleHeight > 0f ? Mathf.Clamp01(amplitude / settings.rippleHeight) : 0f;
+
+                cells.Add(new RippleCell
+                {
+                    index = i,
+                    cell = CellOf(i),
+                    key = key,
+                    amplitude = amplitude,
+                    outlineStrength = Mathf.Pow(strength, settings.outlineFalloffPower),
+                });
+            }
         }
 
         cells.Sort(cellComparer);
@@ -1626,6 +1762,41 @@ public sealed class QuakeTileRipple
         if (orderOfIndex.Length < regionCells) orderOfIndex = new int[ground.Length];
         for (int i = 0; i < regionCells; i++) orderOfIndex[i] = -1;
         for (int o = 0; o < cells.Count; o++) orderOfIndex[cells[o].index] = o;
+    }
+
+    /// <summary>
+    /// 진원에서 바닥 평면 거리가 _reach보다 가까울 수 있는 칸을 모두 덮는 칸 번호 범위(영역 안의 x · y, 양 끝 포함)를 낸다.
+    /// 칸 자리는 칸 번호의 1차식(cellOrigin + cellStepX · x + cellStepY · y)이라, 거리 원은 칸 번호 평면에서 기울어진 타원이다.
+    /// 그 타원을 덮는 네모에 여유(ReachBoxPad칸)를 둔다. 범위 밖의 칸은 BuildCells의 거리 판정에서 어차피 빠지는 칸이다.
+    /// 격자가 찌그러져 풀 수 없으면 영역 전체를 낸다.
+    /// </summary>
+    private void GetReachBox(float _reach, int _width, int _height, out int _xFirst, out int _xLast, out int _yFirst, out int _yLast)
+    {
+        _xFirst = 0;
+        _xLast = _width - 1;
+        _yFirst = 0;
+        _yLast = _height - 1;
+
+        // 바닥 평면 좌표(세로를 두 배로 편 것)에서 칸 번호 한 칸의 걸음
+        double ux = cellStepX.x;
+        double uy = cellStepX.y * 2.0;
+        double vx = cellStepY.x;
+        double vy = cellStepY.y * 2.0;
+        double det = ux * vy - uy * vx;
+        if (Math.Abs(det) < 1e-9) return;
+
+        // 진원의 칸 번호(실수)와, 반지름 _reach인 원이 칸 번호 x · y로 뻗는 폭
+        double fx = cellOrigin.x - center.x;
+        double fy = (cellOrigin.y - center.y) * 2.0;
+        double xCenter = (fy * vx - fx * vy) / det;
+        double yCenter = (fx * uy - fy * ux) / det;
+        double xReach = _reach * Math.Sqrt(vx * vx + vy * vy) / Math.Abs(det);
+        double yReach = _reach * Math.Sqrt(ux * ux + uy * uy) / Math.Abs(det);
+
+        _xFirst = Mathf.Clamp((int)Math.Floor(xCenter - xReach) - ReachBoxPad, 0, _width - 1);
+        _xLast = Mathf.Clamp((int)Math.Ceiling(xCenter + xReach) + ReachBoxPad, 0, _width - 1);
+        _yFirst = Mathf.Clamp((int)Math.Floor(yCenter - yReach) - ReachBoxPad, 0, _height - 1);
+        _yLast = Mathf.Clamp((int)Math.Ceiling(yCenter + yReach) + ReachBoxPad, 0, _height - 1);
     }
 
     /// <summary>

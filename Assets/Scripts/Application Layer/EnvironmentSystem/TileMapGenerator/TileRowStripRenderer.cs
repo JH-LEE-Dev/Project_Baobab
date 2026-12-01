@@ -102,6 +102,12 @@ public sealed class TileRowStripRenderer
     /// <summary>지금 줄 메쉬를 가진 인스턴스(비교·진단용). 없으면 null.</summary>
     public static TileRowStripRenderer Current { get; private set; }
 
+    /// <summary>
+    /// 줄 메쉬를 다시 만들거나 걷을 때마다 바뀌는 번호. 줄 메쉬는 타일을 다 깐 뒤 한 번 만들고 그 뒤로 타일이 바뀌지 않는다는 전제로 그린다.
+    /// 같은 전제로 타일 내용을 떠 두는 쪽(QuakeTileRipple의 타일 표)이 이 번호가 같을 때만 떠 둔 것을 쓴다.
+    /// </summary>
+    public static int BuildSerial { get; private set; }
+
     private static readonly RecComparer recComparer = new RecComparer();
 
     // // 내부 의존성
@@ -184,6 +190,7 @@ public sealed class TileRowStripRenderer
     /// <summary>줄 메쉬를 감추고 원래 타일맵 렌더러를 다시 켠다. 만들어 둔 메쉬 오브젝트는 다음 Rebuild에서 다시 쓴다.</summary>
     public void Clear()
     {
+        unchecked { BuildSerial++; }
         RenderPipelineManager.beginContextRendering -= OnBeginContextRendering;
         if (true == bActive) SetShown(false);
         bActive = false;
