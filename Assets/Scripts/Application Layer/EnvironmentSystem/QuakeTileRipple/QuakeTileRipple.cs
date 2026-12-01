@@ -426,6 +426,12 @@ public sealed class QuakeTileRipple
     // 복제층에 옮겨 그린 영역(월드). 이 안의 물체만 함께 출렁인다.
     private Rect regionRect;
     private readonly QuakeObjectRide objectRide = new QuakeObjectRide();
+    // 복제층을 층 × 줄 메쉬로 대신 그린다(그림은 같고 그리기 준비만 싸다, 렌더링 전용). QuakeLiftStripRenderer 참고.
+    private readonly QuakeLiftStripRenderer liftStrips = new QuakeLiftStripRenderer();
+    // 복제층 타일맵에 쓰고 있는지. 줄 메쉬가 그리는 동안은 쓰지 않는다(false) - 타일 쓰기가 물결 갱신에서 가장 큰 몫이다.
+    // 줄 메쉬를 못 쓰게 되면 그 순간의 상태로 타일맵을 되살려(ReviveLiftTilemaps) 타일맵으로 그린다.
+    private bool bLiftTilemapsLive = true;
+    private bool bRevivingLiftTilemaps;
     // 물체 출렁임은 전조 첫 Tick(전조가 없으면 물결 첫 Tick)에 시작한다. 시작하는 프레임의 일(복제층 옮겨 쓰기)과 나눠 한 프레임이 무거워지지 않게 한다.
     // 물체 모으기는 진원에서 가까운 것부터 Tick마다 조금씩 한다(QuakeObjectRide) - 전조 동안 미리 모아 터지는 프레임이 무거워지지 않는다.
     // 물결이 돌기 전에는 칸 높이가 모두 0으로 읽혀(PixelsAt) 물체가 움직이지 않는다.
@@ -567,6 +573,7 @@ public sealed class QuakeTileRipple
         // 옮겨 쓰는 동안은 숨겨 둔다. 새로 만든 복제층(EnsureLifts)은 렌더러가 켜진 채라, 그대로 두면 반쯤 쓴 층이 보인다.
         SetLiftsVisible(false);
         BuildCopyJobs();
+        BeginLiftStrips();
         bPreparing = true;
         return true;
     }
@@ -613,7 +620,14 @@ public sealed class QuakeTileRipple
     {
         if (bPreparing)
         {
+            if (NeedsLiftTilemapRevive) ReviveLiftTilemaps();
             if (false == CopyStep()) return true;
+            // 옮겨 쓰는 중에 줄 메쉬를 못 쓰게 됐다. 타일맵에 처음부터 다시 옮겨 쓴다(빈 복제층을 보이지 않는다).
+            if (NeedsLiftTilemapRevive)
+            {
+                ReviveLiftTilemaps();
+                return true;
+            }
 
             // 다 옮겨 썼다. 이 프레임부터 복제층이 보이고(아직 모든 칸이 제자리) 전조가 있으면 전조, 없으면 다음 Tick부터 물결이 퍼진다.
             bPreparing = false;
@@ -632,6 +646,8 @@ public sealed class QuakeTileRipple
             StartPlaying();
             return true;
         }
+
+        if (NeedsLiftTilemapRevive && (bBuildingUp || bPlaying)) ReviveLiftTilemaps();
 
         if (bBuildingUp)
         {
@@ -1020,6 +1036,7 @@ public sealed class QuakeTileRipple
 
     private void DestroyLifts()
     {
+        liftStrips.Dispose();
         DestroyAll(floorLifts);
         DestroyAll(waterLifts);
         DestroyAll(shoreLifts);
@@ -1103,6 +1120,71 @@ public sealed class QuakeTileRipple
         for (int l = 0; l < floorLayers.Count; l++) floorLayers[l].GetTilesBlockNonAlloc(region, floorBlocks[l]);
     }
 
+    /// <summary>
+    /// 이번 물결의 복제층을 줄 메쉬 렌더러에 알린다. 본편 숲에서 바닥·물을 줄 메쉬로 그리는 동안에만 쓴다
+    /// (같은 범위 - 로그라이크·마을은 복제층 타일맵 그대로). 줄 메쉬를 쓰는 물결은 복제층 타일맵에 쓰지 않는다.
+    /// </summary>
+    private void BeginLiftStrips()
+    {
+        bLiftTilemapsLive = true;
+        TileRowStripRenderer baseStrips = TileRowStripRenderer.Current;
+        if (false == liftStrips.Begin(region, null != baseStrips && baseStrips.IsActive)) return;
+
+        // 같은 줄 안에서 그려지는 차례: 바닥 블록 → 물 → 테두리 → 틈 빛 → 장식(복제층의 앞뒤 밀림 순서, EnsureLifts)
+        liftStrips.AddLayer(floorLifts[0], 0, false);
+        for (int l = 0; l < waterLifts.Count; l++) liftStrips.AddLayer(waterLifts[l], 1, false);
+        for (int l = 0; l < shoreLifts.Count; l++) liftStrips.AddLayer(shoreLifts[l], 1, false);
+        liftStrips.AddLayer(outlineLift, 2, true);
+        liftStrips.AddLayer(glowLeftLift, 3, true);
+        liftStrips.AddLayer(glowRightLift, 4, true);
+        for (int l = 1; l < floorLifts.Count; l++) liftStrips.AddLayer(floorLifts[l], Mathf.Min(4 + floorLifts.Count - l, QuakeLiftStripRenderer.SubSlots - 1), false);
+        liftStrips.Seal();
+        bLiftTilemapsLive = false == liftStrips.IsFeeding;
+    }
+
+    // 복제층 타일맵에 쓰지 않고 있는데 줄 메쉬도 못 쓰게 됐다(못 그리는 타일을 만났거나 오류).
+    private bool NeedsLiftTilemapRevive => false == bLiftTilemapsLive && false == liftStrips.IsFeeding;
+
+    /// <summary>
+    /// 복제층 타일맵을 지금 물결 상태로 되살리고, 이 뒤로는 타일맵에 쓴다. 준비 중이면 옮겨 쓰기를 처음부터 다시 하게만 해 두고
+    /// (이어지는 Tick들이 나눠 쓴다 - 물결은 그만큼 늦게 시작한다), 복제층이 이미 보이는 중이면 한 번에 다 옮겨 쓴 뒤
+    /// 칸 높이·테두리·틈 빛을 지금 값대로 다시 깐다(한 프레임이 무겁다 - 줄 메쉬를 못 쓰게 된 드문 경우뿐이다).
+    /// </summary>
+    private void ReviveLiftTilemaps()
+    {
+        bLiftTilemapsLive = true;
+        ClearChanges();
+        liftWritten.Clear();
+        copyJob = 0;
+        copyCell = 0;
+        if (bPreparing) return;
+
+        // 줄 메쉬에는 이미 지금 상태가 들어 있다. 되살리는 동안의 쓰기는 타일맵에만 한다.
+        bRevivingLiftTilemaps = true;
+        bool bCopied = CopyStep();
+        while (false == bCopied) bCopied = CopyStep();
+
+        for (int i = 0; i < cells.Count; i++)
+        {
+            if (0 != lastPixels[i]) QueueHeight(i);
+
+            Vector3Int cell = cells[i].cell;
+            if (lastOutlineSteps[i] > 0)
+            {
+                Color color = frontFlags[i] ? settings.frontOutlineColor : settings.outlineColor;
+                color.a *= lastOutlineSteps[i] / (float)OutlineSteps;
+                outlineChanges.Add(new TileChangeData(cell, OffsetTile(OutlineTile, new Vector2Int(0, lastPixels[i])), color, Matrix4x4.identity));
+            }
+
+            if (false == bGlow) continue;
+            if (lastGlowLeft[i] > 0) glowLeftChanges.Add(new TileChangeData(cell, OffsetTile(GlowTile(lastGlowLeft[i], true), new Vector2Int(0, glowPixels[i])), Color.white, Matrix4x4.identity));
+            if (lastGlowRight[i] > 0) glowRightChanges.Add(new TileChangeData(cell, OffsetTile(GlowTile(lastGlowRight[i], false), new Vector2Int(0, glowPixels[i])), Color.white, Matrix4x4.identity));
+        }
+
+        WriteLiftChanges();
+        bRevivingLiftTilemaps = false;
+    }
+
     /// <summary>옮겨 쓸 층 차례를 세운다(물 → 해안선 → 바닥). 칸은 Tick마다 CopyStep이 나눠 쓴다.</summary>
     private void BuildCopyJobs()
     {
@@ -1182,6 +1264,17 @@ public sealed class QuakeTileRipple
     {
         if (copyPositions.Count == 0) return;
 
+        if (bLiftTilemapsLive) WriteCopiedToTilemap(_job);
+        if (liftStrips.IsFeeding && false == bRevivingLiftTilemaps)
+        {
+            // 애니메이션 타일은 프레임마다 그림이 바뀌어 메쉬로 옮기지 못한다(그 물결은 복제층 타일맵으로 그린다)
+            if (copyAnimatedCells.Count > 0) liftStrips.MarkUnsupported();
+            else liftStrips.Copied(_job.lift, copyPositions, copyTiles);
+        }
+    }
+
+    private void WriteCopiedToTilemap(CopyJob _job)
+    {
         SetTiles(_job.lift, copyPositions, copyTiles);
         liftWritten.TryGetValue(_job.lift, out int written);
         liftWritten[_job.lift] = written + copyPositions.Count;
@@ -1242,6 +1335,28 @@ public sealed class QuakeTileRipple
 
     /// <summary>이번 프레임에 모아 둔 칸 변경을 복제층마다 한 번에 쓴다.</summary>
     private void FlushChanges()
+    {
+        if (liftStrips.IsFeeding)
+        {
+            for (int l = 0; l < floorLifts.Count; l++) liftStrips.Changed(floorLifts[l], floorChanges[l]);
+            liftStrips.Changed(outlineLift, outlineChanges);
+            liftStrips.Changed(glowLeftLift, glowLeftChanges);
+            liftStrips.Changed(glowRightLift, glowRightChanges);
+            liftStrips.Flush();
+        }
+
+        if (false == bLiftTilemapsLive)
+        {
+            // 줄 메쉬가 그리는 동안은 복제층 타일맵에 쓰지 않는다. 방금 줄 메쉬를 못 쓰게 됐으면 타일맵을 지금 상태로 되살린다.
+            if (liftStrips.IsFeeding) ClearChanges();
+            else ReviveLiftTilemaps();
+            return;
+        }
+
+        WriteLiftChanges();
+    }
+
+    private void WriteLiftChanges()
     {
         for (int l = 0; l < floorLifts.Count; l++) FlushChanges(floorLifts[l], floorChanges[l]);
         FlushChanges(outlineLift, outlineChanges);
@@ -1341,6 +1456,7 @@ public sealed class QuakeTileRipple
     private void HideLifts()
     {
         SetLiftsVisible(false);
+        bLiftTilemapsLive = true;
         ClearChanges();
 
         pendingClears.Clear();
@@ -1392,6 +1508,8 @@ public sealed class QuakeTileRipple
         if (null != outlineLift) outlineLift.GetComponent<TilemapRenderer>().enabled = _bVisible;
         if (null != glowLeftLift) glowLeftLift.GetComponent<TilemapRenderer>().enabled = _bVisible && bGlow;
         if (null != glowRightLift) glowRightLift.GetComponent<TilemapRenderer>().enabled = _bVisible && bGlow;
+        // 줄 메쉬로 그리는 동안에는 방금 켠 복제층 타일맵 렌더러 대신 줄 메쉬가 보인다
+        liftStrips.SetVisible(_bVisible);
     }
 
     private static void SetVisible(List<Tilemap> _lifts, bool _bVisible)
