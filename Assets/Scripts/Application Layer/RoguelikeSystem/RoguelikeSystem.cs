@@ -109,7 +109,7 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
     [SerializeField] private bool bAttackSpeedAffectsAxe = true;
 
     [Header("웨이브 클리어 정리 연출(기획서 3-1 \"달성 즉시\")")]
-    [Tooltip("목표 달성 순간 캐릭터에서 빛 고리가 퍼지며 남은 나무를 터뜨리고, 물가가 빛나며 바다로 빛 물결이 퍼지고, 햇살이 내려왔다 걷힌다. 나무 회수는 고리가 지나간 뒤에 한다.")]
+    [Tooltip("목표 달성 순간 섬 중앙에서 빛 고리가 퍼지며 남은 나무를 터뜨리고, 물가가 빛나며 바다로 빛 물결이 퍼지고, 햇살이 내려왔다 걷힌다. 나무 회수는 고리가 지나간 뒤에 한다.")]
     [SerializeField] private RoguelikeWaveClearSweepSettings waveClearSweepSettings = new RoguelikeWaveClearSweepSettings();
 
     [Header("연출 핸들러가 없을 때 기다리는 시간(초)")]
@@ -557,7 +557,7 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
 
     /// <summary>
     /// 웨이브 클리어 정리 연출(기획서 3-1). 남은 나무의 피해를 바로 막고(이 순간부터 도트·폭발로도 죽지 않고 골드도 없다) HP 바를 내린 뒤,
-    /// 캐릭터 발밑에서 빛 고리를 퍼뜨린다. 고리가 지나는 나무가 터지고, 회수는 고리가 지나간 뒤 WaveClearRoutine이 한다.
+    /// 섬 중앙에서 빛 고리를 퍼뜨린다(캐릭터 위치와 무관). 고리가 지나는 나무가 터지고, 회수는 고리가 지나간 뒤 WaveClearRoutine이 한다.
     /// </summary>
     private void StartWaveClearSweep()
     {
@@ -566,9 +566,8 @@ public partial class RoguelikeSystem : MonoBehaviour, IRoguelikeRunInfo
         signalHub.Publish(new RoguelikeFieldTreesRevertedSignal());
 
         Vector3 islandCenter = tileWave.WaveCenter;
-        Vector3 origin = null != character ? character.transform.position : islandCenter;
         bool bLava = MapType.MagmaForest == GetTierField(currentFieldTierIndex).mapType;
-        waveClearSweep.Play(origin, GetFieldViewRect(islandCenter, 1f), bLava, null != cameraAnchor ? cameraAnchor.position : origin);
+        waveClearSweep.Play(islandCenter, GetFieldViewRect(islandCenter, 1f), bLava, null != cameraAnchor ? cameraAnchor.position : islandCenter);
     }
 
     // // 게임오버·포기·메인메뉴
