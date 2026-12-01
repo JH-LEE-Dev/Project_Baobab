@@ -1835,7 +1835,7 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
 
     /// <summary>
     /// 선택한 칸의 상세(카드 그림 · 종류 · 이름 · 설명 · MAX 표시)를 채운다. 앞면이 아니면 뒷면 카드와 "? ? ?"를 보인다.
-    /// 앞면 _level 0 = 기본(1레벨 수치 설명, 레벨 배지 없음 · MAX를 찍은 카드는 에메랄드 + MAX 배지).
+    /// At level 0, show the base card at level 1 or M if it was maxed.
     /// _level 1 ~ 최대 = 그 단계: 카드 그림의 등급 · 레벨 배지는 카드 선택 화면에서 그 단계 카드와 같고, 글은 BuildLevelDescription이다.
     /// </summary>
     private void ApplyDetail(in RoguelikeCollectionViewData _data, bool _bFront, int _level)
@@ -1859,13 +1859,13 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
                     else if (ECardKind.Prism == _data.kind) grade = ECardDisplayGrade.Prism;
                     else if (ECardKind.Ruby == _data.kind) grade = ECardDisplayGrade.Ruby;
 
-                    int badgeLevel = true == _data.bMaxed ? DetailMaxLevel : 0;
-                    detailCard.SetCard(_data.icon, _data.kind, grade, badgeLevel, DetailMaxLevel, ECardKind.Ruby == _data.kind);
+                    int badgeLevel = true == _data.bMaxed ? DetailMaxLevel : 1;
+                    detailCard.SetCard(_data.kind, grade, badgeLevel, DetailMaxLevel);
                 }
                 else
                 {
                     ECardDisplayGrade grade = CardRarity.GetDisplayGrade(_data.card, _level);
-                    detailCard.SetCard(_data.icon, _data.kind, grade, _level, MaxLevelOf(in _data), ECardKind.Ruby == _data.kind);
+                    detailCard.SetCard(_data.kind, grade, _level, maxLevel);
                 }
 
                 detailCard.SetFaceDown(false);

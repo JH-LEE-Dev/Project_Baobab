@@ -537,7 +537,7 @@ GameObject:
   - component: {fileID: 3113153317058366713}
   - component: {fileID: 7578855556387529148}
   m_Layer: 5
-  m_Name: Icon
+  m_Name: Card_Picture
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -559,8 +559,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchoredPosition: {x: -7, y: 8}
+  m_SizeDelta: {x: 64, y: 64}
   m_Pivot: {x: 0, y: 0}
 --- !u!222 &3113153317058366713
 CanvasRenderer:
@@ -577,7 +577,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1417986739538919298}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
@@ -590,7 +590,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 3ad8059c0685446428cbb15cbc6f98b1, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -612,7 +612,7 @@ GameObject:
   - component: {fileID: 3230993487448013910}
   - component: {fileID: 2449294191213829196}
   m_Layer: 5
-  m_Name: Profile
+  m_Name: Card_Label_Shadow
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -634,8 +634,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: -7, y: -9}
-  m_SizeDelta: {x: 64, y: 96}
+  m_AnchoredPosition: {x: -7, y: 8}
+  m_SizeDelta: {x: 64, y: 64}
   m_Pivot: {x: 0, y: 0}
 --- !u!222 &3230993487448013910
 CanvasRenderer:
@@ -665,7 +665,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2b2ed542003bb644385d07fb646cd494, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 49b9f8dfc73364742bb89a93d669efe7, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -854,10 +854,11 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 787054228658053551}
-  - {fileID: 1113760109500066636}
   - {fileID: 3088119915734903799}
-  - {fileID: 1044754592945718139}
+  - {fileID: 1113760109500066636}
   - {fileID: 8151334882706632957}
+  - {fileID: 1044754592945718139}
+  - {fileID: 5100203108720456062}
   - {fileID: 6267878554384984955}
   m_Father: {fileID: 7526679047674428520}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -2503,7 +2504,7 @@ GameObject:
   - component: {fileID: 6667104983962369565}
   - component: {fileID: 5925247876882959101}
   m_Layer: 5
-  m_Name: Frame
+  m_Name: Card_Base
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2525,8 +2526,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: -7, y: -9}
-  m_SizeDelta: {x: 64, y: 96}
+  m_AnchoredPosition: {x: -7, y: 8}
+  m_SizeDelta: {x: 64, y: 64}
   m_Pivot: {x: 0, y: 0}
 --- !u!222 &6667104983962369565
 CanvasRenderer:
@@ -2556,7 +2557,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 495f4b1b8f7368746b7a516cad0166eb, type: 3}
+  m_Sprite: {fileID: 21300000, guid: aecb7a1c7d15b9a4e9d7e4906e2713b7, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -2600,8 +2601,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: -7, y: -9}
-  m_SizeDelta: {x: 64, y: 96}
+  m_AnchoredPosition: {x: -7, y: 8}
+  m_SizeDelta: {x: 64, y: 64}
   m_Pivot: {x: 0, y: 0}
 --- !u!222 &1410662904439763323
 CanvasRenderer:
@@ -2631,7 +2632,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 495f4b1b8f7368746b7a516cad0166eb, type: 3}
+  m_Sprite: {fileID: 21300000, guid: aecb7a1c7d15b9a4e9d7e4906e2713b7, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -3478,7 +3479,7 @@ GameObject:
   - component: {fileID: 1630849208373930929}
   - component: {fileID: 7534931720468516045}
   m_Layer: 5
-  m_Name: Level
+  m_Name: Card_Level
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3500,8 +3501,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 9, y: 5}
-  m_SizeDelta: {x: 32, y: 32}
+  m_AnchoredPosition: {x: -7, y: 8}
+  m_SizeDelta: {x: 64, y: 64}
   m_Pivot: {x: 0, y: 0}
 --- !u!222 &1630849208373930929
 CanvasRenderer:
@@ -3531,7 +3532,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 77bfb6f62d401b045b4a1ca6c8af9898, type: 3}
+  m_Sprite: {fileID: 21300000, guid: eab00544f3bfa6346a9f0cd959cb9c37, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -4561,34 +4562,35 @@ MonoBehaviour:
   visual: {fileID: 7526679047674428520}
   flipRoot: {fileID: 4002423839638035784}
   frameImage: {fileID: 5925247876882959101}
-  profileImage: {fileID: 2449294191213829196}
-  iconImage: {fileID: 7578855556387529148}
+  labelShadowImage: {fileID: 2449294191213829196}
+  pictureImage: {fileID: 7578855556387529148}
+  pictureShadowImage: {fileID: 5100203108720456064}
   levelImage: {fileID: 7534931720468516045}
   shadowImage: {fileID: 700518463552600218}
   flashImage: {fileID: 996301541192866827}
   edgeLineImage: {fileID: 7093710577412774786}
   pixelFx: {fileID: 2108105806215161928}
-  gradeFrameImage: {fileID: 5603095492170922326}
+  labelImage: {fileID: 5603095492170922326}
   aura: {fileID: 6601333486255379020}
+  activeBase: {fileID: 21300000, guid: aecb7a1c7d15b9a4e9d7e4906e2713b7, type: 3}
+  passiveBase: {fileID: 21300000, guid: 777fcb49e7f7fe44ea71f706f1868053, type: 3}
+  prismBase: {fileID: 21300000, guid: 66771de0a6f422145b5df78b265ce5c4, type: 3}
+  rubyBase: {fileID: 21300000, guid: d1deda8cfeba1c549b07e549b878e91e, type: 3}
+  normalLabel: {fileID: 21300000, guid: 4a955c4d024d06e42a6e104cd7f21c52, type: 3}
+  maxLabel: {fileID: 21300000, guid: b4087021862fd9f448e8f45df9730a66, type: 3}
   levelSprites:
-  - {fileID: 21300000, guid: 77bfb6f62d401b045b4a1ca6c8af9898, type: 3}
-  - {fileID: 21300000, guid: 491429c17f18c9840b1de4c2ffe03054, type: 3}
-  - {fileID: 21300000, guid: f31d715af1002d348b3879b0d6bed692, type: 3}
-  - {fileID: 21300000, guid: cc70a14edbf322a4cb2ca823bd090344, type: 3}
-  - {fileID: 21300000, guid: 5aaa7ac3ab6575e45a0cc5fa534f5ebf, type: 3}
-  - {fileID: 21300000, guid: 4b06644875bf2b245aee51c157c845da, type: 3}
-  maxLevelSprite: {fileID: 21300000, guid: 8c69805f187b881428f596ad5ddd1637, type: 3}
-  rubyBadgeSprite: {fileID: 0}
-  gradeFrameMaterials:
-  - {fileID: 2100000, guid: 11ffe4245bf6c1247a79e8073d66b34d, type: 2}
-  - {fileID: 2100000, guid: 0d03e20d0e022b04ca04077540b73936, type: 2}
-  - {fileID: 2100000, guid: 20dc91ddfb506a74198dad4f4810e4b5, type: 2}
+  - {fileID: 21300000, guid: eab00544f3bfa6346a9f0cd959cb9c37, type: 3}
+  - {fileID: 21300000, guid: f80d8d6a1ed8a004380e733124d8ee2b, type: 3}
+  - {fileID: 21300000, guid: c52ef36a8b2779f499db23dd68a01ea8, type: 3}
+  - {fileID: 21300000, guid: 029262da0bca3c942bb4b475d6ce181b, type: 3}
+  - {fileID: 21300000, guid: 10f4917b996aaa0449e33472b3719492, type: 3}
+  - {fileID: 21300000, guid: 4b600efcfeccb6544933b740214e66a9, type: 3}
+  - {fileID: 21300000, guid: a4ba35d6cf4d3194fa6a33eff0cda9fc, type: 3}
+  - {fileID: 21300000, guid: ef2e5b1d05c13944d95ba4ec6e26e06f, type: 3}
+  - {fileID: 21300000, guid: 325445a1bfb01fa489c3edf34cd019ce, type: 3}
+  - {fileID: 21300000, guid: b5ea0f9410132cd4ab4606a73d0208ce, type: 3}
+  maxLevelSprite: {fileID: 21300000, guid: bd17003b006841f489748566db31094e, type: 3}
   backSprite: {fileID: 21300000, guid: b01e6f7acd4a5194e93906f3e0c35b1f, type: 3}
-  noLevelFrameSprite: {fileID: 21300000, guid: 643dfd44f187499e88e1ef2b0c23287a, type: 3}
-  noLevelGradeFrameSprite: {fileID: 21300000, guid: a73982b1673348f29673fc1dccdf74c5, type: 3}
-  normalFrameMaterial: {fileID: 2100000, guid: ba5e92d9df1b4acda273d9b570392881, type: 2}
-  iconCenter: {x: 25, y: 54}
-  levelCenter: {x: 25, y: 20}
 --- !u!1 &8186434582856169399
 GameObject:
   m_ObjectHideFlags: 0
@@ -4676,7 +4678,7 @@ GameObject:
   - component: {fileID: 4091065722475133017}
   - component: {fileID: 5603095492170922326}
   m_Layer: 5
-  m_Name: GradeFrame
+  m_Name: Card_Label
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4698,8 +4700,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 50, y: 82}
+  m_AnchoredPosition: {x: -7, y: 8}
+  m_SizeDelta: {x: 64, y: 64}
   m_Pivot: {x: 0, y: 0}
 --- !u!222 &4091065722475133017
 CanvasRenderer:
@@ -4716,7 +4718,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8240524316111374183}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
@@ -4729,7 +4731,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 408d773302454b04ba34af2633c9c846, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 4a955c4d024d06e42a6e104cd7f21c52, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -5105,6 +5107,81 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: 7b797fec2ab61284688fcd6415b428d9, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!1 &5100203108720456061
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5100203108720456062}
+  - component: {fileID: 5100203108720456063}
+  - component: {fileID: 5100203108720456064}
+  m_Layer: 5
+  m_Name: Card_Picture_Shadow
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &5100203108720456062
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5100203108720456061}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4002423839638035784}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: -7, y: 8}
+  m_SizeDelta: {x: 64, y: 64}
+  m_Pivot: {x: 0, y: 0}
+--- !u!222 &5100203108720456063
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5100203108720456061}
+  m_CullTransparentMesh: 1
+--- !u!114 &5100203108720456064
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5100203108720456061}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: d5b1f61f9868f7643a2fa44da625cf35, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1

@@ -42,7 +42,7 @@ public class UI_RoguelikeOwnedCardCell : MonoBehaviour
         card.SetFlipWidth(card.FrameWidth);
         card.SetShakeOffset(0);
         card.ResetMotion();
-        card.SetCard(_data.icon, _data.kind, _data.displayGrade, _data.level, _data.maxLevel, _data.bRuby);
+        card.SetCard(_data.kind, _data.displayGrade, _data.level, _data.maxLevel);
     }
 
     /// <summary>비운다(칸이 줄었을 때). 오브젝트는 꺼 두고 다음에 다시 쓴다.</summary>

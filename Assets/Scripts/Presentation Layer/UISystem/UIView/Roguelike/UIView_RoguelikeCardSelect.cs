@@ -42,13 +42,7 @@ using UnityEngine.UI;
 ///   툴팁 위끝은 카드 줄 아래 리롤 버튼 줄 다음(ControlsRowHeight로 고정). 화면 세로 배치는 툴팁이 가장 크게 자랐을 때도 화면 안에 들어오게 잡는다.
 ///   키 안내는 패드 모드에서만 왼쪽 아래에 보인다(키보드 · 마우스 모드는 마우스 GUI 조작 - 키보드 단축키를 두지 않는다).
 ///
-/// [빛기둥 소환] 처음 열 때(OpenSelection)만 카드 뒤집힘 앞에 소환 단계가 붙는다(리롤은 아래의 칸 하나 소환). t = 0은 화면이 켜지는 순간이다.
-///   0.00  딤이 기본 알파에서 진하게(남은 밝기의 약 37%를 더 가림) 깔리고 카드 칸은 비어 있다(툴팁도 숨김). 0.10  제목 글자 바운스.
-///   기둥 k - 0.20 예고(바닥 빛 줄 + 피어오르는 알갱이) → 기둥 k 빛기둥 쾅(번쩍 · 화면 흔들림 · 입자 · 그 칸에 뒷면이 흰 실루엣으로 나타남). 일반 카드를 왼쪽부터 0.30초에 시작해 0.26초 간격,
-///   희귀 카드는 마지막에 0.25초 더 뜸을 들이고 등급색 굵은 기둥(뒤집기 전에 미리 드러남). 마지막 기둥 + 0.38초에 딤이 기본으로 돌아오고 칸별 리롤 버튼이 0.15초에 나타난다
-///   (툴팁은 이때부터 포커스한 카드가 앞면이 되면 등장 연출로 나타난다).
-///   이어서 지금과 같은 뒤집힘(일반 0.13초 간격 → 희귀는 마지막 일반 + 0.3초에 두근). 칸별 리롤(ReplaceOffer)은 바뀌는 칸에만 예고 0.2초 → 기둥 → 0.12초 뒤 뒤집힘(딤 · 다른 칸 그대로).
-///   기둥 · 입자는 UI_RoguelikeSummonPillarFx, 번쩍 · 흔들림(Content 정수 px 오프셋)은 이 클래스가 StrikeEvent를 받아 처리한다. 닫기 · 구매 · 보유 카드 창으로 가려짐 · 다시 열기에서는 StopSummon이 모두 원래대로 돌린다.
+///   카드는 왼쪽부터 0.07초 간격으로 나타나고, 착지 후에 칸별 리롤과 구매가 가능하다.
 ///
 /// [퇴장 단계] 연출이 끝나면 Complete 전에 퇴장 0.18초가 돈다: 화면 전체(딤 포함)가 흐려지고(screenGroup) Content가 4px 떠오른다. 끝나면 Complete.
 ///
@@ -76,13 +70,10 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         Exit,
     }
 
-    private const float IntroIntervalSeconds = 0.13f;
+    private const float IntroIntervalSeconds = 0.07f;
     // 일반 카드 선택음(SFXCardSelectNormal, 데이터 기본 볼륨 1 · 최고점 +0.9dB)의 이 화면 전용 배율. 1이면 400ms 최대 음량이 약 -24로
     // 같은 자리에서 나는 레어 선택음(GetItem, 약 -35)보다 12dB 가까이 튀었다. 0.3이면 약 -34로 레어 선택음 · 클릭(-30) 사이에 온다(카드 도감 뒤집힘과 같은 값).
     private const float NormalSelectVolume = 0.3f;
-    // 희귀 카드 등장 연출의 순서(⓪): 일반 카드를 먼저 뒤집고, 마지막 일반 카드 시작 + 0.3초에 희귀 카드를 시작한다. 희귀가 여럿이면 앞 희귀 시작 + 0.9초씩.
-    private const float RareAfterNormalSeconds = 0.3f;
-    private const float RareIntervalSeconds = 0.9f;
     private const float FadeSeconds = 0.3f;
     private const float ExclusiveFadeSeconds = 0.15f;
     private const float MoveSeconds = 0.3f;
@@ -100,6 +91,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     // 18개 언어 중 가장 긴 제목 문구로 잰 명판 최소 폭.
     private const float SpecTitlePlateWidth = 200f;
     private const float TitleGap = 6f;
+    private const float EntranceTitleClearance = 12f;
     // 툴팁 최대 폭(내용이 짧으면 더 좁다). 본편 툴팁처럼 카드 근처에 뜨는 크기.
     private const float TooltipMaxWidth = 300f;
     private const float DescGap = 10f;
@@ -113,37 +105,11 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     // 툴팁 바탕 상태색 - 본편 특성 툴팁(UI_TentAbilityComponent)의 "적용 가능" 초록과 "적용 불가" 붉은색.
     private static readonly Color TooltipAvailableColor = new Color32(84, 216, 106, 255);
     private static readonly Color TooltipUnavailableColor = new Color32(185, 74, 66, 255);
-    // 빛기둥 소환(진입 연출) 수치 - 승인 시안 그대로.
-    private const float SummonFirstStrikeSeconds = 0.3f;
-    private const float SummonStrikeIntervalSeconds = 0.26f;
-    private const float SummonRareExtraSeconds = 0.25f;
-    private const float SummonEndAfterLastSeconds = 0.38f;
-    private const float SummonTitleDelaySeconds = 0.1f;
-    private const float SummonControlsFadeSeconds = 0.15f;
-    // 시안 딤 62% → 76%: 남은 밝기(1 - 기본 알파) 중 이 비율만큼 더 가린다(기본 알파가 높아도 1.0에 붙지 않게).
-    private const float SummonDimDeepen = (0.76f - 0.62f) / (1f - 0.62f);
-    private const float SummonDimLerpRate = 8f;
-    private const float SummonDimReturnLeadSeconds = 0.05f;
-    private const float SummonDimEpsilon = 0.004f;
-    private const float SummonTopMargin = 8f;
-    private const float RerollSummonDelaySeconds = 0.2f;
-    private const float RerollFlipDelaySeconds = 0.32f;
-    private const float ImpactFlashDecayPerSecond = 2.6f;
-    private const float ImpactShakeDecayPerSecond = 10f;
-    private const float ImpactStepRate = 30f;
-    private const float NormalFlashAlpha = 0.2f;
-    private const float RareFlashAlpha = 0.5f;
-    private const float NormalShakePixels = 2f;
-    private const float RareShakePixels = 3.5f;
-
-    /// <summary>제시된 _offerIndex번 카드를 고르겠다.</summary>
     public event Action<int> BuyRequestedEvent;
-    /// <summary>제시된 _offerIndex번 칸의 카드를 다른 카드로 바꾸겠다(카드 칸마다 1회, 기획서 v3.4 4-1).</summary>
     public event Action<int> SlotRerollRequestedEvent;
 
     protected readonly List<RoguelikeCardViewData> offers = new List<RoguelikeCardViewData>(8);
 
-    //외부 의존성 (프리팹에서 연결)
     [Header("카드")]
     [SerializeField] private UI_RoguelikeCardSlot[] slots = new UI_RoguelikeCardSlot[0];
     [SerializeField] private RectTransform contentRoot;
@@ -163,12 +129,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     [SerializeField] private UI_RoguelikeCardStoreDrop storeDrop;
     [Tooltip("화면 전체를 어둡게 덮는 딤 이미지. 보관 낙하가 시작되면 이것만 걷힌다(카드 · 화면 전체는 흐려지지 않는다).")]
     [SerializeField] private Image dimImage;
-
-    [Header("빛기둥 소환 (진입 연출)")]
-    [Tooltip("칸마다 빛기둥을 내리꽂는 화면 단위 이펙트(Content/PillarFxFront에 붙은 컴포넌트). 비어 있으면 소환 없이 예전 순차 뒤집힘으로 열린다.")]
-    [SerializeField] private UI_RoguelikeSummonPillarFx pillarFx;
-    [Tooltip("전체 화면 번쩍 이미지(흰색, 알파 0, 레이캐스트 끔). 기둥이 칠 때 기둥 색 · 알파로 바뀐다.")]
-    [SerializeField] private Image flashImage;
 
     [Header("머리 줄 · 키 안내")]
     [SerializeField] private RectTransform titlePlate;
@@ -191,9 +151,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     private Action pendingComplete;
     private bool bLocked;
     private bool bRarePurchase;
-    // 희귀 카드의 두근 ~ 유지 시작 사이(그 카드를 뺀 나머지를 어둡게). 없으면 null.
-    private UI_RoguelikeCardSlot rareSpotlightSlot;
-    private float[] introDelays = new float[0];
     private LocalizationManager localizationManager;
     private Action languageChangedHandler;
     private Action rareCaseDoneHandler;
@@ -216,8 +173,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     private Action<EInputDeviceType> deviceChangedHandler;
     // 툴팁이 지금 보여 주는 대상(카드 · 리롤 relay). 대상이 바뀌면 등장 연출을 다시, 같은 대상의 내용만 바뀌면 클릭 찌그러짐.
     private UI_RoguelikeSelectRelay tooltipRelay;
-    // 소환 중(리롤 버튼이 나타나기 전)에는 툴팁을 띄우지 않는다.
-    private bool bTooltipSuppressed;
     // 막힘이 풀릴 때 마우스가 포커스한 대상 위에 있는지 보는 레이캐스트(재사용 - 호출당 할당 없음).
     private PointerEventData pointerProbe;
     private EventSystem pointerProbeSystem;
@@ -238,22 +193,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     private RectTransform shakeRect;
     private Vector2 shakeBasePosition;
     private float shakeTime;
-
-    // 빛기둥 소환. summonDelays = 칸별 기둥이 치는 시각(OpenSelection 기준 초), summonEndTime = 마지막 기둥 + 0.38초(딤 복귀 · 설명 패널 표시 시각).
-    private bool bSummonActive;
-    private float summonTime;
-    private float summonEndTime;
-    private float summonControlsTime = -1f;
-    private float summonDimAlpha;
-    private bool bSummonTitleShown;
-    private float[] summonDelays = new float[0];
-    // 기둥이 칠 때의 번쩍(알파) · 흔들림(픽셀). 소환이 끝나도 감쇠가 끝날 때까지 이어지므로 소환 진행과 따로 돈다.
-    private float flashAlpha;
-    private float shakeAmount;
-    private float impactClock;
-    private int impactStep;
-    private int impactAppliedX;
-    private int impactAppliedY;
 
     /// <summary>보유 카드 창 · ESC 도전과제 창으로 덮을 수 있는 상태인가(고를 수 있는 상태: 화면이 떠 있고 Idle · 잠금 아님 · 구매/퇴장 연출 아님). 코디네이터의 인벤토리 키 통과 판정에 쓴다.</summary>
     public bool CanBeCoveredByOwnedCards => true == IsVisible && EPhase.Idle == phase && false == bLocked;
@@ -286,8 +225,8 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     }
 
     /// <summary>
-    /// 리롤: _index번 칸의 카드만 _offer로 바꾸고 그 칸만 다시 뒤집는다. 다른 칸 · 제목 연출 · 포커스는 그대로다.
-    /// 포커스가 그 칸의 버튼이면 설명 패널만 갱신된다(다 썼으면 사용 불가 문구). 포커스가 그 카드면 뒤집히는 동안 커서를 숨기고 착지 때 다시 띄운다.
+    /// 리롤: _index번 칸의 카드만 _offer로 바꾸고 그 칸만 새 등장 연출을 재생한다. 다른 칸 · 제목 연출 · 포커스는 그대로다.
+    /// 포커스가 그 칸의 버튼이면 설명 패널만 갱신된다(다 썼으면 사용 불가 문구). 포커스가 그 카드면 등장하는 동안 커서를 숨기고 착지 때 다시 띄운다.
     /// 칸이 없으면 경고 후 무시한다. 구매 연출 중(잠금)에도 무시한다.
     /// </summary>
     public virtual void ReplaceOffer(int _index, RoguelikeCardViewData _offer)
@@ -303,17 +242,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
         offers[_index] = _offer;
         slot.Bind(_index, _offer);
-        bool bRare = CardRarity.IsRare(_offer.displayGrade);
-        if (null != pillarFx)
-        {
-            // 그 칸만 빛기둥: 예고 0.2초 → 기둥 → 흰 실루엣 뒷면 → 0.12초 뒤 기존 뒤집힘. 딤 · 다른 칸은 그대로(번쩍 · 흔들림은 기둥이 알린다).
-            slot.PlaySummonIntro(RerollSummonDelaySeconds, RerollFlipDelaySeconds, bRare);
-            pillarFx.Play(_index, GetPillarBottomCenter(slot), GetScreenTopLocal(), RerollSummonDelaySeconds, bRare, slot.Card.GradeIndex);
-        }
-        else
-        {
-            slot.PlayIntro(0f, bRare);
-        }
+        slot.PlayIntro(0f);
 
         slot.SetRerollAvailable(_offer.bCanReroll);
 
@@ -327,7 +256,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         ApplyDimming(GetFocusedSlot());
         // 새 카드로 설명 최대 높이가 달라질 수 있어 배치를 다시 잡는다(내비게이션은 바뀌지 않는다).
         LayoutControls();
-        // 그 칸 리롤 버튼의 툴팁이 떠 있으면 내용이 바뀐 것을 클릭 찌그러짐으로 알린다(카드 툴팁은 뒤집히는 동안 숨는다).
+        // 그 칸 리롤 버튼의 툴팁이 떠 있으면 내용이 바뀐 것을 클릭 찌그러짐으로 알린다(카드 툴팁은 등장하는 동안 숨는다).
         RefreshDescription(true);
     }
 
@@ -346,7 +275,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
             return;
         }
 
-        StopSummon();
+        FinishAppearances(true);
         pendingComplete = _onComplete;
         bLocked = true;
         chosenSlot = FindSlotByOffer(_purchase.offerIndex);
@@ -384,7 +313,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
             return;
         }
 
-        StopSummon();
+        FinishAppearances(true);
         pendingComplete = _onComplete;
         bLocked = true;
         chosenSlot = null;
@@ -425,7 +354,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
             if (false == CanBeCoveredByOwnedCards) return;
 
             // 소환 연출 중이면 중단하고 원래대로 돌린다(Content 흔들림이 coverBaseY에 섞이지 않게 먼저).
-            StopSummon();
+            FinishAppearances();
             if (0f >= coverAmount) coverBaseY = contentRoot.anchoredPosition.y;
             bCovered = true;
             HideCursor();
@@ -504,7 +433,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         ReleaseFocusIfPointerLeft();
         if (null == focusedRelay) return;
 
-        // 소환 도중에 덮였다 돌아왔으면 툴팁이 아직 뜨지 않았을 수 있다(StopSummon이 툴팁 대기를 풀었다).
         if (null == tooltipRelay) RefreshDescription();
         ShowCursor(focusedRelay);
         if (false == bOverlayInputBlocked && null != viewCtx && null != viewCtx.inputManager && true == viewCtx.inputManager.IsGamepadMode && true == CanRestoreSelection(EventSystem.current)) SelectInEventSystem(focusedRelay);
@@ -522,7 +450,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         SetCoverInputBlocked(false);
     }
 
-    /// <summary>카드가 처음 제시됐을 때 카드를 놓고 순차로 뒤집는다(리롤은 ReplaceOffer가 그 칸만 다시 뒤집는다).</summary>
+    /// <summary>카드가 처음 제시됐을 때 카드를 놓고 순차로 뒤집는다(리롤은 ReplaceOffer가 그 칸만 새 등장 연출을 재생한다).</summary>
     protected virtual void OnOffersPresented()
     {
         int count = Mathf.Min(offers.Count, slots.Length);
@@ -536,15 +464,12 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         bRarePurchase = false;
         bLocked = false;
         phase = EPhase.Idle;
-        StopSummon();
+        FinishAppearances();
         if (null != acrylicCase) acrylicCase.ResetCase();
         SetControlsVisible(true);
-        // 빛기둥 소환이 붙는다. 소환이면 제목 바운스는 0.1초 뒤(UpdateSummon)로 미룬다.
-        bool bSummon = null != pillarFx;
-        // 뷰가 열릴 때 제목 글자가 차례로 튀어나온다. 이후 wave는 계속된다.
-        if (false == bSummon) PlayTitleBounce();
+        PlayTitleBounce();
 
-        PlaceSlots(count, bSummon);
+        PlaceSlots(count);
         LayoutControls();
         RebuildNavigation();
 
@@ -554,8 +479,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         // ESC 메뉴가 떠 있으면 그 메뉴의 선택을 빼앗지 않는다(메뉴가 닫히면 Update가 패드 모드에서 되돌린다).
         if (false == bOverlayInputBlocked) SelectInEventSystem(first);
 
-        // 배치(Content 위치)가 끝난 뒤에 시작한다 - 기둥이 화면 위 끝까지 닿는 높이를 Content 위치에서 잰다.
-        if (true == bSummon) BeginSummon(count);
     }
 
     // // 입력 전달
@@ -572,14 +495,11 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
     // // 배치
 
-    private void PlaceSlots(int _count, bool _bSummon)
+    private void PlaceSlots(int _count)
     {
         float slotWidth = 0 < slots.Length && null != slots[0] ? ((RectTransform)slots[0].transform).rect.width : 0f;
         float totalWidth = 0 < _count ? _count * slotWidth + (_count - 1) * slotGap : 0f;
         float left = Mathf.Floor(-totalWidth * 0.5f);
-        if (true == _bSummon) ComputeSummonSchedule(_count);
-        else ComputeIntroDelays(_count);
-
         for (int i = 0; i < slots.Length; i++)
         {
             UI_RoguelikeCardSlot slot = slots[i];
@@ -591,87 +511,10 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
             slot.Bind(i, offers[i]);
             slot.SetPosition(new Vector2(left + Mathf.Round(i * (slotWidth + slotGap)), cardRowY));
-            bool bRare = CardRarity.IsRare(offers[i].displayGrade);
-            if (true == _bSummon) slot.PlaySummonIntro(summonDelays[i], introDelays[i], bRare);
-            else slot.PlayIntro(introDelays[i], bRare);
+            slot.PlayIntro(i * IntroIntervalSeconds);
             slot.SetRerollVisible(true);
             slot.SetRerollAvailable(offers[i].bCanReroll);
         }
-    }
-
-    /// <summary>
-    /// 카드별 뒤집기 시작 지연(초). 희귀 카드가 없으면 예전과 같은 i * 0.13초다.
-    /// 희귀 카드가 있으면 일반 카드를 제시 순서대로 0, 0.13, 0.26... 초에 먼저 시작하고(희귀 칸은 건너뜀), 희귀 카드는 마지막 일반 카드 시작 + 0.3초에 시작한다(일반 카드가 없으면 0).
-    /// 희귀가 여러 장이면 두 번째부터 앞 희귀 시작 + 0.9초.
-    /// </summary>
-    private void ComputeIntroDelays(int _count)
-    {
-        if (introDelays.Length < _count) introDelays = new float[_count];
-
-        bool bAnyRare = false;
-        for (int i = 0; i < _count; i++)
-        {
-            if (true == CardRarity.IsRare(offers[i].displayGrade))
-            {
-                bAnyRare = true;
-                break;
-            }
-        }
-
-        if (false == bAnyRare)
-        {
-            for (int i = 0; i < _count; i++) introDelays[i] = i * IntroIntervalSeconds;
-            return;
-        }
-
-        int normalCount = 0;
-        float lastNormal = 0f;
-        for (int i = 0; i < _count; i++)
-        {
-            if (true == CardRarity.IsRare(offers[i].displayGrade)) continue;
-
-            introDelays[i] = normalCount * IntroIntervalSeconds;
-            lastNormal = introDelays[i];
-            normalCount++;
-        }
-
-        float rareStart = 0 < normalCount ? lastNormal + RareAfterNormalSeconds : 0f;
-        for (int i = 0; i < _count; i++)
-        {
-            if (false == CardRarity.IsRare(offers[i].displayGrade)) continue;
-
-            introDelays[i] = rareStart;
-            rareStart += RareIntervalSeconds;
-        }
-    }
-
-    /// <summary>
-    /// 빛기둥 소환 일정. 기둥은 일반 카드를 왼쪽부터 0.30초에 시작해 0.26초 간격, 희귀 카드는 맨 뒤에서 기둥마다 0.25초 더 뜸을 들인다(summonDelays).
-    /// 뒤집힘 시작 지연(introDelays)은 기존 규칙(일반 0.13초 간격, 희귀는 마지막 일반 + 0.3초)에 마지막 기둥 + 0.38초를 더한 값이다.
-    /// </summary>
-    private void ComputeSummonSchedule(int _count)
-    {
-        ComputeIntroDelays(_count);
-        if (summonDelays.Length < _count) summonDelays = new float[_count];
-
-        float strike = SummonFirstStrikeSeconds;
-        float last = strike;
-        for (int pass = 0; pass < 2; pass++)
-        {
-            bool bRarePass = 1 == pass;
-            for (int i = 0; i < _count; i++)
-            {
-                if (bRarePass != CardRarity.IsRare(offers[i].displayGrade)) continue;
-
-                if (true == bRarePass) strike += SummonRareExtraSeconds;
-                summonDelays[i] = strike;
-                last = strike;
-                strike += SummonStrikeIntervalSeconds;
-            }
-        }
-
-        summonEndTime = last + SummonEndAfterLastSeconds;
-        for (int i = 0; i < _count; i++) introDelays[i] += summonEndTime;
     }
 
     private string Localize(int _key)
@@ -704,7 +547,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
             float cardHeight = 0 < slots.Length ? ((RectTransform)slots[0].transform).rect.height : 0f;
             float plateWidth = Mathf.Max(SpecTitlePlateWidth, Mathf.Ceil(titleText.GetPreferredValues(titlePlainText, 10000f, 10000f).x) + 32f);
             titlePlate.sizeDelta = new Vector2(Mathf.Ceil(plateWidth * 0.5f) * 2f, titlePlate.sizeDelta.y);
-            titlePlate.anchoredPosition = new Vector2(0f, Mathf.Round(cardRowY + cardHeight + UI_RoguelikeCard.HoverLiftPixels + TitleGap));
+            titlePlate.anchoredPosition = new Vector2(0f, Mathf.Round(cardRowY + cardHeight + UI_RoguelikeCard.HoverLiftPixels + EntranceTitleClearance + TitleGap));
         }
 
         float y = TooltipTopY;
@@ -732,7 +575,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         float offsetX = contentRoot.anchoredPosition.x;
         float maxX = screen.rect.width * 0.5f - ScreenMargin - halfWidth - offsetX;
         float minX = -screen.rect.width * 0.5f + ScreenMargin + halfWidth - offsetX;
-        float x = Mathf.Clamp(GetPillarBottomCenter(slot).x, minX, Mathf.Max(minX, maxX));
+        float x = Mathf.Clamp(GetSlotBottomCenter(slot).x, minX, Mathf.Max(minX, maxX));
         // 패널 피벗이 가운데라 폭이 홀수면 반 픽셀에 걸린다 - 왼쪽 끝이 정수 픽셀이 되게 맞춘다.
         x = Mathf.Round(x - halfWidth) + halfWidth;
 
@@ -744,7 +587,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         }
 
         // 연출이 아래로 내려가도(등장 시작 · 퇴장 · 대기) 툴팁 아래끝이 화면 아래끝을 넘지 않게 여유를 넘긴다(Content는 화면 가운데 기준).
-        float bottom = contentRoot.anchoredPosition.y - impactAppliedY + TooltipTopY - descPanel.TargetHeight;
+        float bottom = contentRoot.anchoredPosition.y + TooltipTopY - descPanel.TargetHeight;
         descMotion.SetMaxDrop(bottom + screen.rect.height * 0.5f);
         descMotion.SetBasePosition(position);
     }
@@ -785,7 +628,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
         float cardHeight = 0 < slots.Length ? ((RectTransform)slots[0].transform).rect.height : 0f;
         float titleHeight = null != titlePlate ? titlePlate.sizeDelta.y + TitleGap : 0f;
-        float topLocal = cardRowY + cardHeight + UI_RoguelikeCard.HoverLiftPixels + HoverHeadroom + titleHeight;
+        float topLocal = cardRowY + cardHeight + UI_RoguelikeCard.HoverLiftPixels + HoverHeadroom + EntranceTitleClearance + titleHeight;
 
         float minY = -halfHeight + ScreenMargin - _bottomLocal;
         float maxY = halfHeight - ScreenMargin - topLocal;
@@ -794,8 +637,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         if (y < minY) y = minY;
         if (y > maxY) y = maxY;
 
-        // 기둥 흔들림 오프셋이 걸려 있으면 그 위에 얹는다(흔들림이 이 배치에 지워지거나 누적되지 않게).
-        contentRoot.anchoredPosition = new Vector2(contentRoot.anchoredPosition.x, Mathf.Round(y) + impactAppliedY);
+        contentRoot.anchoredPosition = new Vector2(contentRoot.anchoredPosition.x, Mathf.Round(y));
     }
 
     private void SetControlsVisible(bool _bVisible)
@@ -874,13 +716,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     /// <summary>카드가 선택 중이면 나머지 카드를 어둡게 해 밝기로도 선택 중인 카드를 구분한다. 포커스가 없으면 모두 원래 밝기. 칸별 리롤 버튼이면 그 칸 외의 카드를 어둡게 한다(_focusedSlot = 그 칸).</summary>
     private void ApplyDimming(UI_RoguelikeCardSlot _focusedSlot)
     {
-        // 희귀 카드의 두근 ~ 유지 시작 사이에는 그 카드를 뺀 나머지를 어둡게 한다(희귀 등장 연출의 스포트라이트).
-        if (null != rareSpotlightSlot)
-        {
-            for (int i = 0; i < slotCount; i++) slots[i].SetDimmed(slots[i] != rareSpotlightSlot);
-            return;
-        }
-
         for (int i = 0; i < slotCount; i++) slots[i].SetDimmed(null != _focusedSlot && slots[i] != _focusedSlot);
     }
 
@@ -897,7 +732,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     {
         UI_RoguelikeCardSlot slot = FindSlotByRelay(focusedRelay);
         UI_RoguelikeCardSlot rerollSlot = null == slot ? FindSlotByRerollRelay(focusedRelay) : null;
-        bool bCanShow = false == bTooltipSuppressed && descPanel.gameObject.activeInHierarchy && (null != rerollSlot || (null != slot && slot.IsRevealed));
+        bool bCanShow = descPanel.gameObject.activeInHierarchy && (null != rerollSlot || (null != slot && slot.IsRevealed));
         if (false == bCanShow)
         {
             HideTooltip(true);
@@ -942,7 +777,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         ICursorBoxUI cursor = viewCtx?.cursorBoxUI;
         if (null == cursor) return;
 
-        // 카드는 뒤집히는 동안 커서 박스를 띄우지 않는다(착지하는 순간 OnSlotLanded에서 나타난다).
+        // 카드는 등장하는 동안 커서 박스를 띄우지 않는다(착지하는 순간 OnSlotLanded에서 나타난다).
         // 이전 대상(리롤 직후의 리롤 버튼 등)에 커서 박스가 남지 않게 착지 전까지 감춘다.
         UI_RoguelikeCardSlot slot = FindSlotByRelay(_relay);
         if (null != slot && slot.IsIntroPlaying)
@@ -1123,38 +958,20 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         if (null != focusedRelay && _slot.Relay == focusedRelay) ShowCursor(focusedRelay);
     }
 
-    private void OnSlotRareSpotlight(UI_RoguelikeCardSlot _slot, bool _bOn)
-    {
-        if (true == _bOn) rareSpotlightSlot = _slot;
-        else if (_slot == rareSpotlightSlot) rareSpotlightSlot = null;
-
-        ApplyDimming(GetFocusedSlot());
-    }
-
     private void OnSlotRerollClicked(UI_RoguelikeCardSlot _slot)
     {
         if (bLocked || bOverlayInputBlocked) return;
-        // 그 칸이 뒤집히는 중이면 무시한다(새 카드가 드러나기 전에 또 바꾸지 못하게).
+        // 그 칸이 등장하는 중이면 무시한다(새 카드가 드러나기 전에 또 바꾸지 못하게).
         if (true == _slot.IsIntroPlaying) return;
 
         Sound.PlayUI(SoundID.MainClick);
         SlotRerollRequestedEvent?.Invoke(_slot.OfferIndex);
     }
 
-    // // 빛기둥 소환
-
-    /// <summary>카드 아래 가운데(Content 기준 px). 기둥은 여기서 화면 위 끝까지 선다.</summary>
-    private static Vector2 GetPillarBottomCenter(UI_RoguelikeCardSlot _slot)
+    private static Vector2 GetSlotBottomCenter(UI_RoguelikeCardSlot _slot)
     {
         Vector2 position = _slot.GetPosition();
         return new Vector2(position.x + Mathf.Round(((RectTransform)_slot.transform).rect.width * 0.5f), position.y);
-    }
-
-    /// <summary>화면 위 끝(Content 기준 px). 흔들림 오프셋은 빼고 잰다.</summary>
-    private float GetScreenTopLocal()
-    {
-        RectTransform screen = (RectTransform)contentRoot.parent;
-        return screen.rect.height * 0.5f - (contentRoot.anchoredPosition.y - impactAppliedY) + SummonTopMargin;
     }
 
     private void PlayTitleBounce()
@@ -1163,200 +980,13 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         if (null != titleShadowAnimator) titleShadowAnimator.PlayRevealBounce();
     }
 
-    /// <summary>
-    /// 소환 시작(처음 열 때). 제목 · 툴팁 · 칸별 리롤 버튼을 숨기고 칸마다 기둥을 예약한다(카드 숨김과 뒤집힘 일정은 PlaceSlots가 슬롯에 이미 넘겼다).
-    /// 딤은 UpdateSummon이 기본 알파에서 진하게 올렸다가 마지막 기둥 + 0.38초에 기본으로 돌린다.
-    /// </summary>
-    private void BeginSummon(int _count)
+    private void FinishAppearances(bool _bStopLandedEffects = false)
     {
-        bSummonActive = true;
-        summonTime = 0f;
-        summonControlsTime = -1f;
-        bSummonTitleShown = false;
-        summonDimAlpha = null != dimImage ? dimImage.color.a : 0f;
-
-        if (null != titlePlate) titlePlate.gameObject.SetActive(false);
-        bTooltipSuppressed = true;
-        HideTooltip(false);
-
-        for (int i = 0; i < _count; i++)
+        for (int i = 0; i < slots.Length; i++)
         {
-            slots[i].SetRerollFade(0f);
-            slots[i].SetRerollVisible(false);
+            slots[i].FinishEntrance();
+            if (_bStopLandedEffects) slots[i].StopLandedEffects();
         }
-
-        pillarFx.StopAll();
-        float topY = GetScreenTopLocal();
-        for (int i = 0; i < _count; i++)
-        {
-            UI_RoguelikeCardSlot slot = slots[i];
-            pillarFx.Play(i, GetPillarBottomCenter(slot), topY, summonDelays[i], CardRarity.IsRare(offers[i].displayGrade), slot.Card.GradeIndex);
-        }
-    }
-
-    /// <summary>
-    /// 소환 · 번쩍 · 흔들림을 모두 멈추고 원래대로 돌린다(닫기 · 구매 · 보유 카드 창으로 가려짐 · 다시 열기). 숨은 카드는 슬롯이 되돌리고, 소환이 진행 중이었다면 딤 · 제목 · 설명 · 리롤 버튼도 바로 보이게 한다.
-    /// </summary>
-    private void StopSummon()
-    {
-        StopImpact();
-        if (null != pillarFx) pillarFx.StopAll();
-        for (int i = 0; i < slots.Length; i++) slots[i].EndSummon();
-
-        if (false == bSummonActive) return;
-
-        bSummonActive = false;
-        summonControlsTime = -1f;
-        RestoreDim();
-        for (int i = 0; i < slotCount; i++) slots[i].SetRerollFade(1f);
-        SetControlsVisible(true);
-        bTooltipSuppressed = false;
-    }
-
-    /// <summary>번쩍 이미지를 끄고 Content 흔들림 오프셋을 되돌린다.</summary>
-    private void StopImpact()
-    {
-        flashAlpha = 0f;
-        if (null != flashImage) flashImage.enabled = false;
-        shakeAmount = 0f;
-        ApplyImpactOffset(0, 0);
-    }
-
-    /// <summary>Content에 걸린 흔들림 오프셋을 (_x, _y)로 바꾼다. 기준 위치는 건드리지 않고 차이만 더한다(레이아웃이 따로 정한 위치를 보존).</summary>
-    private void ApplyImpactOffset(int _x, int _y)
-    {
-        if (_x == impactAppliedX && _y == impactAppliedY) return;
-
-        contentRoot.anchoredPosition += new Vector2(_x - impactAppliedX, _y - impactAppliedY);
-        impactAppliedX = _x;
-        impactAppliedY = _y;
-    }
-
-    /// <summary>기둥이 쳤다: 기둥 색으로 화면이 번쩍이고(일반 0.2 / 희귀 0.5) 화면이 흔들린다(일반 2px / 희귀 3.5px).</summary>
-    private void OnPillarStrike(int _slot, bool _bRare)
-    {
-        flashAlpha = Mathf.Max(flashAlpha, true == _bRare ? RareFlashAlpha : NormalFlashAlpha);
-        if (null != flashImage)
-        {
-            Color32 color = pillarFx.LastStrikeColor;
-            flashImage.color = new Color32(color.r, color.g, color.b, (byte)Mathf.RoundToInt(flashAlpha * 255f));
-            flashImage.enabled = true;
-        }
-
-        shakeAmount = Mathf.Max(shakeAmount, true == _bRare ? RareShakePixels : NormalShakePixels);
-        impactStep = -1;
-    }
-
-    /// <summary>번쩍은 초당 2.6, 흔들림은 초당 10px씩 줄어든다(unscaled). 흔들림 방향은 30Hz로 바뀌고 Content는 정수 px로만 움직인다.</summary>
-    private void UpdateImpact()
-    {
-        if (0f >= flashAlpha && 0f >= shakeAmount && 0 == impactAppliedX && 0 == impactAppliedY) return;
-
-        float dt = Time.unscaledDeltaTime;
-        if (0f < flashAlpha)
-        {
-            flashAlpha -= dt * ImpactFlashDecayPerSecond;
-            if (0f >= flashAlpha)
-            {
-                flashAlpha = 0f;
-                if (null != flashImage) flashImage.enabled = false;
-            }
-            else if (null != flashImage)
-            {
-                Color color = flashImage.color;
-                color.a = flashAlpha;
-                flashImage.color = color;
-            }
-        }
-
-        if (0f >= shakeAmount)
-        {
-            ApplyImpactOffset(0, 0);
-            return;
-        }
-
-        shakeAmount = Mathf.Max(0f, shakeAmount - dt * ImpactShakeDecayPerSecond);
-        impactClock += dt;
-        int step = (int)(impactClock * ImpactStepRate);
-        if (0f < shakeAmount && step == impactStep) return;
-
-        impactStep = step;
-        if (0f >= shakeAmount)
-        {
-            ApplyImpactOffset(0, 0);
-            return;
-        }
-
-        ApplyImpactOffset(Mathf.RoundToInt((Hash01(step * 2) * 2f - 1f) * shakeAmount), Mathf.RoundToInt((Hash01(step * 2 + 1) * 2f - 1f) * shakeAmount));
-    }
-
-    // 상태 없는 해시 난수 0 이상 1 미만.
-    private static float Hash01(int _n)
-    {
-        return Mathf.Repeat(Mathf.Sin(_n * 12.9898f) * 43758.5453f, 1f);
-    }
-
-    /// <summary>소환 진행: 제목 바운스(0.1초) · 딤 진하게/복귀 · 마지막 기둥 + 0.38초부터 리롤 버튼이 0.15초에 나타남(툴팁 허용).</summary>
-    private void UpdateSummon()
-    {
-        if (false == bSummonActive) return;
-
-        float dt = Time.unscaledDeltaTime;
-        summonTime += dt;
-
-        if (false == bSummonTitleShown && SummonTitleDelaySeconds <= summonTime)
-        {
-            bSummonTitleShown = true;
-            if (null != titlePlate) titlePlate.gameObject.SetActive(true);
-            PlayTitleBounce();
-        }
-
-        if (0f > summonControlsTime)
-        {
-            if (summonEndTime <= summonTime) BeginSummonControls();
-        }
-        else if (SummonControlsFadeSeconds > summonControlsTime)
-        {
-            summonControlsTime += dt;
-            ApplySummonControlsFade(Mathf.Clamp01(summonControlsTime / SummonControlsFadeSeconds));
-        }
-
-        bool bDimDone = UpdateSummonDim(dt);
-        if (true == bDimDone && SummonControlsFadeSeconds <= summonControlsTime) bSummonActive = false;
-    }
-
-    /// <summary>칸별 리롤 버튼을 켜고 알파 0에서 시작한다. 툴팁도 이때부터 뜰 수 있다(포커스한 카드가 앞면이 되면 등장).</summary>
-    private void BeginSummonControls()
-    {
-        summonControlsTime = 0f;
-
-        for (int i = 0; i < slotCount; i++) slots[i].SetRerollVisible(true);
-
-        ApplySummonControlsFade(0f);
-        bTooltipSuppressed = false;
-        RefreshDescription();
-    }
-
-    private void ApplySummonControlsFade(float _fade)
-    {
-        for (int i = 0; i < slotCount; i++) slots[i].SetRerollFade(_fade);
-    }
-
-    /// <summary>딤: 기본 알파 → 진하게(마지막 기둥 + 0.33초 전까지) → 기본으로 돌아옴(지수 접근 초당 8). 기본에 닿으면 true.</summary>
-    private bool UpdateSummonDim(float _dt)
-    {
-        if (null == dimImage) return true;
-
-        float target = summonTime < summonEndTime - SummonDimReturnLeadSeconds ? dimBaseAlpha + (1f - dimBaseAlpha) * SummonDimDeepen : dimBaseAlpha;
-        summonDimAlpha += (target - summonDimAlpha) * Mathf.Min(1f, _dt * SummonDimLerpRate);
-
-        bool bDone = summonEndTime <= summonTime && Mathf.Abs(summonDimAlpha - dimBaseAlpha) < SummonDimEpsilon;
-        if (true == bDone) summonDimAlpha = dimBaseAlpha;
-
-        Color color = dimImage.color;
-        color.a = summonDimAlpha;
-        dimImage.color = color;
-        return bDone;
     }
 
     // // 연출 진행
@@ -1608,7 +1238,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
     protected override void OnShowContent()
     {
-        StopSummon();
+        FinishAppearances();
         UnsubscribeLanguage();
         localizationManager = viewCtx?.localizationManager;
         if (null != localizationManager) localizationManager.OnLanguageChanged += languageChangedHandler;
@@ -1636,7 +1266,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         bLocked = false;
         bRarePurchase = false;
         focusedRelay = null;
-        bTooltipSuppressed = false;
         HideTooltip(false);
         if (null != storeDrop) storeDrop.ResetDrop();
         if (null != acrylicCase) acrylicCase.ResetCase();
@@ -1648,7 +1277,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     /// </summary>
     protected override void OnHideContent()
     {
-        StopSummon();
+        FinishAppearances(true);
         RestoreExitState();
         pendingComplete = null;
         phase = EPhase.Idle;
@@ -1665,7 +1294,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         FindSlotByRelay(focusedRelay)?.SetFocused(false);
         FindSlotByRerollRelay(focusedRelay)?.SetRerollFocused(false);
         focusedRelay = null;
-        bTooltipSuppressed = false;
         HideTooltip(false);
         UnsubscribeLanguage();
         if (null != viewCtx && null != viewCtx.inputManager && null != viewCtx.inputManager.inputReader)
@@ -1701,8 +1329,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         if (null != acrylicCase) acrylicCase.Initialize();
         if (null != storeDrop) storeDrop.Initialize();
         if (null != dimImage) dimBaseAlpha = dimImage.color.a;
-        if (null != flashImage) flashImage.enabled = false;
-        if (null != pillarFx) pillarFx.StrikeEvent += OnPillarStrike;
 
         // 프리팹에 잡아 둔 Content 기본 위치. 이후 레이아웃은 이 값에서 다시 계산한다.
         contentDefaultY = contentRoot.anchoredPosition.y;
@@ -1714,7 +1340,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
             slots[i].ClickedEvent += OnSlotClicked;
             slots[i].RevealedEvent += OnSlotRevealed;
             slots[i].LandedEvent += OnSlotLanded;
-            slots[i].RareSpotlightEvent += OnSlotRareSpotlight;
             slots[i].Relay.FocusedEvent += OnRelayFocused;
             slots[i].Relay.PointerExitedEvent += OnRelayPointerExited;
             slots[i].RerollClickedEvent += OnSlotRerollClicked;
@@ -1733,8 +1358,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         UpdatePhase();
         UpdateCover();
         UpdateButtonShake();
-        UpdateSummon();
-        UpdateImpact();
 
         // 보유 카드 창에 덮여 있거나 ESC 메뉴가 떠 있는 동안에는 선택 복구를 하지 않는다(그 창이 선택을 쥐고 있다).
         // ESC 메뉴는 등장 연출이 끝나야 자기 버튼을 선택하므로, 그 사이 비어 있는 선택을 카드가 다시 가져가지 않게 막는다.
@@ -1756,7 +1379,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         BuyRequestedEvent = null;
         SlotRerollRequestedEvent = null;
         pendingComplete = null;
-        if (null != pillarFx) pillarFx.StrikeEvent -= OnPillarStrike;
         UnsubscribeLanguage();
         base.OnDestroy();
     }

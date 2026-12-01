@@ -260,8 +260,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 50, y: 87}
+  m_AnchoredPosition: {x: -9, y: 0}
+  m_SizeDelta: {x: 68, y: 89}
   m_Pivot: {x: 0, y: 0}
 --- !u!222 &3981953136187839865
 CanvasRenderer:
@@ -423,6 +423,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UI_RoguelikeCardSlot
   card: {fileID: 8690784767454496901}
+  cardShadowSprite: {fileID: 21300000, guid: 6d6377c5a8d54d089be609ed0aa28fa8, type: 3}
+  landingDustFrames:
+  - {fileID: 430020024, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  - {fileID: 430020022, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  - {fileID: 430020020, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  - {fileID: 430020018, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  - {fileID: 430020016, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  - {fileID: 430020014, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  - {fileID: 430020012, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  - {fileID: 430020010, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  - {fileID: 430020008, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  - {fileID: 430020006, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  - {fileID: 430020004, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  - {fileID: 430020002, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
   relay: {fileID: 2027428429943521164}
   button: {fileID: 384095795913415065}
   canvasGroup: {fileID: 7039976368428290034}
