@@ -1,3 +1,4 @@
+// 주의: 이 셰이더의 첫 패스 본문은 본편 원목 전용 합친 셰이더(LogItem/LogItemBodyRingMerged.shader)에도 그대로 들어 있다. 첫 패스를 고치면 그쪽도 똑같이 고칠 것.
 Shader "Custom/2D/Custom-Sprite-Default_LogItem"
 {
     Properties
