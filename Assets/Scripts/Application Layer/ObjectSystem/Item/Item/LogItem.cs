@@ -248,6 +248,16 @@ public class LogItem : Item, IStaticCollidable
     // 프리팹 재질 → 합친 셰이더 재질(모든 원목이 같이 쓴다). 합칠 수 없는 재질은 null로 적어 두어 다시 따지지 않는다.
     private static readonly Dictionary<Material, Material> mergedBodyMaterials = new Dictionary<Material, Material>();
     private static readonly Dictionary<Material, Material> mergedRingMaterials = new Dictionary<Material, Material>();
+    /// <summary>
+    /// 본편에서 외곽선 고리 오브젝트를 몸통 그림의 자식으로 둔다. 끄면 프리팹 구조 그대로(형제)이고 매 프레임 트랜스폼을 베껴 맞춘다(비교·진단용).
+    /// 값을 바꾼 뒤 원목마다 RefreshOutlineParenting을 불러야 반영된다.
+    /// </summary>
+    public static bool bOutlineUnderVisual = true;
+
+    // 고리 오브젝트가 지금 몸통 그림의 자식인지와, 되돌릴 원래 부모
+    private bool bOutlineParented;
+    private Transform outlineOriginalParent;
+
     // 이 원목의 프리팹 재질(처음 Initialize 때 한 번 잡는다)
     private Material prefabBodyMaterial;
     private Material prefabRingMaterial;
@@ -323,6 +333,8 @@ public class LogItem : Item, IStaticCollidable
 
         // 본편이면 몸통 · 고리 재질을 합친 셰이더 재질로, 로그라이크면 프리팹 재질로(풀에서 다시 꺼낸 원목도 매번 맞춘다)
         ApplyRingMergeMaterials();
+        // 본편이면 고리 오브젝트를 몸통 그림의 자식으로, 로그라이크면 프리팹 구조로
+        ApplyOutlineParenting();
 
         if (spriteRenderer != null)
         {
@@ -1876,8 +1888,46 @@ public class LogItem : Item, IStaticCollidable
     }
 
     // 아웃라인은 본체(visualTransform)의 형제라 상속받지 못하므로, 본체의 로컬 변형을 그대로 복사한다
+    /// <summary>bOutlineUnderVisual을 바꾼 뒤 이 원목의 고리 오브젝트 자리를 다시 맞춘다(비교·진단용).</summary>
+    public void RefreshOutlineParenting()
+    {
+        ApplyOutlineParenting();
+    }
+
+    // 외곽선 고리 오브젝트를 몸통 그림(visualTransform)의 자식으로 둔다(본편만). 프리팹에서는 둘이 형제라 움직이는 원목마다 매 프레임
+    // 위치 · 회전 · 크기를 몸통 그림에서 베껴 써야 했다(SyncOutlineTransform). 자식이면 엔진이 따라 움직여 주므로 그 쓰기가 필요 없고 그림은 같다
+    // (형제일 때 베껴 쓴 값 = 자식일 때의 제자리). 고리 한 번 구성이고 둘이 같은 부모 아래일 때만 옮긴다.
+    private void ApplyOutlineParenting()
+    {
+        if (outlineObj == null || visualTransform == null) return;
+        if (outlineTransform == null) outlineTransform = outlineObj.transform;
+
+        bool bWant = true == bOutlineUnderVisual && false == GameModeContext.IsRoguelike && null == outlineSR && null != outlineStencilSR;
+        if (bWant == bOutlineParented) return;
+
+        if (true == bWant)
+        {
+            if (false == ReferenceEquals(outlineTransform.parent, visualTransform.parent)) return;
+
+            outlineOriginalParent = outlineTransform.parent;
+            outlineTransform.SetParent(visualTransform, false);
+            outlineTransform.localPosition = Vector3.zero;
+            outlineTransform.localRotation = Quaternion.identity;
+            outlineTransform.localScale = Vector3.one;
+            bOutlineParented = true;
+        }
+        else
+        {
+            outlineTransform.SetParent(outlineOriginalParent, false);
+            bOutlineParented = false;
+            SyncOutlineTransform();
+        }
+    }
+
     private void SyncOutlineTransform()
     {
+        // 고리가 몸통 그림의 자식이면 따라 움직이므로 맞출 것이 없다(ApplyOutlineParenting)
+        if (true == bOutlineParented) return;
         if (outlineObj == null || visualTransform == null) return;
 
         if (outlineTransform == null) outlineTransform = outlineObj.transform;
