@@ -24,9 +24,14 @@ float2 TileFrameAnimationUV(float2 _uv, float4 _grid)
         return _uv;
     }
 
-    float frame = fmod(floor(max(_TileAnimTime, 0.0) * _TileAnimParams.x), _TileAnimParams.y);
+    // 지금 프레임 번호(0 ~ 프레임 수 - 1) = 지난 프레임 수를 프레임 수로 나눈 나머지.
+    // fmod를 쓰면 안 된다: D3D에서 fmod(x, y)는 frac(x / y) * y로 풀려, 한 바퀴를 넘긴 뒤(x >= y)에는 나머지가 정수로 딱 떨어지지 않는다
+    // (6을 5로 나눈 나머지가 1.0000002). 아래에서 프레임 번호로 칸을 고르므로 그러면 고른 칸이 없어 첫 그림에 멈춘다
+    // (프레임 수가 5인 물 타일은 시작 5초 뒤부터 거의 멈춰 있었다). 몫을 내림해 빼면 정수끼리라 오차가 없다.
+    float ticks = floor(max(_TileAnimTime, 0.0) * _TileAnimParams.x);
+    float frame = ticks - _TileAnimParams.y * floor((ticks + 0.5) / _TileAnimParams.y);
     float4 slot = float4(0.0, 1.0, 2.0, 3.0);
-    float step = frame < 4.0 ? dot(_TileAnimSeqA, (float4)(frame == slot)) : dot(_TileAnimSeqB, (float4)((frame - 4.0) == slot));
+    float step = frame < 3.5 ? dot(_TileAnimSeqA, (float4)(abs(frame - slot) < 0.5)) : dot(_TileAnimSeqB, (float4)(abs((frame - 4.0) - slot) < 0.5));
     if (step == 0.0)
     {
         return _uv;
