@@ -254,6 +254,19 @@ public class LogItem : Item, IStaticCollidable
     /// </summary>
     public static bool bOutlineUnderVisual = true;
 
+    /// <summary>
+    /// 본편 숲에서 날아가는 원목(포물선 · 전송 · 흡입 중)의 정렬 순서를 이 프레임 수에 한 번만 다시 맞춘다(원목마다 박자를 흩음).
+    /// 겹쳐 날아가는 원목끼리의 앞뒤가 최대 (값 - 1)프레임 늦게 바뀐다. 1 이하면 예전처럼 매 프레임 맞춘다(비교 · 진단용).
+    /// 숲의 원목 갱신 루프(LogItemController.Update)가 bFlyingSortLagScope를 켠 동안에만 적용되고, 로그라이크 · 마을 · 차량 전송 등 다른 갱신 경로는 매 프레임 그대로다.
+    /// </summary>
+    public static int FlyingSortInterval = 3;
+    /// <summary>지금 도는 갱신 루프가 날아가는 원목의 정렬 늦추기를 허용하는지(LogItemController.Update만 켠다).</summary>
+    public static bool bFlyingSortLagScope;
+    private static int nextSortPhase;
+    // 이 원목의 박자(프레임 번호에 더해 나머지를 본다)와, 풀에서 꺼낸 뒤 정렬을 한 번이라도 맞췄는지
+    private int sortPhase;
+    private bool bSortedSinceInitialize;
+
     // 고리 오브젝트가 지금 몸통 그림의 자식인지와, 되돌릴 원래 부모
     private bool bOutlineParented;
     private Transform outlineOriginalParent;
@@ -305,6 +318,8 @@ public class LogItem : Item, IStaticCollidable
 
         character = _character;
         bDisableCustomSortable = _bDisableCustomSortable;
+        bSortedSinceInitialize = false;
+        sortPhase = nextSortPhase++ & 1023;
         logState = _logState;
         ApplyOutlineColor();
         // 아웃라인은 공중에서 사라지는 연출(DropAllItem, Launch에서 끈다)을 빼고는 언제나 켠다.
@@ -1066,10 +1081,11 @@ public class LogItem : Item, IStaticCollidable
                 break;
         }
 
-        if (bDisableCustomSortable == false)
+        if (bDisableCustomSortable == false && true == IsSortDueThisFrame())
         {
             customSortable.ManualLateUpdate();
             SyncOutlineStencilOrder();
+            bSortedSinceInitialize = true;
         }
 
         // 모든 이동 상태(포물선/전송/흡입/착지)에서 아웃라인이 본체 그림을 따라가게 한 곳에서 맞춘다
@@ -1078,6 +1094,18 @@ public class LogItem : Item, IStaticCollidable
         SyncGemAura();
 
         SyncParticleSorting();
+    }
+
+    // 이번 프레임에 정렬 순서를 다시 맞출 차례인지. 늦추기가 허용된 루프(숲의 원목 갱신 루프) 안에서 날아가는 중일 때만 건너뛴다.
+    // 풀에서 꺼낸 뒤 첫 갱신과, 멈춰 있는 상태(착지 · 대기)는 늘 맞춘다 - 착지한 프레임에 마지막 자리로 맞춰지므로 놓인 원목의 순서는 예전과 같다.
+    private bool IsSortDueThisFrame()
+    {
+        if (false == bFlyingSortLagScope || FlyingSortInterval <= 1 || false == bSortedSinceInitialize || false == IsMoving)
+        {
+            return true;
+        }
+
+        return 0 == (Time.frameCount + sortPhase) % FlyingSortInterval;
     }
 
     // 정렬기가 자식 렌더러 전부에 같은 순서를 넣은 뒤, 스텐실 작성기(또는 고리)만 몸통보다 한 칸 앞으로 옮긴다.
