@@ -23,10 +23,28 @@ using UnityEngine.UI;
 //    부모·캔버스가 같고 로컬 사각형·위치·회전·크기가 비트까지 같으면 직전에 구한 값이 곧 자기 값이다.
 //    메시를 다시 만들 때도 이 값을 쓰려고, 단순 스프라이트의 사각형 메시는 Image.GenerateSimpleSprite와 같은 식으로 여기서 만든다
 //    (비율 유지·스프라이트 메시·다른 Image 종류·스프라이트 없음은 원래 Image가 만든다).
+//
+// 3) 화면 정수 픽셀만큼 평행 이동만 한 그래픽은 재구성 대기열에 넣지 않는다.
+//    1)은 대기열에 들어온 뒤 "그대로 둬도 되나"를 보정 사각형으로 확인하는데, 그 확인과 대기열 처리 자체가 그래픽마다 든다.
+//    이동 알림을 받으면 바로 대기열에 넣지 않고 모아 두었다가, 다음 캔버스 갱신 직전(예전에 대기열을 처리하던 바로 그 갱신, 같은 위치)에
+//    메시를 만든 순간의 월드 행렬 · 루트 캔버스 역행렬과 지금 것을 비교한다. 루트 캔버스 · 배율 · 루트 역행렬이 그대로이고, 월드 행렬의 회전·크기 부분이 비트까지 같고
+//    루트 캔버스 기준 이동이 화면 정수 픽셀(SameSnapTolerancePixels 안)이며 로컬 사각형이 같으면, 보정 사각형의 두 꼭짓점이 모두 같은 정수만큼 옮겨져 1)의 판정도 반드시 "그대로 둔다"이므로 아무것도 하지 않는다.
+//    메시를 만들 때 꼭짓점이 화면 반 픽셀 경계 근처(HalfPixelMarginPixels 안)였으면 반올림이 갈릴 수 있어 이 건너뛰기를 쓰지 않는다.
+//    그 밖의 경우(소수 이동·줌·크기 변경·다른 정점 변경 대기·메시 수정 컴포넌트 등)는 그 자리에서 원래 이동 알림 처리(대기열 + 레이아웃 표시)를 한다.
+//    레이아웃 다시 계산은 위치가 아니라 크기·설정으로 정해지므로, 크기가 그대로인 평행 이동에서 빼도 결과가 같다.
 public class PixelStableImage : Image
 {
     // 래스터라이저의 서브픽셀 격자(보통 1/256픽셀) 반 칸(약 0.002픽셀)보다 작게 잡는다.
     private const float SameSnapTolerancePixels = 0.001f;
+
+    // 메시를 만들 때 꼭짓점이 화면 반 픽셀 경계에서 이보다 가까우면 3)의 건너뛰기를 쓰지 않는다(계산 순서 차이에 따른 부동소수 오차보다 넉넉히).
+    private const float HalfPixelMarginPixels = 0.01f;
+
+    // 끄면(false) 예전처럼 이동 알림마다 바로 재구성 대기열에 넣는다(측정·대조용 스위치).
+    public static bool bDeferIntegerMoveNotifications = true;
+
+    // 이동 알림을 받고 다음 캔버스 갱신 직전에 확인할 그래픽
+    private static readonly List<PixelStableImage> deferredMoveChecks = new List<PixelStableImage>(512);
 
     // 한 프레임에 그대로 둔 그래픽 없이 이만큼 "다시 만들기" 판정이 나오면 전부 다시 만드는 프레임으로 본다.
     // 노드 하나가 모션으로 혼자 움직일 때(그림 최대 7장)는 넘지 않게 잡는다.
@@ -62,6 +80,24 @@ public class PixelStableImage : Image
     private Vector2 builtMin;
     private Vector2 builtMax;
 
+    // 메시를 만든 순간의 월드 행렬 · 로컬 사각형 · 루트 캔버스와 그 역행렬 · 배율(3)의 건너뛰기 판정 기준)
+    private bool hasBuiltPlacement;
+    private Matrix4x4 builtWorldMatrix;
+    private Matrix4x4 builtRootInverse;
+    private Rect builtLocalRect;
+    private Canvas builtRootCanvas;
+    private float builtScaleFactor;
+    // 메시를 만든 순간 꼭짓점이 화면 반 픽셀 경계에서 넉넉히 떨어져 있었는지(0 = 아직 안 봄, 1 = 떨어짐, 2 = 가까움). 처음 확인할 때 한 번만 계산한다.
+    private byte builtMarginState;
+    private bool isMoveCheckDeferred;
+
+    // 캔버스 갱신 한 번 안에서 같은 캔버스의 루트 캔버스 · 배율 · 루트 역행렬은 같다(갱신 도중 루트 캔버스는 움직이지 않는다).
+    private static int rootInfoSerial = -1;
+    private static Canvas rootInfoCanvas;
+    private static Canvas rootInfoRoot;
+    private static float rootInfoScaleFactor;
+    private static Matrix4x4 rootInfoInverse;
+
     // 켜진 메시 수정 컴포넌트가 있는지(위치에 따라 정점을 바꿀 수 있으므로 있으면 늘 다시 만든다)
     private bool isMeshModifierStateKnown;
     private bool hasActiveMeshModifier;
@@ -95,6 +131,23 @@ public class PixelStableImage : Image
     }
 
     protected override void OnRectTransformDimensionsChange()
+    {
+        if (bDeferIntegerMoveNotifications && CanDeferMoveNotification())
+        {
+            if (false == isMoveCheckDeferred)
+            {
+                isMoveCheckDeferred = true;
+                deferredMoveChecks.Add(this);
+            }
+
+            return;
+        }
+
+        HandleMoveNotification();
+    }
+
+    // 원래 이동 알림 처리(Graphic: 재구성 대기열 + 레이아웃 표시)
+    private void HandleMoveNotification()
     {
         isHandlingMoveNotification = true;
         try
@@ -147,6 +200,158 @@ public class PixelStableImage : Image
         hasBuiltSnapshot = hasCapturedBounds;
         builtMin = capturedMin;
         builtMax = capturedMax;
+        CaptureBuiltPlacement();
+    }
+
+    // 지금 알림을 모아 뒀다가 다음 캔버스 갱신 직전에 확인해도 되는지. 레이아웃 · 그래픽 재구성 도중의 알림은 같은 갱신 안에서 처리돼야 하므로 바로 처리한다.
+    private bool CanDeferMoveNotification()
+    {
+        return hasBuiltPlacement && 2 != builtMarginState && hasBuiltSnapshot && false == hasOtherVertexChange &&
+               isMeshModifierStateKnown && false == hasActiveMeshModifier &&
+               false == CanvasUpdateRegistry.IsRebuildingLayout() && false == CanvasUpdateRegistry.IsRebuildingGraphics() &&
+               gameObject.activeInHierarchy;
+    }
+
+    // 캔버스 갱신 한 번 안에서 나눠 쓰는 루트 캔버스 정보. 루트 캔버스가 없거나 배율이 0 이하면 거짓.
+    private static bool TryGetRootInfo(Canvas _ownCanvas, out Canvas _root, out float _scaleFactor, out Matrix4x4 _rootInverse)
+    {
+        if (rootInfoSerial != canvasUpdateSerial || false == ReferenceEquals(rootInfoCanvas, _ownCanvas))
+        {
+            Canvas root = _ownCanvas.rootCanvas;
+            rootInfoSerial = canvasUpdateSerial;
+            rootInfoCanvas = _ownCanvas;
+            rootInfoRoot = root;
+            rootInfoScaleFactor = null != root ? root.scaleFactor : 0f;
+            rootInfoInverse = null != root ? root.transform.worldToLocalMatrix : Matrix4x4.identity;
+        }
+
+        _root = rootInfoRoot;
+        _scaleFactor = rootInfoScaleFactor;
+        _rootInverse = rootInfoInverse;
+        return null != _root && _scaleFactor > 0f;
+    }
+
+    // 메시를 만든 순간의 배치를 적어 둔다(반 픽셀 경계 판정은 처음 확인할 때 한 번만 한다).
+    private void CaptureBuiltPlacement()
+    {
+        hasBuiltPlacement = false;
+        builtMarginState = 0;
+        if (false == hasBuiltSnapshot)
+            return;
+
+        Canvas ownCanvas = canvas;
+        if (null == ownCanvas || false == TryGetRootInfo(ownCanvas, out Canvas root, out float scaleFactor, out Matrix4x4 rootInverse))
+            return;
+
+        RectTransform ownTransform = rectTransform;
+        builtWorldMatrix = ownTransform.localToWorldMatrix;
+        builtLocalRect = ownTransform.rect;
+        builtRootCanvas = root;
+        builtScaleFactor = scaleFactor;
+        builtRootInverse = rootInverse;
+        hasBuiltPlacement = true;
+    }
+
+    // 메시를 만든 순간 보정 사각형의 원래 꼭짓점이 화면 반 픽셀 경계에서 HalfPixelMarginPixels 넘게 떨어져 있었는지
+    private bool IsBuiltClearOfHalfPixel()
+    {
+        Matrix4x4 canvasMatrix = builtRootInverse * builtWorldMatrix;
+
+        // 화면 픽셀 격자의 어긋남(홀수 해상도면 캔버스 중심이 반 픽셀에 놓인다)은 보정된 꼭짓점이 놓인 자리에서 읽는다.
+        Vector3 snappedMin = canvasMatrix.MultiplyPoint3x4(new Vector3(builtMin.x, builtMin.y, 0f)) * builtScaleFactor;
+        float latticeX = snappedMin.x - Mathf.Round(snappedMin.x);
+        float latticeY = snappedMin.y - Mathf.Round(snappedMin.y);
+
+        Vector3 cornerMin = canvasMatrix.MultiplyPoint3x4(new Vector3(builtLocalRect.xMin, builtLocalRect.yMin, 0f)) * builtScaleFactor;
+        Vector3 cornerMax = canvasMatrix.MultiplyPoint3x4(new Vector3(builtLocalRect.xMax, builtLocalRect.yMax, 0f)) * builtScaleFactor;
+        return false == (IsNearHalfPixel(cornerMin.x - latticeX) || IsNearHalfPixel(cornerMin.y - latticeY) ||
+                         IsNearHalfPixel(cornerMax.x - latticeX) || IsNearHalfPixel(cornerMax.y - latticeY));
+    }
+
+    // Matrix4x4 ==는 근사 비교라 값을 하나씩 정확히 비교한다.
+    private static bool IsSameBits(Matrix4x4 _a, Matrix4x4 _b)
+    {
+        return _a.m00 == _b.m00 && _a.m01 == _b.m01 && _a.m02 == _b.m02 && _a.m03 == _b.m03 &&
+               _a.m10 == _b.m10 && _a.m11 == _b.m11 && _a.m12 == _b.m12 && _a.m13 == _b.m13 &&
+               _a.m20 == _b.m20 && _a.m21 == _b.m21 && _a.m22 == _b.m22 && _a.m23 == _b.m23 &&
+               _a.m30 == _b.m30 && _a.m31 == _b.m31 && _a.m32 == _b.m32 && _a.m33 == _b.m33;
+    }
+
+    private static bool IsNearHalfPixel(float _pixel)
+    {
+        // NaN · 무한대면 비교가 거짓이라 "가깝다"로 본다(건너뛰지 않음).
+        float fraction = _pixel - Mathf.Floor(_pixel);
+        return false == Mathf.Abs(fraction - 0.5f) >= HalfPixelMarginPixels;
+    }
+
+    // 메시를 만든 순간과 비교해 회전 · 크기 · 로컬 사각형 · 루트 캔버스가 그대로이고 화면 정수 픽셀만큼 평행 이동만 했는지
+    // (반 픽셀 경계 판정 결과를 처음 한 번 적어 두는 것 말고는 상태를 바꾸지 않는다)
+    private bool IsIntegerPixelMoveSinceBuilt()
+    {
+        if (false == hasBuiltPlacement || 2 == builtMarginState || false == hasBuiltSnapshot || hasOtherVertexChange ||
+            false == isMeshModifierStateKnown || hasActiveMeshModifier)
+        {
+            return false;
+        }
+
+        Canvas ownCanvas = canvas;
+        if (null == ownCanvas || false == TryGetRootInfo(ownCanvas, out Canvas root, out float scaleFactor, out Matrix4x4 rootInverse))
+            return false;
+
+        if (false == ReferenceEquals(root, builtRootCanvas) || scaleFactor != builtScaleFactor || false == IsSameBits(rootInverse, builtRootInverse))
+            return false;
+
+        RectTransform ownTransform = rectTransform;
+        Rect localRect = ownTransform.rect;
+        if (localRect.x != builtLocalRect.x || localRect.y != builtLocalRect.y ||
+            localRect.width != builtLocalRect.width || localRect.height != builtLocalRect.height)
+        {
+            return false;
+        }
+
+        // 루트 역행렬이 같으므로 루트 캔버스 기준 행렬의 회전 · 크기 부분은 월드 행렬의 그 부분이 같을 때 같다.
+        Matrix4x4 m = ownTransform.localToWorldMatrix;
+        Matrix4x4 b = builtWorldMatrix;
+        if (m.m00 != b.m00 || m.m01 != b.m01 || m.m02 != b.m02 ||
+            m.m10 != b.m10 || m.m11 != b.m11 || m.m12 != b.m12 ||
+            m.m20 != b.m20 || m.m21 != b.m21 || m.m22 != b.m22)
+        {
+            return false;
+        }
+
+        // 루트 캔버스 기준 이동량(화면 픽셀) = 루트 역행렬의 회전 · 크기 부분 × 월드 이동량 × 배율
+        Vector3 move = rootInverse.MultiplyVector(new Vector3(m.m03 - b.m03, m.m13 - b.m13, m.m23 - b.m23)) * scaleFactor;
+        // NaN이면 비교가 거짓이라 정수 이동이 아닌 것으로 본다.
+        if (false == (Mathf.Abs(move.x - Mathf.Round(move.x)) <= SameSnapTolerancePixels &&
+                      Mathf.Abs(move.y - Mathf.Round(move.y)) <= SameSnapTolerancePixels &&
+                      Mathf.Abs(move.z) <= SameSnapTolerancePixels))
+        {
+            return false;
+        }
+
+        if (0 == builtMarginState)
+            builtMarginState = IsBuiltClearOfHalfPixel() ? (byte)1 : (byte)2;
+
+        return 1 == builtMarginState;
+    }
+
+    // 캔버스 갱신 직전: 모아 둔 이동 알림을 확인해 정수 픽셀 평행 이동이 아니면 원래대로 처리한다.
+    private static void ProcessDeferredMoveChecks()
+    {
+        for (int i = 0; i < deferredMoveChecks.Count; i++)
+        {
+            PixelStableImage image = deferredMoveChecks[i];
+            if (null == image)
+                continue;
+
+            image.isMoveCheckDeferred = false;
+            if (image.IsIntegerPixelMoveSinceBuilt())
+                continue;
+
+            image.HandleMoveNotification();
+        }
+
+        deferredMoveChecks.Clear();
     }
 
     protected override void OnPopulateMesh(VertexHelper _toFill)
@@ -161,6 +366,8 @@ public class PixelStableImage : Image
     {
         // 꺼지면 CanvasRenderer 메시가 지워지므로, 다시 켜질 때는 원래대로 한 번 만든다.
         hasBuiltSnapshot = false;
+        hasBuiltPlacement = false;
+        builtMarginState = 0;
         isMeshModifierStateKnown = false;
         base.OnDisable();
     }
@@ -265,6 +472,7 @@ public class PixelStableImage : Image
     private static void OnCanvasUpdateStarting()
     {
         canvasUpdateSerial++;
+        ProcessDeferredMoveChecks();
     }
 
     private Rect GetSharedPixelAdjustedRect()
