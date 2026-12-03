@@ -51,6 +51,7 @@ public sealed class AbilityLineRenderer
         rootCanvas = _rootCanvas;
         gridCellSize = Mathf.Max(_gridCellSize, 0.0001f);
         lineMaterial = _lineMaterial;
+        InvalidateShiftSnapshot();
         lineColorResolver = _lineColorResolver;
         lineShineColorIndexResolver = _lineShineColorIndexResolver;
 
@@ -80,6 +81,7 @@ public sealed class AbilityLineRenderer
             }
         }
 
+        InvalidateShiftSnapshot();
         EnsureLineGraphics();
     }
 
@@ -88,6 +90,7 @@ public sealed class AbilityLineRenderer
         Dictionary<SkillType, AbilityNode> _spawnedNodeMap,
         Dictionary<SkillType, AbilityNodeDefinitionJson> _nodeDefinitionMap)
     {
+        InvalidateShiftSnapshot();
         lineConnections.Clear();
         connectionParentSlots.Clear();
         connectionChildSlots.Clear();
@@ -166,6 +169,7 @@ public sealed class AbilityLineRenderer
 
     public void InvalidateVisualData()
     {
+        InvalidateShiftSnapshot();
     }
 
     public void RefreshLines(float _currentZoom)
@@ -176,13 +180,21 @@ public sealed class AbilityLineRenderer
         if (abilityBackground == null || lineParent == null)
             return;
 
-        ClearLineQuads();
         int segmentSize = GetActiveSegmentSize(_currentZoom);
         Rect viewRect = abilityBackground.rect;
+
+        if (TryShiftForViewTranslation(segmentSize, viewRect))
+            return;
+
+        ResetViewTranslationShift();
+        EnsureShiftSnapshotCapacity();
+
+        ClearLineQuads();
         BeginRefreshCache();
 
         for (int i = 0; i < lineConnections.Count; i++)
         {
+            shiftSnapshotVisible[i] = false;
             AbilityLineConnection connection = lineConnections[i];
             if (connection.ParentNode == null || connection.ChildNode == null)
                 continue;
@@ -191,10 +203,183 @@ public sealed class AbilityLineRenderer
                 connection.ChildNode.IsProgressionVisible == false)
                 continue;
 
-            BuildLineSegments(connection, connectionParentSlots[i], connectionChildSlots[i], segmentSize, viewRect);
+            shiftSnapshotVisible[i] = true;
+            BuildLineSegments(connection, connectionParentSlots[i], connectionChildSlots[i], segmentSize, viewRect, i);
         }
 
         ApplyLineQuads();
+        RecordShiftSnapshot(segmentSize, viewRect);
+    }
+
+    // ---- 화면 평행 이동 때 선 다시 만들기 대신 옮기기 ----
+    // 선 사각형은 선 묶음(lineParent) 좌표로 만들어지고 노드(moveTarget 아래)가 움직이면 모두 바뀐다. 그런데 화면이 평행 이동만 했다면
+    // 다시 만든 사각형은 지난번 사각형을 그 이동량만큼 옮긴 것과 같다(색 · 반짝임 진행값 · 조각 수는 위치와 무관하고, 화면 밖 연결 빼기만 위치에 달림).
+    // 그래서 연결마다 노드 중심이 모두 같은 양만큼 옮겨졌고(허용 오차 ShiftCenterTolerance), 화면 밖 연결 빼기 · 색 · 반짝임 색 · 드러남 진행값 ·
+    // 보이는지 여부가 지난번과 같으면, 사각형은 그대로 두고 선 그래픽(선 묶음의 자식, 화면 전체 사각형)을 그 이동량만큼 옮긴다.
+    // 확대 · 축소(이동 외 변환이 바뀜) · 조각 크기 · 화면 영역이 바뀌거나 하나라도 다르면 그래픽 위치를 0으로 되돌리고 원래대로 다시 만든다.
+    // 선 묶음 자체는 화면 흔들림이 직접 옮기므로 건드리지 않는다.
+    // 끄면(false) 원래처럼 매번 다시 만든다(측정 · 대조용 스위치).
+    public static bool bShiftOnViewTranslation = true;
+    private const float ShiftCenterTolerance = 0.01f;
+
+    private bool hasShiftSnapshot;
+    private int shiftSnapshotSegmentSize;
+    private Rect shiftSnapshotViewRect;
+    private Vector3 shiftSnapshotAxisX;
+    private Vector3 shiftSnapshotAxisY;
+    private Vector2 shiftSnapshotOrigin;
+    private bool[] shiftSnapshotVisible = new bool[0];
+    private bool[] shiftSnapshotCulled = new bool[0];
+    private Vector2[] shiftSnapshotStart = new Vector2[0];
+    private Vector2[] shiftSnapshotEnd = new Vector2[0];
+    private Vector2[] shiftSnapshotPivot = new Vector2[0];
+    private Color[] shiftSnapshotColor = new Color[0];
+    private int[] shiftSnapshotShineIndex = new int[0];
+    private float[] shiftSnapshotProgress = new float[0];
+    private Vector2 appliedViewShift;
+    private bool hasAppliedViewShift;
+
+    private void InvalidateShiftSnapshot()
+    {
+        hasShiftSnapshot = false;
+    }
+
+    private void EnsureShiftSnapshotCapacity()
+    {
+        int count = lineConnections.Count;
+        if (shiftSnapshotVisible.Length == count)
+            return;
+
+        shiftSnapshotVisible = new bool[count];
+        shiftSnapshotCulled = new bool[count];
+        shiftSnapshotStart = new Vector2[count];
+        shiftSnapshotEnd = new Vector2[count];
+        shiftSnapshotPivot = new Vector2[count];
+        shiftSnapshotColor = new Color[count];
+        shiftSnapshotShineIndex = new int[count];
+        shiftSnapshotProgress = new float[count];
+    }
+
+    private void RecordShiftSnapshot(int _segmentSize, Rect _viewRect)
+    {
+        if (moveTarget == null)
+        {
+            hasShiftSnapshot = false;
+            return;
+        }
+
+        shiftSnapshotSegmentSize = _segmentSize;
+        shiftSnapshotViewRect = _viewRect;
+        shiftSnapshotAxisX = lineParent.InverseTransformVector(moveTarget.TransformVector(Vector3.right));
+        shiftSnapshotAxisY = lineParent.InverseTransformVector(moveTarget.TransformVector(Vector3.up));
+        shiftSnapshotOrigin = lineParent.InverseTransformPoint(moveTarget.position);
+        hasShiftSnapshot = true;
+    }
+
+    private bool TryShiftForViewTranslation(int _segmentSize, Rect _viewRect)
+    {
+        if (false == bShiftOnViewTranslation || false == hasShiftSnapshot || moveTarget == null ||
+            shiftSnapshotVisible.Length != lineConnections.Count ||
+            _segmentSize != shiftSnapshotSegmentSize || _viewRect != shiftSnapshotViewRect)
+        {
+            return false;
+        }
+
+        // 노드 묶음 → 선 묶음 변환에서 이동 외 부분(배율 · 회전)이 비트까지 같아야 평행 이동이다.
+        Vector3 axisX = lineParent.InverseTransformVector(moveTarget.TransformVector(Vector3.right));
+        Vector3 axisY = lineParent.InverseTransformVector(moveTarget.TransformVector(Vector3.up));
+        if (false == IsSameBits(axisX, shiftSnapshotAxisX) || false == IsSameBits(axisY, shiftSnapshotAxisY))
+            return false;
+
+        Vector2 shift = (Vector2)lineParent.InverseTransformPoint(moveTarget.position) - shiftSnapshotOrigin;
+
+        // 다시 만들 때와 같은 식으로 노드 중심을 구해 모두 같은 양만큼 옮겨졌는지, 화면 밖 연결 빼기가 같은지 본다.
+        BeginRefreshCache();
+        for (int i = 0; i < lineConnections.Count; i++)
+        {
+            AbilityLineConnection connection = lineConnections[i];
+            bool visible = connection.ParentNode != null && connection.ChildNode != null &&
+                           connection.ParentNode.IsProgressionVisible && connection.ChildNode.IsProgressionVisible;
+            if (visible != shiftSnapshotVisible[i])
+                return false;
+
+            if (false == visible)
+                continue;
+
+            Vector2 startCenter = GetCachedNodeCenter(connectionParentSlots[i], connection.ParentNode);
+            Vector2 endCenter = GetCachedNodeCenter(connectionChildSlots[i], connection.ChildNode);
+            bool hasPivot = connection.HasPivot;
+            Vector2 pivotCenter = hasPivot ? GetGridPointCenterInRectangle(connection.PivotGrid) : Vector2.zero;
+
+            if (false == IsShifted(startCenter, shiftSnapshotStart[i], shift) ||
+                false == IsShifted(endCenter, shiftSnapshotEnd[i], shift) ||
+                (hasPivot && false == IsShifted(pivotCenter, shiftSnapshotPivot[i], shift)))
+            {
+                return false;
+            }
+
+            bool culled = ShouldCullLineConnection(startCenter, endCenter, pivotCenter, hasPivot, _segmentSize, _viewRect);
+            if (culled != shiftSnapshotCulled[i])
+                return false;
+
+            if (culled)
+                continue;
+
+            SkillType childSkillType = connection.ChildNode.SkillType;
+            if (GetLineRevealProgress(childSkillType) != shiftSnapshotProgress[i] ||
+                GetLineColor(childSkillType) != shiftSnapshotColor[i] ||
+                GetLineShineColorIndex(childSkillType) != shiftSnapshotShineIndex[i])
+            {
+                return false;
+            }
+        }
+
+        ApplyViewTranslationShift(shift);
+        return true;
+    }
+
+    private static bool IsShifted(Vector2 _current, Vector2 _snapshot, Vector2 _shift)
+    {
+        Vector2 expected = _snapshot + _shift;
+        return Mathf.Abs(_current.x - expected.x) <= ShiftCenterTolerance &&
+               Mathf.Abs(_current.y - expected.y) <= ShiftCenterTolerance;
+    }
+
+    private static bool IsSameBits(Vector3 _a, Vector3 _b)
+    {
+        return BitConverter.SingleToInt32Bits(_a.x) == BitConverter.SingleToInt32Bits(_b.x) &&
+               BitConverter.SingleToInt32Bits(_a.y) == BitConverter.SingleToInt32Bits(_b.y) &&
+               BitConverter.SingleToInt32Bits(_a.z) == BitConverter.SingleToInt32Bits(_b.z);
+    }
+
+    private void ApplyViewTranslationShift(Vector2 _shift)
+    {
+        if (hasAppliedViewShift && _shift.x == appliedViewShift.x && _shift.y == appliedViewShift.y)
+            return;
+
+        foreach (AbilityLineGraphic graphic in lineGraphicMap.Values)
+        {
+            if (graphic != null)
+                graphic.rectTransform.anchoredPosition = _shift;
+        }
+
+        appliedViewShift = _shift;
+        hasAppliedViewShift = true;
+    }
+
+    private void ResetViewTranslationShift()
+    {
+        if (false == hasAppliedViewShift)
+            return;
+
+        foreach (AbilityLineGraphic graphic in lineGraphicMap.Values)
+        {
+            if (graphic != null)
+                graphic.rectTransform.anchoredPosition = Vector2.zero;
+        }
+
+        appliedViewShift = Vector2.zero;
+        hasAppliedViewShift = false;
     }
 
     private void BeginRefreshCache()
@@ -354,7 +539,8 @@ public sealed class AbilityLineRenderer
         int _parentSlot,
         int _childSlot,
         int _segmentSize,
-        Rect _viewRect)
+        Rect _viewRect,
+        int _connectionIndex)
     {
         Vector2 startCenter = GetCachedNodeCenter(_parentSlot, _connection.ParentNode);
         Vector2 endCenter = GetCachedNodeCenter(_childSlot, _connection.ChildNode);
@@ -363,12 +549,22 @@ public sealed class AbilityLineRenderer
             ? GetGridPointCenterInRectangle(_connection.PivotGrid)
             : Vector2.zero;
 
+        // 평행 이동 판정용 기록
+        shiftSnapshotStart[_connectionIndex] = startCenter;
+        shiftSnapshotEnd[_connectionIndex] = endCenter;
+        shiftSnapshotPivot[_connectionIndex] = pivotCenter;
+        shiftSnapshotCulled[_connectionIndex] = true;
+
         if (ShouldCullLineConnection(startCenter, endCenter, pivotCenter, hasPivot, _segmentSize, _viewRect))
             return;
 
         float connectionProgress = GetLineRevealProgress(_connection.ChildNode.SkillType);
         Color color = GetLineColor(_connection.ChildNode.SkillType);
         int shineColorIndex = GetLineShineColorIndex(_connection.ChildNode.SkillType);
+        shiftSnapshotCulled[_connectionIndex] = false;
+        shiftSnapshotProgress[_connectionIndex] = connectionProgress;
+        shiftSnapshotColor[_connectionIndex] = color;
+        shiftSnapshotShineIndex[_connectionIndex] = shineColorIndex;
 
         if (hasPivot)
         {
