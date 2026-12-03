@@ -162,6 +162,11 @@ public class UI_TentAbilityComponent : MonoBehaviour
     private bool wasPadCameraLookAheadActive;
     private bool isPadCameraRecentering;
     private float padLookAheadRecenterElapsed;
+    // 키보드 · 패드 시야 이동에서 화면에 아직 반영하지 않은 1픽셀 미만의 이동량(moveTarget 부모 로컬 단위).
+    // 화면은 정수 화면 픽셀만큼만 옮겨, PixelStableImage가 메시를 그대로 두고 1픽셀이 안 되는 프레임은 아예 움직이지 않는다.
+    private Vector2 viewMoveSubPixelCarry;
+    // 끄면(false) 예전처럼 소수 픽셀 이동량을 그대로 반영한다(측정 · 대조용 스위치).
+    public static bool bSnapViewMoveToPixel = true;
     private AbilityNode padSelectionCursorMagnetTargetNode;
     private Vector2 padSelectionCursorMagnetStartPosition;
     private float padSelectionCursorMagnetElapsed;
@@ -1012,6 +1017,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
         CancelViewDrag();
         hasZoomFocus = false;
         StopViewShake();
+        viewMoveSubPixelCarry = Vector2.zero;
         float finalZoom = hasSavedView ? savedZoom : DefaultZoom;
         Vector2 finalViewPosition = hasSavedView ? savedViewPosition : Vector2.zero;
         float effectiveMinZoom = GetEffectiveMinZoom();
@@ -2114,6 +2120,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
         currentControlMode = _mode;
         ResetPadViewFollowState();
+        viewMoveSubPixelCarry = Vector2.zero;
         EnsurePadCursorInstance();
         ResetPadZoomInput();
         RefreshKeyGuideTexts();
@@ -2579,7 +2586,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
         if (_cursorParent == null)
             return false;
 
-        Vector2 _cursorLocal = padCursorRect.anchoredPosition;
+        // 화면에 아직 반영하지 않은 이동량까지 더한 위치로 따라가기를 계산한다(넘긴 몫을 다음 프레임에 또 요청하지 않게).
+        Vector2 _cursorLocal = padCursorRect.anchoredPosition + viewMoveSubPixelCarry;
         Vector2 _safeHalfSize = new Vector2(
             Mathf.Max(1f, padCursorSafeAreaSize.x * 0.5f),
             Mathf.Max(1f, padCursorSafeAreaSize.y * 0.5f));
@@ -2727,10 +2735,10 @@ public class UI_TentAbilityComponent : MonoBehaviour
             return false;
         }
 
-        bool _moved = ApplyViewLogicalDelta(_viewDelta);
+        bool _moved = ApplyViewLogicalDeltaPixelSnapped(_viewDelta, out bool _bHeld);
         if (_moved)
             StopViewShake();
-        else
+        else if (false == _bHeld)
             // 화면 경계에서 쌓인 속도가 반대 방향 전환을 늦추지 않게 한다.
             padLookAheadVelocity = Vector2.zero;
 
@@ -2770,7 +2778,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
             return false;
         }
 
-        bool _moved = ApplyViewLogicalDelta(padViewFollowVelocity * Time.unscaledDeltaTime);
+        bool _moved = ApplyViewLogicalDeltaPixelSnapped(padViewFollowVelocity * Time.unscaledDeltaTime, out _);
         if (_moved)
             StopViewShake();
 
@@ -3045,6 +3053,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
         if (rootCanvas != null)
             scaleFactor = Mathf.Max(rootCanvas.rootCanvas.scaleFactor, 0.0001f);
 
+        // 마우스 끌기는 이미 정수 화면 픽셀로 움직이므로 키보드 · 패드에서 남은 1픽셀 미만 몫은 버린다.
+        viewMoveSubPixelCarry = Vector2.zero;
         if (ApplyViewLogicalDelta(_screenDelta / scaleFactor) == false)
             return;
 
@@ -3067,7 +3077,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
         input.Normalize();
         float speed = gridCellSize * KeyboardMoveGridUnitsPerSecond * currentZoom;
         Vector2 logicalDelta = -input * speed * Time.unscaledDeltaTime;
-        if (ApplyViewLogicalDelta(logicalDelta) == false)
+        if (ApplyViewLogicalDeltaPixelSnapped(logicalDelta, out _) == false)
             return false;
 
         StopViewShake();
@@ -3077,6 +3087,47 @@ public class UI_TentAbilityComponent : MonoBehaviour
     private static float ReadButton(ButtonControl _control)
     {
         return _control != null && _control.isPressed ? 1f : 0f;
+    }
+
+    // 키보드 · 패드 시야 이동: 지금까지 넘겨 둔 몫과 이번 이동량을 더해 정수 화면 픽셀(반올림)만큼만 화면을 옮기고,
+    // 남은 ±0.5픽셀 미만은 다음 프레임으로 넘긴다. 화면은 넘긴 몫만큼(0.5픽셀 이하) 논리 위치와 다르고, 이동 속도 · 멈추는 자리는 그대로다.
+    // 정수 픽셀 이동이라 PixelStableImage가 메시를 다시 만들지 않고, 1픽셀이 안 되는 프레임은 화면을 옮기지 않는다.
+    // _bHeld: 이번 이동량을 넘겨 두기만 하고 화면을 옮기지 않았는지(화면 경계에 막힌 것과 구별한다).
+    private bool ApplyViewLogicalDeltaPixelSnapped(Vector2 _logicalDelta, out bool _bHeld)
+    {
+        _bHeld = false;
+        if (false == bSnapViewMoveToPixel || moveTarget == null)
+        {
+            viewMoveSubPixelCarry = Vector2.zero;
+            return ApplyViewLogicalDelta(_logicalDelta);
+        }
+
+        float scaleFactor = 1f;
+        if (rootCanvas != null)
+            scaleFactor = Mathf.Max(rootCanvas.rootCanvas.scaleFactor, 0.0001f);
+
+        Vector2 total = viewMoveSubPixelCarry + _logicalDelta;
+        Vector2 wholePixels = new Vector2(Mathf.Floor(total.x * scaleFactor + 0.5f), Mathf.Floor(total.y * scaleFactor + 0.5f));
+        if (0f == wholePixels.x && 0f == wholePixels.y)
+        {
+            viewMoveSubPixelCarry = total;
+            _bHeld = true;
+            return false;
+        }
+
+        Vector2 wholeDelta = wholePixels / scaleFactor;
+        Vector2 previousPosition = moveTarget.anchoredPosition;
+        bool moved = ApplyViewLogicalDelta(wholeDelta);
+        Vector2 applied = moveTarget.anchoredPosition - previousPosition;
+
+        // 화면 경계에 막힌 축은 넘길 몫도 버린다(경계 너머로 쌓이지 않게).
+        viewMoveSubPixelCarry = total - wholeDelta;
+        if (Mathf.Abs(applied.x - wholeDelta.x) > 0.0001f)
+            viewMoveSubPixelCarry.x = 0f;
+        if (Mathf.Abs(applied.y - wholeDelta.y) > 0.0001f)
+            viewMoveSubPixelCarry.y = 0f;
+
+        return moved;
     }
 
     private bool ApplyViewLogicalDelta(Vector2 _logicalDelta)
