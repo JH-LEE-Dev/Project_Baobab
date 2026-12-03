@@ -32,6 +32,11 @@ public class AbilityToolTip : MonoBehaviour
     [SerializeField] private float idleStepDuration = 0.2f;
     [SerializeField] private float idleOffsetY = 1f;
 
+    public OMB_UIToolTipShow ShowMotionPrefab => motionPlayer?.GetMotionPrefab(showMotionTag) as OMB_UIToolTipShow;
+    public ObjectMotionBase HideMotionPrefab => motionPlayer?.GetMotionPrefab(hideMotionTag);
+    public float IdleStepDuration => GetIdleStepDuration();
+    public float IdleOffsetY => idleOffsetY;
+
     private MotionEntry showMotionEntry;
     private MotionEntry hideMotionEntry;
     private MotionEntry clickMotionEntry;

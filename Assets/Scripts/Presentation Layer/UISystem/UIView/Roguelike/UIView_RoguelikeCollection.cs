@@ -1860,12 +1860,12 @@ public class UIView_RoguelikeCollection : UIView_RoguelikeModalBase
                     else if (ECardKind.Ruby == _data.kind) grade = ECardDisplayGrade.Ruby;
 
                     int badgeLevel = true == _data.bMaxed ? DetailMaxLevel : 1;
-                    detailCard.SetCard(_data.kind, grade, badgeLevel, DetailMaxLevel);
+                    detailCard.SetCard(_data.kind, grade, badgeLevel, DetailMaxLevel, _data.card);
                 }
                 else
                 {
                     ECardDisplayGrade grade = CardRarity.GetDisplayGrade(_data.card, _level);
-                    detailCard.SetCard(_data.kind, grade, _level, maxLevel);
+                    detailCard.SetCard(_data.kind, grade, _level, maxLevel, _data.card);
                 }
 
                 detailCard.SetFaceDown(false);

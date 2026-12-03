@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 8412581653224609957}
   - component: {fileID: 7752367650830224286}
   m_Layer: 5
-  m_Name: Background
+  m_Name: Shadow
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -32,10 +32,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 5014907801279114797}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 32, y: 15}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8412581653224609957
 CanvasRenderer:
@@ -58,15 +58,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.9, g: 0.88, b: 0.84, a: 1}
+  m_Color: {r: 0, g: 0, b: 0, a: 0.7}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 1d58578d1ab44d54c97ad738daa3fa79, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 0d6966979ae0b3a449d7dce52ee49725, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -114,8 +114,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 25, y: -15}
-  m_SizeDelta: {x: 20, y: 20}
+  m_AnchoredPosition: {x: 25, y: -15.5}
+  m_SizeDelta: {x: 36, y: 25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &5392644610435194063
 CanvasRenderer:
@@ -437,6 +437,18 @@ MonoBehaviour:
   - {fileID: 430020006, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
   - {fileID: 430020004, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
   - {fileID: 430020002, guid: 42f7770aa831420d9889175eaa579f2c, type: 3}
+  landingSmokeFrames:
+  - {fileID: 7502421821606199590, guid: 73fd9b8cbb0b4cfba2cd6cbf13c3edd6, type: 3}
+  - {fileID: 3275930283400030643, guid: 73fd9b8cbb0b4cfba2cd6cbf13c3edd6, type: 3}
+  - {fileID: -6329418033455266137, guid: 73fd9b8cbb0b4cfba2cd6cbf13c3edd6, type: 3}
+  - {fileID: 3418869875396817394, guid: 73fd9b8cbb0b4cfba2cd6cbf13c3edd6, type: 3}
+  - {fileID: -7085694735097468175, guid: 73fd9b8cbb0b4cfba2cd6cbf13c3edd6, type: 3}
+  - {fileID: 5816687729767797439, guid: 73fd9b8cbb0b4cfba2cd6cbf13c3edd6, type: 3}
+  - {fileID: 6472714447324751295, guid: 73fd9b8cbb0b4cfba2cd6cbf13c3edd6, type: 3}
+  - {fileID: 1595518440309380975, guid: 73fd9b8cbb0b4cfba2cd6cbf13c3edd6, type: 3}
+  - {fileID: 6197199704002193262, guid: 73fd9b8cbb0b4cfba2cd6cbf13c3edd6, type: 3}
+  - {fileID: 9083448639663706478, guid: 73fd9b8cbb0b4cfba2cd6cbf13c3edd6, type: 3}
+  - {fileID: 1248392021980708011, guid: 73fd9b8cbb0b4cfba2cd6cbf13c3edd6, type: 3}
   relay: {fileID: 2027428429943521164}
   button: {fileID: 384095795913415065}
   canvasGroup: {fileID: 7039976368428290034}
@@ -444,8 +456,10 @@ MonoBehaviour:
   rerollButton: {fileID: 8823983492100350425}
   rerollGroup: {fileID: 3857079169740767149}
   rerollRelay: {fileID: 7233585541298842949}
-  rerollBackground: {fileID: 7752367650830224286}
-  rerollIconRect: {fileID: 8251578284725969038}
+  rerollFace: {fileID: 8664444775844903495}
+  rerollOnSprite: {fileID: 21300000, guid: 0d6966979ae0b3a449d7dce52ee49725, type: 3}
+  rerollOffSprite: {fileID: 21300000, guid: 02ac26ccd5af8374aa225ca038e975ab, type: 3}
+  rerollOutlineSprite: {fileID: 21300000, guid: 358df055e8684fb3bd8b0531d7d81cef, type: 3}
 --- !u!1 &8373509365513649844
 GameObject:
   m_ObjectHideFlags: 0
@@ -458,7 +472,7 @@ GameObject:
   - component: {fileID: 6989014128595671207}
   - component: {fileID: 8664444775844903495}
   m_Layer: 5
-  m_Name: Icon
+  m_Name: Face
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -480,8 +494,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 14, y: 14}
+  m_AnchoredPosition: {x: 0, y: 3}
+  m_SizeDelta: {x: 32, y: 15}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6989014128595671207
 CanvasRenderer:
@@ -511,7 +525,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 280ca8d8505397c488a7d40660b125cd, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 0d6966979ae0b3a449d7dce52ee49725, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1

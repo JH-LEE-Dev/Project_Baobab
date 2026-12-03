@@ -16,6 +16,8 @@ MonoBehaviour:
   nameKey: Roguelike_Card_active_sporebomb
   descriptionKey: Roguelike_Card_active_sporebomb_Desc
   icon: {fileID: 6479773223036287334, guid: 68778ea41741e954bb9369fdee6555dc, type: 3}
+  picture: {fileID: 21300000, guid: 93195931b37f0464493a29edc7dcc19a, type: 3}
+  pictureShadow: {fileID: 21300000, guid: 8fc44761818ffde45a421cd7c480e14c, type: 3}
   kind: 0
   skillTag: 7
   exclusiveGroup: 0

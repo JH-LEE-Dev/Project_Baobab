@@ -16,6 +16,8 @@ MonoBehaviour:
   nameKey: Roguelike_Card_active_boomerang
   descriptionKey: Roguelike_Card_active_boomerang_Desc
   icon: {fileID: 21300000, guid: 04f252d37daa87c47b977af44b3063d6, type: 3}
+  picture: {fileID: 21300000, guid: e7a9271c8c595ac40b6512344418a661, type: 3}
+  pictureShadow: {fileID: 21300000, guid: 6728bdcdf1ef8b24199a59606cf27b91, type: 3}
   kind: 0
   skillTag: 5
   exclusiveGroup: 0

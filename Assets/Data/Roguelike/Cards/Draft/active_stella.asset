@@ -16,6 +16,8 @@ MonoBehaviour:
   nameKey: Roguelike_Card_active_stella
   descriptionKey: Roguelike_Card_active_stella_Desc
   icon: {fileID: 21300000, guid: fcf1d2a586597a84eac0e232b2aa9c50, type: 3}
+  picture: {fileID: 21300000, guid: 5ffc83a17d6bc4942982a69ed532bd48, type: 3}
+  pictureShadow: {fileID: 21300000, guid: 14776256f14d73248924854619e88a12, type: 3}
   kind: 0
   skillTag: 6
   exclusiveGroup: 0

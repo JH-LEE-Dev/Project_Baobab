@@ -16,6 +16,8 @@ MonoBehaviour:
   nameKey: Roguelike_Card_active_offroad
   descriptionKey: Roguelike_Card_active_offroad_Desc
   icon: {fileID: 21300000, guid: f985374c8298b3d478fc76c5eca88bc8, type: 3}
+  picture: {fileID: 21300000, guid: 95651b7700e8ac046894420c9d618b4f, type: 3}
+  pictureShadow: {fileID: 21300000, guid: 4b0977179bcc3b049b5b0d0fb167ae2d, type: 3}
   kind: 0
   skillTag: 1
   exclusiveGroup: 0

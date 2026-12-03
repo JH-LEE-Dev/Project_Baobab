@@ -657,7 +657,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 2100000, guid: 635d1d40349a4883b0ef3271fda2228d, type: 2}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
@@ -854,11 +854,11 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 787054228658053551}
+  - {fileID: 5100203108720456062}
+  - {fileID: 1044754592945718139}
   - {fileID: 3088119915734903799}
   - {fileID: 1113760109500066636}
   - {fileID: 8151334882706632957}
-  - {fileID: 1044754592945718139}
-  - {fileID: 5100203108720456062}
   - {fileID: 6267878554384984955}
   m_Father: {fileID: 7526679047674428520}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -4591,6 +4591,8 @@ MonoBehaviour:
   - {fileID: 21300000, guid: b5ea0f9410132cd4ab4606a73d0208ce, type: 3}
   maxLevelSprite: {fileID: 21300000, guid: bd17003b006841f489748566db31094e, type: 3}
   backSprite: {fileID: 21300000, guid: b01e6f7acd4a5194e93906f3e0c35b1f, type: 3}
+  defaultPicture: {fileID: 21300000, guid: 3ad8059c0685446428cbb15cbc6f98b1, type: 3}
+  defaultPictureShadow: {fileID: 21300000, guid: d5b1f61f9868f7643a2fa44da625cf35, type: 3}
 --- !u!1 &8186434582856169399
 GameObject:
   m_ObjectHideFlags: 0
@@ -5173,7 +5175,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 2100000, guid: 635d1d40349a4883b0ef3271fda2228d, type: 2}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}

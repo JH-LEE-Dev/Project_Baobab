@@ -17,6 +17,9 @@ public static class RoguelikeCardEffectText
 {
     private const string EffectKeyPrefix = "Roguelike_Effect_";
     private const string Placeholder = "{0}";
+    private const string DirectionPlaceholder = "{1}";
+    private const string IncreaseKey = "Roguelike_Effect_Increase";
+    private const string DecreaseKey = "Roguelike_Effect_Decrease";
     private const string ShockwaveCardId = "active_shockwave";
     private const string SpinCardId = "active_spin";
     private const string SpinEveryKey = "Roguelike_Card_active_spin_Desc_Every";
@@ -187,7 +190,13 @@ public static class RoguelikeCardEffectText
             StringBuilder target = false == IsBeneficial(slot.effect, slot.value) ? _demerit : _benefit;
             if (0 < target.Length) target.Append(sep);
 
-            FormatValue(slot.effect, slot.skill, slot.value, _localization, valueBuilder);
+            bool bUseDirection = template.Contains(DirectionPlaceholder);
+            if (bUseDirection)
+            {
+                string direction = _localization.GetText(slot.value < 0f ? DecreaseKey : IncreaseKey);
+                template = template.Replace(DirectionPlaceholder, direction);
+            }
+            FormatValue(slot.effect, slot.skill, slot.value, bUseDirection, _localization, valueBuilder);
             AppendFormattedLine(target, template, valueBuilder);
         }
 
@@ -282,13 +291,13 @@ public static class RoguelikeCardEffectText
         AppendNumericValue(_effect, Mathf.Abs(_value), _out);
     }
 
-    private static void FormatValue(ERunEffect _effect, ERoguelikeSkill _skill, float _value, LocalizationManager _localization, StringBuilder _out)
+    private static void FormatValue(ERunEffect _effect, ERoguelikeSkill _skill, float _value, bool _bUseDirection, LocalizationManager _localization, StringBuilder _out)
     {
         _out.Clear();
 
-        if (0f < _value && false == IsCountWithoutSign(_effect, _skill)) _out.Append('+');
+        if (false == _bUseDirection && 0f < _value && false == IsCountWithoutSign(_effect, _skill)) _out.Append('+');
 
-        AppendNumericValue(_effect, _value, _out);
+        AppendNumericValue(_effect, _bUseDirection ? Mathf.Abs(_value) : _value, _out);
 
         if (true == IsSecondsEffect(_effect))
         {

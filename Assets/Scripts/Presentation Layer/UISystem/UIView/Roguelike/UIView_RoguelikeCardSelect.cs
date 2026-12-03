@@ -15,7 +15,7 @@ using UnityEngine.UI;
 /// [시스템 → 뷰] RoguelikeUICoordinator가 아래 public 메서드를 부른다.
 /// [뷰 → 시스템] 플레이어 입력은 이벤트로만 올린다. 뷰는 선택 판정을 하지 않는다(시스템이 거절하면 PlayRejected로 돌려준다).
 ///
-/// [리롤] 카드마다 바로 아래에 20x20 리롤 아이콘 버튼(UI_RoguelikeCardSlot). 누르면 SlotRerollRequestedEvent(칸 번호). 버튼 활성은 RoguelikeCardViewData.bCanReroll.
+/// [리롤] 카드마다 바로 아래에 On/Off 리롤 버튼(UI_RoguelikeCardSlot). 누르면 SlotRerollRequestedEvent(칸 번호). 버튼 활성은 RoguelikeCardViewData.bCanReroll.
 ///
 /// [흐름]
 ///   OpenSelection → (SlotRerollRequested → ReplaceOffer(그 칸만 다시 뒤집힘))* → BuyRequested(선택)
@@ -24,14 +24,11 @@ using UnityEngine.UI;
 ///   _onComplete를 부르지 않으면 시스템이 다음으로 넘어가지 못한다(대기 상한 뒤 강제 진행).
 ///
 /// [구성] 어두운 딤 배경 위에 카드 줄(UI_RoguelikeCardSlot 최대 slots.Length칸) - 카드마다 바로 아래 리롤 아이콘 버튼 - 툴팁(설명 패널).
-///   리롤 포커스 표시는 공용 커서 박스(버튼 둘레) + 버튼 배경 밝아짐이다. 리롤 버튼에 포커스가 오면 그 칸 카드는 올라가지 않고 나머지 카드가 어두워진다.
+///   사용 가능한 리롤 버튼은 흰색 외곽선으로 포커스를 표시한다. 리롤 버튼에 포커스가 오면 그 칸 카드는 올라가지 않고 나머지 카드가 어두워진다.
 ///   마우스 호버·패드 선택은 같은 포커스로 모아 같은 연출(위로 6px + 말랑한 출렁임 + 커서 박스)을 준다.
 ///
 /// [툴팁 - 본편 인크리멘탈 툴팁과 통일] 이름·설명은 포커스가 있을 때만 툴팁으로 보인다(호버가 아니면 숨겨 카드 줄 주변을 넓게 비운다).
-///   모양은 본편 특성 툴팁 바탕(NewAbilityToolTip, 흰 테두리 + 상태색 틴트: 고를 수 있음 = 초록, 리롤 사용 불가 = 붉은색) + 구분선,
-///   글자 색은 본편 규칙(업그레이드 초록 · 불가 붉은색 · 최대 하늘색 - UI_RoguelikeCardDescPanel).
-///   연출도 본편 툴팁 수치 그대로다(UI_RoguelikeTooltipMotion: 등장 12px 아래에서 흔들리며 0.45초 · 대기 1px 들썩임 · 퇴장 0.1초 · 리롤로 내용이 바뀌면 클릭 찌그러짐).
-///   자리는 포커스한 카드(또는 그 칸 리롤 버튼) 바로 아래 - 리롤 버튼 줄 다음 고정 높이, 가로는 그 칸 가운데(화면 밖으로 나가지 않게 당김). 폭은 내용에 맞추되 TooltipMaxWidth까지.
+///   흰색 테두리와 구분선을 쓰며, 리롤 버튼 줄 아래의 화면 가로 중앙에 배치한다.
 ///   마우스 모드는 열릴 때 아무것도 포커스하지 않고(툴팁 없음), 마우스가 카드 · 리롤 버튼 밖으로 나가면 포커스를 풀어 툴팁을 숨긴다.
 ///   패드 모드는 열리면 제일 왼쪽 카드가 포커스된 채로 시작한다(패드는 항상 무언가를 가리킨다). 마우스 모드에서 패드로 바뀌면 제일 왼쪽 카드를 포커스한다.
 ///
@@ -86,14 +83,11 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     private const float CoverOutSeconds = 0.15f;
     private const float CoverInSeconds = 0.18f;
     private const int CoverSinkPixels = 6;
-    private const float ShakeStepSeconds = 0.03f;
     private const int CursorPadding = 4;
     // 18개 언어 중 가장 긴 제목 문구로 잰 명판 최소 폭.
     private const float SpecTitlePlateWidth = 200f;
     private const float TitleGap = 6f;
     private const float EntranceTitleClearance = 12f;
-    // 툴팁 최대 폭(내용이 짧으면 더 좁다). 본편 툴팁처럼 카드 근처에 뜨는 크기.
-    private const float TooltipMaxWidth = 300f;
     private const float DescGap = 10f;
     // 카드 줄 바닥에서 설명 패널 위끝까지 = RerollGap + ControlsRowHeight + DescGap(46px). 이 사이에 칸별 리롤 버튼(카드 아래 5 ~ 25px)이 있다.
     // (예전 공용 리롤 버튼 줄의 간격 · 높이와 같은 값이라 설명 패널 자리는 그 버튼이 있을 때와 같다.)
@@ -101,10 +95,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     private const float ControlsRowHeight = 28f;
     private const float ScreenMargin = 6f;
     private const float HoverHeadroom = 6f;
-    private static readonly int[] ShakePattern = { -2, 2, -2, 2, -1, 1, 0 };
-    // 툴팁 바탕 상태색 - 본편 특성 툴팁(UI_TentAbilityComponent)의 "적용 가능" 초록과 "적용 불가" 붉은색.
-    private static readonly Color TooltipAvailableColor = new Color32(84, 216, 106, 255);
-    private static readonly Color TooltipUnavailableColor = new Color32(185, 74, 66, 255);
     public event Action<int> BuyRequestedEvent;
     public event Action<int> SlotRerollRequestedEvent;
 
@@ -119,7 +109,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     [SerializeField] private float cardRowY = 6f;
     [SerializeField] private float slotGap = 22f;
     [SerializeField] private UI_RoguelikeCardDescPanel descPanel;
-    [Tooltip("툴팁(설명 패널) 등장 · 퇴장 · 클릭 · 대기 연출(본편 툴팁 수치). 비어 있으면 툴팁이 연출 없이 바로 켜지고 꺼진다.")]
+    [Tooltip("툴팁(설명 패널) 등장 · 퇴장 연출(본편 툴팁 수치).")]
     [SerializeField] private UI_RoguelikeTooltipMotion descMotion;
 
     [Header("레어 카드 케이스")]
@@ -190,9 +180,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     private const string HintSelectKey = "Roguelike_Hint_Select";
     private CursorMotionSettings cursorMotion;
 
-    private RectTransform shakeRect;
-    private Vector2 shakeBasePosition;
-    private float shakeTime;
 
     /// <summary>보유 카드 창 · ESC 도전과제 창으로 덮을 수 있는 상태인가(고를 수 있는 상태: 화면이 떠 있고 Idle · 잠금 아님 · 구매/퇴장 연출 아님). 코디네이터의 인벤토리 키 통과 판정에 쓴다.</summary>
     public bool CanBeCoveredByOwnedCards => true == IsVisible && EPhase.Idle == phase && false == bLocked;
@@ -242,9 +229,19 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
         offers[_index] = _offer;
         slot.Bind(_index, _offer);
-        slot.PlayIntro(0f);
+        slot.SetRerollAvailable(_offer.bCanReroll, _bAnimateConsumption: true);
+        slot.PlayIntro(0f, _bKeepRerollVisible: true);
+        RebuildNavigation();
 
-        slot.SetRerollAvailable(_offer.bCanReroll);
+        if (false == _offer.bCanReroll && null != focusedRelay && slot.RerollRelay == focusedRelay)
+        {
+            if (IsGamepadMode)
+            {
+                SetFocus(slot.Relay, true);
+                SelectInEventSystem(slot.Relay);
+            }
+            else ClearMouseFocus();
+        }
 
         // Bind가 카드 호버 · 어둡게를 초기화하므로 현재 포커스에 맞게 다시 건다.
         if (null != focusedRelay && slot.Relay == focusedRelay)
@@ -254,10 +251,9 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         }
 
         ApplyDimming(GetFocusedSlot());
-        // 새 카드로 설명 최대 높이가 달라질 수 있어 배치를 다시 잡는다(내비게이션은 바뀌지 않는다).
+        // 새 카드로 설명 최대 높이가 달라질 수 있어 배치를 다시 잡는다.
         LayoutControls();
-        // 그 칸 리롤 버튼의 툴팁이 떠 있으면 내용이 바뀐 것을 클릭 찌그러짐으로 알린다(카드 툴팁은 등장하는 동안 숨는다).
-        RefreshDescription(true);
+        RefreshDescription();
     }
 
     /// <summary>
@@ -324,18 +320,14 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         StartExit(CloseSeconds);
     }
 
-    /// <summary>선택·리롤이 거절됐다. 해당 카드(선택)나 그 칸의 리롤 버튼(리롤)이 정수 픽셀로 흔들린다.</summary>
+    /// <summary>선택·리롤이 거절됐다. 카드 선택이 거절되면 그 카드가 흔들린다.</summary>
     public virtual void PlayRejected(ECardShopResult _reason, int _offerIndex)
     {
         Sound.PlayUI(SoundID.AbilityUpgradeFailed);
         UI_RoguelikeCardSlot slot = FindSlotByOffer(_offerIndex);
         if (null == slot) return;
 
-        if (ECardShopResult.RerollNotAllowed == _reason && null != slot.RerollButton)
-        {
-            StartButtonShake(slot.RerollButton);
-            return;
-        }
+        if (ECardShopResult.RerollNotAllowed == _reason) return;
 
         slot.PlayReject();
     }
@@ -358,6 +350,7 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
             if (0f >= coverAmount) coverBaseY = contentRoot.anchoredPosition.y;
             bCovered = true;
             HideCursor();
+            HideTooltip(true);
             SetCoverInputBlocked(true);
             return;
         }
@@ -390,9 +383,11 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         {
             // 메뉴가 떠 있는 사이 마우스가 포커스한 카드 밖으로 나갔으면 포커스를 푼다(툴팁 · 들린 카드가 호버 없이 남지 않게).
             ReleaseFocusIfPointerLeft();
+            RefreshDescription();
             return;
         }
 
+        HideTooltip(true);
         EventSystem eventSystem = EventSystem.current;
         if (null != eventSystem && null != eventSystem.currentSelectedGameObject && eventSystem.currentSelectedGameObject.transform.IsChildOf(transform))
         {
@@ -527,12 +522,10 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         return null != localizationManager ? localizationManager.GetText(_key) : string.Empty;
     }
 
-    /// <summary>칸별 리롤 버튼의 이름·설명. 이미 썼으면 설명 자리에 이유(사용 불가)를 보여 준다.</summary>
-    private void GetSlotRerollInfo(bool _bAvailable, out string _name, out string _description)
+    private void GetSlotRerollInfo(out string _name, out string _description)
     {
         _name = Localize(SlotRerollNameKey);
-        // 사용 불가 문구는 본편 규칙의 "불가" 색(쨍하지 않은 붉은색).
-        _description = true == _bAvailable ? Localize(SlotRerollDescKey) : "<color=" + UI_RoguelikeCardDescPanel.FailColorHex + ">" + Localize(LocKeys.RoguelikeUI.roguelikeCardSelectUnavailable) + "</color>";
+        _description = Localize(SlotRerollDescKey);
     }
 
     /// <summary>
@@ -551,8 +544,8 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         }
 
         float y = TooltipTopY;
-        // 툴팁 등장 연출은 ShowDropPixels 아래에서 올라오므로 그만큼 아래 여유를 더 잡는다(화면이 낮아 못 잡으면 연출이 여유만큼만 내려간다 - PlaceTooltip).
-        float showDrop = null != descMotion ? UI_RoguelikeTooltipMotion.ShowDropPixels : 0f;
+        // 등장 연출이 아래에서 올라오므로 그만큼 아래 여유를 둔다.
+        float showDrop = null != descMotion ? descMotion.ShowDropPixels : 0f;
         FitContentVertically(y - PrepareDescriptionPanel() - showDrop);
         PlaceTooltip();
     }
@@ -560,59 +553,25 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     /// <summary>툴팁 위끝(Content 기준). 카드 줄 바닥 - 리롤 버튼 줄 - 간격.</summary>
     private float TooltipTopY => cardRowY - RerollGap - ControlsRowHeight - DescGap;
 
-    /// <summary>
-    /// 툴팁을 지금 포커스한 칸 아래에 놓는다. 가로는 그 칸 가운데, 화면 밖으로 나가면 안으로 당긴다(정수 픽셀). 포커스한 칸이 없으면 자리를 그대로 둔다.
-    /// 연출(UI_RoguelikeTooltipMotion)이 있으면 그 기준 자리로 넘긴다(등장 · 대기 오프셋은 연출이 더한다).
-    /// </summary>
     private void PlaceTooltip()
     {
-        UI_RoguelikeCardSlot slot = GetFocusedSlot();
-        if (null == slot) return;
-
-        RectTransform panel = (RectTransform)descPanel.transform;
-        RectTransform screen = (RectTransform)contentRoot.parent;
-        float halfWidth = panel.sizeDelta.x * 0.5f;
-        float offsetX = contentRoot.anchoredPosition.x;
-        float maxX = screen.rect.width * 0.5f - ScreenMargin - halfWidth - offsetX;
-        float minX = -screen.rect.width * 0.5f + ScreenMargin + halfWidth - offsetX;
-        float x = Mathf.Clamp(GetSlotBottomCenter(slot).x, minX, Mathf.Max(minX, maxX));
-        // 패널 피벗이 가운데라 폭이 홀수면 반 픽셀에 걸린다 - 왼쪽 끝이 정수 픽셀이 되게 맞춘다.
-        x = Mathf.Round(x - halfWidth) + halfWidth;
-
-        Vector2 position = new Vector2(x, TooltipTopY);
-        if (null == descMotion)
-        {
-            panel.anchoredPosition = position;
-            return;
-        }
-
-        // 연출이 아래로 내려가도(등장 시작 · 퇴장 · 대기) 툴팁 아래끝이 화면 아래끝을 넘지 않게 여유를 넘긴다(Content는 화면 가운데 기준).
-        float bottom = contentRoot.anchoredPosition.y + TooltipTopY - descPanel.TargetHeight;
-        descMotion.SetMaxDrop(bottom + screen.rect.height * 0.5f);
-        descMotion.SetBasePosition(position);
+        Vector2 position = new Vector2(-contentRoot.anchoredPosition.x, TooltipTopY);
+        if (null != descMotion) descMotion.SetBasePosition(position);
+        else ((RectTransform)descPanel.transform).anchoredPosition = position;
     }
 
     /// <summary>
     /// 툴팁이 보여 줄 수 있는 모든 내용(제시된 카드, 리롤 설명)을 한 번씩 재서 가장 큰 높이를 돌려준다(화면 세로 배치용 - 호버를 옮겨도 화면이 움직이지 않는다).
-    /// 끝나면 패널을 비운다(호출한 쪽이 현재 포커스의 설명을 다시 채운다).
     /// </summary>
     private float PrepareDescriptionPanel()
     {
         RectTransform screen = (RectTransform)contentRoot.parent;
-        // 툴팁: 폭은 내용에 맞추되 TooltipMaxWidth(화면이 좁으면 화면 폭)까지. 높이는 대상마다 바뀌지만 화면 세로 배치는 가장 큰 높이 기준으로 잡는다.
-        descPanel.SetWidthLimit(Mathf.Min(TooltipMaxWidth, screen.rect.width - ScreenMargin * 2f));
-        descPanel.SetFixedWidth(0f);
+        descPanel.SetWidthLimit(screen.rect.width - ScreenMargin * 2f);
 
-        descPanel.Clear();
-        float height = descPanel.TargetHeight;
+        float height = 0f;
         for (int i = 0; i < slotCount; i++) height = Mathf.Max(height, descPanel.MeasureCardHeight(slots[i].Data));
-        GetSlotRerollInfo(true, out string slotName, out string slotAvailableDescription);
-        height = Mathf.Max(height, descPanel.MeasureInfoHeight(slotName, slotAvailableDescription));
-        GetSlotRerollInfo(false, out slotName, out string slotUnavailableDescription);
-        height = Mathf.Max(height, descPanel.MeasureInfoHeight(slotName, slotUnavailableDescription));
-
-        descPanel.Clear();
-        return height;
+        GetSlotRerollInfo(out string slotName, out string slotDescription);
+        return Mathf.Max(height, descPanel.MeasureInfoHeight(slotName, slotDescription));
     }
 
     /// <summary>
@@ -654,17 +613,27 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     /// <summary>
     /// 패드·키보드 이동. Automatic은 픽셀 아트 배치에서 엉뚱한 곳으로 가므로 Explicit으로 직접 잇는다.
     /// 카드 i는 좌우 옆 카드, 아래는 카드 i의 리롤 버튼. 리롤 버튼 i는 위가 카드 i, 좌우는 옆 칸 리롤 버튼, 아래는 없음.
-    /// 리롤을 이미 써서 못 쓰는 상태여도 선택은 된다(설명 패널에서 사용 불가 사유를 읽을 수 있게).
+    /// 소진된 버튼은 건너뛴다.
     /// </summary>
     private void RebuildNavigation()
     {
         for (int i = 0; i < slotCount; i++)
         {
             SetExplicitNavigation(slots[i].SelectButton, i > 0 ? slots[i - 1].SelectButton : null,
-                i < slotCount - 1 ? slots[i + 1].SelectButton : null, null, slots[i].RerollButton);
-            SetExplicitNavigation(slots[i].RerollButton, i > 0 ? slots[i - 1].RerollButton : null,
-                i < slotCount - 1 ? slots[i + 1].RerollButton : null, slots[i].SelectButton, null);
+                i < slotCount - 1 ? slots[i + 1].SelectButton : null, null,
+                slots[i].IsRerollAvailable ? slots[i].RerollButton : null);
+            SetExplicitNavigation(slots[i].RerollButton, FindAvailableReroll(i - 1, -1),
+                FindAvailableReroll(i + 1, 1), slots[i].SelectButton, null);
         }
+    }
+
+    private Button FindAvailableReroll(int _index, int _step)
+    {
+        for (int i = _index; 0 <= i && i < slotCount; i += _step)
+        {
+            if (slots[i].IsRerollAvailable) return slots[i].RerollButton;
+        }
+        return null;
     }
 
     private static void SetExplicitNavigation(Button _button, Selectable _left, Selectable _right, Selectable _up, Selectable _down)
@@ -685,6 +654,8 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     private void SetFocus(UI_RoguelikeSelectRelay _relay, bool _bForce)
     {
         if (false == _bForce && _relay == focusedRelay) return;
+        UI_RoguelikeCardSlot rerollSlot = FindSlotByRerollRelay(_relay);
+        if (null != rerollSlot && false == rerollSlot.IsRerollAvailable) return;
 
         // 열릴 때의 첫 포커스(_bForce)와 포커스 해제에는 소리를 내지 않는다.
         if (false == _bForce && null != _relay) Sound.PlayUI(SoundID.ResultUIHover);
@@ -705,7 +676,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         if (null != slot) slot.SetFocused(true);
 
         // 칸별 리롤 버튼에 포커스가 오면 그 칸 카드는 올라가지 않고 나머지 카드만 어둡게 해 어느 카드를 바꾸는지 보이게 한다.
-        UI_RoguelikeCardSlot rerollSlot = FindSlotByRerollRelay(_relay);
         if (null != rerollSlot) rerollSlot.SetRerollFocused(true);
 
         ApplyDimming(null != slot ? slot : rerollSlot);
@@ -721,45 +691,25 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
     private void RefreshDescription()
     {
-        RefreshDescription(false);
-    }
-
-    /// <summary>
-    /// 포커스가 있는 대상(카드·리롤)의 이름·설명을 툴팁에 채우고 보인다. 아직 뒤집히는 중인 카드 · 소환 중 · 포커스 없음이면 툴팁을 숨긴다.
-    /// 대상이 바뀌었거나 숨어 있었으면 등장 연출을 다시 한다. 같은 대상이면 _bContentChanged일 때만 클릭 찌그러짐(리롤로 내용이 바뀜).
-    /// </summary>
-    private void RefreshDescription(bool _bContentChanged)
-    {
         UI_RoguelikeCardSlot slot = FindSlotByRelay(focusedRelay);
         UI_RoguelikeCardSlot rerollSlot = null == slot ? FindSlotByRerollRelay(focusedRelay) : null;
-        bool bCanShow = descPanel.gameObject.activeInHierarchy && (null != rerollSlot || (null != slot && slot.IsRevealed));
-        if (false == bCanShow)
+        bool bHasContent = (null != rerollSlot && rerollSlot.IsRerollAvailable) || (null != slot && slot.IsRevealed);
+        if (false == bHasContent || bOverlayInputBlocked || IsCoverActive)
         {
             HideTooltip(true);
             return;
         }
 
-        if (null != slot)
-        {
-            descPanel.SetCard(slot.Data);
-            descPanel.SetFrameColor(TooltipAvailableColor);
-        }
+        if (null != slot) descPanel.SetCard(slot.Data);
         else
         {
-            bool bAvailable = rerollSlot.Data.bCanReroll;
-            GetSlotRerollInfo(bAvailable, out string slotName, out string slotDescription);
+            GetSlotRerollInfo(out string slotName, out string slotDescription);
             descPanel.SetInfo(slotName, slotDescription);
-            descPanel.SetFrameColor(true == bAvailable ? TooltipAvailableColor : TooltipUnavailableColor);
         }
 
-        bool bNewTarget = tooltipRelay != focusedRelay || null == descMotion || false == descMotion.IsShown;
-        if (true == bNewTarget) descPanel.SnapHeight();
-        tooltipRelay = focusedRelay;
         PlaceTooltip();
-
-        if (null == descMotion) return;
-        if (true == bNewTarget) descMotion.PlayShow();
-        else if (true == _bContentChanged) descMotion.PlayClick();
+        if (tooltipRelay != focusedRelay) descMotion?.PlayShow();
+        tooltipRelay = focusedRelay;
     }
 
     /// <summary>툴팁을 숨긴다(_bAnimate면 본편 툴팁 퇴장 연출, 아니면 바로).</summary>
@@ -780,13 +730,13 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
         // 카드는 등장하는 동안 커서 박스를 띄우지 않는다(착지하는 순간 OnSlotLanded에서 나타난다).
         // 이전 대상(리롤 직후의 리롤 버튼 등)에 커서 박스가 남지 않게 착지 전까지 감춘다.
         UI_RoguelikeCardSlot slot = FindSlotByRelay(_relay);
-        if (null != slot && slot.IsIntroPlaying)
+        if (null == slot || slot.IsIntroPlaying)
         {
             HideCursor();
             return;
         }
 
-        RectTransform target = _relay.CursorTarget;
+        RectTransform target = slot.Card.FaceRect;
         cursor.Show(target, target.rect.size + new Vector2(CursorPadding, CursorPadding), Vector2.zero, cursorMotion);
     }
 
@@ -870,9 +820,10 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     private void OnRelayFocused(UI_RoguelikeSelectRelay _relay)
     {
         if (bLocked || bOverlayInputBlocked) return;
+        if (false == IsGamepadMode && false == _relay.IsPointerFocus && false == IsPointerOver(_relay)) return;
 
         SetFocus(_relay, false);
-        SelectInEventSystem(_relay);
+        if (_relay == focusedRelay) SelectInEventSystem(_relay);
     }
 
     /// <summary>
@@ -962,16 +913,10 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     {
         if (bLocked || bOverlayInputBlocked) return;
         // 그 칸이 등장하는 중이면 무시한다(새 카드가 드러나기 전에 또 바꾸지 못하게).
-        if (true == _slot.IsIntroPlaying) return;
+        if (_slot.IsIntroPlaying || false == _slot.IsRerollAvailable) return;
 
         Sound.PlayUI(SoundID.MainClick);
         SlotRerollRequestedEvent?.Invoke(_slot.OfferIndex);
-    }
-
-    private static Vector2 GetSlotBottomCenter(UI_RoguelikeCardSlot _slot)
-    {
-        Vector2 position = _slot.GetPosition();
-        return new Vector2(position.x + Mathf.Round(((RectTransform)_slot.transform).rect.width * 0.5f), position.y);
     }
 
     private void PlayTitleBounce()
@@ -990,32 +935,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
     }
 
     // // 연출 진행
-
-    private void StartButtonShake(Button _button)
-    {
-        if (null != shakeRect) shakeRect.anchoredPosition = shakeBasePosition;
-
-        shakeRect = (RectTransform)_button.transform;
-        shakeBasePosition = shakeRect.anchoredPosition;
-        shakeTime = 0f;
-    }
-
-    private void UpdateButtonShake()
-    {
-        if (null == shakeRect) return;
-
-        shakeTime += Time.unscaledDeltaTime;
-        int step = (int)(shakeTime / ShakeStepSeconds);
-
-        if (step >= ShakePattern.Length)
-        {
-            shakeRect.anchoredPosition = shakeBasePosition;
-            shakeRect = null;
-            return;
-        }
-
-        shakeRect.anchoredPosition = shakeBasePosition + new Vector2(ShakePattern[step], 0f);
-    }
 
     private void UpdatePhase()
     {
@@ -1230,7 +1149,12 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
         // 마우스 모드에서 아무것도 포커스하지 않은 채 패드로 바뀌면 제일 왼쪽 카드를 포커스한다(패드는 항상 무언가를 가리킨다).
         if (false == IsVisible || EPhase.Idle != phase || true == bLocked || true == IsCoverActive || true == bOverlayInputBlocked) return;
-        if (null != focusedRelay || 0 >= slotCount || false == IsGamepadMode) return;
+        if (false == IsGamepadMode)
+        {
+            ReleaseFocusIfPointerLeft();
+            return;
+        }
+        if (null != focusedRelay || 0 >= slotCount) return;
 
         SetFocus(slots[0].Relay, true);
         SelectInEventSystem(slots[0].Relay);
@@ -1308,11 +1232,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
             eventSystem.SetSelectedGameObject(null);
         }
 
-        if (null != shakeRect)
-        {
-            shakeRect.anchoredPosition = shakeBasePosition;
-            shakeRect = null;
-        }
 
         HideCursor();
     }
@@ -1357,7 +1276,6 @@ public class UIView_RoguelikeCardSelect : UIView_RoguelikeModalBase
 
         UpdatePhase();
         UpdateCover();
-        UpdateButtonShake();
 
         // 보유 카드 창에 덮여 있거나 ESC 메뉴가 떠 있는 동안에는 선택 복구를 하지 않는다(그 창이 선택을 쥐고 있다).
         // ESC 메뉴는 등장 연출이 끝나야 자기 버튼을 선택하므로, 그 사이 비어 있는 선택을 카드가 다시 가져가지 않게 막는다.

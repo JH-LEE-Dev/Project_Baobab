@@ -436,7 +436,7 @@
         {
             "id": 215,
             "key": "Roguelike_Card_passive_attackspeed",
-            "kr": "공격속도 증가",
+            "kr": "공격 속도 증가",
             "en": "Attack Speed Increase",
             "zhHans": "攻速提升",
             "zhHant": "攻速提升",
@@ -508,7 +508,7 @@
         {
             "id": 218,
             "key": "Roguelike_Card_passive_movespeed",
-            "kr": "이동속도 증가",
+            "kr": "이동 속도 증가",
             "en": "Movement Speed Increase",
             "zhHans": "移速提升",
             "zhHant": "移速提升",
@@ -676,7 +676,7 @@
         {
             "id": 301,
             "key": "Roguelike_Card_active_offroad_Desc",
-            "kr": "일정 주기마다 차량이 돌진해 {+}경로상의 나무에 <nobr>피해를 준다{/}.</nobr>",
+            "kr": "일정 주기마다 <color=#8BBEFF>차량</color>이 돌진해 경로상의 나무에 피해를 줍니다.",
             "en": "A vehicle periodically charges, {+}damaging trees <nobr>in its path{/}.</nobr>",
             "zhHans": "车辆定期冲锋，{+}对沿途的树木<nobr>造成伤害{/}</nobr>。",
             "zhHant": "車輛定期衝鋒，{+}對沿途的樹木<nobr>造成傷害{/}</nobr>。",
@@ -700,7 +700,7 @@
         {
             "id": 302,
             "key": "Roguelike_Card_active_spin_Desc",
-            "kr": "{+}{0}번째 공격마다{/} <nobr>회전베기가 발동한다.</nobr>",
+            "kr": "<color=#54D86A>{0}번째</color> 공격마다 <color=#8BBEFF>회전베기</color>가 발동합니다.",
             "en": "{+}Triggers a Spin Slash{/} <nobr>every {0} attacks.</nobr>",
             "zhHans": "每攻击{0}次，{+}触发一次<nobr>回旋斩{/}</nobr>。",
             "zhHant": "每攻擊{0}次，{+}觸發一次<nobr>回旋斬{/}</nobr>。",
@@ -724,7 +724,7 @@
         {
             "id": 303,
             "key": "Roguelike_Card_active_shockwave_Desc",
-            "kr": "도끼 타격 시 일정 확률로 <nobr>나무 뒤에</nobr> {+}충격파가 발생한다{/}.",
+            "kr": "도끼로 타격할 때 일정 확률로 나무 뒤에 <color=#8BBEFF>충격파</color>가 발생합니다.",
             "en": "Axe hits have a chance <nobr>to {+}create</nobr> <nobr>a Shockwave{/}</nobr> <nobr>behind the tree.</nobr>",
             "zhHans": "斧头击中树木时，有概率在其后方<nobr>{+}产</nobr>生<nobr>冲击波{/}</nobr>。",
             "zhHant": "斧頭擊中樹木時，有機率在其後方<nobr>{+}產</nobr>生<nobr>衝擊波{/}</nobr>。",
@@ -748,7 +748,7 @@
         {
             "id": 304,
             "key": "Roguelike_Card_active_drone_Desc",
-            "kr": "일정 주기마다 주변 나무에 <nobr>{+}레이저를 발사한다{/}.</nobr>",
+            "kr": "일정 주기마다 <color=#8BBEFF>드론</color>이 주변 나무에 레이저를 발사합니다.",
             "en": "Periodically {+}fires a laser{/} <nobr>at nearby trees.</nobr>",
             "zhHans": "定期向附近的树木{+}发射激光{/}。",
             "zhHant": "定期向附近的樹木{+}發射雷射{/}。",
@@ -772,7 +772,7 @@
         {
             "id": 305,
             "key": "Roguelike_Card_active_boomerang_Desc",
-            "kr": "부메랑이 왕복하며 <nobr>{+}범위 내</nobr> 나무에 <nobr>지속 피해를 준다{/}.</nobr>",
+            "kr": "<color=#8BBEFF>부메랑</color>이 왕복하며 범위 내 나무에 <color=#8BBEFF>지속 피해</color>를 줍니다.",
             "en": "A Boomerang flies back <nobr>and forth,</nobr> {+}repeatedly damaging trees <nobr>in range{/}.</nobr>",
             "zhHans": "回旋镖来回飞行，{+}反复伤害<nobr>范围内的树木{/}</nobr>。",
             "zhHant": "迴旋鏢來回飛行，{+}反覆傷害<nobr>範圍內的樹木{/}</nobr>。",
@@ -796,7 +796,7 @@
         {
             "id": 306,
             "key": "Roguelike_Card_active_stella_Desc",
-            "kr": "벌목 시 일정 확률로 <nobr>{+}별을 생성{/}한다.</nobr> <nobr>별을 공격하면</nobr> 폭발해 <nobr>{+}피해 증가 표식{/}을 남긴다.</nobr>",
+            "kr": "벌목 시 일정 확률로 <color=#8BBEFF>별</color>을 생성합니다.\n별을 공격하면 폭발하며 <color=#8BBEFF>피해 증가 표식</color>을 남깁니다.",
             "en": "Felling a tree may {+}create <nobr>a star{/}.</nobr> <nobr>It explodes</nobr> when hit <nobr>and {+}marks</nobr> trees <nobr>to take more damage{/}.</nobr>",
             "zhHans": "砍倒树木时有概率{+}生成星星{/}。<nobr>攻击星星会引发爆炸</nobr>，并留下<nobr>{+}使树</nobr>木<nobr>受到更多伤害</nobr>的星印{/}。",
             "zhHant": "砍倒樹木時有機率{+}生成星星{/}。<nobr>攻擊星星會引發爆炸</nobr>，並留下<nobr>{+}使樹</nobr>木<nobr>受到更多傷害</nobr>的星印{/}。",
@@ -820,7 +820,7 @@
         {
             "id": 307,
             "key": "Roguelike_Card_active_sporebomb_Desc",
-            "kr": "일정 주기마다 {+}대폭발{/} 수류탄을 던진다. 맞은 나무는 오염되어 <nobr>{+}지속 피해{/}를 받는다.</nobr>",
+            "kr": "일정 주기마다 <color=#8BBEFF>포자 수류탄</color>을 던집니다.\n맞은 나무는 오염되어 <color=#8BBEFF>지속 피해</color>를 받습니다.",
             "en": "Periodically lobs a grenade <nobr>with a {+}huge blast{/}.</nobr> <nobr>Contaminated trees</nobr> <nobr>take {+}damage over time{/}.</nobr>",
             "zhHans": "定期投掷{+}大爆炸{/}手雷。被炸中的<nobr>树</nobr>木<nobr>受到污</nobr>染和{+}持续伤害{/}。",
             "zhHant": "定期投擲{+}大爆炸{/}手雷。被炸中的<nobr>樹</nobr>木<nobr>受到污</nobr>染和{+}持續傷害{/}。",
@@ -844,7 +844,7 @@
         {
             "id": 308,
             "key": "Roguelike_Card_combo_spin_shockwave_Desc",
-            "kr": "충격파가 {+}전 방향으로 발동한다{/}.",
+            "kr": "<color=#8BBEFF>충격파</color>가 모든 방향으로 발동합니다.",
             "en": "A Shockwave triggers <nobr>{+}in all directions{/}.</nobr>",
             "zhHans": "冲击波{+}向所有方向发出{/}。",
             "zhHant": "衝擊波{+}向所有方向發出{/}。",
@@ -868,7 +868,7 @@
         {
             "id": 310,
             "key": "Roguelike_Card_combo_spin_boomerang_Desc",
-            "kr": "부메랑이 날아가는 동안 주위에 {+}회전베기가 <nobr>계속 발동한다{/}.</nobr>",
+            "kr": "<color=#8BBEFF>부메랑</color>이 날아가는 동안 주변에 <color=#8BBEFF>회전베기</color>가 계속 발동합니다.",
             "en": "While the Boomerang flies, <nobr>{+}Spin Slash</nobr> keeps triggering{/} <nobr>around it.</nobr>",
             "zhHans": "回旋镖飞行时，周围会{+}不断触发<nobr>回旋斩{/}</nobr>。",
             "zhHant": "迴旋鏢飛行時，周圍會{+}不斷觸發<nobr>回旋斬{/}</nobr>。",
@@ -892,7 +892,7 @@
         {
             "id": 312,
             "key": "Roguelike_Card_combo_stella_drone_Desc",
-            "kr": "별 사이를 {+}레이저로 이어 <nobr>피해{/}를 준다.</nobr> 별이 일정 수 모이면 <nobr>{+}노바가 발동한다{/}.</nobr>",
+            "kr": "별 사이를 <color=#8BBEFF>레이저</color>로 이어 피해를 줍니다.\n별이 일정 수 모이면 <color=#8BBEFF>노바</color>가 발동합니다.",
             "en": "{+}Lasers link stars, <nobr>dealing damage{/}.</nobr> <nobr>When enough stars</nobr> gather, <nobr>{+}a nova triggers{/}.</nobr>",
             "zhHans": "{+}激光连接星星并造成伤害{/}。<nobr>聚集足够多</nobr>的<nobr>星星</nobr>时{+}触发<nobr>新星爆发{/}</nobr>。",
             "zhHant": "{+}雷射連接星星並造成傷害{/}。<nobr>聚集足夠多</nobr>的<nobr>星星</nobr>時{+}觸發<nobr>新星爆發{/}</nobr>。",
@@ -916,7 +916,7 @@
         {
             "id": 313,
             "key": "Roguelike_Card_passive_range_Desc",
-            "kr": "도끼 공격과 모든 스킬의 <nobr>{+}범위가 40% 증가한다{/}.</nobr>",
+            "kr": "<color=#FCA311>도끼 공격 범위</color>와 <color=#8BBEFF>모든 스킬의 범위</color>가 40% 증가합니다.",
             "en": "{+}Increases the range by 40%{/} <nobr>for axe attacks</nobr> and all skills.",
             "zhHans": "斧头攻击和所有技能的{+}范围扩大40%{/}。",
             "zhHant": "斧頭攻擊和所有技能的{+}範圍擴大40%{/}。",
@@ -940,7 +940,7 @@
         {
             "id": 314,
             "key": "Roguelike_Card_passive_damage_Desc",
-            "kr": "도끼 공격과 모든 스킬의 <nobr>{+}공격력이 40% 증가한다{/}.</nobr>",
+            "kr": "<color=#FCA311>도끼 데미지</color>와 <color=#8BBEFF>모든 스킬의 데미지</color>가 40% 증가합니다.",
             "en": "{+}Increases damage by 40%{/} <nobr>for axe attacks</nobr> and all skills.",
             "zhHans": "斧头攻击和所有技能的{+}伤害提高40%{/}。",
             "zhHant": "斧頭攻擊和所有技能的{+}傷害提高40%{/}。",
@@ -964,7 +964,7 @@
         {
             "id": 315,
             "key": "Roguelike_Card_passive_attackspeed_Desc",
-            "kr": "일부 공격과 <nobr>일부 스킬의</nobr> <nobr>{+}발동 속도가 40% 빨라진다{/}.</nobr>",
+            "kr": "일부 공격과 스킬의 <color=#FCA311>발동 속도</color>가 40% 빨라집니다.",
             "en": "Some attacks and skills {+}strike and trigger <nobr>40% faster{/}.</nobr>",
             "zhHans": "部分攻击和技能{+}触发速度提高40%{/}。",
             "zhHant": "部分攻擊和技能{+}觸發速度提高40%{/}。",
@@ -988,7 +988,7 @@
         {
             "id": 316,
             "key": "Roguelike_Card_passive_duration_Desc",
-            "kr": "지속형 스킬의 <nobr>{+}유지 시간이 40% 증가한다{/}.</nobr>",
+            "kr": "지속형 스킬의 <color=#8BBEFF>유지 시간</color>이 40% 증가합니다.",
             "en": "{+}Increases duration by 40%{/} <nobr>for lingering skills.</nobr>",
             "zhHans": "持续型技能的{+}持续时间延长40%{/}。",
             "zhHant": "持續型技能的{+}持續時間延長40%{/}。",
@@ -1012,7 +1012,7 @@
         {
             "id": 317,
             "key": "Roguelike_Card_passive_dot_Desc",
-            "kr": "{+}지속 피해량이 40% 증가한다{/}.",
+            "kr": "<color=#8BBEFF>지속 피해량</color>이 40% 증가합니다.",
             "en": "{+}Increases <nobr>damage over time</nobr> by 40%{/}.",
             "zhHans": "{+}持续伤害提高40%{/}。",
             "zhHant": "{+}持續傷害提高40%{/}。",
@@ -1036,7 +1036,7 @@
         {
             "id": 318,
             "key": "Roguelike_Card_passive_movespeed_Desc",
-            "kr": "{+}이동속도가 12% 증가한다{/}.",
+            "kr": "<color=#FF5D8F>이동 속도</color>가 12% 증가합니다.",
             "en": "{+}Increases movement speed by 12%{/}.",
             "zhHans": "{+}移动速度提高12%{/}。",
             "zhHant": "{+}移動速度提高12%{/}。",
@@ -1060,7 +1060,7 @@
         {
             "id": 319,
             "key": "Roguelike_Card_passive_stamina_recover_Desc",
-            "kr": "웨이브 클리어 시 <nobr>{+}스태미너를 {0} 회복한다{/}.</nobr>",
+            "kr": "웨이브를 클리어하면 <color=#FF5D8F>스태미너</color>를 <color=#54D86A>{0}</color> 회복합니다.",
             "en": "{+}Recover {0} stamina{/} <nobr>when you clear</nobr> <nobr>a wave.</nobr>",
             "zhHans": "完成一波后{+}恢复{0}点体力{/}。",
             "zhHant": "完成一波後{+}恢復{0}點體力{/}。",
@@ -1084,7 +1084,7 @@
         {
             "id": 320,
             "key": "Roguelike_Card_passive_max_stamina_Desc",
-            "kr": "{+}최대 스태미너가 {0} 증가한다{/}.",
+            "kr": "<color=#FF5D8F>최대 스태미너</color>가 <color=#54D86A>{0}</color> 증가합니다.",
             "en": "{+}Increases max stamina by {0}{/}.",
             "zhHans": "{+}体力上限提高{0}{/}。",
             "zhHant": "{+}體力上限提高{0}{/}。",
@@ -1108,7 +1108,7 @@
         {
             "id": 321,
             "key": "Roguelike_Card_passive_grace_Desc",
-            "kr": "임계치 초과 시 {+}스태미너 손실이 <nobr>{0}% 감소한다{/}.</nobr>",
+            "kr": "임계치를 넘으면 <color=#FF5D8F>스태미너 손실</color>이 {0}% 감소합니다.",
             "en": "{+}Reduces stamina loss by {0}%{/} <nobr>above the threshold.</nobr>",
             "zhHans": "超过阈值时，{+}体力流失减少{0}%{/}。",
             "zhHant": "超過閾值時，{+}體力流失減少{0}%{/}。",
@@ -1132,7 +1132,7 @@
         {
             "id": 325,
             "key": "Roguelike_Card_ruby_glass_cannon_Desc",
-            "kr": "{+}공격력이 60% <nobr>증가{/}하는 대신</nobr> <nobr>{-}최대 스태미너가 30% 감소한다{/}.</nobr>",
+            "kr": "<color=#FCA311>공격력</color>이 60% 증가하는 대신\n<color=#FF5D8F>최대 스태미너</color>가 30% 감소합니다.",
             "en": "{+}Increases damage by 60%{/}, <nobr>but {-}reduces max stamina</nobr> by 30%{/}.",
             "zhHans": "{+}伤害提高60%{/}，不过<nobr>{-}体力上限降低30%{/}</nobr>。",
             "zhHant": "{+}傷害提高60%{/}，不過<nobr>{-}體力上限降低30%{/}</nobr>。",
@@ -1156,7 +1156,7 @@
         {
             "id": 326,
             "key": "Roguelike_Card_ruby_patience_Desc",
-            "kr": "임계치 초과 시 {+}스태미너 손실이 <nobr>50% 감소{/}하는 대신</nobr> <nobr>{-}임계치가 10 감소한다{/}.</nobr>",
+            "kr": "임계치를 넘으면 <color=#FF5D8F>스태미너 손실</color>이 50% 감소하는 대신\n<color=#FF5D8F>임계치</color>가 <color=#54D86A>10</color> 감소합니다.",
             "en": "{+}Reduces stamina loss by 50%{/} above threshold, <nobr>but {-}lowers threshold by 10{/}.</nobr>",
             "zhHans": "超过阈值时{+}体力流失减少50%{/}，不过<nobr>{-}阈值降低10{/}</nobr>。",
             "zhHant": "超過閾值時{+}體力流失減少50%{/}，不過<nobr>{-}閾值降低10{/}</nobr>。",
@@ -1180,7 +1180,7 @@
         {
             "id": 328,
             "key": "Roguelike_Card_ruby_more_the_merrier_Desc",
-            "kr": "{+}발동 수가 증가하고 공격력이 <nobr>100% 증가{/}하는 대신</nobr> <nobr>{-}나무 생성이 60% 빨라진다{/}.</nobr>",
+            "kr": "<color=#8BBEFF>발동 수</color>가 증가하고 <color=#FCA311>공격력</color>이 100% 증가하는 대신\n<color=#8BBEFF>나무 생성 속도</color>가 60% 빨라집니다.",
             "en": "{+}More activations and <nobr>100% more damage{/},</nobr> but {-}trees <nobr>spawn 60% faster{/}.</nobr>",
             "zhHans": "{+}触发次数增加且伤害提高100%{/}，不过<nobr>{-}树木生成加快60%{/}</nobr>。",
             "zhHant": "{+}觸發次數增加且傷害提高100%{/}，不過<nobr>{-}樹木生成加快60%{/}</nobr>。",
@@ -1204,7 +1204,7 @@
         {
             "id": 400,
             "key": "Roguelike_Effect_DamagePercent",
-            "kr": "피해 {0}",
+            "kr": "<color=#FCA311>데미지</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Damage {0}",
             "zhHans": "伤害 {0}",
             "zhHant": "傷害 {0}",
@@ -1228,7 +1228,7 @@
         {
             "id": 401,
             "key": "Roguelike_Effect_AttackSpeedPercent",
-            "kr": "공격속도 {0}",
+            "kr": "<color=#FCA311>공격 속도</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Attack Speed {0}",
             "zhHans": "攻速 {0}",
             "zhHant": "攻速 {0}",
@@ -1252,7 +1252,7 @@
         {
             "id": 402,
             "key": "Roguelike_Effect_RangePercent",
-            "kr": "범위 {0}",
+            "kr": "<color=#8BBEFF>범위</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Range {0}",
             "zhHans": "范围 {0}",
             "zhHant": "範圍 {0}",
@@ -1276,7 +1276,7 @@
         {
             "id": 403,
             "key": "Roguelike_Effect_DurationPercent",
-            "kr": "유지 시간 {0}",
+            "kr": "<color=#8BBEFF>유지 시간</color>이 <color=#54D86A>{0}</color> {1}.",
             "en": "Duration {0}",
             "zhHans": "持续时间 {0}",
             "zhHant": "持續時間 {0}",
@@ -1300,7 +1300,7 @@
         {
             "id": 404,
             "key": "Roguelike_Effect_DotDamagePercent",
-            "kr": "지속 피해 {0}",
+            "kr": "<color=#8BBEFF>지속 피해</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Damage over Time {0}",
             "zhHans": "持续伤害 {0}",
             "zhHant": "持續傷害 {0}",
@@ -1324,7 +1324,7 @@
         {
             "id": 405,
             "key": "Roguelike_Effect_CountAdd",
-            "kr": "동시 발동 수 {0}",
+            "kr": "<color=#8BBEFF>동시 발동 수</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Activations {0}",
             "zhHans": "同时触发数 {0}",
             "zhHant": "同時觸發數 {0}",
@@ -1348,7 +1348,7 @@
         {
             "id": 406,
             "key": "Roguelike_Effect_CountAdd_Boomerang",
-            "kr": "부메랑 {0}개 추가",
+            "kr": "<color=#8BBEFF>부메랑</color>이 <color=#54D86A>{0}개</color> 추가됩니다.",
             "en": "Boomerang +{0}",
             "zhHans": "回旋镖 +{0}",
             "zhHant": "迴旋鏢 +{0}",
@@ -1372,7 +1372,7 @@
         {
             "id": 407,
             "key": "Roguelike_Effect_CountAdd_Drone",
-            "kr": "드론 {0}개 추가",
+            "kr": "<color=#8BBEFF>드론</color>이 <color=#54D86A>{0}개</color> 추가됩니다.",
             "en": "Drone +{0}",
             "zhHans": "无人机 +{0}",
             "zhHant": "無人機 +{0}",
@@ -1396,7 +1396,7 @@
         {
             "id": 408,
             "key": "Roguelike_Effect_CountAdd_Offroad",
-            "kr": "차량 {0}대 추가",
+            "kr": "<color=#8BBEFF>차량</color>이 <color=#54D86A>{0}대</color> 추가됩니다.",
             "en": "Vehicle +{0}",
             "zhHans": "车辆 +{0}",
             "zhHant": "車輛 +{0}",
@@ -1420,7 +1420,7 @@
         {
             "id": 409,
             "key": "Roguelike_Effect_CountAdd_SporeBomb",
-            "kr": "포자 수류탄 {0}개 추가",
+            "kr": "<color=#8BBEFF>포자 수류탄</color>이 <color=#54D86A>{0}개</color> 추가됩니다.",
             "en": "Spore Grenade +{0}",
             "zhHans": "孢子手雷 +{0}",
             "zhHant": "孢子手雷 +{0}",
@@ -1444,7 +1444,7 @@
         {
             "id": 410,
             "key": "Roguelike_Effect_ChancePercent_Shockwave",
-            "kr": "발동 확률 {0}",
+            "kr": "<color=#8BBEFF>발동 확률</color>이 <color=#54D86A>{0}</color> {1}.",
             "en": "Trigger Chance {0}",
             "zhHans": "触发概率 {0}",
             "zhHant": "觸發機率 {0}",
@@ -1468,7 +1468,7 @@
         {
             "id": 411,
             "key": "Roguelike_Effect_ChancePercent_Stella",
-            "kr": "별 생성 확률 {0}",
+            "kr": "<color=#8BBEFF>별 생성 확률</color>이 <color=#54D86A>{0}</color> {1}.",
             "en": "Star Chance {0}",
             "zhHans": "星星生成概率 {0}",
             "zhHant": "星星生成機率 {0}",
@@ -1492,7 +1492,7 @@
         {
             "id": 412,
             "key": "Roguelike_Effect_ChancePercent",
-            "kr": "발동 확률 {0}",
+            "kr": "<color=#8BBEFF>발동 확률</color>이 <color=#54D86A>{0}</color> {1}.",
             "en": "Trigger Chance {0}",
             "zhHans": "触发概率 {0}",
             "zhHant": "觸發機率 {0}",
@@ -1516,7 +1516,7 @@
         {
             "id": 413,
             "key": "Roguelike_Effect_TriggerHitCountAdd",
-            "kr": "필요 타격 수 {0}",
+            "kr": "<color=#8BBEFF>필요 타격 수</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Hits Required {0}",
             "zhHans": "所需命中次数 {0}",
             "zhHant": "所需命中次數 {0}",
@@ -1540,7 +1540,7 @@
         {
             "id": 414,
             "key": "Roguelike_Effect_ChainCountAdd",
-            "kr": "연쇄 횟수 {0}",
+            "kr": "<color=#8BBEFF>연쇄 횟수</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Chains {0}",
             "zhHans": "连锁次数 {0}",
             "zhHant": "連鎖次數 {0}",
@@ -1564,7 +1564,7 @@
         {
             "id": 415,
             "key": "Roguelike_Effect_CooldownReductionPercent",
-            "kr": "재사용 대기 감소 {0}",
+            "kr": "<color=#8BBEFF>재사용 대기시간 감소량</color>이 <color=#54D86A>{0}</color> {1}.",
             "en": "Cooldown Reduction {0}",
             "zhHans": "冷却缩减 {0}",
             "zhHant": "冷卻縮減 {0}",
@@ -1588,7 +1588,7 @@
         {
             "id": 416,
             "key": "Roguelike_Effect_MoveSpeedPercent",
-            "kr": "이동속도 {0}",
+            "kr": "<color=#FF5D8F>이동 속도</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Move Speed {0}",
             "zhHans": "移速 {0}",
             "zhHant": "移速 {0}",
@@ -1612,7 +1612,7 @@
         {
             "id": 417,
             "key": "Roguelike_Effect_MoveSpeedPercent_Offroad",
-            "kr": "돌진 속도 {0}",
+            "kr": "<color=#8BBEFF>돌진 속도</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Charge Speed {0}",
             "zhHans": "冲锋速度 {0}",
             "zhHant": "衝鋒速度 {0}",
@@ -1636,7 +1636,7 @@
         {
             "id": 418,
             "key": "Roguelike_Effect_StaminaRecoverPerWave",
-            "kr": "웨이브 클리어 시 스태미너 회복 {0}",
+            "kr": "웨이브를 클리어하면 <color=#FF5D8F>스태미너</color>를 <color=#54D86A>{0}</color> 회복합니다.",
             "en": "Stamina Restored per Wave {0}",
             "zhHans": "每波结束恢复体力 {0}",
             "zhHant": "每波結束恢復體力 {0}",
@@ -1660,7 +1660,7 @@
         {
             "id": 419,
             "key": "Roguelike_Effect_MaxStaminaAdd",
-            "kr": "최대 스태미너 {0}",
+            "kr": "<color=#FF5D8F>최대 스태미너</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Max Stamina {0}",
             "zhHans": "体力上限 {0}",
             "zhHant": "體力上限 {0}",
@@ -1684,7 +1684,7 @@
         {
             "id": 420,
             "key": "Roguelike_Effect_MaxStaminaPercent",
-            "kr": "최대 스태미너 {0}",
+            "kr": "<color=#FF5D8F>최대 스태미너</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Max Stamina {0}",
             "zhHans": "体力上限 {0}",
             "zhHant": "體力上限 {0}",
@@ -1708,7 +1708,7 @@
         {
             "id": 598,
             "key": "Roguelike_Effect_StaminaLossReducePercent",
-            "kr": "스태미너 손실 감소 {0}",
+            "kr": "<color=#FF5D8F>스태미너 손실 감소량</color>이 <color=#54D86A>{0}</color> {1}.",
             "en": "Stamina Loss Reduction {0}",
             "zhHans": "体力流失减少 {0}",
             "zhHant": "體力流失減少 {0}",
@@ -1732,7 +1732,7 @@
         {
             "id": 423,
             "key": "Roguelike_Effect_ThresholdAdd",
-            "kr": "임계치 {0}",
+            "kr": "<color=#FF5D8F>임계치</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Threshold {0}",
             "zhHans": "阈值 {0}",
             "zhHant": "閾值 {0}",
@@ -1756,7 +1756,7 @@
         {
             "id": 424,
             "key": "Roguelike_Effect_TreeSpawnRatePercent",
-            "kr": "나무 스폰 속도 {0}",
+            "kr": "<color=#8BBEFF>나무 생성 속도</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Tree Spawn Speed {0}",
             "zhHans": "树木生成速度 {0}",
             "zhHant": "樹木生成速度 {0}",
@@ -1780,7 +1780,7 @@
         {
             "id": 425,
             "key": "Roguelike_Effect_StarMarkDurationAdd",
-            "kr": "별 표식 유지 시간 {0}",
+            "kr": "<color=#8BBEFF>별 표식 유지 시간</color>이 <color=#54D86A>{0}</color> {1}.",
             "en": "Star Mark Duration {0}",
             "zhHans": "星印持续时间 {0}",
             "zhHant": "星印持續時間 {0}",
@@ -1804,7 +1804,7 @@
         {
             "id": 426,
             "key": "Roguelike_Effect_ShockwaveRepeatAdd",
-            "kr": "충격파 {0}회 추가",
+            "kr": "<color=#8BBEFF>충격파</color>가 <color=#54D86A>{0}회</color> 더 발동합니다.",
             "en": "Shockwave +{0}",
             "zhHans": "冲击波 +{0}",
             "zhHant": "衝擊波 +{0}",
@@ -1828,7 +1828,7 @@
         {
             "id": 427,
             "key": "Roguelike_Effect_StarHitByActives",
-            "kr": "다른 액티브 스킬로도 별을 칠 수 있다",
+            "kr": "다른 액티브 스킬로도 <color=#8BBEFF>별</color>을 공격할 수 있습니다.",
             "en": "Other active skills can hit stars",
             "zhHans": "其他主动技能也能击中星星。",
             "zhHant": "其他主動技能也能擊中星星。",
@@ -1852,7 +1852,7 @@
         {
             "id": 428,
             "key": "Roguelike_Effect_StarBlastRepeatAdd",
-            "kr": "별 폭발 {0}회 추가",
+            "kr": "<color=#8BBEFF>별 폭발</color>이 <color=#54D86A>{0}회</color> 추가됩니다.",
             "en": "Star Blast +{0}",
             "zhHans": "星星爆炸 +{0}",
             "zhHant": "星星爆炸 +{0}",
@@ -1876,7 +1876,7 @@
         {
             "id": 429,
             "key": "Roguelike_Effect_SporeStackAdd",
-            "kr": "오염 중첩 최대 {0}",
+            "kr": "<color=#8BBEFF>최대 오염 중첩 수</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Max Contamination Stacks {0}",
             "zhHans": "污染叠加上限 {0}",
             "zhHant": "污染疊加上限 {0}",
@@ -1900,7 +1900,7 @@
         {
             "id": 430,
             "key": "Roguelike_Effect_DamagePercentAboveThreshold",
-            "kr": "임계치 이상일 때 피해 {0}",
+            "kr": "임계치 이상일 때 <color=#FCA311>데미지</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Damage While Above Threshold {0}",
             "zhHans": "达到阈值时的伤害 {0}",
             "zhHant": "達到閾值時的傷害 {0}",
@@ -1924,7 +1924,7 @@
         {
             "id": 431,
             "key": "Roguelike_Effect_DurationExtendOnDotKill",
-            "kr": "지속형 스킬 처치 시 유지 시간 {0}",
+            "kr": "지속형 스킬로 나무를 파괴하면 <color=#8BBEFF>유지 시간</color>이 <color=#54D86A>{0}</color> {1}.",
             "en": "Duration Extended on DoT Kill {0}",
             "zhHans": "持续技能击倒时延长时间 {0}",
             "zhHant": "持續技能擊倒時延長時間 {0}",
@@ -1948,7 +1948,7 @@
         {
             "id": 432,
             "key": "Roguelike_Effect_AttackSpeedPercentWhileMoving",
-            "kr": "이동 중 공격속도 {0}",
+            "kr": "이동 중 <color=#FCA311>공격 속도</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Attack Speed While Moving {0}",
             "zhHans": "移动时攻速 {0}",
             "zhHant": "移動時攻速 {0}",
@@ -1972,7 +1972,7 @@
         {
             "id": 433,
             "key": "Roguelike_Effect_AxeExtraStrikeAdd",
-            "kr": "도끼 연속 타격 {0}",
+            "kr": "<color=#FCA311>도끼 연속 타격 횟수</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Extra Axe Strikes {0}",
             "zhHans": "斧头追加打击 {0}",
             "zhHant": "斧頭追加打擊 {0}",
@@ -1996,7 +1996,7 @@
         {
             "id": 434,
             "key": "Roguelike_Effect_StarMarkDamageTakenAdd",
-            "kr": "별 표식이 받는 피해 {0}",
+            "kr": "<color=#8BBEFF>별 표식으로 받는 데미지</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Damage Taken by Marked Trees {0}",
             "zhHans": "星印树木受到的伤害 {0}",
             "zhHant": "星印樹木受到的傷害 {0}",
@@ -2044,7 +2044,7 @@
         {
             "id": 500,
             "key": "Roguelike_Card_combo_spin_shockwave_L1",
-            "kr": "회전베기·충격파의 기존 능력은 쓰지 않는다.",
+            "kr": "<color=#8BBEFF>회전베기</color>와 <color=#8BBEFF>충격파</color>의 기존 능력은 사용하지 않습니다.",
             "en": "Spin Slash and Shockwave lose their own abilities.",
             "zhHans": "回旋斩和冲击波原有的效果不再触发。",
             "zhHant": "回旋斬和衝擊波原有的效果不再觸發。",
@@ -2068,7 +2068,7 @@
         {
             "id": 502,
             "key": "Roguelike_Card_combo_spin_boomerang_L1",
-            "kr": "회전베기의 기존 발동(도끼 타격)은\n쓰지 않는다.",
+            "kr": "<color=#8BBEFF>회전베기</color>는 도끼로 타격할 때 발동하지 않습니다.",
             "en": "Spin Slash no longer triggers\nfrom axe hits.",
             "zhHans": "斧头命中不再触发回旋斩。",
             "zhHant": "斧頭命中不再觸發回旋斬。",
@@ -2092,7 +2092,7 @@
         {
             "id": 504,
             "key": "Roguelike_Card_combo_stella_drone_L1",
-            "kr": "드론은 유지되고\n스텔라 능력이 바뀐다.",
+            "kr": "<color=#8BBEFF>드론</color>은 유지되고 <color=#8BBEFF>스텔라</color>의 능력이 바뀝니다.",
             "en": "Drone stays;\nStella changes.",
             "zhHans": "无人机保持不变，斯特拉的效果改变。",
             "zhHant": "無人機保持不變，斯特拉的效果改變。",
@@ -2212,7 +2212,7 @@
         {
             "id": 323,
             "key": "Roguelike_Card_passive_dot_speed_Desc",
-            "kr": "{+}지속 피해 간격이 16% 감소한다{/}.",
+            "kr": "<color=#8BBEFF>지속 피해 간격</color>이 16% 감소합니다.",
             "en": "{+}Damage over time <nobr>interval decreases by 16%{/}.</nobr>",
             "zhHans": "{+}持续伤害间隔缩短16%{/}。",
             "zhHant": "{+}持續傷害間隔縮短16%{/}。",
@@ -2236,7 +2236,7 @@
         {
             "id": 329,
             "key": "Roguelike_Card_combo_spore_drone_Desc",
-            "kr": "드론 레이저에 맞은 나무마다 <nobr>{+}포자 수류탄이 발동한다{/}.</nobr>",
+            "kr": "드론 레이저에 맞은 나무마다 <color=#8BBEFF>포자 수류탄</color>이 발동합니다.",
             "en": "{+}Spore Grenade <nobr>triggers{/} on every tree</nobr> hit <nobr>by Drone</nobr> lasers.",
             "zhHans": "无人机激光命中的每棵树都会{+}触发<nobr>孢子手雷{/}</nobr>。",
             "zhHant": "無人機雷射命中的每棵樹都會{+}觸發<nobr>孢子手雷{/}</nobr>。",
@@ -2260,7 +2260,7 @@
         {
             "id": 330,
             "key": "Roguelike_Card_combo_spore_offroad_Desc",
-            "kr": "오프로드가 지나간 자리마다 <nobr>{+}포자 수류탄이 발동한다{/}.</nobr>",
+            "kr": "오프로드가 지나간 자리마다 <color=#8BBEFF>포자 수류탄</color>이 발동합니다.",
             "en": "{+}Spore Grenade <nobr>triggers{/} wherever</nobr> <nobr>the Off-Road passes.</nobr>",
             "zhHans": "越野车通过的地方都会{+}触发<nobr>孢子手雷{/}</nobr>。",
             "zhHant": "越野車通過的地方都會{+}觸發<nobr>孢子手雷{/}</nobr>。",
@@ -2284,7 +2284,7 @@
         {
             "id": 331,
             "key": "Roguelike_Card_combo_spore_shockwave_Desc",
-            "kr": "초록 충격파에 맞은 나무마다 <nobr>{+}포자 수류탄이 발동한다{/}.</nobr>",
+            "kr": "초록 충격파에 맞은 나무마다 <color=#8BBEFF>포자 수류탄</color>이 발동합니다.",
             "en": "{+}Spore Grenade <nobr>triggers{/} on every tree</nobr> hit <nobr>by the green</nobr> Shockwave.",
             "zhHans": "绿色冲击波命中的每棵树都会{+}触发<nobr>孢子手雷{/}</nobr>。",
             "zhHant": "綠色衝擊波命中的每棵樹都會{+}觸發<nobr>孢子手雷{/}</nobr>。",
@@ -2308,7 +2308,7 @@
         {
             "id": 435,
             "key": "Roguelike_Effect_DotTickIntervalAdd",
-            "kr": "지속 피해 간격 {0}",
+            "kr": "<color=#8BBEFF>지속 피해 간격</color>이 <color=#54D86A>{0}</color> {1}.",
             "en": "Damage Over Time Interval {0}",
             "zhHans": "持续伤害间隔 {0}",
             "zhHant": "持續傷害間隔 {0}",
@@ -2332,7 +2332,7 @@
         {
             "id": 436,
             "key": "Roguelike_Effect_DotTickIntervalReducePercent",
-            "kr": "지속 피해 속도 {0}",
+            "kr": "<color=#8BBEFF>지속 피해 속도</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Damage Over Time Speed {0}",
             "zhHans": "持续伤害频率 {0}",
             "zhHant": "持續傷害頻率 {0}",
@@ -2356,7 +2356,7 @@
         {
             "id": 437,
             "key": "Roguelike_Effect_DotTickIntervalReduceAtMaxStackPercent",
-            "kr": "오염 중첩 최대일 때 지속 피해 속도 {0}",
+            "kr": "오염 중첩이 최대일 때 <color=#8BBEFF>지속 피해 속도</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Damage Over Time Speed at Max Stacks {0}",
             "zhHans": "污染叠满时的伤害频率 {0}",
             "zhHant": "污染疊滿時的傷害頻率 {0}",
@@ -2380,7 +2380,7 @@
         {
             "id": 438,
             "key": "Roguelike_Effect_AttackSpeedPercent_Offroad",
-            "kr": "소환 속도 {0}",
+            "kr": "<color=#8BBEFF>소환 속도</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Spawn Speed {0}",
             "zhHans": "召唤频率 {0}",
             "zhHant": "召喚頻率 {0}",
@@ -2404,7 +2404,7 @@
         {
             "id": 439,
             "key": "Roguelike_Effect_AttackSpeedPercent_Drone",
-            "kr": "발사 속도 {0}",
+            "kr": "<color=#8BBEFF>발사 속도</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Fire Rate {0}",
             "zhHans": "射速 {0}",
             "zhHant": "射速 {0}",
@@ -2428,7 +2428,7 @@
         {
             "id": 440,
             "key": "Roguelike_Effect_AttackSpeedPercent_SporeBomb",
-            "kr": "투하 속도 {0}",
+            "kr": "<color=#8BBEFF>투하 속도</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Drop Speed {0}",
             "zhHans": "投掷频率 {0}",
             "zhHant": "投擲頻率 {0}",
@@ -2452,7 +2452,7 @@
         {
             "id": 441,
             "key": "Roguelike_Effect_AttackSpeedPercent_Boomerang",
-            "kr": "타격 속도 {0}",
+            "kr": "<color=#8BBEFF>타격 속도</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Hit Speed {0}",
             "zhHans": "命中频率 {0}",
             "zhHant": "命中頻率 {0}",
@@ -2476,7 +2476,7 @@
         {
             "id": 442,
             "key": "Roguelike_Effect_RangePercent_Offroad",
-            "kr": "돌진 경로 폭 {0}",
+            "kr": "<color=#8BBEFF>돌진 경로 폭</color>이 <color=#54D86A>{0}</color> {1}.",
             "en": "Charge Path Width {0}",
             "zhHans": "冲锋路径宽度 {0}",
             "zhHant": "衝鋒路徑寬度 {0}",
@@ -2500,7 +2500,7 @@
         {
             "id": 507,
             "key": "Roguelike_Card_combo_spore_drone_L1",
-            "kr": "드론은 유지되고\n수류탄 투척은 쓰지 않는다.",
+            "kr": "<color=#8BBEFF>드론</color>은 유지되고 <color=#8BBEFF>포자 수류탄</color>은 직접 던지지 않습니다.",
             "en": "Drone stays;\nSpore Grenade no longer throws.",
             "zhHans": "无人机保留原有效果，停止投掷孢子手雷。",
             "zhHant": "無人機保留原有效果，停止投擲孢子手雷。",
@@ -2524,7 +2524,7 @@
         {
             "id": 508,
             "key": "Roguelike_Card_combo_spore_offroad_L1",
-            "kr": "오프로드는 유지되고 포자 수류탄의\n투척은 쓰지 않는다.",
+            "kr": "<color=#8BBEFF>오프로드</color>는 유지되고 <color=#8BBEFF>포자 수류탄</color>은 직접 던지지 않습니다.",
             "en": "Off-Road stays; Spore Grenade\nno longer throws.",
             "zhHans": "越野车保留原有效果，停止投掷孢子手雷。",
             "zhHant": "越野車保留原有效果，停止投擲孢子手雷。",
@@ -2548,7 +2548,7 @@
         {
             "id": 509,
             "key": "Roguelike_Card_combo_spore_shockwave_L1",
-            "kr": "충격파는 유지되고\n수류탄 투척은 쓰지 않는다.",
+            "kr": "<color=#8BBEFF>충격파</color>는 유지되고 <color=#8BBEFF>포자 수류탄</color>은 직접 던지지 않습니다.",
             "en": "Shockwave stays;\nSpore Grenade no longer throws.",
             "zhHans": "冲击波保留原有效果，停止投掷孢子手雷。",
             "zhHant": "衝擊波保留原有效果，停止投擲孢子手雷。",
@@ -2572,7 +2572,7 @@
         {
             "id": 510,
             "key": "Roguelike_Card_active_spin_X1",
-            "kr": "4번째 공격마다 발동한다.",
+            "kr": "<color=#54D86A>4번째</color> 공격마다 발동합니다.",
             "en": "Triggers every 4 attacks.",
             "zhHans": "每攻击4次触发一次。",
             "zhHant": "每攻擊4次觸發一次。",
@@ -2596,7 +2596,7 @@
         {
             "id": 511,
             "key": "Roguelike_Card_active_spin_X3",
-            "kr": "3번째 공격마다 발동한다.",
+            "kr": "<color=#54D86A>3번째</color> 공격마다 발동합니다.",
             "en": "Triggers every 3 attacks.",
             "zhHans": "每攻击3次触发一次。",
             "zhHant": "每攻擊3次觸發一次。",
@@ -2620,7 +2620,7 @@
         {
             "id": 512,
             "key": "Roguelike_Card_active_spin_X5",
-            "kr": "2번째 공격마다 발동한다.",
+            "kr": "<color=#54D86A>2번째</color> 공격마다 발동합니다.",
             "en": "Triggers every 2 attacks.",
             "zhHans": "每攻击2次触发一次。",
             "zhHant": "每攻擊2次觸發一次。",
@@ -2644,7 +2644,7 @@
         {
             "id": 513,
             "key": "Roguelike_Card_active_spin_X7",
-            "kr": "매 공격마다 발동한다.",
+            "kr": "매 공격마다 발동합니다.",
             "en": "Triggers on every attack.",
             "zhHans": "每次攻击都触发。",
             "zhHant": "每次攻擊都觸發。",
@@ -2668,7 +2668,7 @@
         {
             "id": 514,
             "key": "Roguelike_Card_active_offroad_X1",
-            "kr": "차량 1대 추가 · 필드 끝에서 돌진한다.",
+            "kr": "<color=#8BBEFF>차량</color>이 <color=#54D86A>1대</color> 추가되며 필드 끝에서 돌진합니다.",
             "en": "Vehicle +1 · Charges from the field edge.",
             "zhHans": "车辆 +1 · 从场地边缘冲来。",
             "zhHant": "車輛 +1 · 從場地邊緣沖來。",
@@ -2692,7 +2692,7 @@
         {
             "id": 515,
             "key": "Roguelike_Card_active_offroad_X7",
-            "kr": "나무가 있는 서로 다른 경로에서 돌진한다.",
+            "kr": "나무가 있는 서로 다른 경로에서 <color=#8BBEFF>차량</color>이 돌진합니다.",
             "en": "Charges along different tree paths.",
             "zhHans": "沿不同的有树路线冲锋。",
             "zhHant": "沿不同的有樹路線衝鋒。",
@@ -2716,7 +2716,7 @@
         {
             "id": 516,
             "key": "Roguelike_Card_active_shockwave_X7",
-            "kr": "허공을 휘둘러도 발동한다.",
+            "kr": "허공을 휘둘러도 <color=#8BBEFF>충격파</color>가 발동합니다.",
             "en": "Also triggers on empty swings.",
             "zhHans": "无需击中树木也可触发。",
             "zhHant": "無需擊中樹木也可觸發。",
@@ -2740,7 +2740,7 @@
         {
             "id": 517,
             "key": "Roguelike_Card_passive_range_X2",
-            "kr": "도끼가 여러 그루를 친다.",
+            "kr": "<color=#FCA311>도끼</color>가 여러 그루를 타격합니다.",
             "en": "The axe hits multiple trees.",
             "zhHans": "斧头可同时击中多棵树。",
             "zhHant": "斧頭可同時擊中多棵樹。",
@@ -2764,7 +2764,7 @@
         {
             "id": 518,
             "key": "Roguelike_Card_passive_range_X3",
-            "kr": "도끼가 맞히는 나무가 늘어난다.",
+            "kr": "<color=#FCA311>도끼</color>로 한 번에 타격하는 나무 수가 늘어납니다.",
             "en": "The axe hits more trees.",
             "zhHans": "斧头可击中更多树。",
             "zhHant": "斧頭可擊中更多樹。",
@@ -2788,7 +2788,7 @@
         {
             "id": 519,
             "key": "Roguelike_Card_passive_range_X4",
-            "kr": "도끼가 맞히는 나무가 더 늘어난다.",
+            "kr": "<color=#FCA311>도끼</color>로 한 번에 타격하는 나무 수가 더 늘어납니다.",
             "en": "The axe hits even more trees.",
             "zhHans": "斧头可击中的树木数量再增加。",
             "zhHant": "斧頭可擊中的樹木數量再增加。",
@@ -2812,7 +2812,7 @@
         {
             "id": 520,
             "key": "Roguelike_Card_passive_range_X5",
-            "kr": "도끼가 맞히는 나무가 최대로 늘어난다.",
+            "kr": "<color=#FCA311>도끼</color>로 한 번에 타격하는 나무 수가 최대치로 늘어납니다.",
             "en": "The axe hits the most trees.",
             "zhHans": "斧头可击中的树木数量达到上限。",
             "zhHant": "斧頭可擊中的樹木數量達到上限。",
@@ -2836,7 +2836,7 @@
         {
             "id": 521,
             "key": "Roguelike_Card_passive_movespeed_X3",
-            "kr": "대쉬를 쓸 수 있다.",
+            "kr": "<color=#8BBEFF>대쉬</color>를 사용할 수 있습니다.",
             "en": "Dash unlocked.",
             "zhHans": "解锁冲刺。",
             "zhHant": "解鎖沖刺。",
@@ -2860,7 +2860,7 @@
         {
             "id": 522,
             "key": "Roguelike_Card_passive_movespeed_X5",
-            "kr": "대쉬 횟수가 늘어난다.",
+            "kr": "<color=#8BBEFF>대쉬 횟수</color>가 늘어납니다.",
             "en": "Dash gains an extra charge.",
             "zhHans": "冲刺次数增加。",
             "zhHant": "沖刺次數增加。",
@@ -4758,7 +4758,7 @@
         {
             "id": 605,
             "key": "Roguelike_Card_active_spin_Desc_Every",
-            "kr": "<nobr>{+}매 공격마다{/}</nobr> <nobr>회전베기가 발동한다.</nobr>",
+            "kr": "매 공격마다 <color=#8BBEFF>회전베기</color>가 발동합니다.",
             "en": "{+}Triggers a Spin Slash{/} <nobr>on every attack.</nobr>",
             "zhHans": "每次攻击都会{+}触发<nobr>回旋斩{/}</nobr>。",
             "zhHant": "每次攻擊都會{+}觸發<nobr>回旋斬{/}</nobr>。",
@@ -4782,7 +4782,7 @@
         {
             "id": 606,
             "key": "Roguelike_Effect_DamagePercent_Offroad",
-            "kr": "차량 공격력 {0}",
+            "kr": "<color=#FCA311>차량 데미지</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Vehicle Damage {0}",
             "zhHans": "车辆伤害 {0}",
             "zhHant": "車輛傷害 {0}",
@@ -4806,7 +4806,7 @@
         {
             "id": 607,
             "key": "Roguelike_Effect_DamagePercent_Spin",
-            "kr": "회전베기 공격력 {0}",
+            "kr": "<color=#FCA311>회전베기 데미지</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Spin Damage {0}",
             "zhHans": "回旋斩伤害 {0}",
             "zhHant": "回旋斬傷害 {0}",
@@ -4830,7 +4830,7 @@
         {
             "id": 608,
             "key": "Roguelike_Effect_DamagePercent_Shockwave",
-            "kr": "충격파 공격력 {0}",
+            "kr": "<color=#FCA311>충격파 데미지</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Shockwave Damage {0}",
             "zhHans": "冲击波伤害 {0}",
             "zhHant": "衝擊波傷害 {0}",
@@ -4854,7 +4854,7 @@
         {
             "id": 609,
             "key": "Roguelike_Effect_DamagePercent_Drone",
-            "kr": "드론 공격력 {0}",
+            "kr": "<color=#FCA311>드론 데미지</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Drone Damage {0}",
             "zhHans": "无人机伤害 {0}",
             "zhHant": "無人機傷害 {0}",
@@ -4878,7 +4878,7 @@
         {
             "id": 610,
             "key": "Roguelike_Effect_DamagePercent_Boomerang",
-            "kr": "부메랑 공격력 {0}",
+            "kr": "<color=#FCA311>부메랑 데미지</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Boomerang Damage {0}",
             "zhHans": "回旋镖伤害 {0}",
             "zhHant": "迴旋鏢傷害 {0}",
@@ -4902,7 +4902,7 @@
         {
             "id": 611,
             "key": "Roguelike_Effect_DamagePercent_Stella",
-            "kr": "별 폭발 공격력 {0}",
+            "kr": "<color=#FCA311>별 폭발 데미지</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Star Blast Damage {0}",
             "zhHans": "星爆伤害 {0}",
             "zhHant": "星爆傷害 {0}",
@@ -4926,7 +4926,7 @@
         {
             "id": 612,
             "key": "Roguelike_Effect_RangePercent_Spin",
-            "kr": "회전베기 범위 {0}",
+            "kr": "<color=#8BBEFF>회전베기 범위</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Spin Range {0}",
             "zhHans": "回旋斩范围 {0}",
             "zhHant": "回旋斬範圍 {0}",
@@ -4950,7 +4950,7 @@
         {
             "id": 613,
             "key": "Roguelike_Effect_RangePercent_Shockwave",
-            "kr": "충격파 범위 {0}",
+            "kr": "<color=#8BBEFF>충격파 범위</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Shockwave Range {0}",
             "zhHans": "冲击波范围 {0}",
             "zhHant": "衝擊波範圍 {0}",
@@ -4974,7 +4974,7 @@
         {
             "id": 614,
             "key": "Roguelike_Effect_RangePercent_Boomerang",
-            "kr": "부메랑 범위 {0}",
+            "kr": "<color=#8BBEFF>부메랑 범위</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Boomerang Range {0}",
             "zhHans": "回旋镖范围 {0}",
             "zhHant": "迴旋鏢範圍 {0}",
@@ -4998,7 +4998,7 @@
         {
             "id": 615,
             "key": "Roguelike_Effect_RangePercent_Stella",
-            "kr": "별 폭발 범위 {0}",
+            "kr": "<color=#8BBEFF>별 폭발 범위</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Star Blast Range {0}",
             "zhHans": "星爆范围 {0}",
             "zhHant": "星爆範圍 {0}",
@@ -5022,7 +5022,7 @@
         {
             "id": 616,
             "key": "Roguelike_Effect_RangePercent_SporeBomb",
-            "kr": "폭발 범위 {0}",
+            "kr": "<color=#8BBEFF>폭발 범위</color>가 <color=#54D86A>{0}</color> {1}.",
             "en": "Blast Range {0}",
             "zhHans": "爆炸范围 {0}",
             "zhHant": "爆炸範圍 {0}",
@@ -5046,7 +5046,7 @@
         {
             "id": 617,
             "key": "Roguelike_Card_active_drone_X1",
-            "kr": "드론 1개 추가",
+            "kr": "<color=#8BBEFF>드론</color>이 <color=#54D86A>1개</color> 추가됩니다.",
             "en": "Drone +1",
             "zhHans": "无人机 +1",
             "zhHant": "無人機 +1",
@@ -5070,7 +5070,7 @@
         {
             "id": 618,
             "key": "Roguelike_Card_active_boomerang_X1",
-            "kr": "부메랑 1개 추가",
+            "kr": "<color=#8BBEFF>부메랑</color>이 <color=#54D86A>1개</color> 추가됩니다.",
             "en": "Boomerang +1",
             "zhHans": "回旋镖 +1",
             "zhHant": "迴旋鏢 +1",
@@ -5094,7 +5094,7 @@
         {
             "id": 619,
             "key": "Roguelike_Card_active_sporebomb_X1",
-            "kr": "포자 수류탄 1개 추가",
+            "kr": "<color=#8BBEFF>포자 수류탄</color>이 <color=#54D86A>1개</color> 추가됩니다.",
             "en": "Spore Grenade +1",
             "zhHans": "孢子手雷 +1",
             "zhHant": "孢子手雷 +1",
@@ -5114,6 +5114,18 @@
             "vi": "Lựu đạn bào tử +1",
             "enumType": "",
             "enumValue": ""
+        },
+        {
+            "id": 627,
+            "key": "Roguelike_Effect_Increase",
+            "kr": "증가합니다",
+            "en": "increases"
+        },
+        {
+            "id": 628,
+            "key": "Roguelike_Effect_Decrease",
+            "kr": "감소합니다",
+            "en": "decreases"
         }
     ]
 }

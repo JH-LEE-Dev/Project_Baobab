@@ -14,13 +14,17 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
         Shake,
     }
 
-    private struct DustMotion
+    private struct ParticleMotion
     {
+        public Vector2 startOffset;
         public Vector2 endOffset;
         public float delay;
         public float travelSeconds;
         public float lifetime;
         public int startFrame;
+        public float startAlpha;
+        public float fadeStart;
+        public float fadePower;
     }
 
     private const float GrowSeconds = 0.34f;
@@ -36,27 +40,23 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
     private const float ShineDurationSeconds = 0.30f;
     private const float ShineIntervalSeconds = 3f;
     private const float IdleFloatRampSeconds = 0.32f;
-    private const int DustCount = 12;
-    private const int DustStartFrameCount = 5;
     private static readonly System.Random VisualRandom = new System.Random();
-    private const float MaxDustDelay = 0.055f;
-    private const float MaxDustLifetime = 0.88f;
-    private const float DustSeconds = MaxDustLifetime + MaxDustDelay;
     private static readonly float[] DustFrameStarts = { 0.29f, 0.52f, 0.83f, 0.93f };
     private const float ShakeStepSeconds = 0.03f;
     private static readonly int[] ShakePattern = { -2, 2, -2, 2, -1, 1, 0 };
-    private const float DisabledButtonAlpha = 0.4f;
-    private const float RerollFocusSeconds = 0.1f;
-    private static readonly Color RerollIdleColor = new Color(0.9f, 0.88f, 0.84f, 1f);
-    private static readonly Color RerollFocusColor = Color.white;
-    // 리롤 버튼 말랑 스프링(찌그러짐 q: 배율 (1 + q, 1 - q)). 첫 정점 크기로 적고 속도로 바꿀 때 감쇠 몫(1.5배)을 곱한다.
-    private const float RerollJellyOmega = 30f;
-    private const float RerollJellyDamping = 0.28f;
-    private const float RerollJellyFocusKick = -0.12f;
-    private const float RerollJellyClickKick = 0.2f;
-    private const float RerollJellyKickCompensation = 1.5f;
-    private const float RerollJellyMax = 0.25f;
-    private const float RerollJellyStep = 1f / 120f;
+    public const float RerollOnLift = 3f;
+    public const float RerollHoverLift = 2f;
+    private const float RerollOffLift = 1f;
+    private const float RerollConsumeSeconds = 0.06f;
+    private const float RerollLiftSeconds = 0.14f;
+    private const float RerollHoverSeconds = 0.32f;
+    private const float RerollHoverStretch = 0.09f;
+    private const float RerollExitStretch = -0.045f;
+    private const int RerollDustCount = 3;
+    private const float RerollDustSeconds = 0.32f;
+    private const int LandingSmokeCount = 8;
+    private const float LandingSmokeSeconds = 0.88f;
+    private static readonly Vector2 RerollDustPixelOffset = new Vector2(0f, 0.5f);
 
     public event Action<UI_RoguelikeCardSlot> ClickedEvent;
     public event Action<UI_RoguelikeCardSlot> RevealedEvent;
@@ -67,6 +67,7 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
     [SerializeField] private UI_RoguelikeCard card;
     [SerializeField] private Sprite cardShadowSprite;
     [SerializeField] private Sprite[] landingDustFrames;
+    [SerializeField] private Sprite[] landingSmokeFrames;
     [SerializeField] private UI_RoguelikeSelectRelay relay;
     [SerializeField] private Button button;
     [SerializeField] private CanvasGroup canvasGroup;
@@ -75,8 +76,10 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
     [SerializeField] private Button rerollButton;
     [SerializeField] private CanvasGroup rerollGroup;
     [SerializeField] private UI_RoguelikeSelectRelay rerollRelay;
-    [SerializeField] private Image rerollBackground;
-    [SerializeField] private RectTransform rerollIconRect;
+    [SerializeField] private Image rerollFace;
+    [SerializeField] private Sprite rerollOnSprite;
+    [SerializeField] private Sprite rerollOffSprite;
+    [SerializeField] private Sprite rerollOutlineSprite;
 
     //상태 변수
     private RoguelikeCardViewData data;
@@ -87,25 +90,28 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
     private Vector2 moveFrom;
     private Vector2 moveTo;
     private bool bRevealed;
-    private bool bFocused;
     private bool bLanded;
+    private bool bFocused;
     private float landedTime = -1f;
     private float bobPhase;
     private float bobSpeed;
     private float tiltPhase;
     private float tiltSpeed;
-    private Image[] landingDust;
-    private readonly DustMotion[] dustMotion = new DustMotion[DustCount];
-    private float dustTime = DustSeconds;
     private bool bRerollAvailable = true;
     private bool bRerollVisible;
-    private float rerollFocusTarget;
-    private float rerollFocusAmount;
-    private float rerollIconBaseY;
-    private float rerollJelly;
-    private float rerollJellyVelocity;
-    private float rerollJellyClock;
-    private bool bRerollJellyActive;
+    private Image rerollOutline;
+    private Image rerollOnFade;
+    private float rerollConsumeTime = RerollConsumeSeconds;
+    private bool bRerollFocused;
+    private float rerollHoverTime = RerollHoverSeconds;
+    private float rerollStartLift;
+    private float rerollStartStretch;
+    private Image[] landingSmoke;
+    private readonly ParticleMotion[] landingSmokeMotion = new ParticleMotion[LandingSmokeCount];
+    private float landingSmokeTime = LandingSmokeSeconds;
+    private Image[] rerollDust;
+    private readonly ParticleMotion[] rerollDustMotion = new ParticleMotion[RerollDustCount];
+    private float rerollDustTime = RerollDustSeconds;
 
     public int OfferIndex => offerIndex;
     public RoguelikeCardViewData Data => data;
@@ -115,6 +121,7 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
     public Button SelectButton => button;
     public UI_RoguelikeCard Card => card;
     public Button RerollButton => rerollButton;
+    public bool IsRerollAvailable => bRerollAvailable;
     public UI_RoguelikeSelectRelay RerollRelay => rerollRelay;
 
     /// <summary>이 칸에 카드를 채우고 켠다. 앞면·원래 위치·불투명 상태로 시작한다.</summary>
@@ -150,99 +157,155 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    /// <summary>칸별 리롤 버튼을 보이거나 숨긴다. 숨기면 포커스 표시도 처음 상태로 돌린다.</summary>
     public void SetRerollVisible(bool _bVisible)
     {
         if (null == rerollButton) return;
 
         bRerollVisible = _bVisible;
-        if (false == _bVisible) ResetRerollFocus();
+        if (false == _bVisible)
+        {
+            ResetRerollMotion();
+            if (null != rerollDust) DrawDust(rerollDust, rerollDustMotion, RerollDustSeconds, RerollDustPixelOffset);
+            rerollDustTime = RerollDustSeconds;
+        }
         rerollButton.gameObject.SetActive(_bVisible && false == IsIntroPlaying);
     }
 
-    /// <summary>칸별 리롤 버튼 사용 가능 여부. 못 쓰면 회색(알파 DisabledButtonAlpha)이 되고 Button이 클릭을 막는다.</summary>
-    public void SetRerollAvailable(bool _bAvailable)
+    public void SetRerollAvailable(bool _bAvailable, bool _bAnimateConsumption = false)
     {
         if (null == rerollButton) return;
 
+        bool bPlayConsumption = _bAnimateConsumption && bRerollAvailable && false == _bAvailable;
         bRerollAvailable = _bAvailable;
         rerollButton.interactable = _bAvailable;
-        ApplyRerollAlpha();
+        rerollGroup.blocksRaycasts = _bAvailable;
+        rerollFace.sprite = _bAvailable ? rerollOnSprite : rerollOffSprite;
+        if (bPlayConsumption) StartRerollConsumption();
+        else ResetRerollMotion();
     }
 
-    private void ApplyRerollAlpha()
-    {
-        if (null == rerollGroup) return;
-
-        rerollGroup.alpha = true == bRerollAvailable ? 1f : DisabledButtonAlpha;
-    }
-
-    /// <summary>칸별 리롤 버튼 포커스 표시: 배경이 밝아지고 아이콘이 1px 뜬다(0.1초, unscaled).</summary>
     public void SetRerollFocused(bool _bFocused)
     {
-        if (true == _bFocused && 1f > rerollFocusTarget) KickRerollJelly(RerollJellyFocusKick);
-        rerollFocusTarget = true == _bFocused ? 1f : 0f;
+        bool bFocusedNow = _bFocused && bRerollAvailable;
+        if (null == rerollOutline || bFocusedNow == bRerollFocused) return;
+
+        RectTransform face = rerollFace.rectTransform;
+        bRerollFocused = bFocusedNow;
+        rerollOutline.enabled = bFocusedNow;
+        rerollStartLift = face.anchoredPosition.y;
+        rerollStartStretch = face.localScale.y - 1f;
+        rerollHoverTime = 0f;
     }
 
-    private void KickRerollJelly(float _peak)
+    private void ResetRerollMotion()
     {
-        rerollJellyVelocity += _peak * RerollJellyOmega * RerollJellyKickCompensation;
-        bRerollJellyActive = true;
+        StopRerollHover();
+        rerollConsumeTime = RerollConsumeSeconds;
+        if (null != rerollOnFade) rerollOnFade.enabled = false;
+        ApplyRerollPose(bRerollAvailable ? RerollOnLift : RerollOffLift, 0f);
     }
 
-    /// <summary>리롤 버튼 말랑 스프링 진행(unscaled, 고정 단계). 멈추면 배율을 정확히 1로 맞춘다.</summary>
-    private void UpdateRerollJelly()
+    private void StopRerollHover()
     {
-        if (false == bRerollJellyActive) return;
+        bRerollFocused = false;
+        rerollHoverTime = RerollHoverSeconds;
+        if (null != rerollOutline) rerollOutline.enabled = false;
+    }
 
-        rerollJellyClock += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-        while (RerollJellyStep <= rerollJellyClock)
+    private void UpdateRerollHover(float _dt)
+    {
+        if (RerollHoverSeconds <= rerollHoverTime) return;
+
+        rerollHoverTime = Mathf.Min(rerollHoverTime + _dt, RerollHoverSeconds);
+        float liftRemaining = 1f - Mathf.Clamp01(rerollHoverTime / RerollLiftSeconds);
+        float targetLift = RerollOnLift + (bRerollFocused ? RerollHoverLift : 0f);
+        float lift = Mathf.Lerp(targetLift, rerollStartLift, liftRemaining * liftRemaining);
+
+        float phase = rerollHoverTime / RerollHoverSeconds;
+        float remaining = 1f - phase;
+        float kick = bRerollFocused ? RerollHoverStretch : RerollExitStretch;
+        float stretch = (rerollStartStretch + kick * Mathf.Sin(phase * 2f * Mathf.PI)) * remaining * remaining;
+        ApplyRerollPose(Mathf.Round(lift), stretch);
+    }
+
+    private void ApplyRerollPose(float _lift, float _stretch)
+    {
+        RectTransform face = rerollFace.rectTransform;
+        face.anchoredPosition = Vector2.up * _lift;
+        face.localScale = new Vector3(1f - _stretch, 1f + _stretch, 1f);
+    }
+
+    private void StartRerollConsumption()
+    {
+        StopRerollHover();
+        RectTransform face = rerollFace.rectTransform;
+        rerollStartLift = face.anchoredPosition.y;
+        rerollStartStretch = face.localScale.y - 1f;
+        if (null == rerollOnFade)
         {
-            rerollJellyClock -= RerollJellyStep;
-            rerollJellyVelocity += (-RerollJellyOmega * RerollJellyOmega * rerollJelly - 2f * RerollJellyDamping * RerollJellyOmega * rerollJellyVelocity) * RerollJellyStep;
-            rerollJelly = Mathf.Clamp(rerollJelly + rerollJellyVelocity * RerollJellyStep, -RerollJellyMax, RerollJellyMax);
+            GameObject overlay = new GameObject("RerollOnFade", typeof(RectTransform), typeof(Image));
+            overlay.layer = gameObject.layer;
+            RectTransform rect = (RectTransform)overlay.transform;
+            rect.SetParent(face, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            rerollOnFade = overlay.GetComponent<Image>();
+            rerollOnFade.sprite = rerollOnSprite;
+            rerollOnFade.raycastTarget = false;
         }
 
-        if (Mathf.Abs(rerollJelly) < 0.002f && Mathf.Abs(rerollJellyVelocity) < 0.06f) ResetRerollJelly();
-        else rerollButton.transform.localScale = new Vector3(1f + rerollJelly, 1f - rerollJelly, 1f);
+        rerollConsumeTime = 0f;
+        rerollOnFade.color = Color.white;
+        rerollOnFade.enabled = true;
     }
 
-    private void ResetRerollJelly()
+    private void UpdateRerollConsumption(float _dt)
     {
-        rerollJelly = 0f;
-        rerollJellyVelocity = 0f;
-        rerollJellyClock = 0f;
-        bRerollJellyActive = false;
-        if (null != rerollButton) rerollButton.transform.localScale = Vector3.one;
+        if (RerollConsumeSeconds <= rerollConsumeTime) return;
+
+        rerollConsumeTime += _dt;
+        if (RerollConsumeSeconds <= rerollConsumeTime)
+        {
+            rerollOnFade.enabled = false;
+            ApplyRerollPose(RerollOffLift, 0f);
+            PlayRerollDust();
+            return;
+        }
+
+        float t = rerollConsumeTime / RerollConsumeSeconds;
+        rerollOnFade.color = new Color(1f, 1f, 1f, Mathf.SmoothStep(1f, 0f, t));
+        float lift = Mathf.Lerp(rerollStartLift, RerollOffLift, t * t * t);
+        // Keep the face one pixel above contact until the Off art is fully visible.
+        ApplyRerollPose(Mathf.Max(RerollOffLift + 1f, Mathf.Round(lift)), rerollStartStretch * (1f - t));
     }
 
-    private void ResetRerollFocus()
+    private void PlayRerollDust()
     {
-        ResetRerollJelly();
-        rerollFocusTarget = 0f;
-        rerollFocusAmount = 0f;
-        if (null == rerollBackground) return;
+        if (null == rerollButton || null == landingDustFrames || 0 == landingDustFrames.Length) return;
 
-        rerollBackground.color = RerollIdleColor;
-        Vector2 iconPosition = rerollIconRect.anchoredPosition;
-        rerollIconRect.anchoredPosition = new Vector2(iconPosition.x, rerollIconBaseY);
-    }
-
-    private void UpdateRerollFocus()
-    {
-        if (rerollFocusAmount == rerollFocusTarget) return;
-
-        rerollFocusAmount = Mathf.MoveTowards(rerollFocusAmount, rerollFocusTarget, Time.unscaledDeltaTime / RerollFocusSeconds);
-        rerollBackground.color = Color.Lerp(RerollIdleColor, RerollFocusColor, rerollFocusAmount);
-
-        Vector2 iconPosition = rerollIconRect.anchoredPosition;
-        rerollIconRect.anchoredPosition = new Vector2(iconPosition.x, rerollIconBaseY + Mathf.Round(rerollFocusAmount));
+        rerollDust ??= CreateParticleImages((RectTransform)rerollButton.transform, RerollDustCount, landingDustFrames[0], "Dust");
+        Vector2 origin = Vector2.up * Mathf.Ceil(rerollFace.rectTransform.rect.height * 0.5f + RerollOffLift);
+        for (int i = 0; i < rerollDust.Length; i++)
+        {
+            float x = (i - 1) * 4f;
+            rerollDustMotion[i] = new ParticleMotion
+            {
+                startOffset = origin + new Vector2(x * 0.5f, 0f),
+                endOffset = new Vector2(x, VisualRange(4f, 9f)),
+                delay = i * 0.018f,
+                travelSeconds = VisualRange(0.12f, 0.18f),
+                lifetime = VisualRange(0.19f, 0.27f),
+                startFrame = Mathf.Max(0, landingDustFrames.Length - 3 + i % 2),
+            };
+        }
+        rerollDustTime = 0f;
+        DrawDust(rerollDust, rerollDustMotion, rerollDustTime, RerollDustPixelOffset);
     }
 
     private void OnRerollButtonClicked()
     {
-        KickRerollJelly(RerollJellyClickKick);
-        RerollClickedEvent?.Invoke(this);
+        if (bRerollAvailable) RerollClickedEvent?.Invoke(this);
     }
 
     /// <summary>화면 안 위치(정수 픽셀). 칸의 앵커·피벗은 프리팹에서 가운데 앵커, 왼쪽 아래 피벗이다.</summary>
@@ -275,7 +338,7 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
         card.PlayPop();
     }
 
-    public void PlayIntro(float _delay)
+    public void PlayIntro(float _delay, bool _bKeepRerollVisible = false)
     {
         StopLandedEffects();
         ClearEntrance();
@@ -283,7 +346,7 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
         animTime = -_delay;
         bRevealed = false;
         bLanded = false;
-        if (null != rerollButton) rerollButton.gameObject.SetActive(false);
+        if (null != rerollButton && false == _bKeepRerollVisible) rerollButton.gameObject.SetActive(false);
         card.SetHovered(false);
         card.SetSummonHidden(true);
     }
@@ -298,10 +361,10 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
     {
         card.SetSummonHidden(false);
         card.ClearEntrancePose();
-        dustTime = DustSeconds;
-        if (null == landingDust) return;
+        landingSmokeTime = LandingSmokeSeconds;
+        if (null == landingSmoke) return;
 
-        for (int i = 0; i < landingDust.Length; i++) landingDust[i].enabled = false;
+        for (int i = 0; i < landingSmoke.Length; i++) landingSmoke[i].enabled = false;
     }
 
     private void CompleteIntro()
@@ -384,10 +447,15 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
         if (_time < GrowSeconds)
         {
             float t = Mathf.Clamp01(_time / GrowSeconds);
-            float x = t - 1f;
-            float scale = 1f + 3.6f * x * x * x + 2.6f * x * x;
+            float remaining = 1f - t;
+            float scale = Mathf.Max(0f, 1f + remaining * remaining * (2.6f - 3.6f * remaining));
+            float recoil = Mathf.Cos(1.8f * Mathf.PI * t);
+            float pinch = 0.40f * recoil * remaining * remaining;
+            var twistedScale = new Vector2(scale * (1f - pinch), scale * (1f + 0.45f * pinch));
+            float direction = 0 == (offerIndex & 1) ? -1f : 1f;
+            float twist = direction * 24f * recoil * Mathf.Pow(remaining, 1.45f);
             float white = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.10f, 0.86f, t));
-            card.SetEntrancePose(Vector2.one * Mathf.Max(0f, scale), EntranceHeightPixels, 1f, white);
+            card.SetEntrancePose(twistedScale, EntranceHeightPixels, 1f, white, twist);
             return;
         }
 
@@ -404,9 +472,7 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
         {
             bLanded = true;
             StartLandedEffects(contact);
-            StartLandingDust();
-            dustTime = Mathf.Min(contact, DustSeconds);
-            DrawLandingDust(dustTime);
+            StartLandingSmoke(contact);
         }
 
         if (LandSeconds <= contact)
@@ -467,24 +533,79 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
         card.SetLandedShine(0f <= shineTime && shineTime < ShineDurationSeconds ? shineTime / ShineDurationSeconds : -1f);
     }
 
-    private void StartLandingDust()
+    private void StartLandingSmoke(float _elapsed)
     {
-        EnsureLandingDust();
-        if (null == landingDust) return;
+        if (null == landingSmokeFrames || 0 == landingSmokeFrames.Length) return;
 
-        for (int i = 0; i < landingDust.Length; i++)
+        if (null == landingSmoke)
         {
-            float angle = (i + VisualRange(-0.35f, 0.35f)) * (2f * Mathf.PI / DustCount);
-            float distance = VisualRange(36f, 60f);
-            float lifetime = VisualRange(0.43f, MaxDustLifetime);
-            dustMotion[i] = new DustMotion
+            GameObject layer = new GameObject("LandingSmoke", typeof(RectTransform));
+            layer.layer = gameObject.layer;
+            RectTransform root = (RectTransform)layer.transform;
+            root.SetParent(transform, false);
+            root.SetAsFirstSibling();
+            root.anchorMin = root.anchorMax = Vector2.zero;
+            RectTransform face = card.FaceRect;
+            root.anchoredPosition = face.anchoredPosition + face.rect.size * 0.5f;
+            root.sizeDelta = Vector2.zero;
+            landingSmoke = CreateParticleImages(root, LandingSmokeCount, landingSmokeFrames[0], "Smoke");
+        }
+
+        for (int i = 0; i < landingSmoke.Length; i++)
+        {
+            float side = 0 == (i & 1) ? -1f : 1f;
+            // Four directions per side, staggered around the card center.
+            float heading = (i / 2 - 1.5f) * 31f * side + VisualRange(-11f, 11f);
+            float angle = heading * Mathf.Deg2Rad;
+            Vector2 direction = new Vector2(side * Mathf.Cos(angle), Mathf.Sin(angle));
+            bool bSmall = VisualRange(0f, 1f) < 0.60f;
+            float lifetime = VisualRange(0.32f, 0.74f);
+            landingSmokeMotion[i] = new ParticleMotion
             {
-                endOffset = distance * new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)),
-                delay = VisualRange(0f, MaxDustDelay),
-                travelSeconds = lifetime * VisualRange(0.46f, 0.71f),
+                startOffset = new Vector2(side * VisualRange(15f, 24f), direction.y * VisualRange(10f, 17f)),
+                endOffset = new Vector2(direction.x * VisualRange(15f, 25f), direction.y * VisualRange(13f, 24f)),
+                delay = VisualRange(0f, i < 2 ? 0.018f : 0.12f),
+                travelSeconds = lifetime * VisualRange(0.53f, 0.84f),
                 lifetime = lifetime,
-                startFrame = VisualRandom.Next(Mathf.Min(DustStartFrameCount, landingDustFrames.Length)),
+                startFrame = VisualRandom.Next(Mathf.Min(3, landingSmokeFrames.Length)),
+                startAlpha = VisualRange(0.28f, 0.82f),
+                fadeStart = VisualRange(0.12f, 0.52f),
+                fadePower = VisualRange(0.65f, 1.8f),
             };
+            Image image = landingSmoke[i];
+            image.rectTransform.sizeDelta = landingSmokeFrames[0].rect.size * (bSmall ? 0.25f : 0.5f);
+            image.rectTransform.localScale = new Vector3(side, 1f, 1f);
+        }
+        landingSmokeTime = Mathf.Min(_elapsed, LandingSmokeSeconds);
+        DrawLandingSmoke();
+    }
+
+    private void UpdateLandingSmoke(float _dt)
+    {
+        if (LandingSmokeSeconds <= landingSmokeTime) return;
+        landingSmokeTime = Mathf.Min(LandingSmokeSeconds, landingSmokeTime + _dt);
+        DrawLandingSmoke();
+    }
+
+    private void DrawLandingSmoke()
+    {
+        for (int i = 0; i < landingSmoke.Length; i++)
+        {
+            ParticleMotion motion = landingSmokeMotion[i];
+            float age = landingSmokeTime - motion.delay;
+            Image image = landingSmoke[i];
+            image.enabled = 0f <= age && age < motion.lifetime;
+            if (false == image.enabled) continue;
+
+            float remaining = 1f - Mathf.Clamp01(age / motion.travelSeconds);
+            Vector2 offset = motion.startOffset + motion.endOffset * (1f - remaining * remaining * remaining);
+            image.rectTransform.anchoredPosition = new Vector2(Mathf.Round(offset.x), Mathf.Round(offset.y));
+            float progress = age / motion.lifetime;
+            int frame = Mathf.FloorToInt(Mathf.Lerp(motion.startFrame, landingSmokeFrames.Length, progress));
+            image.sprite = landingSmokeFrames[Mathf.Min(frame, landingSmokeFrames.Length - 1)];
+            float fade = 1f - Mathf.InverseLerp(motion.fadeStart, 1f, progress);
+            float alpha = motion.startAlpha * Mathf.Pow(fade, motion.fadePower);
+            image.color = new Color(1f, 1f, 1f, alpha);
         }
     }
 
@@ -493,59 +614,38 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
         return Mathf.Lerp(_min, _max, (float)VisualRandom.NextDouble());
     }
 
-    private void EnsureLandingDust()
+    private Image[] CreateParticleImages(RectTransform _parent, int _count, Sprite _initialFrame, string _name)
     {
-        if (null == landingDustFrames || 0 == landingDustFrames.Length || null != landingDust) return;
-
-        landingDust = new Image[DustCount];
-        GameObject layer = new GameObject("LandingDust", typeof(RectTransform));
-        layer.layer = gameObject.layer;
-        RectTransform root = (RectTransform)layer.transform;
-        root.SetParent(transform, false);
-        root.SetAsFirstSibling();
-        root.anchorMin = root.anchorMax = Vector2.zero;
-        RectTransform face = card.VisualRect;
-        root.anchoredPosition = face.rect.size * 0.5f;
-        root.anchoredPosition = new Vector2(root.anchoredPosition.x, Mathf.Floor(root.anchoredPosition.y));
-        root.sizeDelta = Vector2.zero;
-        for (int i = 0; i < DustCount; i++)
+        Image[] particles = new Image[_count];
+        for (int i = 0; i < particles.Length; i++)
         {
-            GameObject particle = new GameObject("Dust", typeof(RectTransform), typeof(Image));
+            GameObject particle = new GameObject(_name, typeof(RectTransform), typeof(Image));
             particle.layer = gameObject.layer;
-            particle.transform.SetParent(root, false);
+            particle.transform.SetParent(_parent, false);
             Image image = particle.GetComponent<Image>();
-            image.sprite = landingDustFrames[0];
+            image.sprite = _initialFrame;
             image.rectTransform.sizeDelta = image.sprite.rect.size;
             image.color = Color.white;
             image.raycastTarget = false;
             image.enabled = false;
-            landingDust[i] = image;
+            particles[i] = image;
         }
+        return particles;
     }
 
-    private void UpdateLandingDust(float _dt)
+    private void DrawDust(Image[] _particles, ParticleMotion[] _motions, float _time, Vector2 _pixelOffset = default)
     {
-        if (null == landingDust || dustTime >= DustSeconds) return;
-
-        dustTime = Mathf.Min(dustTime + _dt, DustSeconds);
-        DrawLandingDust(dustTime);
-    }
-
-    private void DrawLandingDust(float _time)
-    {
-        if (null == landingDust) return;
-
-        for (int i = 0; i < landingDust.Length; i++)
+        for (int i = 0; i < _particles.Length; i++)
         {
-            DustMotion motion = dustMotion[i];
+            ParticleMotion motion = _motions[i];
             float age = _time - motion.delay;
-            Image image = landingDust[i];
+            Image image = _particles[i];
             image.enabled = 0f <= age && age < motion.lifetime;
             if (false == image.enabled) continue;
 
             float remaining = 1f - Mathf.Clamp01(age / motion.travelSeconds);
-            Vector2 offset = motion.endOffset * (1f - remaining * remaining * remaining);
-            image.rectTransform.anchoredPosition = new Vector2(Mathf.Round(offset.x), Mathf.Round(offset.y));
+            Vector2 offset = motion.startOffset + motion.endOffset * (1f - remaining * remaining * remaining);
+            image.rectTransform.anchoredPosition = new Vector2(Mathf.Round(offset.x), Mathf.Round(offset.y)) + _pixelOffset;
 
             float lifetime = age / motion.lifetime;
             int frame = 0;
@@ -599,7 +699,17 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
         if (null != rerollButton)
         {
             rerollButton.onClick.AddListener(OnRerollButtonClicked);
-            rerollIconBaseY = rerollIconRect.anchoredPosition.y;
+            GameObject outlineObject = new GameObject("RerollOutline", typeof(RectTransform), typeof(Image));
+            outlineObject.layer = rerollFace.gameObject.layer;
+            RectTransform outlineRect = (RectTransform)outlineObject.transform;
+            outlineRect.SetParent(rerollFace.rectTransform, false);
+            outlineRect.anchorMin = outlineRect.anchorMax = new Vector2(0.5f, 0.5f);
+            outlineRect.anchoredPosition = Vector2.zero;
+            outlineRect.sizeDelta = rerollOutlineSprite.rect.size;
+            rerollOutline = outlineObject.GetComponent<Image>();
+            rerollOutline.sprite = rerollOutlineSprite;
+            rerollOutline.raycastTarget = false;
+            rerollOutline.enabled = false;
         }
 
         relay.PressedEvent += OnPressedChanged;
@@ -608,7 +718,7 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
 
     private void Update()
     {
-        UpdateLandingDust(Time.unscaledDeltaTime);
+        UpdateLandingSmoke(Time.unscaledDeltaTime);
         UpdateLandedEffects(Time.unscaledDeltaTime);
         switch (anim)
         {
@@ -618,11 +728,13 @@ public class UI_RoguelikeCardSlot : MonoBehaviour
             case EAnim.Shake: UpdateShake(); break;
         }
 
-        if (null != rerollButton)
+        UpdateRerollHover(Time.unscaledDeltaTime);
+        if (rerollDustTime < RerollDustSeconds)
         {
-            UpdateRerollFocus();
-            UpdateRerollJelly();
+            rerollDustTime += Time.unscaledDeltaTime;
+            DrawDust(rerollDust, rerollDustMotion, rerollDustTime, RerollDustPixelOffset);
         }
+        UpdateRerollConsumption(Time.unscaledDeltaTime);
     }
 
     private void OnDestroy()

@@ -13,7 +13,7 @@ using UnityEngine.UI;
 ///   Card_Sleeve.png  보관 연출의 슬리브 54x86(파일이 없을 때만 만든다)
 ///
 /// 폴리싱 시안 v4 - 화면 배치(Content 중심 기준, 정수 픽셀)는 제목 명판 → 카드 줄 → 바로 아래 가운데 리롤 글자 버튼 → 설명 패널.
-///   바탕 그림은 보관함 구성기가 만든 Title_Plate · Panel_Info와 HUD 기본 버튼(BasicButton)을 9-슬라이스로 쓴다.
+///   바탕 그림은 보관함 구성기가 만든 Title_Plate와 툴팁 바탕은 9-슬라이스 스프라이트를 쓴다.
 /// 문구(리롤·MAX·카드 이름/설명)는 프리팹에 박지 않는다 - Resources/Localization/RoguelikeUI.json의 키를
 /// 화면 스크립트가 열릴 때 채운다. 버튼 폭·설명 패널 높이도 글자 길이에 맞춰 스크립트가 다시 잡는다(언어마다 길이가 크게 다르다).
 /// </summary>
@@ -23,8 +23,12 @@ public static class RoguelikeCardSelectBuilder
     private const string ViewPrefabPath = "Assets/Prefabs/Roguelike/UI/UIView_RoguelikeCardSelect.prefab";
     private const string FontPath = "Assets/TextMesh Pro/Fonts/Galmuri11_Optimum.asset";
     private const string LandingDustPath = "Assets/Graphics/Roguelike/NewCard/Card_Dust_Disc.png";
+    private const string LandingSmokePath = "Assets/Graphics/Roguelike/NewCard/Card_LandingSmoke.png";
     private const string CardShadowPath = "Assets/Graphics/Roguelike/NewCard/Card_Shadow_Silhouette.png";
-    private const string IconRerollPath = "Assets/Graphics/Roguelike/card/Icon_Reroll.png";
+    private const float SlotRerollCenterY = -15.5f;
+    private const string RerollOnPath = "Assets/Graphics/Roguelike/NewCard/Rerollbutton _On.png";
+    private const string RerollOffPath = "Assets/Graphics/Roguelike/NewCard/Rerollbutton _Off.png";
+    private const string RerollOutlinePath = "Assets/Graphics/Roguelike/NewCard/RerollButton_Outline.png";
     private const string AcrylicBasePath = "Assets/Graphics/Roguelike/card/Card_AcrylicBase.png";
     private const string AcrylicLidPath = "Assets/Graphics/Roguelike/card/Card_AcrylicLid.png";
     private const string AcrylicShinePath = "Assets/Graphics/Roguelike/card/Card_AcrylicShine.png";
@@ -33,10 +37,8 @@ public static class RoguelikeCardSelectBuilder
     private const string AcrylicFlashMaterialPath = "Assets/Materials/UI/Roguelike/UI_AcrylicFlash.mat";
     private const string AcrylicShineMaterialPath = "Assets/Materials/UI/Roguelike/UI_AcrylicShine.mat";
 
-    // 임시 아이콘(디자인 확정 전)은 EnsureIconSprite가 만든다. 같은 경로에 이미 파일이 있으면 덮어쓰지 않는다 - 스프라이트만 바꾸면 된다.
 
     private const string OwnedDir = "Assets/Graphics/Roguelike/owned/";
-    private const string BasicButtonPath = "Assets/Graphics/HUD/Button/BasicButton.png";
     private const string KeyIconDatabasePath = "Assets/Prefabs/UI/Option/KeyIconDatabase.asset";
     // 본편 특성 툴팁(TentUI ToolTip 프리팹)과 같은 바탕 · 구분선
     private const string TooltipSpritePath = "Assets/Graphics/HUD/Border/NewBoarder/NewAbilityToolTip.png";
@@ -55,40 +57,29 @@ public static class RoguelikeCardSelectBuilder
     private const float EdgeMargin = 12f;
     private const float WaveBadgeWidth = 104f;
     // 칸별 리롤 버튼: 카드 바로 아래 가운데 20x20, 카드 바닥에서 5px 떨어진다. 아이콘 14x14.
-    private const float SlotRerollSize = 20f;
-    private const float SlotRerollGap = 5f;
-    private const float SlotRerollIconSize = 14f;
 
     // 빛기둥 소환 픽셀 입자 그래픽 머티리얼(희귀 등장 연출의 픽셀 입자와 같은 UIPixelGlow).
     private static readonly Color DimColor = new Color(0f, 0f, 0f, 0.90f);
     private static readonly Color CreamColor = new Color(0.95f, 0.89f, 0.77f, 1f);
     private static readonly Color GoldColor = new Color(1f, 0.83f, 0.35f, 1f);
     // 본편 툴팁 바탕 색(UI_TentAbilityComponent 가능 상태)과 구분선 색(ToolTip 프리팹 #636363)
-    private static readonly Color TooltipAvailableColor = new Color32(84, 216, 106, 255);
     private static readonly Color TooltipLineColor = new Color32(0x63, 0x63, 0x63, 255);
     private static readonly Color ShadowColor = new Color(0.16f, 0.1f, 0.06f, 1f);
-    // 칸별 리롤 버튼 배경 대기 색(UI_RoguelikeCardSlot.RerollIdleColor와 같은 값).
-    private static readonly Color RerollIdleColor = new Color(0.9f, 0.88f, 0.84f, 1f);
 
     [MenuItem("LumberBoy/UI/Build Roguelike Card Select")]
     public static void Build()
     {
         RoguelikeCardBuilder.Build();
 
-        Sprite rerollIcon = EnsureIconSprite(IconRerollPath, BuildRerollRows());
+        Sprite rerollOn = RoguelikeCardBuilder.LoadSprite(RerollOnPath);
+        Sprite rerollOff = RoguelikeCardBuilder.LoadSprite(RerollOffPath);
+        Sprite rerollOutline = RoguelikeCardBuilder.LoadSprite(RerollOutlinePath);
         TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
         GameObject cardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(RoguelikeCardBuilder.PrefabPath);
 
-        if (null == font || null == cardPrefab || null == rerollIcon)
+        if (null == font || null == cardPrefab || null == rerollOn || null == rerollOff || null == rerollOutline)
         {
             Debug.LogError("[RoguelikeCardSelectBuilder] 폰트·카드 프리팹·리롤 아이콘 중 찾지 못한 것이 있습니다.");
-            return;
-        }
-
-        Sprite basicButtonSprite = AssetDatabase.LoadAssetAtPath<Sprite>(BasicButtonPath);
-        if (null == basicButtonSprite)
-        {
-            Debug.LogError("[RoguelikeCardSelectBuilder] 기본 버튼 그림(" + BasicButtonPath + ")을 찾지 못했습니다.");
             return;
         }
 
@@ -98,13 +89,19 @@ public static class RoguelikeCardSelectBuilder
         {
             landingDust[i] = RoguelikeCardBuilder.LoadSprite(LandingDustPath, "Card_Dust_Disc_" + (24 - 2 * i));
         }
-        if (null == cardShadow || System.Array.IndexOf(landingDust, null) >= 0)
+        // Skip the first two frames, which are a solid disc and a single rounded puff.
+        Sprite[] landingSmoke = new Sprite[11];
+        for (int i = 0; i < landingSmoke.Length; i++)
         {
-            Debug.LogError("[RoguelikeCardSelectBuilder] Missing card outline or landing dust sprite.");
+            landingSmoke[i] = RoguelikeCardBuilder.LoadSprite(LandingSmokePath, "Card_LandingSmoke_" + (i + 2));
+        }
+        if (null == cardShadow || System.Array.IndexOf(landingDust, null) >= 0 || System.Array.IndexOf(landingSmoke, null) >= 0)
+        {
+            Debug.LogError("[RoguelikeCardSelectBuilder] Missing a card outline, reroll dust or landing smoke sprite.");
             return;
         }
 
-        BuildSlotPrefab(cardPrefab, rerollIcon, basicButtonSprite, cardShadow, landingDust);
+        BuildSlotPrefab(cardPrefab, rerollOn, rerollOff, rerollOutline, cardShadow, landingDust, landingSmoke);
         GameObject slotPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SlotPrefabPath);
         BuildViewPrefab(slotPrefab, font);
 
@@ -114,7 +111,7 @@ public static class RoguelikeCardSelectBuilder
 
     // // 슬롯
 
-    private static void BuildSlotPrefab(GameObject _cardPrefab, Sprite _rerollIcon, Sprite _basicButtonSprite, Sprite _cardShadow, Sprite[] _landingDust)
+    private static void BuildSlotPrefab(GameObject _cardPrefab, Sprite _rerollOn, Sprite _rerollOff, Sprite _rerollOutline, Sprite _cardShadow, Sprite[] _landingDust, Sprite[] _landingSmoke)
     {
         int w = RoguelikeCardBuilder.FrameWidth;
         int h = RoguelikeCardBuilder.FrameHeight;
@@ -157,12 +154,13 @@ public static class RoguelikeCardSelectBuilder
         relaySo.ApplyModifiedPropertiesWithoutUndo();
 
         // 칸별 리롤 버튼: 슬롯 루트의 자식(호버로 올라가는 카드 그림의 자식이 아니다). 앵커는 슬롯 왼쪽 아래(카드와 같은 기준) · 피벗 가운데,
-        // 위치는 카드 바닥 가운데에서 SlotRerollGap만큼 아래 + 버튼 반 높이. 판정(투명) → 기본 버튼 바탕 → 아이콘. 칸별 모드에서만 화면이 켠다(기본 꺼짐).
-        RectTransform rerollRect = RoguelikeCardBuilder.CreateRect("RerollButton", rootRect, Vector2Int.zero, new Vector2(SlotRerollSize, SlotRerollSize));
+        Vector2 rerollSize = _rerollOn.rect.size;
+        RectTransform rerollRect = RoguelikeCardBuilder.CreateRect("RerollButton", rootRect, Vector2Int.zero,
+            rerollSize + new Vector2(4f, (UI_RoguelikeCardSlot.RerollOnLift + UI_RoguelikeCardSlot.RerollHoverLift) * 2f));
         rerollRect.pivot = new Vector2(0.5f, 0.5f);
-        rerollRect.anchoredPosition = new Vector2(Mathf.Floor(w * 0.5f), -(SlotRerollGap + SlotRerollSize * 0.5f));
+        rerollRect.anchoredPosition = new Vector2(Mathf.Floor(w * 0.5f), SlotRerollCenterY);
         Image rerollHit = rerollRect.gameObject.AddComponent<Image>();
-        rerollHit.color = new Color(1f, 1f, 1f, 0f);
+        rerollHit.color = Color.clear;
         rerollHit.raycastTarget = true;
         Button rerollButton = rerollRect.gameObject.AddComponent<Button>();
         rerollButton.transition = Selectable.Transition.None;
@@ -170,23 +168,18 @@ public static class RoguelikeCardSelectBuilder
         CanvasGroup rerollGroup = rerollRect.gameObject.AddComponent<CanvasGroup>();
         UI_RoguelikeSelectRelay rerollRelay = rerollRect.gameObject.AddComponent<UI_RoguelikeSelectRelay>();
 
-        Image rerollBg = CreateStretchImage("Background", rerollRect, RerollIdleColor);
-        rerollBg.sprite = _basicButtonSprite;
-        rerollBg.type = Image.Type.Sliced;
-        rerollBg.raycastTarget = false;
-
-        Image rerollIcon = RoguelikeCardBuilder.CreateImage("Icon", rerollRect, _rerollIcon, Vector2Int.zero, new Vector2(SlotRerollIconSize, SlotRerollIconSize));
-        RectTransform rerollIconRect = rerollIcon.rectTransform;
-        rerollIconRect.anchorMin = new Vector2(0.5f, 0.5f);
-        rerollIconRect.anchorMax = new Vector2(0.5f, 0.5f);
-        rerollIconRect.pivot = new Vector2(0.5f, 0.5f);
-        rerollIconRect.anchoredPosition = Vector2.zero;
+        Image rerollShadow = CreateRerollLayer("Shadow", rerollRect, _rerollOn, 0f);
+        rerollShadow.color = new Color(0f, 0f, 0f, 0.7f);
+        Image rerollFace = CreateRerollLayer("Face", rerollRect, _rerollOn, UI_RoguelikeCardSlot.RerollOnLift);
         rerollRect.gameObject.SetActive(false);
 
         UI_RoguelikeCardSlot slot = root.AddComponent<UI_RoguelikeCardSlot>();
         SerializedObject so = new SerializedObject(slot);
         so.FindProperty("card").objectReferenceValue = card;
         so.FindProperty("cardShadowSprite").objectReferenceValue = _cardShadow;
+        SerializedProperty smokeFrames = so.FindProperty("landingSmokeFrames");
+        smokeFrames.arraySize = _landingSmoke.Length;
+        for (int i = 0; i < _landingSmoke.Length; i++) smokeFrames.GetArrayElementAtIndex(i).objectReferenceValue = _landingSmoke[i];
         SerializedProperty dustFrames = so.FindProperty("landingDustFrames");
         dustFrames.arraySize = _landingDust.Length;
         for (int i = 0; i < _landingDust.Length; i++) dustFrames.GetArrayElementAtIndex(i).objectReferenceValue = _landingDust[i];
@@ -196,8 +189,10 @@ public static class RoguelikeCardSelectBuilder
         so.FindProperty("rerollButton").objectReferenceValue = rerollButton;
         so.FindProperty("rerollGroup").objectReferenceValue = rerollGroup;
         so.FindProperty("rerollRelay").objectReferenceValue = rerollRelay;
-        so.FindProperty("rerollBackground").objectReferenceValue = rerollBg;
-        so.FindProperty("rerollIconRect").objectReferenceValue = rerollIconRect;
+        so.FindProperty("rerollFace").objectReferenceValue = rerollFace;
+        so.FindProperty("rerollOnSprite").objectReferenceValue = _rerollOn;
+        so.FindProperty("rerollOffSprite").objectReferenceValue = _rerollOff;
+        so.FindProperty("rerollOutlineSprite").objectReferenceValue = _rerollOutline;
         so.ApplyModifiedPropertiesWithoutUndo();
 
         PrefabUtility.SaveAsPrefabAsset(root, SlotPrefabPath);
@@ -212,9 +207,17 @@ public static class RoguelikeCardSelectBuilder
         Sprite tooltipSprite = AssetDatabase.LoadAssetAtPath<Sprite>(TooltipSpritePath);
         Sprite tooltipLineSprite = AssetDatabase.LoadAssetAtPath<Sprite>(TooltipLinePath);
         KeyIconDatabase keyIcons = AssetDatabase.LoadAssetAtPath<KeyIconDatabase>(KeyIconDatabasePath);
+        GameObject tentTooltipAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/UI/TentUI/ToolTip.prefab");
+        AbilityToolTip tentTooltip = null != tentTooltipAsset ? tentTooltipAsset.GetComponent<AbilityToolTip>() : null;
         if (null == titlePlateSprite || null == tooltipSprite || null == tooltipLineSprite || null == keyIcons)
         {
             Debug.LogError("[RoguelikeCardSelectBuilder] 명판 · 본편 툴팁 그림 또는 키 아이콘 DB를 찾지 못했습니다. 보관함 구성기(Build Roguelike Owned Cards)를 먼저 실행하십시오.");
+            return;
+        }
+
+        if (null == tentTooltip || null == tentTooltip.ShowMotionPrefab || null == tentTooltip.HideMotionPrefab)
+        {
+            Debug.LogError("[RoguelikeCardSelectBuilder] Missing TentUI tooltip motion preset.");
             return;
         }
 
@@ -277,14 +280,13 @@ public static class RoguelikeCardSelectBuilder
         RectTransform desc = RoguelikeCardBuilder.CreateRect("DescPanel", content, Vector2Int.zero, new Vector2(DescWidth, DescHeight));
         desc.anchorMin = new Vector2(0.5f, 0.5f);
         desc.anchorMax = new Vector2(0.5f, 0.5f);
-        desc.pivot = new Vector2(0.5f, 1f);
+        desc.pivot = new Vector2(0.5f, 0.5f);
         desc.anchoredPosition = new Vector2(0f, CardRowY - 10);
         Image descBg = desc.gameObject.AddComponent<Image>();
         descBg.sprite = tooltipSprite;
         descBg.type = Image.Type.Sliced;
-        descBg.color = TooltipAvailableColor;
+        descBg.color = Color.white;
         descBg.raycastTarget = false;
-        desc.gameObject.AddComponent<RectMask2D>();
         // 툴팁 등장 · 퇴장 연출의 알파(UI_RoguelikeTooltipMotion). 처음에는 숨김.
         CanvasGroup descGroup = desc.gameObject.AddComponent<CanvasGroup>();
         descGroup.alpha = 0f;
@@ -292,9 +294,9 @@ public static class RoguelikeCardSelectBuilder
         descGroup.blocksRaycasts = false;
 
         // 세 글자 영역의 위치·크기는 UI_RoguelikeCardDescPanel이 글자에 맞춰 잡는다.
-        TMP_Text nameText = CreateText("Name", desc, _font, string.Empty, TextAlignmentOptions.TopLeft, Color.white, true, TextOverflowModes.Overflow);
-        TMP_Text levelText = CreateText("Level", desc, _font, string.Empty, TextAlignmentOptions.TopRight, Color.white, false, TextOverflowModes.Overflow);
-        TMP_Text descText = CreateText("Description", desc, _font, string.Empty, TextAlignmentOptions.TopLeft, Color.white, true, TextOverflowModes.Overflow);
+        TMP_Text nameText = CreateText("Name", desc, _font, string.Empty, TextAlignmentOptions.Top, Color.white, true, TextOverflowModes.Overflow);
+        TMP_Text levelText = CreateText("Level", desc, _font, string.Empty, TextAlignmentOptions.Top, Color.white, false, TextOverflowModes.Overflow);
+        TMP_Text descText = CreateText("Description", desc, _font, string.Empty, TextAlignmentOptions.Top, Color.white, true, TextOverflowModes.Overflow);
         Image divider = RoguelikeCardBuilder.CreateImage("Divider", desc, tooltipLineSprite, Vector2Int.zero, new Vector2(100f, TooltipLineThickness));
         divider.color = TooltipLineColor;
         divider.raycastTarget = false;
@@ -306,7 +308,6 @@ public static class RoguelikeCardSelectBuilder
         descSo.FindProperty("descriptionText").objectReferenceValue = descText;
         descSo.FindProperty("divider").objectReferenceValue = divider.rectTransform;
         descSo.FindProperty("dividerThickness").floatValue = TooltipLineThickness;
-        descSo.FindProperty("background").objectReferenceValue = descBg;
         descSo.FindProperty("bCardSelectMode").boolValue = true;
         descSo.ApplyModifiedPropertiesWithoutUndo();
 
@@ -314,6 +315,7 @@ public static class RoguelikeCardSelectBuilder
         SerializedObject motionSo = new SerializedObject(descMotion);
         motionSo.FindProperty("target").objectReferenceValue = desc;
         motionSo.FindProperty("canvasGroup").objectReferenceValue = descGroup;
+        motionSo.FindProperty("tentTooltipPrefab").objectReferenceValue = tentTooltip;
         motionSo.ApplyModifiedPropertiesWithoutUndo();
 
         // WAVE 배지: 화면 왼쪽 위. 시스템이 SetWave를 부르기 전에는 숨긴다.
@@ -655,67 +657,14 @@ public static class RoguelikeCardSelectBuilder
         return keyImage;
     }
 
-    private static string[] BuildRerollRows()
+    private static Image CreateRerollLayer(string _name, RectTransform _parent, Sprite _sprite, float _lift)
     {
-        // 위쪽이 열린 둥근 화살표(새로 뽑기). 11줄 x 11칸.
-        return new[]
-        {
-            "...####....",
-            "..#....##..",
-            ".#.....###.",
-            "#.......#..",
-            "#..........",
-            "#..........",
-            "#..........",
-            ".#.......#.",
-            "..#.....#..",
-            "...#####...",
-            "...........",
-        };
-    }
-
-    /// <summary>
-    /// ASCII 글리프로 임시 아이콘 PNG를 만든다(흰 글리프 + 1px 검은 외곽선, 가장자리 여백 1px 포함). 파일이 이미 있으면 그대로 쓴다.
-    /// 픽셀 아트 규칙에 맞게 Point 필터·비압축·Single 스프라이트로 가져온다.
-    /// </summary>
-    private static Sprite EnsureIconSprite(string _path, string[] _rows)
-    {
-        int gw = _rows[0].Length;
-        int gh = _rows.Length;
-        int w = gw + 2;
-        int h = gh + 2;
-        Color32[] pixels = new Color32[w * h];
-
-        for (int y = 0; y < gh; y++)
-        {
-            for (int x = 0; x < gw; x++)
-            {
-                if ('#' != _rows[y][x]) continue;
-
-                int px = x + 1;
-                int py = gh - 1 - y + 1; // 텍스처는 아래에서 위
-                for (int dy = -1; dy <= 1; dy++)
-                {
-                    for (int dx = -1; dx <= 1; dx++)
-                    {
-                        int idx = (py + dy) * w + px + dx;
-                        if (0 == pixels[idx].a) pixels[idx] = new Color32(0, 0, 0, 255);
-                    }
-                }
-            }
-        }
-
-        for (int y = 0; y < gh; y++)
-        {
-            for (int x = 0; x < gw; x++)
-            {
-                if ('#' != _rows[y][x]) continue;
-
-                pixels[(gh - 1 - y + 1) * w + x + 1] = new Color32(255, 255, 255, 255);
-            }
-        }
-
-        return RoguelikeCardBuilder.EnsureSpriteFromPixels(_path, pixels, w, h);
+        Image image = RoguelikeCardBuilder.CreateImage(_name, _parent, _sprite, Vector2Int.zero, _sprite.rect.size);
+        RectTransform rect = image.rectTransform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.up * _lift;
+        image.raycastTarget = false;
+        return image;
     }
 
     private static Image CreateStretchImage(string _name, RectTransform _parent, Color _color)

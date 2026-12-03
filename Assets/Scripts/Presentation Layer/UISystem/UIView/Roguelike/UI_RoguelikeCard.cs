@@ -91,6 +91,8 @@ public class UI_RoguelikeCard : MonoBehaviour
     [SerializeField] private Sprite[] levelSprites = new Sprite[10];
     [SerializeField] private Sprite maxLevelSprite;
     [SerializeField] private Sprite backSprite;
+    [SerializeField] private Sprite defaultPicture;
+    [SerializeField] private Sprite defaultPictureShadow;
 
     private Sprite frontSprite;
     private int gradeIndex = -1;
@@ -116,6 +118,7 @@ public class UI_RoguelikeCard : MonoBehaviour
     private Vector2 flipBasePosition;
     private bool bFlipBaseCaptured;
     private Vector2 entranceScale = Vector2.one;
+    private float entranceTwist;
     private int entranceOffset;
     private float entranceAir;
     private int landedIdleLift;
@@ -169,6 +172,7 @@ public class UI_RoguelikeCard : MonoBehaviour
 
     /// <summary>카드 그림 영역(호버로 올라가는 부분). 커서 박스가 이 위치를 따라간다.</summary>
     public RectTransform VisualRect => visual;
+    public RectTransform FaceRect => frameImage.rectTransform;
 
     public void SetSelectionStyle(Sprite _sprite)
     {
@@ -182,10 +186,11 @@ public class UI_RoguelikeCard : MonoBehaviour
         ApplySelectionShadow();
     }
 
-    public void SetEntrancePose(Vector2 _scale, int _height, float _air, float _white)
+    public void SetEntrancePose(Vector2 _scale, int _height, float _air, float _white, float _twist = 0f)
     {
         bEntering = true;
         entranceScale = _scale;
+        entranceTwist = _twist;
         entranceAir = _air;
         RectTransform face = frameImage.rectTransform;
         float pivotY = face.anchoredPosition.y;
@@ -211,6 +216,7 @@ public class UI_RoguelikeCard : MonoBehaviour
 
         bEntering = false;
         entranceScale = Vector2.one;
+        entranceTwist = 0f;
         entranceOffset = 0;
         entranceAir = 0f;
         if (null != flashImage) flashImage.enabled = false;
@@ -250,10 +256,10 @@ public class UI_RoguelikeCard : MonoBehaviour
 
     public void SetData(in RoguelikeCardViewData _data)
     {
-        SetCard(_data.kind, _data.displayGrade, _data.levelAfterPurchase, _data.maxLevel);
+        SetCard(_data.kind, _data.displayGrade, _data.levelAfterPurchase, _data.maxLevel, _data.card);
     }
 
-    public void SetCard(ECardKind _kind, ECardDisplayGrade _grade, int _level, int _maxLevel)
+    public void SetCard(ECardKind _kind, ECardDisplayGrade _grade, int _level, int _maxLevel, CardDefinitionSO _card = null)
     {
         frontSprite = _kind switch
         {
@@ -263,6 +269,10 @@ public class UI_RoguelikeCard : MonoBehaviour
             _ => activeBase,
         };
         gradeIndex = GetGradeIndex(_grade);
+
+        bool bHasPicture = null != _card && null != _card.picture && null != _card.pictureShadow;
+        if (null != pictureImage) pictureImage.sprite = bHasPicture ? _card.picture : defaultPicture;
+        if (null != pictureShadowImage) pictureShadowImage.sprite = bHasPicture ? _card.pictureShadow : defaultPictureShadow;
 
         bool bMax = ECardKind.Prism == _kind || ECardKind.Ruby == _kind || (0 < _maxLevel && _level >= _maxLevel);
         labelImage.sprite = bMax ? maxLabel : normalLabel;
@@ -438,6 +448,7 @@ public class UI_RoguelikeCard : MonoBehaviour
     {
         bEntering = false;
         entranceScale = Vector2.one;
+        entranceTwist = 0f;
         entranceOffset = 0;
         entranceAir = 0f;
         landedIdleLift = 0;
@@ -682,9 +693,10 @@ public class UI_RoguelikeCard : MonoBehaviour
         }
 
         var scale = new Vector3(entranceScale.x * flipScaleX * (1f + jelly), entranceScale.y * (1f - jelly), 1f);
-        var rotation = Quaternion.Euler(0f, 0f, tilt + landedIdleTilt);
+        float angle = tilt + landedIdleTilt + entranceTwist;
+        var rotation = Quaternion.Euler(0f, 0f, angle);
         Vector2 rotationOffset = Vector2.zero;
-        if (null != frameImage && 0f != tilt + landedIdleTilt)
+        if (null != frameImage && 0f != angle)
         {
             RectTransform frame = frameImage.rectTransform;
             Vector3 center = Vector3.Scale(frame.localPosition + (Vector3)frame.rect.center, scale);
@@ -746,6 +758,7 @@ public class UI_RoguelikeCard : MonoBehaviour
         if (bEntering)
         {
             Vector3 ground = visual.localPosition + flipRoot.localPosition + frame.localPosition;
+            ground -= (Vector3)(flipRoot.anchoredPosition - flipBasePosition);
             ground.y -= VisualOffset.y + SelectionShadowOffsetPixels;
             shadow.localScale = Vector3.one;
             shadow.SetPositionAndRotation(transform.TransformPoint(ground), transform.rotation);

@@ -16,6 +16,8 @@ MonoBehaviour:
   nameKey: Roguelike_Card_active_spin
   descriptionKey: Roguelike_Card_active_spin_Desc
   icon: {fileID: 21300000, guid: a48bdee107d2f83449cb290c9b27fc15, type: 3}
+  picture: {fileID: 21300000, guid: ac0846514afbe6d45ab135be4e8f4a9a, type: 3}
+  pictureShadow: {fileID: 21300000, guid: 27d6262e1dda37445aaa80e55592b461, type: 3}
   kind: 0
   skillTag: 2
   exclusiveGroup: 0

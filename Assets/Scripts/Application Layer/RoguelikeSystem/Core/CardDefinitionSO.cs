@@ -31,6 +31,8 @@ public class CardDefinitionSO : ScriptableObject
     public string nameKey;
     public string descriptionKey;
     public Sprite icon;
+    public Sprite picture;
+    public Sprite pictureShadow;
 
     [Header("분류")]
     [Tooltip("액티브 · 공통 패시브 · 계약(Ruby) · 조합(Prism). 레벨 수와 노출 비중이 종류로 정해집니다.")]

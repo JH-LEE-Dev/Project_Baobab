@@ -27,10 +27,10 @@ public sealed class UI_RoguelikeCardShine : MaskableGraphic
         for (int x = 0; x < extent; x++)
         {
             int center = sweepPixel - x;
-            AddStrip(_mesh, rect, x, center - 7, center - 5, 0.13f);
-            AddStrip(_mesh, rect, x, center - 2, center, 0.10f);
-            AddStrip(_mesh, rect, x, center, center + 4, 0.29f);
-            AddStrip(_mesh, rect, x, center + 4, center + 6, 0.10f);
+            AddStrip(_mesh, rect, x, center - 7, center - 5, 0.55f);
+            AddStrip(_mesh, rect, x, center - 2, center, 0.44f);
+            AddStrip(_mesh, rect, x, center, center + 4, 0.98f);
+            AddStrip(_mesh, rect, x, center + 4, center + 6, 0.44f);
         }
     }
 

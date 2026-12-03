@@ -16,6 +16,8 @@ MonoBehaviour:
   nameKey: Roguelike_Card_passive_damage
   descriptionKey: Roguelike_Card_passive_damage_Desc
   icon: {fileID: 21300000, guid: e1e6156fb4b6fd14a8ea6ec1c896675c, type: 3}
+  picture: {fileID: 21300000, guid: da2b3fcbe381cf248866a4233c40df96, type: 3}
+  pictureShadow: {fileID: 21300000, guid: bb260a5b738a10946a22135fbe28d9b6, type: 3}
   kind: 1
   skillTag: 0
   exclusiveGroup: 0

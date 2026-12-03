@@ -190,7 +190,6 @@ namespace LocalizationQA
                     Call(_view, "LayoutControls");
                     Set(_view, "focusedRelay", null);
                     Call(_view, "SetFocus", _relay, true);
-                    if (null != _desc) ((UI_RoguelikeCardDescPanel)_desc).SnapHeight();
                     // 툴팁은 포커스가 오면 등장 연출(알파 0부터)로 뜬다 - 시간이 흐르지 않는 검수 화면에서는 바로 보이게 한다.
                     if (Get(_view, "descMotion") is UI_RoguelikeTooltipMotion _motion) _motion.ShowImmediately();
                 },

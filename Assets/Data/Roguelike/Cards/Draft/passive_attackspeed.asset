@@ -16,6 +16,8 @@ MonoBehaviour:
   nameKey: Roguelike_Card_passive_attackspeed
   descriptionKey: Roguelike_Card_passive_attackspeed_Desc
   icon: {fileID: 21300000, guid: 9f6a4cc4a2425804a8815126f2edd6c2, type: 3}
+  picture: {fileID: 21300000, guid: 80a7f50c85f16fd4895d46711d9e3913, type: 3}
+  pictureShadow: {fileID: 21300000, guid: c02c6c0657d887f499be909ee383b2b7, type: 3}
   kind: 1
   skillTag: 0
   exclusiveGroup: 0

@@ -50,6 +50,7 @@ namespace PresentationLayer.DOTweenAnimationSystem
 
         // //내부 의존성
         protected Tween currentTween;
+        private bool bIndependentUpdate;
         protected UnityAction onStartAction;
         protected UnityAction onCompleteAction;
         protected System.Action<string> currentKeyEventAction;
@@ -121,6 +122,8 @@ namespace PresentationLayer.DOTweenAnimationSystem
             return null != currentTween && currentTween.IsActive() && ReferenceEquals(currentTween.id, this);
         }
 
+        public void SetIndependentUpdate(bool _bIndependent) => bIndependentUpdate = _bIndependent;
+
         public void SetDelayForward(float _delay) => forwardDelay = _delay;
         public void SetDelayBackward(float _delay) => backwardDelay = _delay;
 
@@ -144,6 +147,7 @@ namespace PresentationLayer.DOTweenAnimationSystem
             }
 
             currentTween = _tween;
+            if (bIndependentUpdate) currentTween.SetUpdate(true);
 
             Sequence _seq = _tween as Sequence;
             if (null != _seq)
@@ -180,6 +184,7 @@ namespace PresentationLayer.DOTweenAnimationSystem
             }
 
             currentTween = _tween;
+            if (bIndependentUpdate) currentTween.SetUpdate(true);
 
             Sequence _seq = _tween as Sequence;
             if (null != _seq)

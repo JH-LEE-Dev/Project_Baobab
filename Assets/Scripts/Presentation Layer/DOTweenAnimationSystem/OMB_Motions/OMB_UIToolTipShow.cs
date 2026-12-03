@@ -19,6 +19,8 @@ namespace PresentationLayer.DOTweenAnimationSystem
         [Header("Value Settings")]
         [SerializeField] private ValueSettings valueSettings = new ValueSettings();
 
+        public float StartOffsetY => valueSettings.startOffsetY;
+
         private void Reset()
         {
             forwardDuration = 0.55f;

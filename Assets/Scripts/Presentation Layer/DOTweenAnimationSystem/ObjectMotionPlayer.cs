@@ -44,7 +44,6 @@ namespace PresentationLayer.DOTweenAnimationSystem
 
         // //내부 의존성
         private Dictionary<string, MotionEntry> motionMap;
-        bool bInitialize = false;
 
         public void Initialize()
         {
@@ -58,20 +57,29 @@ namespace PresentationLayer.DOTweenAnimationSystem
 
         private void InitializeMotionMap()
         {
-            if (true == bInitialize || null != motionMap)
-                return;
+            if (null != motionMap) return;
 
-            motionMap = new Dictionary<string, MotionEntry>(motionEntries.Count);
-            
-            for (int i = 0; i < motionEntries.Count; i++)
+            int count = motionEntries?.Count ?? 0;
+            motionMap = new Dictionary<string, MotionEntry>(count);
+            for (int i = 0; i < count; i++)
             {
-                if (string.IsNullOrEmpty(motionEntries[i].motionTag))
-                    continue;
-                
-                motionMap[motionEntries[i].motionTag] = motionEntries[i];
+                MotionEntry entry = motionEntries[i];
+                if (null == entry || string.IsNullOrEmpty(entry.motionTag)) continue;
+                motionMap[entry.motionTag] = entry;
             }
+        }
 
-            bInitialize = true;
+        public ObjectMotionBase GetMotionPrefab(string _tag)
+        {
+            if (string.IsNullOrEmpty(_tag)) return null;
+
+            // Prefab assets can be queried before Start and after an editor reload.
+            for (int i = (motionEntries?.Count ?? 0) - 1; 0 <= i; i--)
+            {
+                MotionEntry entry = motionEntries[i];
+                if (null != entry && entry.motionTag == _tag) return entry.motionPrefab;
+            }
+            return null;
         }
 
         public MotionEntry PlayBackward(string _tag, MotionPlaySettings _settings)

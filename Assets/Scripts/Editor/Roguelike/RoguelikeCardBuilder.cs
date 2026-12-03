@@ -9,6 +9,7 @@ public static class RoguelikeCardBuilder
     private const string CardDir = "Assets/Graphics/Roguelike/card/";
     private const string ShadowPath = CardDir + "Card_Shadow.png";
     private const string BackPath = CardDir + "Card_Back.png";
+    private const string FaceShadowMaterialPath = "Assets/Materials/UI/Roguelike/UI_CardShadowOpacity.mat";
     private const string NewCardDir = "Assets/Graphics/Roguelike/NewCard/";
     private const string EdgeStripPath = CardDir + "Fx_EdgeStrip.png";
     private const string Dot1Path = CardDir + "Fx_Dot1.png";
@@ -38,8 +39,8 @@ public static class RoguelikeCardBuilder
         Sprite labelShadow = LoadSprite(NewCardDir + "Card_Label_Shadow.png");
         Sprite normalLabel = LoadSprite(NewCardDir + "Card_Label_Normal.png");
         Sprite maxLabel = LoadSprite(NewCardDir + "Card_Label_Max.png");
-        Sprite picture = LoadSprite(NewCardDir + "Card_Picture_Axe.png");
-        Sprite pictureShadow = LoadSprite(NewCardDir + "Card_Picture_Axe_Shadow.png");
+        Sprite picture = LoadSprite(NewCardDir + "Card_Picture_Default.png");
+        Sprite pictureShadow = LoadSprite(NewCardDir + "Card_Picture_Default_Shadow.png");
         Sprite maxLevel = LoadSprite(NewCardDir + "Card_Level_M.png");
         Sprite[] levels = new Sprite[10];
         for (int i = 0; i < levels.Length; i++)
@@ -53,6 +54,13 @@ public static class RoguelikeCardBuilder
             null == pictureShadow || null == maxLevel || null == back || System.Array.IndexOf(levels, null) >= 0)
         {
             Debug.LogError("[RoguelikeCardBuilder] Missing card sprites.");
+            return;
+        }
+
+        Material faceShadowMaterial = AssetDatabase.LoadAssetAtPath<Material>(FaceShadowMaterialPath);
+        if (null == faceShadowMaterial)
+        {
+            Debug.LogError("[RoguelikeCardBuilder] Missing card face shadow material.");
             return;
         }
 
@@ -87,11 +95,13 @@ public static class RoguelikeCardBuilder
         Vector2Int canvasPosition = new Vector2Int((FrameWidth - faceSize) / 2, (FrameHeight - faceSize) / 2);
         Vector2 canvasSize = new Vector2(faceSize, faceSize);
         Image frameImage = CreateImage("Card_Base", flipRoot, activeBase, canvasPosition, canvasSize);
+        Image pictureShadowImage = CreateImage("Card_Picture_Shadow", flipRoot, pictureShadow, canvasPosition, canvasSize);
+        Image pictureImage = CreateImage("Card_Picture", flipRoot, picture, canvasPosition, canvasSize);
         Image labelShadowImage = CreateImage("Card_Label_Shadow", flipRoot, labelShadow, canvasPosition, canvasSize);
+        pictureShadowImage.material = faceShadowMaterial;
+        labelShadowImage.material = faceShadowMaterial;
         Image labelImage = CreateImage("Card_Label", flipRoot, normalLabel, canvasPosition, canvasSize);
         Image levelImage = CreateImage("Card_Level", flipRoot, levels[0], canvasPosition, canvasSize);
-        Image pictureImage = CreateImage("Card_Picture", flipRoot, picture, canvasPosition, canvasSize);
-        Image pictureShadowImage = CreateImage("Card_Picture_Shadow", flipRoot, pictureShadow, canvasPosition, canvasSize);
 
         Image flashImage = CreateImage("Flash", flipRoot, activeBase, canvasPosition, canvasSize);
         flashImage.color = new Color(1f, 1f, 1f, 0f);
@@ -138,6 +148,8 @@ public static class RoguelikeCardBuilder
         so.FindProperty("labelImage").objectReferenceValue = labelImage;
         so.FindProperty("pictureImage").objectReferenceValue = pictureImage;
         so.FindProperty("pictureShadowImage").objectReferenceValue = pictureShadowImage;
+        so.FindProperty("defaultPicture").objectReferenceValue = picture;
+        so.FindProperty("defaultPictureShadow").objectReferenceValue = pictureShadow;
         so.FindProperty("levelImage").objectReferenceValue = levelImage;
         so.FindProperty("shadowImage").objectReferenceValue = shadowImage;
         so.FindProperty("flashImage").objectReferenceValue = flashImage;
