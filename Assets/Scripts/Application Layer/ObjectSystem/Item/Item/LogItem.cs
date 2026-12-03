@@ -231,6 +231,51 @@ public class LogItem : Item, IStaticCollidable
     [SerializeField] private Color normalOutlineColor = Color.white;
     private static readonly int OutlineColorPropertyID = Shader.PropertyToID("_OutlineColor");
 
+    /// <summary>
+    /// 본편에서 몸통과 외곽선 고리의 재질을 합친 셰이더(LogItemBodyRingMerged) 재질로 바꿔 끼운다. 끄면 프리팹 재질 그대로 쓴다(비교·진단용).
+    /// 값을 바꾼 뒤 원목마다 RefreshRingMergeMaterials를 불러야 반영된다.
+    /// </summary>
+    public static bool bMergedRingShader = true;
+
+    // 합친 셰이더(Assets/Shaders/LogItem/LogItemBodyRingMerged.shader). 이름으로 찾으므로 항상 포함 셰이더에 들어 있어야 빌드에서 찾힌다.
+    private const string MergedRingShaderName = "Custom/2D/LogItemBodyRingMerged";
+    private const string RingMergeBodyShaderName = "Custom/2D/Custom-Sprite-Default_LogItem";
+    private const string RingMergeRingShaderName = "Custom/OutlineRing_LogItem";
+    private static readonly int LogRingPropertyID = Shader.PropertyToID("_LogRing");
+    private static readonly int OutlineWidthPropertyID = Shader.PropertyToID("_OutlineWidth");
+    private static Shader mergedRingShader;
+    private static bool bMergedRingShaderLooked;
+    // 프리팹 재질 → 합친 셰이더 재질(모든 원목이 같이 쓴다). 합칠 수 없는 재질은 null로 적어 두어 다시 따지지 않는다.
+    private static readonly Dictionary<Material, Material> mergedBodyMaterials = new Dictionary<Material, Material>();
+    private static readonly Dictionary<Material, Material> mergedRingMaterials = new Dictionary<Material, Material>();
+    /// <summary>
+    /// 본편에서 외곽선 고리 오브젝트를 몸통 그림의 자식으로 둔다. 끄면 프리팹 구조 그대로(형제)이고 매 프레임 트랜스폼을 베껴 맞춘다(비교·진단용).
+    /// 값을 바꾼 뒤 원목마다 RefreshOutlineParenting을 불러야 반영된다.
+    /// </summary>
+    public static bool bOutlineUnderVisual = true;
+
+    /// <summary>
+    /// 본편 숲에서 날아가는 원목(포물선 · 전송 · 흡입 중)의 정렬 순서를 이 프레임 수에 한 번만 다시 맞춘다(원목마다 박자를 흩음).
+    /// 겹쳐 날아가는 원목끼리의 앞뒤가 최대 (값 - 1)프레임 늦게 바뀐다. 1 이하면 예전처럼 매 프레임 맞춘다(비교 · 진단용).
+    /// 숲의 원목 갱신 루프(LogItemController.Update)가 bFlyingSortLagScope를 켠 동안에만 적용되고, 로그라이크 · 마을 · 차량 전송 등 다른 갱신 경로는 매 프레임 그대로다.
+    /// </summary>
+    public static int FlyingSortInterval = 3;
+    /// <summary>지금 도는 갱신 루프가 날아가는 원목의 정렬 늦추기를 허용하는지(LogItemController.Update만 켠다).</summary>
+    public static bool bFlyingSortLagScope;
+    private static int nextSortPhase;
+    // 이 원목의 박자(프레임 번호에 더해 나머지를 본다)와, 풀에서 꺼낸 뒤 정렬을 한 번이라도 맞췄는지
+    private int sortPhase;
+    private bool bSortedSinceInitialize;
+
+    // 고리 오브젝트가 지금 몸통 그림의 자식인지와, 되돌릴 원래 부모
+    private bool bOutlineParented;
+    private Transform outlineOriginalParent;
+
+    // 이 원목의 프리팹 재질(처음 Initialize 때 한 번 잡는다)
+    private Material prefabBodyMaterial;
+    private Material prefabRingMaterial;
+    private bool bPrefabRingMaterialsCaptured;
+
     private ICharacter character;
 
     private ParticleSystem particleEffect;
@@ -273,6 +318,8 @@ public class LogItem : Item, IStaticCollidable
 
         character = _character;
         bDisableCustomSortable = _bDisableCustomSortable;
+        bSortedSinceInitialize = false;
+        sortPhase = nextSortPhase++ & 1023;
         logState = _logState;
         ApplyOutlineColor();
         // 아웃라인은 공중에서 사라지는 연출(DropAllItem, Launch에서 끈다)을 빼고는 언제나 켠다.
@@ -298,6 +345,11 @@ public class LogItem : Item, IStaticCollidable
 
         // 최적화: GetComponentInChildren 캐싱 (Awake에서 이미 끝났으면 즉시 반환한다)
         CacheRenderers();
+
+        // 본편이면 몸통 · 고리 재질을 합친 셰이더 재질로, 로그라이크면 프리팹 재질로(풀에서 다시 꺼낸 원목도 매번 맞춘다)
+        ApplyRingMergeMaterials();
+        // 본편이면 고리 오브젝트를 몸통 그림의 자식으로, 로그라이크면 프리팹 구조로
+        ApplyOutlineParenting();
 
         if (spriteRenderer != null)
         {
@@ -1029,10 +1081,11 @@ public class LogItem : Item, IStaticCollidable
                 break;
         }
 
-        if (bDisableCustomSortable == false)
+        if (bDisableCustomSortable == false && true == IsSortDueThisFrame())
         {
             customSortable.ManualLateUpdate();
             SyncOutlineStencilOrder();
+            bSortedSinceInitialize = true;
         }
 
         // 모든 이동 상태(포물선/전송/흡입/착지)에서 아웃라인이 본체 그림을 따라가게 한 곳에서 맞춘다
@@ -1041,6 +1094,18 @@ public class LogItem : Item, IStaticCollidable
         SyncGemAura();
 
         SyncParticleSorting();
+    }
+
+    // 이번 프레임에 정렬 순서를 다시 맞출 차례인지. 늦추기가 허용된 루프(숲의 원목 갱신 루프) 안에서 날아가는 중일 때만 건너뛴다.
+    // 풀에서 꺼낸 뒤 첫 갱신과, 멈춰 있는 상태(착지 · 대기)는 늘 맞춘다 - 착지한 프레임에 마지막 자리로 맞춰지므로 놓인 원목의 순서는 예전과 같다.
+    private bool IsSortDueThisFrame()
+    {
+        if (false == bFlyingSortLagScope || FlyingSortInterval <= 1 || false == bSortedSinceInitialize || false == IsMoving)
+        {
+            return true;
+        }
+
+        return 0 == (Time.frameCount + sortPhase) % FlyingSortInterval;
     }
 
     // 정렬기가 자식 렌더러 전부에 같은 순서를 넣은 뒤, 스텐실 작성기(또는 고리)만 몸통보다 한 칸 앞으로 옮긴다.
@@ -1851,8 +1916,46 @@ public class LogItem : Item, IStaticCollidable
     }
 
     // 아웃라인은 본체(visualTransform)의 형제라 상속받지 못하므로, 본체의 로컬 변형을 그대로 복사한다
+    /// <summary>bOutlineUnderVisual을 바꾼 뒤 이 원목의 고리 오브젝트 자리를 다시 맞춘다(비교·진단용).</summary>
+    public void RefreshOutlineParenting()
+    {
+        ApplyOutlineParenting();
+    }
+
+    // 외곽선 고리 오브젝트를 몸통 그림(visualTransform)의 자식으로 둔다(본편만). 프리팹에서는 둘이 형제라 움직이는 원목마다 매 프레임
+    // 위치 · 회전 · 크기를 몸통 그림에서 베껴 써야 했다(SyncOutlineTransform). 자식이면 엔진이 따라 움직여 주므로 그 쓰기가 필요 없고 그림은 같다
+    // (형제일 때 베껴 쓴 값 = 자식일 때의 제자리). 고리 한 번 구성이고 둘이 같은 부모 아래일 때만 옮긴다.
+    private void ApplyOutlineParenting()
+    {
+        if (outlineObj == null || visualTransform == null) return;
+        if (outlineTransform == null) outlineTransform = outlineObj.transform;
+
+        bool bWant = true == bOutlineUnderVisual && false == GameModeContext.IsRoguelike && null == outlineSR && null != outlineStencilSR;
+        if (bWant == bOutlineParented) return;
+
+        if (true == bWant)
+        {
+            if (false == ReferenceEquals(outlineTransform.parent, visualTransform.parent)) return;
+
+            outlineOriginalParent = outlineTransform.parent;
+            outlineTransform.SetParent(visualTransform, false);
+            outlineTransform.localPosition = Vector3.zero;
+            outlineTransform.localRotation = Quaternion.identity;
+            outlineTransform.localScale = Vector3.one;
+            bOutlineParented = true;
+        }
+        else
+        {
+            outlineTransform.SetParent(outlineOriginalParent, false);
+            bOutlineParented = false;
+            SyncOutlineTransform();
+        }
+    }
+
     private void SyncOutlineTransform()
     {
+        // 고리가 몸통 그림의 자식이면 따라 움직이므로 맞출 것이 없다(ApplyOutlineParenting)
+        if (true == bOutlineParented) return;
         if (outlineObj == null || visualTransform == null) return;
 
         if (outlineTransform == null) outlineTransform = outlineObj.transform;
@@ -1907,6 +2010,91 @@ public class LogItem : Item, IStaticCollidable
         }
         // 고리 한 번 구성(outlineSR 없음)에서는 작성기 자리의 렌더러가 외곽선 색 블록을 들고 있으므로 비우지 않는다
         if (outlineStencilSR != null && outlineSR != null) outlineStencilSR.SetPropertyBlock(null);
+    }
+
+    /// <summary>bMergedRingShader를 바꾼 뒤 이 원목의 재질을 다시 맞춘다(비교·진단용).</summary>
+    public void RefreshRingMergeMaterials()
+    {
+        ApplyRingMergeMaterials();
+    }
+
+    // 몸통과 외곽선 고리가 같은 셰이더를 쓰게 재질을 바꿔 끼운다(본편만). 두 렌더러가 번갈아 그려질 때 셰이더를 갈아 끼우지 않게 하려는 것이고
+    // 그림은 같다(LogItemBodyRingMerged.shader 머리말 참고). 재질 값(외곽선 색 · 반짝임)은 프리팹 재질과 같게 옮겨 두므로 속성 블록 판단도 그대로다.
+    private void ApplyRingMergeMaterials()
+    {
+        // 외곽선을 고리 한 번으로 그리는 구성(outlineSR 없음)만 해당한다
+        if (null == spriteRenderer || null == outlineStencilSR || null != outlineSR) return;
+
+        if (false == bPrefabRingMaterialsCaptured)
+        {
+            prefabBodyMaterial = spriteRenderer.sharedMaterial;
+            prefabRingMaterial = outlineStencilSR.sharedMaterial;
+            bPrefabRingMaterialsCaptured = true;
+        }
+
+        Material body = prefabBodyMaterial;
+        Material ring = prefabRingMaterial;
+        if (true == bMergedRingShader && false == GameModeContext.IsRoguelike)
+        {
+            Material mergedBody = GetMergedRingMaterial(prefabBodyMaterial, false);
+            Material mergedRing = GetMergedRingMaterial(prefabRingMaterial, true);
+            // 둘 다 합친 셰이더여야 뜻이 있다
+            if (null != mergedBody && null != mergedRing)
+            {
+                body = mergedBody;
+                ring = mergedRing;
+            }
+        }
+
+        if (false == ReferenceEquals(spriteRenderer.sharedMaterial, body)) spriteRenderer.sharedMaterial = body;
+        if (false == ReferenceEquals(outlineStencilSR.sharedMaterial, ring)) outlineStencilSR.sharedMaterial = ring;
+    }
+
+    // 프리팹 재질에 대응하는 합친 셰이더 재질(없으면 만든다). 합칠 수 없으면 null.
+    private static Material GetMergedRingMaterial(Material _source, bool _bRing)
+    {
+        if (null == _source) return null;
+
+        Dictionary<Material, Material> map = _bRing ? mergedRingMaterials : mergedBodyMaterials;
+        if (map.TryGetValue(_source, out Material merged))
+        {
+            // 합칠 수 없다고 적어 둔 재질이거나 만들어 둔 재질이 살아 있으면 그대로 쓴다(플레이를 다시 시작해 지워진 재질은 아래에서 다시 만든다)
+            if (ReferenceEquals(merged, null) || null != merged) return merged;
+        }
+
+        if (false == bMergedRingShaderLooked)
+        {
+            bMergedRingShaderLooked = true;
+            mergedRingShader = Shader.Find(MergedRingShaderName);
+        }
+
+        merged = null;
+        string sourceShaderName = null != _source.shader ? _source.shader.name : string.Empty;
+        if (null != mergedRingShader && true == mergedRingShader.isSupported && (_bRing ? RingMergeRingShaderName : RingMergeBodyShaderName) == sourceShaderName)
+        {
+            if (true == _bRing)
+            {
+                // 고리 셰이더의 값 세 가지만 옮긴다(텍스처는 스프라이트 렌더러가 넣는다)
+                merged = new Material(mergedRingShader);
+                merged.SetColor(OutlineColorPropertyID, _source.GetColor(OutlineColorPropertyID));
+                merged.SetFloat(OutlineWidthPropertyID, _source.GetFloat(OutlineWidthPropertyID));
+                // _BaseColor(그림자 재질과 같은 이름의 속성이라 같은 번호를 쓴다)
+                merged.SetColor(ShadowBaseColorPropertyID, _source.GetColor(ShadowBaseColorPropertyID));
+                merged.renderQueue = _source.renderQueue;
+                merged.enableInstancing = _source.enableInstancing;
+            }
+            else
+            {
+                merged = new Material(_source);
+                merged.shader = mergedRingShader;
+            }
+
+            merged.SetFloat(LogRingPropertyID, _bRing ? 1f : 0f);
+            merged.name = _source.name + " (RingMerged)";
+        }
+
+        map[_source] = merged;
+        return merged;
     }
 
     private void ApplyOutlineColor()

@@ -82,8 +82,30 @@ public sealed class AbilityLineGraphic : MaskableGraphic
         return System.BitConverter.SingleToInt32Bits(_a) == System.BitConverter.SingleToInt32Bits(_b);
     }
 
+    // 메시는 받은 사각형 목록으로만 정해지고 이 그래픽의 RectTransform 위치 · 크기를 읽지 않는다.
+    // 선 렌더러가 화면 평행 이동 때 이 그래픽을 옮기면 픽셀 퍼펙트 캔버스가 이동 알림을 보내는데,
+    // 크기가 메시를 만들 때와 같으면 다시 만들어도 같은 메시라 건너뛴다(레이아웃 그룹 · 컨트롤러도 없다).
+    // 끄면(false) 원래처럼 알림마다 다시 만든다(측정 · 대조용 스위치).
+    public static bool bSkipMoveNotification = true;
+    private bool hasBuiltRectSize;
+    private Vector2 builtRectSize;
+
+    protected override void OnRectTransformDimensionsChange()
+    {
+        if (bSkipMoveNotification && hasBuiltRectSize && Application.isPlaying && null == m_OnDirtyLayoutCallback)
+        {
+            Vector2 size = rectTransform.rect.size;
+            if (size.x == builtRectSize.x && size.y == builtRectSize.y)
+                return;
+        }
+
+        base.OnRectTransformDimensionsChange();
+    }
+
     protected override void OnPopulateMesh(VertexHelper _vertexHelper)
     {
+        builtRectSize = rectTransform.rect.size;
+        hasBuiltRectSize = true;
         _vertexHelper.Clear();
 
         if (lineSprite == null || quads.Count == 0)

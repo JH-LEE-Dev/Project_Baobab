@@ -12,7 +12,7 @@ public sealed class RoguelikeWaveClearSweepSettings
     public Material sunMaterial;
 
     [Header("빛 고리")]
-    [Tooltip("캐릭터 발밑에서 섬 끝까지 고리가 퍼지는 시간(초). 처음엔 빠르고 끝으로 갈수록 느려진다. 나무는 고리가 지나는 순간 터진다.")]
+    [Tooltip("섬 중앙에서 섬 끝까지 고리가 퍼지는 시간(초). 처음엔 빠르고 끝으로 갈수록 느려진다. 나무는 고리가 지나는 순간 터진다.")]
     public float ringSeconds = 0.6f;
     [Tooltip("고리가 이 진행 비율부터 식기 시작한다(0~1). 끝에 다다를수록 얇아지고 색이 한 단계씩 식는다.")]
     [Range(0f, 1f)] public float ringCoolStart = 0.6f;
@@ -82,7 +82,7 @@ public sealed class RoguelikeWaveClearSweepSettings
 }
 
 /// <summary>
-/// [로그라이크] 웨이브 클리어 정리 연출. 목표 달성 순간 캐릭터 발밑에서 빛 고리가 섬 전체로 퍼지고, 고리가 지나는 나무가 쓰러질 때와 같은
+/// [로그라이크] 웨이브 클리어 정리 연출. 목표 달성 순간 섬 중앙에서 빛 고리가 섬 전체로 퍼지고, 고리가 지나는 나무가 쓰러질 때와 같은
 /// 이펙트로 터지며 사라진다. 고리가 섬 끝까지 퍼지면 섬 둘레 물가 전체가 하얗게 빛나고 바다 쪽으로 빛 물결이 퍼진다(용암 티어는 용암 표면이
 /// 달아올랐다 식는다). 그동안 화면 위에서 비스듬한 햇살 줄기가 섬으로 내려왔다가 걷히며 화면이 한 톤 맑아졌다 돌아온다.
 ///
@@ -179,7 +179,7 @@ public sealed class RoguelikeWaveClearSweep
     }
 
     /// <summary>
-    /// 연출을 시작한다. 필드의 나무는 호출 전에 피해를 막아 두어야 한다(FreezeAllTreesForRun). _origin은 고리 중심(캐릭터 발밑),
+    /// 연출을 시작한다. 필드의 나무는 호출 전에 피해를 막아 두어야 한다(FreezeAllTreesForRun). _origin은 고리 중심(섬 중앙),
     /// _view는 섬이 보이는 화면 사각형(월드), _bLava면 물이 용암인 티어다.
     /// </summary>
     public void Play(Vector3 _origin, Rect _view, bool _bLava, Vector3 _soundAnchor)

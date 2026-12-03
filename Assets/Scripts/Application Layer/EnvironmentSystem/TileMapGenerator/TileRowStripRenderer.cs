@@ -27,6 +27,10 @@ using UnityEngine.Tilemaps;
 ///     SRP 배처 경로를 벗어나고, 그 경로에서는 스프라이트 색(unity_SpriteColor)이 채워지지 않아 타일이 그려지지 않는다.
 ///     같은 이유로 사본의 인스턴싱은 끈다.
 ///   - 원본 렌더러의 재질이 바뀌면(스테이지 재질 교체, 타일 프레임 애니메이션 켜짐 사본) 그리기 직전에 알아채 사본을 다시 맞춘다.
+///   - 바닥과 물의 사본은 합친 셰이더(Custom/2D/TileRowStripMerged) 하나를 쓴다. 줄 순서가 "바닥 줄 → 물 줄 → 바닥 줄"로 번갈아 가므로
+///     두 층의 셰이더가 다르면 물 줄마다 셰이더를 두 번 갈아 끼운다(화면에 걸린 물 줄 약 50개에 전환 약 100번). 합친 셰이더는 원본
+///     셰이더들의 본문을 그대로 담고 재질 값(_TileStripIsWater)으로 바닥 · 물을, 재질 키워드로 그 숲의 바닥 본문을 고른다.
+///     물이 WaterTilemapShader이고 바닥이 아는 셰이더(ResolveMergedKind의 목록)일 때만 쓰고, 아니면 층마다 원본 셰이더로 그린다.
 ///
 /// [쓰지 않는 경우 - 원래 타일맵 그대로 그린다]
 ///   SRP 배처가 꺼져 있음, 타일맵이 개별 모드가 아님, 바닥과 물의 정렬 층·순서가 다름, 칸 변환에 이동이 들어 있음(개별 모드의
@@ -43,6 +47,12 @@ using UnityEngine.Tilemaps;
 ///   - 네 숲 3단계와 별뿌리 숲 1단계에서 같은 프레임에 두 방식으로 그려 화면 전체 픽셀 대조(지진 중 포함) - 차이 0.
 ///   - 숲 골든(별뿌리·마그마·포자 1단계): 로직·난수·물리 기록 차이 0. 별뿌리 숲의 그림 차이 1,056칸은 덤프 9프레임의
 ///     1,252픽셀 모두 위에 적은 띠(나란한 나무 쌍의 가운데선에서 0.25칸 이내) 안이었다.
+///
+/// 검증(2026-12-01, 합친 셰이더):
+///   - 네 숲 3단계에서 같은 프레임에 합친 셰이더와 층마다 원본 셰이더로 그려 화면 전체 픽셀 대조(bMergedShader를 바꿔 가며, 지진 중 포함)
+///     101표본 차이 0. 물 · 바닥 표시를 일부러 뒤바꾸면 87표본에서 차이가 잡혔다. 셰이더를 바꾼 직후의 첫 그리기는 방식과 무관하게
+///     조금 다르게 나와(원인 미확인) 한 번 버리고 그 다음 그리기끼리 맞댔다.
+///   - 에디터 실측: 셰이더 전환 프레임당 -93 ~ -102번, 게임 카메라 그리기 -0.16 ~ -0.22ms, 그래픽카드 시간은 그대로.
 /// </summary>
 public sealed class TileRowStripRenderer
 {
@@ -99,6 +109,12 @@ public sealed class TileRowStripRenderer
     /// <summary>끄면 다음 맵 생성부터 줄 메쉬를 만들지 않고 원래 타일맵으로 그린다(비교·문제 확인용).</summary>
     public static bool bEnabled = true;
 
+    /// <summary>
+    /// 바닥 줄과 물 줄의 사본 재질이 합친 셰이더 하나를 쓰게 한다. 끄면 층마다 원본 셰이더를 쓴다(비교·진단용).
+    /// 값을 바꾼 뒤 ResyncMaterials를 불러야 반영된다.
+    /// </summary>
+    public static bool bMergedShader = true;
+
     /// <summary>지금 줄 메쉬를 가진 인스턴스(비교·진단용). 없으면 null.</summary>
     public static TileRowStripRenderer Current { get; private set; }
 
@@ -109,6 +125,18 @@ public sealed class TileRowStripRenderer
     public static int BuildSerial { get; private set; }
 
     private static readonly RecComparer recComparer = new RecComparer();
+
+    // 합친 셰이더(Assets/Shaders/TileRowStripMerged.shader). 이름으로 찾으므로 항상 포함 셰이더에 들어 있어야 빌드에서 찾힌다.
+    private const string MergedShaderName = "Custom/2D/TileRowStripMerged";
+    private const string WaterShaderName = "Custom/WaterTilemapShader";
+    // 합친 셰이더의 바닥 본문 키워드. 번호는 ResolveMergedKind가 돌려주는 값이다(-1 = 키워드 없음 = Sprite-Lit-Default).
+    private static readonly string[] mergedKindKeywords = { "_TILESTRIP_WINDGUST", "_TILESTRIP_FORESTBREATH", "_TILESTRIP_LAVAGLOW" };
+    private static readonly int isWaterId = Shader.PropertyToID("_TileStripIsWater");
+    private static readonly int hdrIntensityId = Shader.PropertyToID("_HDRIntensity");
+    private static readonly int tileFrameGridId = Shader.PropertyToID("_TileFrameGrid");
+    private const int KindOriginal = -2;
+    private static Shader mergedShader;
+    private static bool bMergedShaderLooked;
 
     // // 내부 의존성
     private readonly List<Layer> layers = new List<Layer>(2);
@@ -125,6 +153,8 @@ public sealed class TileRowStripRenderer
     private TileBase[] blockBuffer = new TileBase[0];
     private bool bActive;
     private bool bShown;
+    // 지금 사본 재질에 걸려 있는 방식: KindOriginal = 층마다 원본 셰이더, -1 이상 = 합친 셰이더(ResolveMergedKind의 값)
+    private int appliedKind = KindOriginal;
 
     public bool IsActive => bActive;
 
@@ -179,6 +209,7 @@ public sealed class TileRowStripRenderer
 
         BuildLayer(ground, rowMin);
         if (null != water) BuildLayer(water, rowMin);
+        appliedKind = KindOriginal;
 
         bActive = true;
         Current = this;
@@ -488,6 +519,27 @@ public sealed class TileRowStripRenderer
     // 사본 재질을 원본 타일맵 재질의 지금 값으로 맞춘다. _bForce가 아니면 원본 렌더러의 재질이 바뀐 층만 다시 맞춘다.
     private void SyncMaterials(bool _bForce)
     {
+        // 바뀐 층이 없으면 할 일이 없다(매 프레임 불린다)
+        bool bChanged = _bForce;
+        for (int l = 0; l < layers.Count && false == bChanged; l++)
+        {
+            Layer layer = layers[l];
+            if (false == layer.bBuilt || null == layer.source || 0 == layer.materials.Count) continue;
+
+            Material source = layer.source.sharedMaterial;
+            if (null != source && false == ReferenceEquals(source, layer.syncedSource)) bChanged = true;
+        }
+
+        if (false == bChanged) return;
+
+        // 합친 셰이더를 쓸지는 두 층의 원본 셰이더가 함께 정한다. 방식이 바뀌면 두 층 모두 다시 맞춘다.
+        int kind = ResolveMergedKind();
+        if (kind != appliedKind)
+        {
+            appliedKind = kind;
+            _bForce = true;
+        }
+
         for (int l = 0; l < layers.Count; l++)
         {
             Layer layer = layers[l];
@@ -508,10 +560,13 @@ public sealed class TileRowStripRenderer
             for (int i = 0; i < layer.materials.Count; i++)
             {
                 Material material = layer.materials[i];
-                if (material.shader != source.shader) material.shader = source.shader;
+                Shader shader = KindOriginal == kind ? source.shader : mergedShader;
+                if (material.shader != shader) material.shader = shader;
                 material.CopyPropertiesFromMaterial(source);
                 material.enableInstancing = false;
                 if (true == bBlock) BakeBlock(material, blockScratch);
+                // 원본 값(과 속성 블록 값)을 다 옮긴 뒤에 합친 셰이더의 고르기 값을 넣는다(옮기기가 키워드까지 덮어쓴다)
+                ApplyMergedKind(material, kind, 1 == l);
 
                 material.mainTexture = layer.textures[i];
                 int count = layer.textureSprites[i].GetSecondaryTextures(secondaryScratch);
@@ -520,6 +575,69 @@ public sealed class TileRowStripRenderer
                     if (null != secondaryScratch[s].texture) material.SetTexture(secondaryScratch[s].name, secondaryScratch[s].texture);
                 }
             }
+        }
+    }
+
+    /// <summary>사본 재질을 원본 재질의 지금 값으로 모두 다시 맞춘다(bMergedShader를 바꾼 뒤 · 비교·진단용).</summary>
+    public void ResyncMaterials()
+    {
+        if (true == bActive) SyncMaterials(true);
+    }
+
+    // 두 층을 합친 셰이더로 그릴 수 있으면 바닥 본문 번호(-1 = Sprite-Lit-Default, 0 이상 = mergedKindKeywords의 번호), 아니면 KindOriginal.
+    // 원본 재질이 바뀐 프레임에만 불린다(셰이더 이름 읽기가 문자열을 만든다).
+    private int ResolveMergedKind()
+    {
+        if (false == bMergedShader || layers.Count < 2) return KindOriginal;
+
+        // layers[0] = 바닥, layers[1] = 물(Rebuild가 그 차례로 준비한다)
+        Layer ground = layers[0];
+        Layer water = layers[1];
+        if (false == ground.bBuilt || false == water.bBuilt || null == ground.source || null == water.source) return KindOriginal;
+
+        Material groundSource = ground.source.sharedMaterial;
+        Material waterSource = water.source.sharedMaterial;
+        if (null == groundSource || null == waterSource || null == groundSource.shader || null == waterSource.shader) return KindOriginal;
+        if (WaterShaderName != waterSource.shader.name) return KindOriginal;
+
+        int kind;
+        switch (groundSource.shader.name)
+        {
+            case "Universal Render Pipeline/2D/Sprite-Lit-Default": kind = -1; break;
+            case "Custom/2D/GroundWindGustLit": kind = 0; break;
+            case "Custom/2D/GroundForestBreathLit": kind = 1; break;
+            case "Custom/2D/GroundLavaGlowLit": kind = 2; break;
+            default: return KindOriginal;
+        }
+
+        if (false == bMergedShaderLooked || null == mergedShader)
+        {
+            bMergedShaderLooked = true;
+            mergedShader = Shader.Find(MergedShaderName);
+        }
+
+        if (null == mergedShader || false == mergedShader.isSupported) return KindOriginal;
+
+        return kind;
+    }
+
+    // 합친 셰이더의 고르기 값을 넣는다. 원본 셰이더로 돌아갈 때(KindOriginal)는 바닥 본문 키워드만 끈다.
+    private static void ApplyMergedKind(Material _material, int _kind, bool _bWater)
+    {
+        for (int k = 0; k < mergedKindKeywords.Length; k++)
+        {
+            if (k == _kind) _material.EnableKeyword(mergedKindKeywords[k]);
+            else _material.DisableKeyword(mergedKindKeywords[k]);
+        }
+
+        if (KindOriginal == _kind) return;
+
+        _material.SetFloat(isWaterId, _bWater ? 1f : 0f);
+        if (false == _bWater)
+        {
+            // 바닥 원본 셰이더에는 없는 물 전용 값. 합친 셰이더의 둘째 · 셋째 패스가 읽으므로 아무 일도 안 하는 값으로 둔다.
+            _material.SetFloat(hdrIntensityId, 1f);
+            _material.SetVector(tileFrameGridId, Vector4.zero);
         }
     }
 
