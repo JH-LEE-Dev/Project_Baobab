@@ -1117,9 +1117,13 @@ public class TreeVisualComponent : MonoBehaviour
         WriteHeatCharge(_charge);
     }
 
+    // 렌더러에 0이 아닌 열기 값을 넣어 둔 상태인지(ResetVisualState가 되돌릴지 고른다).
+    private bool bHeatChargeWritten;
+
     private void WriteHeatCharge(float _charge)
     {
         if (_flashMPB == null) _flashMPB = new MaterialPropertyBlock();
+        bHeatChargeWritten = 0f != _charge;
 
         // 빛나는 줄기·불씨는 하이라이트 그림에 들어 있어 하이라이트에도 넣는다.
         SetHeatChargeToRenderer(topRenderer, _charge);
@@ -1947,6 +1951,11 @@ public class TreeVisualComponent : MonoBehaviour
 
         // 7. 포자막 상태 표현 초기화
         SetSporeShieldFx(Vector4.zero);
+
+        // 8. 열기 차오름 초기화. 카운트다운 도중 쓰러진 나무는 ResetTree가 HeatSequence를 먼저 바꿔 표시기 정지(TreeHeatIndicator.Stop)가
+        //    0을 넣지 않고 건너뛰므로, 풀에서 다시 나온 새 나무에 열기 빛이 조금 남았다. 미뤄 둔 값은 버리고, 넣은 적이 있으면 0으로 되돌린다.
+        bHeatChargeDeferred = false;
+        if (true == bHeatChargeWritten) WriteHeatCharge(0f);
     }
 
 

@@ -86,6 +86,17 @@ public struct RegionGuideAbortedSignal
     }
 }
 
+// 입장 배너가 끝나길 기다리던 대지역 기믹 안내가 한 번도 화면에 뜨지 못하고 버려짐(쓰러짐 · 귀환 · 메인 메뉴로 HUD가 내려감).
+// 기다리는 사이 클리어 조건을 채워 기록이 이미 남았으면 그 기록을 되돌린다(다음 입장에서 다시 안내).
+public struct RegionGuideDiscardedSignal
+{
+    public TutorialStep step;
+    public RegionGuideDiscardedSignal(TutorialStep _step)
+    {
+        step = _step;
+    }
+}
+
 public struct TutorialQuestTransitionCompletedSignal
 {
     public TutorialStep step;

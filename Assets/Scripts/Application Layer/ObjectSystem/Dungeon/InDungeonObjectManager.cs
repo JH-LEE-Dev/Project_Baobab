@@ -833,6 +833,10 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // (GameEnd에서 세우고, 경고창을 취소한 경우에만 AbortGameEnd에서 되돌린다)
     private bool bStarGazeSuspendedByGameEnd = false;
 
+    // [본편] 원정이 끝난 순간(귀환 확정 · 쓰러짐)부터 숲의 나무가 피해를 받지 않게 막았는지(FreezeTreesForRunEnd).
+    // 막은 뒤에 새로 돋는 나무도 같이 막는다(SpawnTreeAt). 다음 원정의 ClearObjManager가 되돌리고, 나무 표시는 풀 반환 때 ResetTree가 푼다.
+    private bool bTreesFrozenForRunEnd = false;
+
     /// <summary>이번 원정의 종료 상태. 진입점/거부 규칙은 ERunEndState 주석 참조. ResetRunEnd()로 되돌린다.</summary>
     public ERunEndState RunEndState { get; private set; } = ERunEndState.None;
 
@@ -1291,6 +1295,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // 이번 원정의 귀환 절차는 여기서 끝난다. 다음 던전은 다시 별똥별이 떨어져야 하므로
         // 플래그를 반드시 되돌린다. (starGazeCoroutine 자체는 매니저 생애주기 동안 계속 돈다)
         bStarGazeSuspendedByGameEnd = false;
+        // 나무 피해 막기도 같은 지점에서 끝난다(막혀 있던 나무는 아래 ClearTrees의 풀 반환 · ResetTree가 푼다).
+        bTreesFrozenForRunEnd = false;
 
         // 원정 종료 상태도 같은 지점에서 끝난다(재도전은 카메라 상승 완료, 귀환은 마을 셋업).
         ResetRunEnd();
@@ -1526,6 +1532,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
             tree.PoolIndex = activeTrees.Count;
             activeTrees.Add(tree);
+            // 원정이 끝난 뒤에 돋은 나무도 피해를 받지 않게 한다(FreezeTreesForRunEnd).
+            if (true == bTreesFrozenForRunEnd) tree.FreezeDamageForExit();
 
             int flatIdx = cellPos.x + cellPos.y * gridWidth;
             if (flatIdx >= 0 && flatIdx < treeGridMap.Length)
@@ -1770,6 +1778,30 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         {
             if (null != activeTrees[i]) activeTrees[i].FreezeDamageForExit();
         }
+    }
+
+    /// <summary>
+    /// [본편] 원정이 끝난 순간(귀환 확정 HandleGameEnd · 쓰러짐 OnCharacterDeathStarted)부터 숲의 나무가 피해를 받지 않게 한다.
+    /// 예전엔 끝난 뒤에도 충격파 · 포자 대폭발 · 화상 틱 · 회오리 등 남은 공격이 나무를 쓰러뜨려 결과 창 벌목 수 · 원목 · 유성우 충전이
+    /// 늘었다(쓰러진 뒤의 부메랑은 Character.StaminaIsEmpty가 따로 없앤다). 메인 메뉴 이탈(FreezeTreesForMainMenuExit)과 같은
+    /// 나무 표시를 쓰고, 공격 연출 자체는 그대로 보인다. 로그라이크는 이 경로를 쓰지 않는다(runTreeRules).
+    /// </summary>
+    private void FreezeTreesForRunEnd()
+    {
+        if (null != runTreeRules || true == bTreesFrozenForRunEnd) return;
+
+        bTreesFrozenForRunEnd = true;
+        for (int i = activeTrees.Count - 1; i >= 0; i--)
+        {
+            if (null != activeTrees[i]) activeTrees[i].FreezeDamageForExit();
+        }
+    }
+
+    // 캐릭터가 쓰러지는 그 순간(Character.StaminaIsEmpty). 원정 종료 신호(MarkRunEndedByDeath)는 0.5초 뒤에야 오므로
+    // 그 사이에 남은 공격이 나무를 쓰러뜨리지 않게 여기서 막는다.
+    private void OnCharacterDeathStarted()
+    {
+        FreezeTreesForRunEnd();
     }
 
     private void SetupCullingGroup()
@@ -2646,6 +2678,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         ClearTrees();
         DestroyOwnedStrategyInstance();
 
+        if (null != character) character.DeathStartedEvent -= OnCharacterDeathStarted;
+
         if (offroadVehicle != null)
         {
             offroadVehicle.PortalActivated -= OnPortalActivated;
@@ -2995,7 +3029,13 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     public void SetCharacter(Character _character)
     {
+        if (null != character) character.DeathStartedEvent -= OnCharacterDeathStarted;
         character = _character;
+        if (null != character)
+        {
+            character.DeathStartedEvent -= OnCharacterDeathStarted;
+            character.DeathStartedEvent += OnCharacterDeathStarted;
+        }
 
         // Initialize() 시점엔 캐릭터가 아직 스폰되기 전이라 itemManager에 null이 주입된다. 그대로 두면
         // LogItem이 들고 있는 character가 영원히 null이라 "캐릭터가 죽으면 흡입을 중단한다"는 판정
@@ -3152,6 +3192,10 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         if (character != null && character.bDead == true) return;
 
         RunEndState = ERunEndState.EndingByReturn;
+
+        // 귀환이 확정된 순간부터 남은 공격(충격파 · 포자 대폭발 · 화상 틱 등)이 나무를 쓰러뜨리지 않게 한다.
+        // 경고창이 떠 있는 동안은 "아니오"로 돌아갈 수 있어 막지 않는다.
+        FreezeTreesForRunEnd();
 
         // 공중에 있던 전리품의 획득 데이터를 지금 확정한다. 연출은 그대로 이어져 캐릭터에게 빨려 들고,
         // 결과창(탑승 종료 후)은 이미 확정된 목록을 읽는다.
@@ -3584,6 +3628,12 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
 
         MeteorShowerChargeChangedEvent?.Invoke(maxStack, maxStack);
+
+        // 귀환 절차 중(경고창 · 귀환 확정 뒤 탑승)이나 쓰러진 뒤에는 별똥별이 떨어지지 않아(StarGaze와 같은 bStarGazeSuspendedByGameEnd)
+        // 발동해도 아무것도 맞히지 못하고 모은 스택만 0이 됐다. 지진(ChargeQuake)처럼 가득 찬 채 기다리고, 다음 처치에서 발동한다
+        // (경고창 "아니오"로 돌아오면 이 숲에서, "예"면 가득 찬 스택이 넘어가 다음 숲의 첫 처치에서).
+        if (bStarGazeSuspendedByGameEnd || character == null || character.bDead) return;
+
         meteorShowerStack = 0;
         StartCoroutine(MeteorShowerRoutine(starCompassTierThisRun));
     }

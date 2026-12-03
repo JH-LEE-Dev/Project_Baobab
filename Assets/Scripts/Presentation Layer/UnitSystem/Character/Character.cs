@@ -5,6 +5,8 @@ using UnityEngine;
 public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollidable, IDamageable
 {
     public event Action StaminaIsEmptyEvent;
+    // 쓰러지는 바로 그 순간(StaminaIsEmpty). StaminaIsEmptyEvent는 0.5초 뒤에 온다.
+    public event Action DeathStartedEvent;
     public event Action<WeaponMode> WeaponModeChangedEvent;
     public event Action TreeDetectedEvent;
     public event Action TreeDetectionClearedEvent;
@@ -985,6 +987,8 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
 
         bDead = true;
         healthComponent.SetStaminaDecrease(false);
+        // 숲의 남은 공격이 쓰러진 뒤에 나무를 쓰러뜨리지 않게 막는다(InDungeonObjectManager.FreezeTreesForRunEnd).
+        DeathStartedEvent?.Invoke();
 
         // 아이템 감지(UpdateItemDetection)를 여기서 꺼야 한다. 이 루프는 bDead를 보지 않고
         // bCanAcquiredItem만 확인하는데, 차량 귀환 경로는 HandleGameEnd()가 DisableAttackComponent()로

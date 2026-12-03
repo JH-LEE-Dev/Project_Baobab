@@ -647,7 +647,7 @@ public class GameplayUICoordinator
             overUIPopupUI.ResetQuest();
         }
 
-        CancelPendingRegionGuide();
+        DiscardPendingRegionGuide();
 
         GoToMainMenuEvent?.Invoke();
         Time.timeScale = 1f;
@@ -1111,7 +1111,7 @@ public class GameplayUICoordinator
     {
         bHUDDown = true;
 
-        CancelPendingRegionGuide();
+        DiscardPendingRegionGuide();
 
         hudUI.HUDGoDown();
         popUpUI.PopupGoDown();
@@ -1277,12 +1277,23 @@ public class GameplayUICoordinator
         }
     }
 
-    // 귀환/재도전/사망 연출로 HUD가 내려가거나 메인 메뉴로 나가면, 아직 띄우지 못한 안내는 버린다.
-    // (클리어 기록이 남지 않았으므로 다음 입장에서 다시 안내된다)
     private void CancelPendingRegionGuide()
     {
         bHasPendingRegionGuide = false;
         bPendingRegionGuideCompleted = false;
+    }
+
+    // 귀환/재도전/사망 연출로 HUD가 내려가거나 메인 메뉴로 나가면, 아직 띄우지 못한 안내는 버린다(다음 입장에서 다시 안내된다).
+    // 기다리는 사이 클리어 조건을 채웠다면 RegionGuideSystem에 이미 클리어 기록이 남았으므로 되돌리게 알린다 -
+    // 예전엔 한 번도 보지 못한 안내가 클리어로 저장돼 다시는 뜨지 않았다.
+    private void DiscardPendingRegionGuide()
+    {
+        if (true == bHasPendingRegionGuide && true == bPendingRegionGuideCompleted)
+        {
+            signalHub.Publish(new RegionGuideDiscardedSignal(pendingRegionGuideStep));
+        }
+
+        CancelPendingRegionGuide();
     }
 
     private void TutorialQuestHideCompleted(TutorialStep _step)
