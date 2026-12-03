@@ -32,6 +32,7 @@ using UnityEngine.UI;
 //    메시를 만들 때 꼭짓점이 화면 반 픽셀 경계 근처(HalfPixelMarginPixels 안)였으면 반올림이 갈릴 수 있어 이 건너뛰기를 쓰지 않는다.
 //    그 밖의 경우(소수 이동·줌·크기 변경·다른 정점 변경 대기·메시 수정 컴포넌트 등)는 그 자리에서 원래 이동 알림 처리(대기열 + 레이아웃 표시)를 한다.
 //    레이아웃 다시 계산은 위치가 아니라 크기·설정으로 정해지므로, 크기가 그대로인 평행 이동에서 빼도 결과가 같다.
+//    같은 오브젝트의 PixelStableUIEffect(위치와 무관한 UIEffect)가 받는 이동 알림도 여기에 맡겨, 정수 이동이 아니면 효과의 원래 처리를 대신 한다.
 public class PixelStableImage : Image
 {
     // 래스터라이저의 서브픽셀 격자(보통 1/256픽셀) 반 칸(약 0.002픽셀)보다 작게 잡는다.
@@ -98,9 +99,13 @@ public class PixelStableImage : Image
     private static float rootInfoScaleFactor;
     private static Matrix4x4 rootInfoInverse;
 
-    // 켜진 메시 수정 컴포넌트가 있는지(위치에 따라 정점을 바꿀 수 있으므로 있으면 늘 다시 만든다)
+    // 위치에 따라 정점을 바꿀 수 있는 켜진 메시 수정 컴포넌트가 있는지(있으면 늘 다시 만든다).
+    // 위치와 무관한 PixelStableUIEffect는 세지 않는다(입력 메시가 같으면 수정 결과도 같다).
     private bool isMeshModifierStateKnown;
     private bool hasActiveMeshModifier;
+
+    // 이동 알림을 이 그래픽에 맡기고 기다리는 메시 수정 컴포넌트(정수 픽셀 이동이 아니면 원래 처리를 대신 해 준다)
+    private PixelStableUIEffect deferredModifierEffect;
 
     // 이동 알림을 처리하는 중인지, 마지막으로 메시를 만든 뒤 이동 알림이 아닌 정점 변경 요청이 있었는지
     private bool isHandlingMoveNotification;
@@ -144,6 +149,26 @@ public class PixelStableImage : Image
         }
 
         HandleMoveNotification();
+    }
+
+    // PixelStableUIEffect가 받은 이동 알림을 맡는다. 이 그래픽 자신의 알림처럼 모아 뒀다가 확인하고, 맡을 수 없으면 거짓(효과가 원래대로 처리).
+    public bool TryDeferModifierMoveNotification(PixelStableUIEffect _effect)
+    {
+        if (false == bDeferIntegerMoveNotifications || false == CanDeferMoveNotification())
+            return false;
+
+        // 한 그래픽에 효과는 하나만 맡는다(UIEffect는 한 오브젝트에 하나뿐이다).
+        if (null != deferredModifierEffect && false == ReferenceEquals(deferredModifierEffect, _effect))
+            return false;
+
+        deferredModifierEffect = _effect;
+        if (false == isMoveCheckDeferred)
+        {
+            isMoveCheckDeferred = true;
+            deferredMoveChecks.Add(this);
+        }
+
+        return true;
     }
 
     // 원래 이동 알림 처리(Graphic: 재구성 대기열 + 레이아웃 표시)
@@ -345,10 +370,16 @@ public class PixelStableImage : Image
                 continue;
 
             image.isMoveCheckDeferred = false;
+            PixelStableUIEffect modifierEffect = image.deferredModifierEffect;
+            image.deferredModifierEffect = null;
             if (image.IsIntegerPixelMoveSinceBuilt())
                 continue;
 
             image.HandleMoveNotification();
+
+            // UIEffectBase의 이동 알림 처리와 같다(켜져 있으면 정점 다시 만들기 표시).
+            if (null != modifierEffect && modifierEffect.isActiveAndEnabled)
+                modifierEffect.SetVerticesDirty();
         }
 
         deferredMoveChecks.Clear();
@@ -531,6 +562,7 @@ public class PixelStableImage : Image
     }
 
     // 꺼진 메시 수정 컴포넌트는 정점을 건드리지 않는다(UGUI BaseMeshEffect·UIEffect 모두 꺼져 있으면 바로 반환).
+    // 효과 설정이 바뀌면 UIEffect가 SetVerticesDirty를 불러 다음에 만들 때 다시 확인한다.
     private bool HasActiveMeshModifier()
     {
         GetComponents(typeof(IMeshModifier), meshModifierBuffer);
@@ -540,6 +572,9 @@ public class PixelStableImage : Image
             Behaviour behaviour = meshModifierBuffer[i] as Behaviour;
             if (null == behaviour || behaviour.isActiveAndEnabled)
             {
+                if (behaviour is PixelStableUIEffect pixelStableEffect && pixelStableEffect.IsMeshModificationPositionIndependent())
+                    continue;
+
                 hasActive = true;
                 break;
             }
