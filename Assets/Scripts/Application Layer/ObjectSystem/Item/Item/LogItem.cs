@@ -208,6 +208,9 @@ public class LogItem : Item, IStaticCollidable
     // 프리팹 구성 그대로의 자식 SpriteRenderer들과, 그때의 루트 자식 수(GetOwnSortableRenderers 참조)
     private SpriteRenderer[] ownSortableRenderers;
     private int ownSortableRootChildCount = -1;
+    // 캡처할 때 고리가 몸통 밑으로 옮겨져 있었는지. 본편은 첫 Initialize에서 고리를 루트 자식에서 몸통 자식으로 옮겨
+    // 루트 자식 수가 하나 줄어드는데(ApplyOutlineParenting), 렌더러 묶음은 그대로이므로 비교 때 그만큼 맞춘다.
+    private bool bOwnSortableCapturedParented;
 
     // PlayBeltEnter/ExitAnimation이 transform/visualTransform에 트윈을 건 적이 있는지.
     // 원목 트랜스폼에 트윈을 거는 곳은 이 두 함수뿐이라, 한 번도 안 걸린 원목은 ResetItem에서
@@ -459,7 +462,11 @@ public class LogItem : Item, IStaticCollidable
     {
         CaptureOwnSortableRenderers();
 
-        if (gemAura != null || transform.childCount != ownSortableRootChildCount)
+        int expectedRootChildCount = ownSortableRootChildCount;
+        if (bOutlineParented != bOwnSortableCapturedParented)
+            expectedRootChildCount += bOutlineParented ? -1 : 1;
+
+        if (gemAura != null || transform.childCount != expectedRootChildCount)
             return null;
 
         return ownSortableRenderers;
@@ -472,6 +479,7 @@ public class LogItem : Item, IStaticCollidable
 
         ownSortableRenderers = GetComponentsInChildren<SpriteRenderer>(true);
         ownSortableRootChildCount = transform.childCount;
+        bOwnSortableCapturedParented = bOutlineParented;
     }
 
     public void SetVfxComponent(VFXComponent _vfxComponent)

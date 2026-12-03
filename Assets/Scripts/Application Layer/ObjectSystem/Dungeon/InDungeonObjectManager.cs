@@ -1754,6 +1754,24 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
     }
 
+    /// <summary>
+    /// [본편] 숲에서 ESC → 메인 메뉴로 나갈 때(InDungeonSystem.GoToMainMenuRequested) 부른다. 카메라가 올라가는 동안에도
+    /// 부메랑 · 드론 · 지진 물결 · 별자리 폭발 · 화상 틱 등이 그대로 돌아 나무가 쓰러지던 것을 막는다 - 지금 숲에 있는 나무가
+    /// 피해를 받지 않게 하고(TreeObj.FreezeDamageForExit), 새 나무가 돋지 않게 성장을 멈추며, 별똥별 · 유성우 · 지진 발동도
+    /// 귀환 절차와 같은 플래그로 멈춘다. 공격 연출 자체는 그대로 보인다. 플래그는 다음 원정의 ClearObjManager가 되돌리고,
+    /// 나무 표시는 풀 반환 · 재사용 때 ResetTree가 푼다.
+    /// </summary>
+    public void FreezeTreesForMainMenuExit()
+    {
+        bStarGazeSuspendedByGameEnd = true;
+        StopGrowth();
+
+        for (int i = activeTrees.Count - 1; i >= 0; i--)
+        {
+            if (null != activeTrees[i]) activeTrees[i].FreezeDamageForExit();
+        }
+    }
+
     private void SetupCullingGroup()
     {
         if (!enableCulling) return;
@@ -3717,7 +3735,11 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
         if (false == bWasFull) QuakeChargeChangedEvent?.Invoke(maxStack, maxStack);
 
-        if (0f < quakeCooldownRemaining)
+        // 귀환 경고창이 떠 있는 동안(bStarGazeSuspendedByGameEnd)은 아이템 획득이 꺼지지 않아 흡입 중이던 불씨가 도착할 수 있다.
+        // 그때 바로 발동하면 경고창 뒤에서 물결이 돌고("예"면 충전이 통째로 사라짐, "아니오"면 막혀 있던 앞 구간 피해가 빠짐),
+        // 쿨타임 대기와 똑같이 가득 찬 채 기다린다 - "아니오"로 풀리면 TickQuakeCooldown이 발동하고, "예"면 가득 찬 스택이
+        // 저장돼 다음 숲의 첫 불씨에서 발동한다.
+        if (0f < quakeCooldownRemaining || bStarGazeSuspendedByGameEnd || character == null || character.bDead)
         {
             bQuakeWaitingCooldown = true;
             return;
