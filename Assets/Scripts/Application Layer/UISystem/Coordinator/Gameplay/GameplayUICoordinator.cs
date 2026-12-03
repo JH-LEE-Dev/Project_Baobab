@@ -54,6 +54,9 @@ public class GameplayUICoordinator
     // 연출까지 매번 기억해야 하므로 겹쳐 잠그는 이쪽에서도 원래 값을 보존한다.
     private bool bMovePausedBeforeEsc = false;
 
+    // 쓰러지는 순간 열려 있던 ESC 메뉴를 닫기 위해 구독 중인 캐릭터(CloseEscMenuOnDeathStarted 참고).
+    private Character escDeathWatchCharacter;
+
     // PopupUIDown ~ HUD가 완전히 다 올라오는 시점(HUDGoUpCompleted)까지 true.
     // 이 구간에는 HUD가 내려가 있거나 애니메이션 중이므로 인벤토리 여닫기(Space)를 막는다.
     private bool bHUDDown = false;
@@ -365,6 +368,7 @@ public class GameplayUICoordinator
         overUIPopupUI.TutorialQuestHideCompletedEvent -= TutorialQuestHideCompleted;
         overUIPopupUI.TutorialQuestTransitionCompletedEvent -= TutorialQuestTransitionCompleted;
         hudUI.DungeonMessageCompletedEvent -= DungeonMessageCompleted;
+        WatchCharacterDeathForEsc(null);
     }
 
     public void Release()
@@ -513,6 +517,35 @@ public class GameplayUICoordinator
         hudUI.SetCharacter(characterSpawendSignal.character);
         unitUI.SetCharacter(characterSpawendSignal.character);
         worldPopupUI.SetCharacter(characterSpawendSignal.character);
+        WatchCharacterDeathForEsc(characterSpawendSignal.character);
+    }
+
+    private void WatchCharacterDeathForEsc(Character _character)
+    {
+        if (null != escDeathWatchCharacter) escDeathWatchCharacter.DeathStartedEvent -= CloseEscMenuOnDeathStarted;
+        escDeathWatchCharacter = _character;
+        if (null != escDeathWatchCharacter) escDeathWatchCharacter.DeathStartedEvent += CloseEscMenuOnDeathStarted;
+    }
+
+    // ESC를 누른 바로 그 프레임에 탈진하면(입력 콜백이 시간을 멈춰도 이번 프레임의 피로도 감소는 이미 정해진
+    // deltaTime으로 돈다) 일시정지 메뉴가 쓰러진 캐릭터 위에 남고, 쓰러짐이 건 ESC 잠금 때문에 ESC 키로는
+    // 닫히지 않았다(버튼으로만). 쓰러지는 순간 메뉴를 닫고 시간을 되돌려 사망 흐름(결과 창)이 바로 이어지게 한다.
+    // 이동은 쓰러진 상태라 잠근 채 둔다(ESC 직전 값으로 되돌리지 않음).
+    private void CloseEscMenuOnDeathStarted()
+    {
+        if (null == escUI || false == escUI.IsVisible) return;
+
+        if (true == escUI.IsOptionOpen) escUI.HideImmediately();
+        else escUI.Hide();
+
+        bMovePausedBeforeEsc = true;
+        inputManager.PauseMove(true);
+        Time.timeScale = 1f;
+
+        if (null != overUIPopupUI)
+        {
+            overUIPopupUI.SetPauseState(false);
+        }
     }
 
     private void GoHomeButtonClicked()

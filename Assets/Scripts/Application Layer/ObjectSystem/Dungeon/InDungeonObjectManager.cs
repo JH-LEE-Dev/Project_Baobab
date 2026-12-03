@@ -3209,6 +3209,11 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
         AbortGameEnd(false);
 
+        // 경고창을 거친 귀환이면 GameEnd()에서 멈춰 둔 드론을 다시 움직이게 한다. 예전엔 멈춘 채 결과 창으로
+        // 넘어가 경고 없는 귀환(드론이 계속 따라다님)과 달랐다. 공격은 바로 아래 DisableAttackComponent가
+        // 끝내므로(Drone.Deactivate - 따라다니기만 유지) 다시 쏘지는 않는다.
+        character.ResumeDrones();
+
         character.DisableAttackComponent();
         character.SetStaminaDecrease(false);
 

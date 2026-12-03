@@ -128,7 +128,14 @@ public class SkillDispatcher : MonoBehaviour, ICommandHandleSystem
             float currentAmount = _skillDispatchInfo.commandInfo.amountCurve.Evaluate(_skillDispatchInfo.level);
             command.amount = currentAmount;
 
-            if (accumulatedAmounts.ContainsKey(commandType))
+            if (true == command.bTakesHighestAmount)
+            {
+                // 대체형 특성: 지금까지 가진 값 중 가장 큰 값만 남기고, 그 값을 적용한다(SkillCommand.bTakesHighestAmount).
+                accumulatedAmounts.TryGetValue(commandType, out float previousHighest);
+                accumulatedAmounts[commandType] = Mathf.Max(previousHighest, currentAmount);
+                command.amount = accumulatedAmounts[commandType];
+            }
+            else if (accumulatedAmounts.ContainsKey(commandType))
             {
                 accumulatedAmounts[commandType] += currentAmount;
             }
@@ -163,7 +170,9 @@ public class SkillDispatcher : MonoBehaviour, ICommandHandleSystem
             }
 
             // 총 누적값 (Z)
-            float totalAccumulated = previousAccumulated + currentAmount;
+            float totalAccumulated = true == command.bTakesHighestAmount
+                ? Mathf.Max(previousAccumulated, currentAmount)
+                : previousAccumulated + currentAmount;
 
             SkillAccumulatedValueChangeData changeData = new SkillAccumulatedValueChangeData
             {
