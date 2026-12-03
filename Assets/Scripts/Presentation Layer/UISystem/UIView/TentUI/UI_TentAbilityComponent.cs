@@ -4391,29 +4391,32 @@ public class UI_TentAbilityComponent : MonoBehaviour
                center.y - _radius > _viewportRect.yMax;
     }
 
+    // 끄면(false) 켜진 노드의 빠른 판정을 자기 사각형으로만 한다(측정 · 대조용 스위치).
+    public static bool bFastInsideByChildRect = true;
+
     // 노드 경계(자기와 켜진 자식 사각형 전체를 배경 좌표로 옮긴 합집합)가 화면 영역과 겹치는지 본다.
     // 켜진 노드는 경계 계산 대상에 자기 사각형이 반드시 들어가고 합집합 경계는 넓어지기만 하므로,
     // 자기 사각형만으로 여유를 두고 네 조건을 모두 만족하면 전체 경계도 만족한다(결과가 같다). 아니면 전체 경계를 정확히 구한다.
+    // 켜진 직계 자식 사각형도 경계 계산 대상(켜진 자식 전체)에 반드시 들어가므로 같은 이유로 그중 하나만 만족해도 된다.
+    // 노드 자기 사각형은 1×1이라 화면 가장자리 근처의 켜진 노드는 대개 자식(Motion · VFX ±50)으로 판정된다.
     private static bool IsNodeInsideViewport(RectTransform _nodeRect, Matrix4x4 _viewportFromWorld, Rect _viewportRect)
     {
         if (_nodeRect.gameObject.activeInHierarchy)
         {
-            _nodeRect.GetWorldCorners(nodeBoundsCornerBuffer);
-            Vector3 ownMin = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
-            Vector3 ownMax = new Vector3(float.MinValue, float.MinValue, float.MinValue);
-            for (int j = 0; j < 4; j++)
-            {
-                Vector3 v = _viewportFromWorld.MultiplyPoint3x4(nodeBoundsCornerBuffer[j]);
-                ownMin = Vector3.Min(v, ownMin);
-                ownMax = Vector3.Max(v, ownMax);
-            }
-
-            if (ownMax.x >= _viewportRect.xMin + NodeViewportFastInsideMargin &&
-                ownMin.x <= _viewportRect.xMax - NodeViewportFastInsideMargin &&
-                ownMax.y >= _viewportRect.yMin + NodeViewportFastInsideMargin &&
-                ownMin.y <= _viewportRect.yMax - NodeViewportFastInsideMargin)
-            {
+            if (IsRectClearlyInsideViewport(_nodeRect, _viewportFromWorld, _viewportRect))
                 return true;
+
+            if (bFastInsideByChildRect)
+            {
+                // 큰 묶음(Motion · VFX)이 뒤쪽 자식이라 뒤에서부터 본다(순서는 결과와 무관하다).
+                for (int i = _nodeRect.childCount - 1; i >= 0; i--)
+                {
+                    if (_nodeRect.GetChild(i) is RectTransform childRect && childRect.gameObject.activeInHierarchy &&
+                        IsRectClearlyInsideViewport(childRect, _viewportFromWorld, _viewportRect))
+                    {
+                        return true;
+                    }
+                }
             }
         }
 
@@ -4422,6 +4425,26 @@ public class UI_TentAbilityComponent : MonoBehaviour
                nodeBounds.min.x <= _viewportRect.xMax &&
                nodeBounds.max.y >= _viewportRect.yMin &&
                nodeBounds.min.y <= _viewportRect.yMax;
+    }
+
+    // 사각형 하나를 배경 좌표로 옮겨(전체 경계 계산과 같은 모서리 · 같은 연산) 여유를 두고 화면 영역과 겹치는지 본다.
+    // 여유는 전체 경계가 Bounds(중심 · 반폭)로 바뀌며 생기는 반올림 오차보다 충분히 크다.
+    private static bool IsRectClearlyInsideViewport(RectTransform _rect, Matrix4x4 _viewportFromWorld, Rect _viewportRect)
+    {
+        _rect.GetWorldCorners(nodeBoundsCornerBuffer);
+        Vector3 ownMin = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+        Vector3 ownMax = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+        for (int j = 0; j < 4; j++)
+        {
+            Vector3 v = _viewportFromWorld.MultiplyPoint3x4(nodeBoundsCornerBuffer[j]);
+            ownMin = Vector3.Min(v, ownMin);
+            ownMax = Vector3.Max(v, ownMax);
+        }
+
+        return ownMax.x >= _viewportRect.xMin + NodeViewportFastInsideMargin &&
+               ownMin.x <= _viewportRect.xMax - NodeViewportFastInsideMargin &&
+               ownMax.y >= _viewportRect.yMin + NodeViewportFastInsideMargin &&
+               ownMin.y <= _viewportRect.yMax - NodeViewportFastInsideMargin;
     }
 
     // RectTransformUtility.CalculateRelativeRectTransformBounds와 같은 계산(같은 목록·같은 순서·같은 연산)을 배열 할당 없이 한다.
