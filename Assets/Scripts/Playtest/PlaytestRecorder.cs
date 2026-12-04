@@ -990,7 +990,7 @@ public class PlaytestRecorder : MonoBehaviour
         }
         catch (Exception _e)
         {
-            Debug.LogWarning("[Playtest] 상태 파일을 읽지 못해 새로 시작합니다: " + _e.Message);
+            Debug.LogWarning("[Playtest] 상태 파일을 읽지 못해 새로 시작합니다: " + GamePaths.Redact(_e.Message));
         }
 
         if (null == state) state = new State();
