@@ -1,0 +1,25 @@
+// ============================================================================
+//  LumberBoy — 지인 플레이 테스트용 앱 빌드 스크립트 (정식 앱 5129170)
+//
+//  플레이 테스트 기록(BAOBAB_PLAYTEST)이 들어간 빌드를 올립니다. 정식 출시 빌드가 아닙니다.
+//  출시 전에는 반드시 app_build_release_5129170.vdf 로 깨끗한 정식 빌드를 다시 올리고
+//  Steamworks 에서 그 빌드를 기본 브랜치로 바꾸십시오.
+//
+//  실행:
+//    steamcmd +login <계정> +run_app_build "<절대경로>\BuildScripts\app_build_playtest_5129170.vdf" +quit
+// ============================================================================
+
+"appbuild"
+{
+	"appid"		"5129170"
+	"desc"		"LumberBoy 1.0.0-steam PLAYTEST (9f921254c)"
+	"buildoutput"	"C:\Unity Build\_SteamPipeOutput\PLAYTEST_STEAM_FULL"
+	"contentroot"	"C:\Unity Build\PLAYTEST_STEAM_FULL"
+	"setlive"	""
+	"preview"	"0"
+	"local"		""
+	"depots"
+	{
+		"5129171"	"depot_build_playtest_5129171.vdf"
+	}
+}
