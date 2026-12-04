@@ -277,6 +277,12 @@ public class PuppyManager : MonoBehaviour
 
                 lastPuppyInteractTime = Time.time;
                 puppy.Interact();
+
+                // "우리, 친구 할래?" 도전과제. 이미 해금됐으면 아무 일도 없으므로 상호작용마다 불러도 된다.
+                if (false == GameModeContext.IsRoguelike)
+                {
+                    SteamAchievementService.Unlock(AchievementID.PuppyFirstInteract);
+                }
                 break;
 
             case EInteractTarget.Bowl:

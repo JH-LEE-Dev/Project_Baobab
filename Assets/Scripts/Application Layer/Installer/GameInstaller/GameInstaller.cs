@@ -158,6 +158,17 @@ public class GameInstaller : MonoBehaviour
             SteamAchievementService.Unlock(AchievementID.EndingStarted);
         }
 
+        // 씨앗 획득 도전과제도 획득 순간에 해금이 실패했거나(스팀 미실행 등) 도전과제 도입 전에 얻은 세이브라면
+        // 이어하기 때 다시 시도한다. 제재소 3개 도전과제는 로드가 부르는 ActiveLineCountChangedEvent(TownSystem)에서 처리된다.
+        if (false == GameModeContext.IsRoguelike)
+        {
+            InDungeonObjectManager _dungeonObjects = inDungeonSystem.inDungeonObjectManager;
+            if (true == _dungeonObjects.bHasAcquiredLostAndFoundBox) SteamAchievementService.UnlockSeed(LootType.LostAndFoundBox);
+            if (true == _dungeonObjects.bHasAcquiredSporePotion) SteamAchievementService.UnlockSeed(LootType.SporePotion);
+            if (true == _dungeonObjects.bHasAcquiredStarCompass) SteamAchievementService.UnlockSeed(LootType.StarCompass);
+            if (true == _dungeonObjects.bHasAcquiredObsidianCharm) SteamAchievementService.UnlockSeed(LootType.ObsidianCharm);
+        }
+
         // 세이브 로드가 소지금을 덮어쓰므로, 캐릭터 프리팹의 디버그 소지금은 로드 후 한 번 더 적용해야 한다.
         unitSystem.ApplyDebugStartMoney();
         PublishRelicSkillHudState(false, false);

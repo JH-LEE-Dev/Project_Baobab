@@ -797,6 +797,13 @@ public class TownSystem : MonoBehaviour
 
         // 증설 자리에 서 있던 마을 나무(커터를 가리는 나무 등)도 같은 시점에 치운다.
         townObjectManager.SetProcessLineCount(_activeLineCount);
+
+        // "목재 공장" 도전과제: 제재소 라인 3개. 증설과 세이브 로드 모두 이 이벤트를 거치므로
+        // 도전과제 도입 전에 이미 3개로 늘린 세이브도 이어하기 때 해금된다.
+        if (3 <= _activeLineCount && false == GameModeContext.IsRoguelike)
+        {
+            SteamAchievementService.Unlock(AchievementID.SawmillLine3);
+        }
     }
 
     /// <summary>

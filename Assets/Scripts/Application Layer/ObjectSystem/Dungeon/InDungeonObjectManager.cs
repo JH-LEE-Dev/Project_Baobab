@@ -1203,6 +1203,12 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
             QueuePillarRevealIfFirst(bHasAcquiredObsidianCharm, _lootType);
             bHasAcquiredObsidianCharm = true;
         }
+
+        // 씨앗 획득 도전과제. 이미 해금됐으면 아무 일도 없다. (이어하기 때 GameInstaller.LoadGame에서도 다시 시도)
+        if (false == GameModeContext.IsRoguelike)
+        {
+            SteamAchievementService.UnlockSeed(_lootType);
+        }
     }
 
     /// <summary>
