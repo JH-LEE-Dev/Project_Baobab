@@ -570,7 +570,7 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
     /// <param name="_launched">null이 아니면 이번에 튄 원목을 담아 준다(보석 원목 잔광 꼬리가 따라갈 때).</param>
     /// <param name="_gradeOverride">None이 아니면 나무 등급 대신 이 등급으로 원목 종류·개수를 정한다
     /// (보석 나무가 다음 단계로 변할 때 직전 단계의 원목을 떨어뜨리는 용도). 기본 None이면 예전과 같다.</param>
-    /// <param name="_bVanish">true면 개수·궤적·난수는 그대로 날리되 아웃라인 없이 공중에서 흐려져 착지 전에 사라지고 풀로 돌아간다
+    /// <param name="_bVanish">true면 개수·궤적·난수는 그대로 날리되 아웃라인과 함께 공중에서 흐려져 착지 전에 사라지고 풀로 돌아간다
     /// (줍지 못하는 연출 전용 - 로그라이크 벌목). 기본 false면 예전과 같다.</param>
     public void SpawnLogItem(TreeObj _treeObj, float _multiplier, float _heightScale = 1f, List<LogItem> _launched = null, TreeGrade _gradeOverride = TreeGrade.None, bool _bVanish = false)
     {
@@ -687,7 +687,7 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
 
         if (true == _bVanish)
         {
-            // 줍지 못하는 연출 전용 원목: 아웃라인을 켜지 않고(Launch) 비행 중에 흐려져 착지 전에 사라진다.
+            // 줍지 못하는 연출 전용 원목: 다른 원목처럼 아웃라인을 켠 채 비행 중에 함께 흐려져 착지 전에 사라진다.
             // 사라진 순간 풀로 돌려준다(구독은 다음 Get의 ResetItem이 비운다).
             logItem.SetbCanAcquired(false);
             logItem.SetFadeAndVanish(true, true);

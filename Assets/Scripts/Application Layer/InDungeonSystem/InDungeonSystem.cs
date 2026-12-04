@@ -1042,6 +1042,9 @@ public class InDungeonSystem : MonoBehaviour
 
         bGoingToMainMenu = true;
 
+        // 카메라가 올라가는 동안 남은 공격(부메랑 · 지진 물결 · 별자리 폭발 등)으로 나무가 쓰러지지 않게 한다.
+        inDungeonObjectManager.FreezeTreesForMainMenuExit();
+
         // 메인메뉴로 나갈 때도 카메라 상승 연출 시간 안에 BGM이 반드시 꺼지도록 페이드아웃한다.
         Sound.FadeOutBGM(skyCameraProductionManager.MoveDuration);
 

@@ -5,6 +5,8 @@ using UnityEngine;
 public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollidable, IDamageable
 {
     public event Action StaminaIsEmptyEvent;
+    // 쓰러지는 바로 그 순간(StaminaIsEmpty). StaminaIsEmptyEvent는 0.5초 뒤에 온다.
+    public event Action DeathStartedEvent;
     public event Action<WeaponMode> WeaponModeChangedEvent;
     public event Action TreeDetectedEvent;
     public event Action TreeDetectionClearedEvent;
@@ -965,6 +967,9 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         attackComponent.SetEnable(false);
         DeactivateDrones(); // 쓰러진 뒤에도 지속시간이 남은 드론이 계속 레이저를 쏘지 않도록 공격만 끝낸다(따라다니기는 유지)
         SetDronesPoweredDown(true); // 호버를 낮추고 흔들림을 줄여 사망 연출과 톤을 맞춘다(ResetStatus에서 되살린다)
+        // 날던 부메랑은 귀환 확정 때처럼 그 자리에서 줄어들며 사라지게 한다. 예전엔 쓰러진 뒤에도 끝까지 날며 나무를 베어
+        // 결과 창 벌목 수가 늘었다. 새 발사는 bDead가 막고, 다시 하기(ResetStatus) · 다음 입장(SetWhereIsCharacter)이 잠금을 푼다.
+        DismissBoomerangsWithShrink();
         // 사망 애니메이션은 방향이 바뀌면 처음 프레임부터 다시 재생되므로(CharacterAnimator), 회전 베기 도중
         // 쓰러지면 회전이 방향을 계속 바꿔 쓰러지는 연출이 여러 번 재시작된다. 여기서 회전을 끊는다.
         StopWhirlwindSpin();
@@ -982,6 +987,8 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
 
         bDead = true;
         healthComponent.SetStaminaDecrease(false);
+        // 숲의 남은 공격이 쓰러진 뒤에 나무를 쓰러뜨리지 않게 막는다(InDungeonObjectManager.FreezeTreesForRunEnd).
+        DeathStartedEvent?.Invoke();
 
         // 아이템 감지(UpdateItemDetection)를 여기서 꺼야 한다. 이 루프는 bDead를 보지 않고
         // bCanAcquiredItem만 확인하는데, 차량 귀환 경로는 HandleGameEnd()가 DisableAttackComponent()로
@@ -2639,6 +2646,9 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
 
     public void StaminaRecover()
     {
+        // 쓰러진 뒤에도 날던 부메랑 등이 나무를 베면 여기로 온다. 쓰러진 캐릭터는 회복 · 속도의 원천을 받지 않는다
+        // (안 막으면 결과창 전 HUD 스태미나 바가 다시 차올랐다).
+        if (bDead) return;
         healthComponent.StaminaRecover(statComponent.sourceOfStaminaRecoverAmount);
         statComponent.ActivateSourceOfSpeed();
     }

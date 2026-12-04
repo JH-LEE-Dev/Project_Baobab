@@ -208,6 +208,9 @@ public class LogItem : Item, IStaticCollidable
     // 프리팹 구성 그대로의 자식 SpriteRenderer들과, 그때의 루트 자식 수(GetOwnSortableRenderers 참조)
     private SpriteRenderer[] ownSortableRenderers;
     private int ownSortableRootChildCount = -1;
+    // 캡처할 때 고리가 몸통 밑으로 옮겨져 있었는지. 본편은 첫 Initialize에서 고리를 루트 자식에서 몸통 자식으로 옮겨
+    // 루트 자식 수가 하나 줄어드는데(ApplyOutlineParenting), 렌더러 묶음은 그대로이므로 비교 때 그만큼 맞춘다.
+    private bool bOwnSortableCapturedParented;
 
     // PlayBeltEnter/ExitAnimation이 transform/visualTransform에 트윈을 건 적이 있는지.
     // 원목 트랜스폼에 트윈을 거는 곳은 이 두 함수뿐이라, 한 번도 안 걸린 원목은 ResetItem에서
@@ -459,7 +462,11 @@ public class LogItem : Item, IStaticCollidable
     {
         CaptureOwnSortableRenderers();
 
-        if (gemAura != null || transform.childCount != ownSortableRootChildCount)
+        int expectedRootChildCount = ownSortableRootChildCount;
+        if (bOutlineParented != bOwnSortableCapturedParented)
+            expectedRootChildCount += bOutlineParented ? -1 : 1;
+
+        if (gemAura != null || transform.childCount != expectedRootChildCount)
             return null;
 
         return ownSortableRenderers;
@@ -472,6 +479,7 @@ public class LogItem : Item, IStaticCollidable
 
         ownSortableRenderers = GetComponentsInChildren<SpriteRenderer>(true);
         ownSortableRootChildCount = transform.childCount;
+        bOwnSortableCapturedParented = bOutlineParented;
     }
 
     public void SetVfxComponent(VFXComponent _vfxComponent)
@@ -799,8 +807,9 @@ public class LogItem : Item, IStaticCollidable
         LogItemActivatedEvent?.Invoke(this);
         transform.localScale = Vector3.zero;
 
-        // 공중에서 페이드아웃되어 사라지는 연출(버려진 아이템)에서는 아웃라인을 켜지 않는다
-        SetOutlineVisible(!bFadeAndVanish);
+        // 공중에서 페이드아웃되어 사라지는 연출(버려진 아이템)도 다른 원목과 같게 아웃라인을 켠다.
+        // 흐려지는 동안에는 ApplyLaunchFadeAlpha가 외곽선도 몸통과 같은 비율로 흐리게 한다.
+        SetOutlineVisible(true);
         SyncOutlineTransform();
 
         // (예전엔 여기서 GetPropertyBlock→SetPropertyBlock을 그대로 되돌려 쓰는 no-op이 있었다. 실제 값은 바로 아래 SetShaderFloating/UpdateShadowScale이 쓴다)
@@ -1254,6 +1263,19 @@ public class LogItem : Item, IStaticCollidable
             Color c = outlineSR.color;
             c.a = _alpha;
             outlineSR.color = c;
+        }
+        else if (outlineStencilSR != null)
+        {
+            // 고리 한 번 구성(OutlineRing_LogItem / 합친 셰이더의 고리)은 렌더러 색을 읽지 않고 _OutlineColor를 그대로 칠하므로,
+            // 본체와 같은 비율을 외곽선 색 알파에 곱해 넣는다. 이 블록은 ResetItem이 비우고 Initialize의 ApplyOutlineColor가 다시 채운다.
+            if (mpb == null) mpb = new MaterialPropertyBlock();
+            outlineStencilSR.GetPropertyBlock(mpb);
+
+            Color c = normalOutlineColor;
+            c.a *= _alpha;
+            mpb.SetColor(OutlineColorPropertyID, c);
+
+            outlineStencilSR.SetPropertyBlock(mpb);
         }
 
         // 그림자는 SpriteRenderer.color로 못 낮춘다. Shadow_LogItem 셰이더는 스프라이트 색의 알파를 날아가는 높이로만 읽고

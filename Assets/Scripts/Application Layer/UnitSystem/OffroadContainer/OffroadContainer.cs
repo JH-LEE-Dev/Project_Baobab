@@ -3048,6 +3048,9 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
     /// <summary>가방과 상자 사이에 전송을 할 수 있는지. 상자 사정권이거나 자동 적재 중이면 된다.</summary>
     private bool CanTransferWithCharacter()
     {
+        // 쓰러진 순간부터는 E 전송도 멈춘다(자동 적재는 CanAutoLoadNow가 이미 막음). 안 막으면 사망 신호가 오는 0.5초 동안
+        // E를 누른 채였던 전송이 이어져 유실될 원목이 상자로 넘어갔다. 이미 날아가는 슬롯은 그대로 착지한다.
+        if (character != null && character.bDead) return false;
         return bCanInteract || IsAutoLoading();
     }
 

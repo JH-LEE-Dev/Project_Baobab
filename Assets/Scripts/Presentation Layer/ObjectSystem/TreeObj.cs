@@ -295,7 +295,11 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
     // 나무는 태양 각도에서 유도된 전역 장축 배율을 그대로 사용한다.
     public float ShadowLengthScaleOverride => 0f;
 
-    public bool bCanApplyDamage => !bIsSapling;
+    public bool bCanApplyDamage => !bIsSapling && !bDamageFrozenForExit;
+
+    // [본편] 숲에서 메인 메뉴로 나가는 카메라 상승 동안 피해를 받지 않게 막는다(FreezeDamageForExit). 그림·성장은 그대로이고,
+    // 풀 반환·재사용 때 ResetTree가 푼다.
+    private bool bDamageFrozenForExit = false;
 
     public bool bIsSapling = false;
     private float growTime = 0f;
@@ -801,6 +805,15 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
         TreeSporeDebuffVfx.Apply(this, sporeDamageAmplify);
     }
 
+    /// <summary>
+    /// [본편] 숲에서 메인 메뉴로 나가는 동안 이 나무가 어떤 피해(도끼·부메랑·드론·지진·별자리·화상 틱 등)도 받지 않게 한다.
+    /// 피해는 모두 TakeDamageInternal의 bCanApplyDamage 확인을 지나고, 대상 고르기도 같은 값을 본다. ResetTree가 푼다.
+    /// </summary>
+    public void FreezeDamageForExit()
+    {
+        bDamageFrozenForExit = true;
+    }
+
     public void ResetTree()
     {
         resetTreeCount++;
@@ -816,6 +829,7 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
         TreeSporeDebuffVfx.Clear(this);
         healthComponent.Reset();
         bIsSapling = false;
+        bDamageFrozenForExit = false;
         growTime = 0f;
         lastDisableTime = 0f;
         bWaterNearBy = false;
