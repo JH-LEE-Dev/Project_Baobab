@@ -371,7 +371,7 @@ namespace PresentationLayer.UISystem.CustomNumber
             float _duration = Mathf.Max(0.0f, _showEndTime - _startTime);
             deltaAmountPhase = DeltaAmountPhase.Showing;
 
-            deltaMotionSequence = DOTween.Sequence();
+            deltaMotionSequence = DOTween.Sequence().SetLink(gameObject); // numberTween과 같은 이유
             if (_duration > 0.0f)
             {
                 deltaMotionSequence.Append(
@@ -400,7 +400,7 @@ namespace PresentationLayer.UISystem.CustomNumber
             KillDeltaSequenceOnly();
             deltaAmountPhase = DeltaAmountPhase.Holding;
 
-            deltaMotionSequence = DOTween.Sequence();
+            deltaMotionSequence = DOTween.Sequence().SetLink(gameObject); // numberTween과 같은 이유
             AppendDeltaHoldAndHide(deltaMotionSequence, _playShake);
         }
 
@@ -659,7 +659,10 @@ namespace PresentationLayer.UISystem.CustomNumber
                     _targetValue,
                     Mathf.Max(0.01f, valueTweenDuration))
                 .SetEase(valueTweenEase)
-                .OnComplete(CompleteNumberTween);
+                .OnComplete(CompleteNumberTween)
+                // 한 번도 켜진 적 없는 HUD(예: 텐트 창의 잔액)는 파괴돼도 OnDestroy가 불리지 않아
+                // StopNumberTweens로 못 끊는다. 그대로 두면 파괴된 글자에 값을 써 오류가 난다.
+                .SetLink(gameObject);
         }
 
         private double GetNumberTweenDisplayedValue()
@@ -733,7 +736,8 @@ namespace PresentationLayer.UISystem.CustomNumber
                     },
                     normalGlyphColor,
                     Mathf.Max(0.01f, colorTweenDuration))
-                .SetEase(colorTweenEase);
+                .SetEase(colorTweenEase)
+                .SetLink(gameObject); // 위 numberTween과 같은 이유
         }
 
         private void StopNumberTweens()

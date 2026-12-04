@@ -22,6 +22,10 @@ public class TownProductionManager : MonoBehaviour
 
     private InputManager inputManager;
 
+    // 마을 → 메인 메뉴 이탈 연출 동안 걸어 둔 상호작용(E) 잠금. 연출 중 E로 텐트 등이 열리면
+    // 메인 메뉴가 UI 입력 모드로 남는다. 건 쪽이 풀어야 하므로 Release/OnDestroy에서 한 번만 푼다.
+    private bool bGoToMainMenuInteractLocked = false;
+
     public OffroadVehicleObj offroadVehicleObj { get; private set; }
     public Character character { get; private set; }
 
@@ -115,6 +119,25 @@ public class TownProductionManager : MonoBehaviour
         {
             StopCoroutine(characterRideCoroutine);
             characterRideCoroutine = null;
+        }
+
+        ReleaseGoToMainMenuInteractLock();
+    }
+
+    private void OnDestroy()
+    {
+        ReleaseGoToMainMenuInteractLock();
+    }
+
+    private void ReleaseGoToMainMenuInteractLock()
+    {
+        if (false == bGoToMainMenuInteractLocked) return;
+
+        bGoToMainMenuInteractLocked = false;
+
+        if (null != inputManager)
+        {
+            inputManager.PauseInteractKey(false);
         }
     }
 
@@ -428,6 +451,12 @@ public class TownProductionManager : MonoBehaviour
 
         inputManager.PauseMove(true);
         inputManager.PauseESCKey(true); // 타운→메인메뉴 이탈 연출 시작 - 종료 시점은 BootStrap.SetupMainMenuScene()
+
+        if (false == bGoToMainMenuInteractLocked)
+        {
+            bGoToMainMenuInteractLocked = true;
+            inputManager.PauseInteractKey(true); // 종료 시점은 Release()/OnDestroy() (마을 씬 정리)
+        }
 
         // 카메라 상승 시작과 같은 타이밍에 메인 메뉴 패널이 슬라이드 인 되도록 먼저 발행한다 (버튼/딤머/로고는 아직 안 보임).
         GoToMainMenuCurtainRevealEvent?.Invoke();

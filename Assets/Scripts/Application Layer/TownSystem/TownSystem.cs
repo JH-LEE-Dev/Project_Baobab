@@ -855,6 +855,11 @@ public class TownSystem : MonoBehaviour
 
     private void CharacterRideEnd()
     {
+        // 탑승 완료는 탑승 뒤 0.25초 대기를 거쳐 온다. 그 사이 ESC → 메인 메뉴 이탈이 시작됐으면
+        // 던전 출발을 발행하지 않는다(이탈 연출과 출발 연출이 겹치지 않도록 아래 코루틴 가드와 같은 플래그).
+        if (bMainMenuExitRequested == true)
+            return;
+
         signalHub.Publish(new PortalActivatedSignal());
     }
 

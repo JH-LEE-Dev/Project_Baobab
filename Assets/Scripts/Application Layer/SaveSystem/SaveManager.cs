@@ -73,6 +73,11 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     // 저장이 막힌 사실을 자동저장마다 반복해서 찍지 않기 위한 플래그.
     private bool bReportedSaveBlock;
 
+    // 위 차단을 LoadGameData가 "읽지 못해서" 건 것인지. 같은 세션에서 나중에 이어하기가 세이브를 정상으로
+    // 읽어 적용하면 지킬 파일이 이미 메모리에 올라온 것이므로 이 경우에만 차단을 푼다.
+    // (다른 곳에서 일부러 건 차단은 건드리지 않는다)
+    private bool bSaveBlockSetByUnreadableLoad;
+
     /// <summary>
     /// 포커스 상실 저장이 마지막으로 돈 시각입니다. (Time.unscaledTime)
     ///
@@ -767,6 +772,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         Debug.LogError("[SaveManager] The player chose to abandon the unreadable save and start fresh. The existing file will be overwritten by the first save.");
 
         bSaveBlockedByUnreadableSave = false;
+        bSaveBlockSetByUnreadableLoad = false;
         bReportedSaveBlock = false;
 
         CacheSaveAvailability(false);
@@ -835,6 +841,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         // 읽지 못한 세이브 때문에 저장을 막아둔 상태였더라도, 유저가 직접 새로하기를 골랐으면
         // 더 지킬 진행도가 없다. 막아두면 새 게임이 통째로 저장되지 않으므로 여기서 푼다.
         bSaveBlockedByUnreadableSave = false;
+        bSaveBlockSetByUnreadableLoad = false;
         bReportedSaveBlock = false;
 
         // 새 게임 진입 시 내비게이션 팝업의 런타임 정적 세션 기록도 완전 초기화
@@ -862,6 +869,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         if (ESaveSlotState.Usable == mainState)
         {
             ApplyLoadedData(saveData);
+            ClearUnreadableSaveBlockAfterSuccessfulLoad();
             Debug.Log(GamePaths.Redact($"[SaveManager] Game Data Decrypted & Loaded from: {path}"));
             return;
         }
@@ -907,6 +915,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         }
 
         ApplyLoadedData(backupData);
+        ClearUnreadableSaveBlockAfterSuccessfulLoad();
         Debug.LogWarning("[SaveManager] Recovered game data from backup save file.");
 
         // 메인 파일을 백업 내용으로 치유해서 다음 실행부터 같은 손상 파일을 다시 만나지 않게 한다.
@@ -932,8 +941,22 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     private void BlockSavingToProtectUnreadableSave(string _which)
     {
         bSaveBlockedByUnreadableSave = true;
+        bSaveBlockSetByUnreadableLoad = true;
 
         Debug.LogError($"[SaveManager] The {_which} exists but could not be read (locked, or inaccessible). Load aborted and saving is disabled for this session so the file is left intact for recovery.");
+    }
+
+    // 앞서 못 읽어 저장을 막았던 세이브를 이번 로드가 정상으로 읽어 적용했다. 지키려던 진행도가 이제
+    // 메모리에 있으므로, 막아두면 이번 세션의 진행이 통째로 저장되지 않고 사라진다. 그래서 푼다.
+    private void ClearUnreadableSaveBlockAfterSuccessfulLoad()
+    {
+        if (false == bSaveBlockSetByUnreadableLoad) return;
+
+        bSaveBlockSetByUnreadableLoad = false;
+        bSaveBlockedByUnreadableSave = false;
+        bReportedSaveBlock = false;
+
+        Debug.LogWarning("[SaveManager] The save file that could not be read earlier was loaded successfully. Saving is enabled again.");
     }
 
     /// <summary>
