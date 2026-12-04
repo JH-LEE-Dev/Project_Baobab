@@ -27,6 +27,11 @@ public class InDungeonProductionManager : MonoBehaviour
     public bool bCurrentlyDungeonScene = false;
     public bool bRetryGame = false;
 
+    // 숲 → 메인 메뉴 이탈 연출 동안 걸어 둔 상호작용(E) 잠금. 연출 중 차량 앞 E가 귀환(결과 창)을 시작하면
+    // 그쪽이 건 E 잠금이 풀리지 않은 채 메인 메뉴를 거쳐 다음 이어하기까지 남는다(마을에서 E가 안 먹음).
+    // 마을 이탈(TownProductionManager)과 같이, 건 쪽이 Release/OnDestroy에서 한 번만 푼다.
+    private bool bGoToMainMenuInteractLocked = false;
+
     public void Initialize(InputManager _inputManager, SkyCameraProductionManager _skyCameraProductionManager)
     {
         inputManager = _inputManager;
@@ -62,6 +67,25 @@ public class InDungeonProductionManager : MonoBehaviour
         {
             StopCoroutine(characterRideCoroutine);
             characterRideCoroutine = null;
+        }
+
+        ReleaseGoToMainMenuInteractLock();
+    }
+
+    private void OnDestroy()
+    {
+        ReleaseGoToMainMenuInteractLock();
+    }
+
+    private void ReleaseGoToMainMenuInteractLock()
+    {
+        if (false == bGoToMainMenuInteractLocked) return;
+
+        bGoToMainMenuInteractLocked = false;
+
+        if (null != inputManager)
+        {
+            inputManager.PauseInteractKey(false);
         }
     }
 
@@ -190,6 +214,12 @@ public class InDungeonProductionManager : MonoBehaviour
 
         inputManager.PauseMove(true);
         inputManager.PauseESCKey(true); // 던전→메인메뉴 이탈 연출 시작 - 종료 시점은 BootStrap.SetupMainMenuScene()
+
+        if (false == bGoToMainMenuInteractLocked)
+        {
+            bGoToMainMenuInteractLocked = true;
+            inputManager.PauseInteractKey(true); // 종료 시점은 Release()/OnDestroy() (던전 씬 정리)
+        }
 
         GoToMainMenuCurtainRevealEvent?.Invoke();
 
