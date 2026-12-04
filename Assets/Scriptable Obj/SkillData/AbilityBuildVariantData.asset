@@ -16,3 +16,5 @@ MonoBehaviour:
   demoSkillDataBase: {fileID: 11400000, guid: 18be1f05450331f449f0cd45a143e686, type: 2}
   fullAbilityNodeDatabase: {fileID: 4900000, guid: 6a7f33009c8d4bf99c7eaa72499ca67e, type: 3}
   fullSkillDataBase: {fileID: 11400000, guid: 8f90b08f492f4dbcb6be6c77a83f34ae, type: 2}
+  ngPlusAbilityNodeDatabase: {fileID: 4900000, guid: dd04c2ab358bb8741b685f2ee8e06615, type: 3}
+  ngPlusSkillDataBase: {fileID: 11400000, guid: 4fe83775005d94340b75f0d5c28bf045, type: 2}

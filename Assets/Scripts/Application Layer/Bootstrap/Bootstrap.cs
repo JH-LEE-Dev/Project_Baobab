@@ -69,6 +69,8 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
     public SceneType CurrentSceneType => currentSceneType;
 
     private bool bNewGame = false;
+    // 새 게임+로 출발해 아직 시작 혜택(바람개비 씨앗 등)을 주지 않은 상태. 마을 GameInstaller를 새로 만들 때 한 번 쓰고 끈다.
+    private bool bPendingNewGamePlusStart = false;
     private MapType currentMapType = MapType.Town;
     private ForestType currentForestType = ForestType.InTown;
 
@@ -181,6 +183,10 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
 
                 if (bNewGame == false)
                     gameInstaller.LoadGame();
+                else if (true == bPendingNewGamePlusStart && true == NewGamePlusMode.IsActive)
+                    gameInstaller.ApplyNewGamePlusStart();
+
+                bPendingNewGamePlusStart = false;
             }
         }
         else if (_sceneName == dungeonSceneName)
@@ -302,7 +308,32 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
         {
             HUD_PopupNav_Main.ResetRuntimeSessionState();
         }
+        else
+        {
+            // 이어하기: 특성 데이터 세트(본편/새 게임+)는 GameInstaller가 만들어질 때 골라지고 세이브는 그 뒤에 읽히므로,
+            // 출발 전에 디스크 세이브의 새 게임+ 표시로 모드를 먼저 맞춘다.
+            NewGamePlusMode.SetActive(null != saveManager && saveManager.ReadNewGamePlusFromDisk());
+            bPendingNewGamePlusStart = false;
+        }
         TryBeginTransition(SceneType.Town);
+    }
+
+    /// <summary>
+    /// 메인메뉴 → 새 게임+. "새로하기"처럼 기존 세이브를 지우지만, 튜토리얼(MainMenu → Dungeon)을 거치지 않고
+    /// 튜토리얼이 꺼졌을 때의 새 게임 경로(MainMenu → Town)로 바로 마을에서 시작한다.
+    /// 모드는 GameInstaller가 만들어지기 전에 켜야 특성 데이터가 NGPlus 세트로 골라진다.
+    /// 시작 혜택(바람개비 씨앗)은 마을 GameInstaller를 만든 직후 SetupScene에서 준다(ApplyNewGamePlusStart).
+    /// </summary>
+    public void GoToNewGamePlusFromMainMenu()
+    {
+        // 중복 요청이면 세이브 삭제까지 가지 않도록 시작 여부를 먼저 확인한다(GoToDungeonFromMainMenu와 같은 이유).
+        if (IsTransitionBlocked(SceneType.Town)) return;
+
+        saveManager?.DeleteSaveData();
+
+        NewGamePlusMode.SetActive(true);
+        bPendingNewGamePlusStart = true;
+        GoToTownScene(true);
     }
 
     /// <summary>
@@ -334,6 +365,10 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
         // 여기서 지워버리면 전환은 무시된 채 진행도만 사라져, 메인 메뉴에 그대로 남은 유저의
         // 이어하기 버튼만 없어지는 최악의 결과가 된다.
         if (IsTransitionBlocked(_targetScene)) return;
+
+        // 새로하기는 본편 회차다(새 게임+는 GoToNewGamePlusFromMainMenu).
+        NewGamePlusMode.SetActive(false);
+        bPendingNewGamePlusStart = false;
 
         // "새로하기"의 유일한 진입점이므로, 전환 시작이 확정된 이 시점에 기존 세이브를 삭제한다.
         // (UI에서 이미 HasSaveData()를 확인해 확인 팝업을 띄운 뒤에만 이 경로를 타므로 안전하다.)

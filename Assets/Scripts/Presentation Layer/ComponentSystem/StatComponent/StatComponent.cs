@@ -136,6 +136,17 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public float boomerangAttackSpeedMultiplier { get; private set; } = 1.0f;
     private PercentAccumulator boomerangAttackSpeedAccum;
 
+    // ── 기본 공격력 증가 (새 게임+) ──
+    // 도끼·충격파·부메랑·드론의 기본 공격력 상수에 곱하는 배율. 특성 수치는 다른 데미지 특성처럼 % 단위로 누적된다
+    // (100 = 2배). 각 무기의 데미지 특성 배율과는 곱해진다. 특성이 없으면 1이라 결과가 예전과 같다.
+    public float baseAttackMultiplier { get; private set; } = 1.0f;
+    private PercentAccumulator baseAttackAccum;
+
+    // ── 루미 (새 게임+) ──
+    // 루미 추가 타격 비율. 도끼 평타·충격파가 나무에 준 피해의 이 비율만큼 루미가 한 번 더 때린다(20 = 20%). 0이면 루미 없음.
+    public float lumiDamageRatio { get; private set; } = 0f;
+    private PercentAccumulator lumiDamageRatioAccum;
+
     [Header("Axe - Drone")]
     public int droneCount = 0; // "드론" 스킬 레벨 = 던전 입장 시 캐릭터를 따라다니는 드론 개수 (0이면 미해금 상태로 소환되지 않음)
     public float droneDamage = 10f;
@@ -320,7 +331,7 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public void IncreaseAxeDamage(float _amount)
     {
         axeDamageMultiplier = axeDamageAccum.Add(axeDamageMultiplier, _amount);
-        axeDamage = baseAxeDamage * axeDamageMultiplier;
+        axeDamage = baseAxeDamage * baseAttackMultiplier * axeDamageMultiplier;
     }
 
     public void CanHunting()
@@ -395,7 +406,7 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public void IncreaseShockWaveDamage(float _amount)
     {
         shockWaveDamageMultiplier = shockWaveDamageAccum.Add(shockWaveDamageMultiplier, _amount);
-        shockWaveDamage = baseShockWaveDamage * shockWaveDamageMultiplier;
+        shockWaveDamage = baseShockWaveDamage * baseAttackMultiplier * shockWaveDamageMultiplier;
     }
 
     public void IncreaseShockWaveSpeed(float _amount)
@@ -786,7 +797,7 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public void IncreaseBoomerangDamage(float _amount)
     {
         boomerangDamageMultiplier = boomerangDamageAccum.Add(boomerangDamageMultiplier, _amount);
-        boomerangDamage = baseBoomerangDamage * boomerangDamageMultiplier;
+        boomerangDamage = baseBoomerangDamage * baseAttackMultiplier * boomerangDamageMultiplier;
     }
 
     public void IncreaseBoomerangRange(float _amount)
@@ -831,7 +842,26 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public void IncreaseDroneDamage(float _amount)
     {
         droneDamageMultiplier = droneDamageAccum.Add(droneDamageMultiplier, _amount);
-        droneDamage = baseDroneDamage * droneDamageMultiplier;
+        droneDamage = baseDroneDamage * baseAttackMultiplier * droneDamageMultiplier;
+    }
+
+    /// <summary>
+    /// 기본 공격력 증가(새 게임+). 도끼·충격파·부메랑·드론의 기본 공격력 상수를 함께 키운다(% 누적, 100 = 2배).
+    /// 각 무기의 데미지 특성 배율은 그대로 두고 그 위에 곱한다.
+    /// </summary>
+    public void IncreaseBaseAttack(float _amount)
+    {
+        baseAttackMultiplier = baseAttackAccum.Add(baseAttackMultiplier, _amount);
+        axeDamage = baseAxeDamage * baseAttackMultiplier * axeDamageMultiplier;
+        shockWaveDamage = baseShockWaveDamage * baseAttackMultiplier * shockWaveDamageMultiplier;
+        boomerangDamage = baseBoomerangDamage * baseAttackMultiplier * boomerangDamageMultiplier;
+        droneDamage = baseDroneDamage * baseAttackMultiplier * droneDamageMultiplier;
+    }
+
+    /// <summary>루미(새 게임+). 루미 추가 타격 비율을 % 단위로 누적한다(20 = 나무에 준 피해의 20%).</summary>
+    public void IncreaseLumiDamageRatio(float _amount)
+    {
+        lumiDamageRatio = lumiDamageRatioAccum.Add(lumiDamageRatio, _amount);
     }
 
     public void IncreaseDroneRange(float _amount)

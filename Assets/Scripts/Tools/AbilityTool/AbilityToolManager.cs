@@ -89,6 +89,8 @@ public class AbilityToolManager : MonoBehaviour
 
     [Header("Json IO")]
     [SerializeField] private AbilityBuildVariantData abilityBuildVariantData;
+    [Tooltip("켜면 정식 빌드 기준으로 새 게임+(NGPlus) 특성 데이터 세트를 불러오고 내보낸다. 데모 빌드 설정에서는 무시된다.")]
+    [SerializeField] private bool bEditNewGamePlus = false;
     [SerializeField] private TextAsset importLocalizationJson;
     [SerializeField] private string localizationExportAssetPath = "Assets/Resources/Localization/AbilityUI.json";
 
@@ -97,6 +99,8 @@ public class AbilityToolManager : MonoBehaviour
 
     private void Awake()
     {
+        // 편집 대상(정식/새 게임+)은 AbilityBuildVariantData가 NewGamePlusMode를 보고 고른다.
+        NewGamePlusMode.SetActive(bEditNewGamePlus);
         rootCanvas = GetComponentInParent<Canvas>();
         CachePictureBindings();
         CacheLevelBadgeBindings();
@@ -722,7 +726,7 @@ public class AbilityToolManager : MonoBehaviour
 
         TextAsset nodeDatabase = abilityBuildVariantData.CurrentAbilityNodeDatabase;
         SkillDataBase skillDatabase = abilityBuildVariantData.CurrentSkillDataBase;
-        string color = BuildInfo.IsDemo ? "#58D7F2" : "#54D86A";
+        string color = BuildInfo.IsDemo ? "#58D7F2" : (NewGamePlusMode.IsActive ? "#E2C275" : "#54D86A");
         string nodeName = nodeDatabase != null ? nodeDatabase.name : "(missing node database)";
         string skillName = skillDatabase != null ? skillDatabase.name : "(missing skill database)";
 

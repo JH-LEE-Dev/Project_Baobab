@@ -623,6 +623,37 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         {
             SpawnDrones();
         }
+
+        UpdateLumi();
+    }
+
+    // ── 루미 (새 게임+ 특성) ──
+    // 특성을 찍은 뒤 다음 원정부터 함께 간다(드론과 같이 던전에 들어설 때 정한다). 마을에서는 숨는다.
+    private LumiCompanion lumi;
+    private const string LumiDotSpriteResourcePath = "Basic/Dot"; // Assets/Graphics/VFX/Resources/Basic/Dot.png(전리품 기둥 위성과 같은 그림)
+
+    private void UpdateLumi()
+    {
+        bool bWantLumi = bInDungeon && null != statComponent && statComponent.lumiDamageRatio > 0f;
+
+        if (false == bWantLumi)
+        {
+            if (null != lumi) lumi.SetRunning(false);
+            return;
+        }
+
+        if (null == lumi)
+        {
+            Sprite dotSprite = Resources.Load<Sprite>(LumiDotSpriteResourcePath);
+            // 캐릭터 몸(Base Visuals)의 정렬 그룹과 같은 층(Objects)에 그린다. 자식 첫 SpriteRenderer는 공격 범위 표시(Indicators 층)라
+            // 그걸 따라가면 나무·차량 아래로 깔린다.
+            UnityEngine.Rendering.SortingGroup bodyGroup = GetComponentInChildren<UnityEngine.Rendering.SortingGroup>(true);
+            int sortingLayerID = null != bodyGroup ? bodyGroup.sortingLayerID : SortingLayer.NameToID("Objects");
+            Transform follow = centerTransform != null ? centerTransform : transform;
+            lumi = LumiCompanion.Create(transform, follow, statComponent, dotSprite, sortingLayerID);
+        }
+
+        lumi.SetRunning(true);
     }
 
     public Transform GetTransform() => transform;

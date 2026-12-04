@@ -161,6 +161,19 @@ public class GameInstaller : MonoBehaviour
         gameplayUIInstaller.Refresh();
     }
 
+    /// <summary>
+    /// 새 게임+로 막 시작한 판(세이브 없음)에 시작 혜택을 준다. BootStrap이 마을 GameInstaller를 만든 직후,
+    /// SetupGameInstaller(대시 단계·전리품 기둥을 이 상태로 정함)보다 먼저 부른다.
+    ///   - 바람개비 씨앗(LostAndFoundBox, 대시)을 들고 시작한다.
+    /// 나머지 추가 능력은 새 게임+ 특성 데이터(SkillDataBase_NGPlus)로 해결한다.
+    /// </summary>
+    public void ApplyNewGamePlusStart()
+    {
+        inDungeonSystem.inDungeonObjectManager.GrantStartingLostAndFoundBox();
+        PublishRelicSkillHudState(false);
+        gameplayUIInstaller.Refresh();
+    }
+
     public void SetupGameInstaller(SceneChangeData _sceneChangeData)
     {
         // 씬 전환마다(던전 재도전 포함) 충돌 풀 사용량을 남긴다. 타운을 거치지 않는 재도전 경로에서는

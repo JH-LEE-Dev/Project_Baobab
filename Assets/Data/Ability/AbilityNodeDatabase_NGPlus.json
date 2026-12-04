@@ -1,0 +1,3453 @@
+﻿{
+    "nodes": [
+        {
+            "skillType": "AutoLoadAnywhere",
+            "nameLocId": 357,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -15,
+            "gridY": -6,
+            "parents": [
+                {
+                    "skillType": "RemoteLogTransport",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SimultaneousProcessing",
+            "nameLocId": 358,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 15,
+            "gridY": -4,
+            "parents": [
+                {
+                    "skillType": "SawmillLogStorageExpansion4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeDamage7",
+            "nameLocId": 329,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": 19,
+            "parents": [
+                {
+                    "skillType": "AxeDamage6",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeAttackSpeed3",
+            "nameLocId": 330,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -2,
+            "gridY": 19,
+            "parents": [
+                {
+                    "skillType": "AxeDamage7",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SteelAxe5",
+            "nameLocId": 331,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -4,
+            "gridY": 19,
+            "parents": [
+                {
+                    "skillType": "AxeAttackSpeed3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "SteelAxe4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShockwaveDamage4",
+            "nameLocId": 332,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -12,
+            "gridY": 11,
+            "parents": [
+                {
+                    "skillType": "ShockWaveOverheatBoost",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangOverheatBoost",
+            "nameLocId": 333,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -16,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "ShockWaveOverheatBoost",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "Boomerang3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangDamage4",
+            "nameLocId": 334,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -16,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "BoomerangOverheatBoost",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "BoomerangAttackSpeed2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneOverheatBoost",
+            "nameLocId": 335,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 14,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "FinalAttack",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "DroneDamage3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneDamage4",
+            "nameLocId": 336,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 14,
+            "gridY": 17,
+            "parents": [
+                {
+                    "skillType": "DroneOverheatBoost",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "Drone3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "IncreaseJackPotChance2",
+            "nameLocId": 337,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 15,
+            "gridY": 6,
+            "parents": [
+                {
+                    "skillType": "IncreaseJackPotChance1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "IncreaseJackPotAmount",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogValue6",
+            "nameLocId": 338,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 13,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "BountifulTree5",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BountifulTree6",
+            "nameLocId": 339,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 15,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "LogValue6",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SpeciesImprovement",
+            "nameLocId": 340,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 13,
+            "gridY": 6,
+            "parents": [
+                {
+                    "skillType": "WoodenTransportBoxExpansion4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "InventoryExpansion2",
+            "nameLocId": 341,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -13,
+            "gridY": -8,
+            "parents": [
+                {
+                    "skillType": "MovementSpeed3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SawmillLogStorageExpansion4",
+            "nameLocId": 342,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 15,
+            "gridY": -6,
+            "parents": [
+                {
+                    "skillType": "SawmillLogStorageExpansion3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "WoodenTransportBoxExpansion4",
+            "nameLocId": 343,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 13,
+            "gridY": 8,
+            "parents": [
+                {
+                    "skillType": "WoodenTransportBoxExpansion3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogCapacityIncrease4",
+            "nameLocId": 344,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 15,
+            "gridY": 8,
+            "parents": [
+                {
+                    "skillType": "WoodenTransportBoxExpansion4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ConveyorSpeed3",
+            "nameLocId": 345,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 15,
+            "gridY": -12,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed6",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogProcessingSpeed7",
+            "nameLocId": 346,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 15,
+            "gridY": -8,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed6",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "LogProcessorSpeedUp",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "TopgradeAssessment2",
+            "nameLocId": 347,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 15,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "BountifulTree6",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "FatigueMaxIncrease7",
+            "nameLocId": 348,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -15,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease6",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "PickupRange4",
+            "nameLocId": 349,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -15,
+            "gridY": -8,
+            "parents": [
+                {
+                    "skillType": "PickupRange3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "EmberEverywhere",
+            "nameLocId": 350,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 6,
+            "gridY": -17,
+            "parents": [
+                {
+                    "skillType": "Preheat1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Preheat2",
+            "nameLocId": 351,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 8,
+            "gridY": -17,
+            "parents": [
+                {
+                    "skillType": "Preheat1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "OverheatMaxIncrease",
+            "nameLocId": 352,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 4,
+            "gridY": -17,
+            "parents": [
+                {
+                    "skillType": "EmberDropBonus2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "OverheatGainBonus3",
+            "nameLocId": 353,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 10,
+            "gridY": -15,
+            "parents": [
+                {
+                    "skillType": "OverheatGainBonus2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "OverheatEfficiency",
+            "nameLocId": 354,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 10,
+            "gridY": -17,
+            "parents": [
+                {
+                    "skillType": "OverheatGainBonus3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "TreeHeatResistance2",
+            "nameLocId": 355,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 12,
+            "gridY": -17,
+            "parents": [
+                {
+                    "skillType": "OverheatGainBonus3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "PicnicBasket",
+            "nameLocId": 356,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": -13,
+            "parents": [
+                {
+                    "skillType": "ShieldExplosionDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Boomerang3",
+            "nameLocId": 239,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -12,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "BoomerangDamage3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangAttackSpeed2",
+            "nameLocId": 233,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -12,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "BoomerangDamage3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangCooldownReduction2",
+            "nameLocId": 306,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -12,
+            "gridY": 17,
+            "parents": [
+                {
+                    "skillType": "BoomerangDamage3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneChainAttack2",
+            "nameLocId": 307,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 8,
+            "gridY": 19,
+            "parents": [
+                {
+                    "skillType": "DroneChainAttack1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneChainAttackRange1",
+            "nameLocId": 308,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 6,
+            "gridY": 19,
+            "parents": [
+                {
+                    "skillType": "DroneAttackSpeed2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "DroneChainAttack1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Drone3",
+            "nameLocId": 309,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 10,
+            "gridY": 17,
+            "parents": [
+                {
+                    "skillType": "DroneDamage3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShockWaveOverheatBoost",
+            "nameLocId": 310,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -12,
+            "gridY": 9,
+            "parents": [
+                {
+                    "skillType": "ShockwaveDamage3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeDurability4",
+            "nameLocId": 311,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -2,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "AxeDamage6",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SteelAxe4",
+            "nameLocId": 312,
+            "levelBadge": "IV",
+            "requiredPrestigeLevel": 0,
+            "gridX": -4,
+            "gridY": 17,
+            "parents": [
+                {
+                    "skillType": "AxeDurability4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "WeakPointHit2",
+            "nameLocId": 313,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 10,
+            "gridY": 11,
+            "parents": [
+                {
+                    "skillType": "Hello",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "FinalAttack",
+            "nameLocId": 314,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 14,
+            "gridY": 11,
+            "parents": [
+                {
+                    "skillType": "WeakPointHit2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Repair1",
+            "nameLocId": 282,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -15,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "AutoLoadInRestArea",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "RemoteDeposit",
+            "nameLocId": 315,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -15,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "RecoveryPower1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "IncreaseRepairEfficiency1",
+            "nameLocId": 316,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -15,
+            "gridY": -4,
+            "parents": [
+                {
+                    "skillType": "Repair1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "MovementSpeed3",
+            "nameLocId": 317,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -11,
+            "gridY": -6,
+            "parents": [
+                {
+                    "skillType": "MovementSpeed2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "PickupRange3",
+            "nameLocId": 318,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": -13,
+            "gridY": -6,
+            "parents": [
+                {
+                    "skillType": "PickupRange2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ItemTransferSpeedUP2",
+            "nameLocId": 319,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -15,
+            "gridY": -10,
+            "parents": [
+                {
+                    "skillType": "InventoryExpansion2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SourceOfStamina2",
+            "nameLocId": 320,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -13,
+            "gridY": 4,
+            "parents": [
+                {
+                    "skillType": "SourceOfStamina1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "RecoveryPower2",
+            "nameLocId": 321,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -15,
+            "gridY": 4,
+            "parents": [
+                {
+                    "skillType": "RecoveryPower1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "OverheatGainBonus2",
+            "nameLocId": 322,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 8,
+            "gridY": -13,
+            "parents": [
+                {
+                    "skillType": "OverheatGainBonus1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "EmberDropBonus2",
+            "nameLocId": 323,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 4,
+            "gridY": -15,
+            "parents": [
+                {
+                    "skillType": "EmberDropBonus1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Preheat1",
+            "nameLocId": 324,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 6,
+            "gridY": -15,
+            "parents": [
+                {
+                    "skillType": "EmberDropBonus1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "TreeHeatResistance1",
+            "nameLocId": 325,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 8,
+            "gridY": -15,
+            "parents": [
+                {
+                    "skillType": "OverheatGainBonus2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BountifulTree5",
+            "nameLocId": 326,
+            "levelBadge": "V",
+            "requiredPrestigeLevel": 0,
+            "gridX": 13,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "LogValue5",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "IncreaseJackPotAmount",
+            "nameLocId": 327,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 15,
+            "gridY": 4,
+            "parents": [
+                {
+                    "skillType": "BountifulTree5",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogProcessingSpeed6",
+            "nameLocId": 328,
+            "levelBadge": "VI",
+            "requiredPrestigeLevel": 0,
+            "gridX": 15,
+            "gridY": -10,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed5",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeDamage6",
+            "nameLocId": 291,
+            "levelBadge": "VI",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "WhirlWind",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AttackRythm2",
+            "nameLocId": 292,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 10,
+            "gridY": 9,
+            "parents": [
+                {
+                    "skillType": "AxeRange2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeCriticalChance3",
+            "nameLocId": 293,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 2,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "AxeDamage6",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeCriticalDamage3",
+            "nameLocId": 294,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 2,
+            "gridY": 19,
+            "parents": [
+                {
+                    "skillType": "AxeCriticalChance3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeRange2",
+            "nameLocId": 295,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 8,
+            "gridY": 9,
+            "parents": [
+                {
+                    "skillType": "Hello",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "AttackRythm1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangDamage3",
+            "nameLocId": 229,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": -10,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "BoomerangDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangRange3",
+            "nameLocId": 230,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -10,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "Boomerang2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneAttackRange2",
+            "nameLocId": 296,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 10,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "Drone2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneDamage3",
+            "nameLocId": 297,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": 10,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "DroneDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneAttackSpeed3",
+            "nameLocId": 298,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 4,
+            "gridY": 19,
+            "parents": [
+                {
+                    "skillType": "DroneAttackSpeed2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogValue5",
+            "nameLocId": 299,
+            "levelBadge": "V",
+            "requiredPrestigeLevel": 0,
+            "gridX": 11,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "LogValue4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "BountifulTree4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "MagmaForestOverGrowth",
+            "nameLocId": 300,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 13,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "LogValue5",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "FatigueMaxIncrease6",
+            "nameLocId": 301,
+            "levelBadge": "VI",
+            "requiredPrestigeLevel": 0,
+            "gridX": -13,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease5",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogInsurance3",
+            "nameLocId": 302,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -13,
+            "gridY": 6,
+            "parents": [
+                {
+                    "skillType": "LogInsurance2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SourceOfSpeed3",
+            "nameLocId": 303,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -15,
+            "gridY": 6,
+            "parents": [
+                {
+                    "skillType": "LogInsurance3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "OverheatGainBonus1",
+            "nameLocId": 304,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 9,
+            "gridX": 4,
+            "gridY": -9,
+            "parents": [
+                {
+                    "skillType": "ShieldExplosionDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "EmberDropBonus1",
+            "nameLocId": 305,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 4,
+            "gridY": -13,
+            "parents": [
+                {
+                    "skillType": "OverheatGainBonus1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogCapacityIncrease3",
+            "nameLocId": 288,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": 9,
+            "gridY": 6,
+            "parents": [
+                {
+                    "skillType": "WoodenTransportBoxExpansion3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "WoodenTransportBoxExpansion3",
+            "nameLocId": 289,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": 9,
+            "gridY": 4,
+            "parents": [
+                {
+                    "skillType": "WoodenTransportBoxExpansion2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SawmillLogStorageExpansion3",
+            "nameLocId": 290,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": 11,
+            "gridY": -6,
+            "parents": [
+                {
+                    "skillType": "ProcessLineExpand1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Drone2",
+            "nameLocId": 272,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 8,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "DroneDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneDamage2",
+            "nameLocId": 273,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 8,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "DroneDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneCritical",
+            "nameLocId": 274,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 6,
+            "gridY": 17,
+            "parents": [
+                {
+                    "skillType": "DroneDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "DroneAttackSpeed1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneAttackSpeed2",
+            "nameLocId": 275,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 4,
+            "gridY": 17,
+            "parents": [
+                {
+                    "skillType": "DroneAttackSpeed1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneChainAttack1",
+            "nameLocId": 276,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 8,
+            "gridY": 17,
+            "parents": [
+                {
+                    "skillType": "DroneDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Hello",
+            "nameLocId": 277,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 8,
+            "gridY": 11,
+            "parents": [
+                {
+                    "skillType": "WeakPointHit1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "AttackRythm1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "IncreaseJackPotChance1",
+            "nameLocId": 278,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 13,
+            "gridY": 4,
+            "parents": [
+                {
+                    "skillType": "BountifulTree4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "RainbowTreeChance",
+            "nameLocId": 279,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 11,
+            "gridY": -4,
+            "parents": [
+                {
+                    "skillType": "DiamondTreeChance",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogProcessorSpeedUp",
+            "nameLocId": 280,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 13,
+            "gridY": -8,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "ProcessLineExpand2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogProcessingSpeed5",
+            "nameLocId": 281,
+            "levelBadge": "V",
+            "requiredPrestigeLevel": 0,
+            "gridX": 13,
+            "gridY": -10,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShockwaveDamage3",
+            "nameLocId": 181,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": -10,
+            "gridY": 9,
+            "parents": [
+                {
+                    "skillType": "ShockWaveMastery",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "ShockWaveEnforcement",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "ShockwaveDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "RemoteLogTransport",
+            "nameLocId": 283,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -13,
+            "gridY": -4,
+            "parents": [
+                {
+                    "skillType": "AutoLoadInRestArea",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "StarMarkDamage3",
+            "nameLocId": 284,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -10,
+            "gridY": -15,
+            "parents": [
+                {
+                    "skillType": "StarMarkDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "BarrierPenetration1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "ManifestationBrand1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "ConstellationDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "StarPathSpeedBoost2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BarrierPenetration2",
+            "nameLocId": 285,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -12,
+            "gridY": -11,
+            "parents": [
+                {
+                    "skillType": "BarrierPenetration1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ManifestationBrand2",
+            "nameLocId": 286,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
+            "gridY": -17,
+            "parents": [
+                {
+                    "skillType": "ManifestationBrand1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ConstellationAfterimage1",
+            "nameLocId": 287,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -12,
+            "gridY": -17,
+            "parents": [
+                {
+                    "skillType": "StarMarkDamage3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "BarrierPenetration2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "ManifestationBrand2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Boomerang2",
+            "nameLocId": 223,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -8,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "BoomerangDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Drone1",
+            "nameLocId": 261,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 4,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "WhirlWind",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "AxeAttackSpeed2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneDamage1",
+            "nameLocId": 262,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 6,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "Drone1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneAttackRange1",
+            "nameLocId": 263,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 6,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "Drone1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DroneAttackSpeed1",
+            "nameLocId": 264,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 4,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "Drone1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangDamage2",
+            "nameLocId": 221,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -8,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "BoomerangDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangCooldownReduction",
+            "nameLocId": 232,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -8,
+            "gridY": 17,
+            "parents": [
+                {
+                    "skillType": "BoomerangDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangAttackSpeed1",
+            "nameLocId": 225,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
+            "gridY": 17,
+            "parents": [
+                {
+                    "skillType": "BoomerangDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangCritical",
+            "nameLocId": 224,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -10,
+            "gridY": 17,
+            "parents": [
+                {
+                    "skillType": "BoomerangDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ProcessLineExpand2",
+            "nameLocId": 265,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 11,
+            "gridY": -8,
+            "parents": [
+                {
+                    "skillType": "ProcessLineExpand1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "TopgradeAssessment1",
+            "nameLocId": 266,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 11,
+            "gridY": 4,
+            "parents": [
+                {
+                    "skillType": "BountifulTree3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "StarMarkDamage2",
+            "nameLocId": 267,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
+            "gridY": -11,
+            "parents": [
+                {
+                    "skillType": "StarMarkDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ConstellationDamage2",
+            "nameLocId": 268,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -4,
+            "gridY": -15,
+            "parents": [
+                {
+                    "skillType": "ConstellationDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BarrierPenetration1",
+            "nameLocId": 269,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -8,
+            "gridY": -11,
+            "parents": [
+                {
+                    "skillType": "StarPathSpeedBoost1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "StarPathSpeedBoost2",
+            "nameLocId": 270,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -10,
+            "gridY": -9,
+            "parents": [
+                {
+                    "skillType": "StarPathSpeedBoost1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ManifestationBrand1",
+            "nameLocId": 271,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
+            "gridY": -13,
+            "parents": [
+                {
+                    "skillType": "ConstellationDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SourceOfSpeed2",
+            "nameLocId": 259,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -11,
+            "gridY": 6,
+            "parents": [
+                {
+                    "skillType": "LogInsurance1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogInsurance2",
+            "nameLocId": 260,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -11,
+            "gridY": 4,
+            "parents": [
+                {
+                    "skillType": "LogInsurance1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "WhirlWind",
+            "nameLocId": 257,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "AxeDamage5",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "RecoveryPower1",
+            "nameLocId": 258,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -13,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease5",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "SourceOfStamina1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeDamage1",
+            "nameLocId": 101,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": 0,
+            "parents": []
+        },
+        {
+            "skillType": "AxeDurability1",
+            "nameLocId": 103,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": 3,
+            "parents": [
+                {
+                    "skillType": "AxeDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Stamina1",
+            "nameLocId": 105,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -5,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogValue1",
+            "nameLocId": 107,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 3,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "AxeDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "MovementSpeed",
+            "nameLocId": 109,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -7,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "FatigueMaxIncrease1",
+            "nameLocId": 113,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -3,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "AxeDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "FatigueMaxIncrease2",
+            "nameLocId": 115,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -5,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "FatigueMaxIncrease3",
+            "nameLocId": 117,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": -7,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SourceOfSpeed1",
+            "nameLocId": 119,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -7,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "WideGreenForestOvergrowth",
+            "nameLocId": 121,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 5,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "LogValue1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "WoodenTransportBoxExpansion1",
+            "nameLocId": 123,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 3,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "LogValue1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "InventoryExpansion1",
+            "nameLocId": 125,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -7,
+            "gridY": -4,
+            "parents": [
+                {
+                    "skillType": "PickupRange1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "WoodenTransportBoxExpansion2",
+            "nameLocId": 127,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 7,
+            "gridY": 4,
+            "parents": [
+                {
+                    "skillType": "LogCapacityIncrease1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogCapacityIncrease1",
+            "nameLocId": 129,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 5,
+            "gridY": 4,
+            "parents": [
+                {
+                    "skillType": "WoodenTransportBoxExpansion1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogCapacityIncrease2",
+            "nameLocId": 131,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 7,
+            "gridY": 6,
+            "parents": [
+                {
+                    "skillType": "WoodenTransportBoxExpansion2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SawmillLogStorageExpansion1",
+            "nameLocId": 133,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 3,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "LogValue1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogProcessingSpeed1",
+            "nameLocId": 135,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 5,
+            "gridY": -4,
+            "parents": [
+                {
+                    "skillType": "SawmillLogStorageExpansion1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SawmillLogStorageExpansion2",
+            "nameLocId": 137,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 7,
+            "gridY": -4,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "PowerSupply",
+            "nameLocId": 139,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 5,
+            "gridY": -6,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogProcessingSpeed2",
+            "nameLocId": 141,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 7,
+            "gridY": -6,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BountifulTree1",
+            "nameLocId": 143,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 5,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "LogValue1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "GoldTreeChance",
+            "nameLocId": 145,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 7,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "LogValue2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "PickupRange1",
+            "nameLocId": 147,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -5,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogValue2",
+            "nameLocId": 149,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 5,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "BountifulTree1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "LogValue1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BountifulTree2",
+            "nameLocId": 151,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 7,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "LogValue2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Shockwave1",
+            "nameLocId": 153,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -2,
+            "gridY": 7,
+            "parents": [
+                {
+                    "skillType": "AxeDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeDamage2",
+            "nameLocId": 155,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": 5,
+            "parents": [
+                {
+                    "skillType": "AxeDurability1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeAttackSpeed1",
+            "nameLocId": 157,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 2,
+            "gridY": 5,
+            "parents": [
+                {
+                    "skillType": "AxeDurability1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeDamage3",
+            "nameLocId": 159,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": 7,
+            "parents": [
+                {
+                    "skillType": "AxeDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeCriticalChance1",
+            "nameLocId": 161,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 2,
+            "gridY": 7,
+            "parents": [
+                {
+                    "skillType": "AxeDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShockwaveDamage1",
+            "nameLocId": 163,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -4,
+            "gridY": 9,
+            "parents": [
+                {
+                    "skillType": "Shockwave1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShockwaveRange1",
+            "nameLocId": 165,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -4,
+            "gridY": 5,
+            "parents": [
+                {
+                    "skillType": "Shockwave1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeCriticalDamage1",
+            "nameLocId": 167,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 4,
+            "gridY": 7,
+            "parents": [
+                {
+                    "skillType": "AxeCriticalChance1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Shockwave2",
+            "nameLocId": 169,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -4,
+            "gridY": 7,
+            "parents": [
+                {
+                    "skillType": "Shockwave1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShockwaveDamage2",
+            "nameLocId": 171,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
+            "gridY": 9,
+            "parents": [
+                {
+                    "skillType": "ShockwaveDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShockwaveRange2",
+            "nameLocId": 173,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
+            "gridY": 5,
+            "parents": [
+                {
+                    "skillType": "ShockwaveRange1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "EfficientMovement1",
+            "nameLocId": 175,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -9,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "MovementSpeed",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SporeShieldRegenBlock1",
+            "nameLocId": 177,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 3,
+            "gridX": 0,
+            "gridY": -3,
+            "parents": [
+                {
+                    "skillType": "AxeDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SteelAxe1",
+            "nameLocId": 179,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -2,
+            "gridY": 5,
+            "parents": [
+                {
+                    "skillType": "AxeDurability1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShockWaveEnforcement",
+            "nameLocId": 182,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -8,
+            "gridY": 11,
+            "parents": [
+                {
+                    "skillType": "ShockwaveDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShockWaveCritical",
+            "nameLocId": 183,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
+            "gridY": 11,
+            "parents": [
+                {
+                    "skillType": "ShockwaveDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Shockwave3",
+            "nameLocId": 184,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
+            "gridY": 7,
+            "parents": [
+                {
+                    "skillType": "Shockwave2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShockWaveMastery",
+            "nameLocId": 185,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -8,
+            "gridY": 7,
+            "parents": [
+                {
+                    "skillType": "Shockwave3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "ShockwaveDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "ShockwaveRange2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeDurability2",
+            "nameLocId": 187,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -2,
+            "gridY": 9,
+            "parents": [
+                {
+                    "skillType": "AxeDamage3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SteelAxe2",
+            "nameLocId": 188,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -4,
+            "gridY": 11,
+            "parents": [
+                {
+                    "skillType": "AxeDurability2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeRange1",
+            "nameLocId": 189,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 2,
+            "gridY": 9,
+            "parents": [
+                {
+                    "skillType": "AxeDamage3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "MultiAttack",
+            "nameLocId": 190,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 4,
+            "gridY": 9,
+            "parents": [
+                {
+                    "skillType": "AxeRange1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeDamage4",
+            "nameLocId": 191,
+            "levelBadge": "IV",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": 9,
+            "parents": [
+                {
+                    "skillType": "AxeDamage3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeCriticalChance2",
+            "nameLocId": 192,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 2,
+            "gridY": 11,
+            "parents": [
+                {
+                    "skillType": "AxeDamage4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeCriticalDamage2",
+            "nameLocId": 193,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 4,
+            "gridY": 11,
+            "parents": [
+                {
+                    "skillType": "AxeCriticalChance2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Boomerang1",
+            "nameLocId": 194,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -4,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "AxeDamage4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangDamage1",
+            "nameLocId": 195,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "Boomerang1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BoomerangRange1",
+            "nameLocId": 196,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "Boomerang1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogValue3",
+            "nameLocId": 197,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": 7,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "BountifulTree2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "LogValue2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BountifulTree3",
+            "nameLocId": 198,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": 9,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "LogValue3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "FluffySporeForestOverGrowth",
+            "nameLocId": 199,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 9,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "LogValue3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "DiamondTreeChance",
+            "nameLocId": 200,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 9,
+            "gridY": -4,
+            "parents": [
+                {
+                    "skillType": "GoldTreeChance",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogProcessingSpeed3",
+            "nameLocId": 202,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": 9,
+            "gridY": -8,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ProcessLineExpand1",
+            "nameLocId": 203,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 9,
+            "gridY": -6,
+            "parents": [
+                {
+                    "skillType": "SawmillLogStorageExpansion2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ConveyorSpeed2",
+            "nameLocId": 254,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 9,
+            "gridY": -10,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ConveyorSpeed1",
+            "nameLocId": 204,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 7,
+            "gridY": -8,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ItemTransferSpeedUP1",
+            "nameLocId": 205,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -7,
+            "gridY": -6,
+            "parents": [
+                {
+                    "skillType": "InventoryExpansion1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "FatigueMaxIncrease4",
+            "nameLocId": 206,
+            "levelBadge": "IV",
+            "requiredPrestigeLevel": 0,
+            "gridX": -9,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SourceOfStamina1",
+            "nameLocId": 207,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -11,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SporeShieldCut1",
+            "nameLocId": 208,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -2,
+            "gridY": -5,
+            "parents": [
+                {
+                    "skillType": "SporeShieldRegenBlock1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SporeShieldPenetration1",
+            "nameLocId": 210,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 2,
+            "gridY": -5,
+            "parents": [
+                {
+                    "skillType": "SporeShieldRegenBlock1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShieldExplosionUnlock",
+            "nameLocId": 213,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": -5,
+            "parents": [
+                {
+                    "skillType": "SporeShieldCut1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "SporeShieldPenetration1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ShieldExplosionDamage1",
+            "nameLocId": 214,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": -9,
+            "parents": [
+                {
+                    "skillType": "SporeShieldRegenBlock3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogProcessingSpeed4",
+            "nameLocId": 216,
+            "levelBadge": "IV",
+            "requiredPrestigeLevel": 0,
+            "gridX": 11,
+            "gridY": -10,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SporeShieldCut3",
+            "nameLocId": 217,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -2,
+            "gridY": -7,
+            "parents": [
+                {
+                    "skillType": "ShieldExplosionUnlock",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SporeShieldPenetration3",
+            "nameLocId": 218,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 2,
+            "gridY": -7,
+            "parents": [
+                {
+                    "skillType": "ShieldExplosionUnlock",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SporeShieldRegenBlock3",
+            "nameLocId": 219,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": -7,
+            "parents": [
+                {
+                    "skillType": "ShieldExplosionUnlock",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "WeakPointHit1",
+            "nameLocId": 220,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 6,
+            "gridY": 11,
+            "parents": [
+                {
+                    "skillType": "AxeCriticalDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "MultiAttack",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "FatigueMaxIncrease5",
+            "nameLocId": 226,
+            "levelBadge": "V",
+            "requiredPrestigeLevel": 0,
+            "gridX": -11,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "Stamina3",
+            "nameLocId": 227,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -9,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogValue4",
+            "nameLocId": 235,
+            "levelBadge": "IV",
+            "requiredPrestigeLevel": 0,
+            "gridX": 9,
+            "gridY": 0,
+            "parents": [
+                {
+                    "skillType": "BountifulTree3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "LogValue3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "BountifulTree4",
+            "nameLocId": 236,
+            "levelBadge": "VI",
+            "requiredPrestigeLevel": 0,
+            "gridX": 11,
+            "gridY": 2,
+            "parents": [
+                {
+                    "skillType": "LogValue4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "StarrootForestOverGrowth",
+            "nameLocId": 237,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": 11,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "LogValue4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeDamage5",
+            "nameLocId": 238,
+            "levelBadge": "V",
+            "requiredPrestigeLevel": 0,
+            "gridX": 0,
+            "gridY": 11,
+            "parents": [
+                {
+                    "skillType": "AxeDamage4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeAttackSpeed2",
+            "nameLocId": 240,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": 2,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "AxeDamage5",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AttackRythm1",
+            "nameLocId": 241,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": 6,
+            "gridY": 9,
+            "parents": [
+                {
+                    "skillType": "MultiAttack",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "AxeCriticalDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AxeDurability3",
+            "nameLocId": 242,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": -2,
+            "gridY": 13,
+            "parents": [
+                {
+                    "skillType": "AxeDamage5",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "SteelAxe3",
+            "nameLocId": 243,
+            "levelBadge": "III",
+            "requiredPrestigeLevel": 0,
+            "gridX": -4,
+            "gridY": 15,
+            "parents": [
+                {
+                    "skillType": "AxeDurability3",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "StaminaRecover",
+            "nameLocId": 228,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -11,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease4",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "MovementSpeed2",
+            "nameLocId": 244,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -9,
+            "gridY": -4,
+            "parents": [
+                {
+                    "skillType": "MovementSpeed",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "EfficientMovement2",
+            "nameLocId": 245,
+            "levelBadge": "M",
+            "requiredPrestigeLevel": 0,
+            "gridX": -11,
+            "gridY": -4,
+            "parents": [
+                {
+                    "skillType": "MovementSpeed2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "PickupRange2",
+            "nameLocId": 246,
+            "levelBadge": "II",
+            "requiredPrestigeLevel": 0,
+            "gridX": -9,
+            "gridY": -6,
+            "parents": [
+                {
+                    "skillType": "InventoryExpansion1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogInsurance1",
+            "nameLocId": 255,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -9,
+            "gridY": 4,
+            "parents": [
+                {
+                    "skillType": "SourceOfSpeed1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "AutoLoadInRestArea",
+            "nameLocId": 256,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -13,
+            "gridY": -2,
+            "parents": [
+                {
+                    "skillType": "FatigueMaxIncrease5",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "StaminaRecover",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "StarMarkDamage1",
+            "nameLocId": 249,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 6,
+            "gridX": -4,
+            "gridY": -9,
+            "parents": [
+                {
+                    "skillType": "ShieldExplosionDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "ConstellationDamage1",
+            "nameLocId": 250,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -4,
+            "gridY": -11,
+            "parents": [
+                {
+                    "skillType": "StarMarkDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "StarPathSpeedBoost1",
+            "nameLocId": 248,
+            "levelBadge": "I",
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
+            "gridY": -9,
+            "parents": [
+                {
+                    "skillType": "StarMarkDamage1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        }
+    ]
+}

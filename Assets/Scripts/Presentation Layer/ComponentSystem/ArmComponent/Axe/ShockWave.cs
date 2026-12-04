@@ -246,6 +246,9 @@ public class ShockWave : MonoBehaviour
                     treeObj.TakeDamage(finalDamage, true, bIsCritical);
                     hitTargets.Add(target);
 
+                    // 루미(새 게임+ 특성): 충격파가 나무에 준 피해의 일정 비율로 추가 타격한다. 루미가 없으면 아무 일도 없다.
+                    LumiCompanion.ReportHit(treeObj, finalDamage);
+
                     // 과열 충격파에 맞은 나무에는 방금 들어간 피해의 비율로 화상을 건다(부메랑·드론과 같은 화상 하나를 공유).
                     // 이 타격으로 죽어 풀로 반환됐으면 ApplyOverheatBurn이 IsPooled/활성 여부 가드로 알아서 무시한다.
                     if (bIsOverheat)

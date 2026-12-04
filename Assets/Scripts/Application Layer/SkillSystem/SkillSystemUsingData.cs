@@ -385,6 +385,8 @@ public enum SkillType
     PicnicBasket,
     AutoLoadAnywhere,
     SimultaneousProcessing,
+    BaseAttackIncrease, // 기본 공격력 증가 (새 게임+)
+    Lumi, // 루미 (새 게임+)
     MAX
 }
 
@@ -525,6 +527,8 @@ public enum SkillCommandType
     DroneCritical, // 드론 치명타 적용 (도끼 치명타 확률·배율 계승)
     AutoLoadAnywhere, // 자동 적재 2 (자동 적재 전송 범위를 던전 전체로)
     SimultaneousProcessing, // 동시 가공 (제재소가 한 번에 가공하는 원목 수 +N, 같은 종류·등급만)
+    BaseAttackIncrease, // 기본 공격력 증가 (새 게임+, 도끼·충격파·부메랑·드론 기본 공격력 상수 % 증가, 100 = 2배)
+    Lumi, // 루미 (새 게임+, 도끼 평타·충격파가 나무에 준 피해의 N%로 루미가 추가 타격)
 }
 
 public enum AbilityLevelUpRejectReason

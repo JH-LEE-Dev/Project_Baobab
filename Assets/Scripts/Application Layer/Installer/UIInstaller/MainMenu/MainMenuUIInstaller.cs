@@ -206,6 +206,9 @@ public class MainMenuUIInstaller : MonoBehaviour
             mainMenuUIView.NewGameButtonClickedEvent -= NewGameStart;
             mainMenuUIView.NewGameButtonClickedEvent += NewGameStart;
 
+            mainMenuUIView.NewGamePlusButtonClickedEvent -= NewGamePlusStart;
+            mainMenuUIView.NewGamePlusButtonClickedEvent += NewGamePlusStart;
+
             mainMenuUIView.LoadGameButtonClickedEvent -= LoadGame;
             mainMenuUIView.LoadGameButtonClickedEvent += LoadGame;
 
@@ -228,6 +231,11 @@ public class MainMenuUIInstaller : MonoBehaviour
     private void NewGameStart()
     {
         bootStrapProvider.GoToDungeonFromMainMenu();
+    }
+
+    private void NewGamePlusStart()
+    {
+        bootStrapProvider.GoToNewGamePlusFromMainMenu();
     }
 
     private void LoadGame()

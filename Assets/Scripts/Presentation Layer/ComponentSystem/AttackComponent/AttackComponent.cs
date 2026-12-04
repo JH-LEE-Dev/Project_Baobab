@@ -662,7 +662,7 @@ public class AttackComponent : PComponent
         return FinalAttackRule.IsHealthRatioAtOrBelow(_health, _currentHp, _maxHp, _ratio);
     }
 
-    private void ProcessAxeHit(IDamageable damageable, Vector3 centerPos, float _damageScale = 1f)
+    private void ProcessAxeHit(IDamageable damageable, Vector3 centerPos, float _damageScale = 1f, bool _bLumiTrigger = true)
     {
         // 이 타격으로 쓰러지는 나무는 플레이어 공격으로 벌목된 것이다(PlayerAttackDamageScope 참고).
         using var _playerAttackScope = PlayerAttackDamageScope.Enter();
@@ -713,6 +713,9 @@ public class AttackComponent : PComponent
                 hitTree.SetPendingAxeAccent(axeAccent);
             }
             hitTree.TakeDamage(damage, true, bCritical);
+
+            // 루미(새 게임+ 특성): 평타가 나무에 준 피해의 일정 비율로 추가 타격한다. 루미가 없으면 아무 일도 없다.
+            if (true == _bLumiTrigger) LumiCompanion.ReportHit(hitTree, damage);
         }
         else
         {
@@ -875,7 +878,8 @@ public class AttackComponent : PComponent
                             WhirlwindHit hit = _hits[next++];
                             if (false == IsStrikeTargetValid(hit.target)) continue;
 
-                            ProcessAxeHit(hit.target.target, _center, _damageScale);
+                            // 회전베기는 루미 발동 조건(평타·충격파)이 아니다.
+                            ProcessAxeHit(hit.target.target, _center, _damageScale, false);
 
                             // 베인 자리(나무 판정점)에 베인 자국과 불꽃. 풀에서 다른 회전베기로 다시 쓰였으면 VFX가 번호로 거른다.
                             if (null != _vfx) _vfx.AddHit(_vfxPlayId, _center + (Vector3)hit.direction, hit.direction);

@@ -357,6 +357,9 @@ public class UI_MainMenuButton : Selectable,
         isMaintained = false;
         isHovered = false;
         isPointerHovered = false;
+        // 함께 사라질 형제 버튼 목록은 그때 켜져 있던 버튼으로 잡힌다. 이어하기·새 게임+처럼 세이브 상태에 따라
+        // 켜지고 꺼지는 버튼이 있어서, 버튼을 다시 보여 줄 때마다 다음 클릭에서 새로 잡게 한다.
+        _siblingsCached = false;
         KillDelayedActionTweens();
         KillAllTweens();
 

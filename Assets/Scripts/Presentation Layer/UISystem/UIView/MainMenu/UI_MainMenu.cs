@@ -14,6 +14,8 @@ public class UI_MainMenu : MonoBehaviour
     // 외부 의존성
     [Header("Main Buttons")]
     [SerializeField] private UI_MainMenuButton newGameButton;
+    [SerializeField, Tooltip("새 게임+ 버튼. 엔딩을 본 적이 있을 때만 보인다(새로하기 바로 아래).")]
+    private UI_MainMenuButton newGamePlusButton;
     [SerializeField] private UI_MainMenuButton loadGameButton;
     [SerializeField] private UI_MainMenuButton exitButton;
 
@@ -47,10 +49,14 @@ public class UI_MainMenu : MonoBehaviour
     private System.Action cachedExecuteNewGame;
     private System.Action cachedCancelNewGame;
     private System.Action cachedOnNewGameDisappearComplete;
+    private System.Action cachedExecuteNewGamePlus;
+    private System.Action cachedCancelNewGamePlus;
+    private System.Action cachedOnNewGamePlusDisappearComplete;
     private System.Action<EInputDeviceType> cachedOnDeviceChanged;
     private System.Action<UI_MainMenuButton> cachedHandleButtonSelected;
 
     private bool isNewGameConfirmationOpen;
+    private bool isNewGamePlusConfirmationOpen;
     private bool isInputBlocked;
 
     public bool IsInputBlocked => isInputBlocked;
@@ -64,6 +70,9 @@ public class UI_MainMenu : MonoBehaviour
         cachedExecuteNewGame = ExecuteNewGame;
         cachedCancelNewGame = CancelNewGame;
         cachedOnNewGameDisappearComplete = OnNewGameDisappearComplete;
+        cachedExecuteNewGamePlus = ExecuteNewGamePlus;
+        cachedCancelNewGamePlus = CancelNewGamePlus;
+        cachedOnNewGamePlusDisappearComplete = OnNewGamePlusDisappearComplete;
         cachedOnDeviceChanged = OnDeviceChanged;
         cachedHandleButtonSelected = HandleButtonSelected;
         
@@ -78,6 +87,11 @@ public class UI_MainMenu : MonoBehaviour
         if (null != newGameButton)
         {
             newGameButton.Initialize(OnNewGameClicked, null, _inputMgr);
+        }
+
+        if (null != newGamePlusButton)
+        {
+            newGamePlusButton.Initialize(OnNewGamePlusClicked, null, _inputMgr);
         }
 
         if (null != loadGameButton)
@@ -164,6 +178,7 @@ public class UI_MainMenu : MonoBehaviour
             {
                 loadGameButton,
                 newGameButton,
+                newGamePlusButton,
                 optionButton,
                 creditButton,
                 exitButton
@@ -191,6 +206,8 @@ public class UI_MainMenu : MonoBehaviour
         }
 
         if (null != newGameButton) newGameButton.gameObject.SetActive(true);
+        // 새 게임+: 엔딩을 한 번이라도 봤으면 보인다(세이브 밖 해금 표식 포함, SaveManager.IsNewGamePlusUnlocked).
+        if (null != newGamePlusButton) newGamePlusButton.gameObject.SetActive(null != parentView && true == parentView.IsNewGamePlusUnlocked());
         if (null != optionButton) optionButton.gameObject.SetActive(true);
         if (null != creditButton) creditButton.gameObject.SetActive(true);
         if (null != exitButton) exitButton.gameObject.SetActive(true);
@@ -476,6 +493,12 @@ public class UI_MainMenu : MonoBehaviour
             newGameButton.SetDotText(_dotText);
         }
 
+        if (null != newGamePlusButton)
+        {
+            newGamePlusButton.SetText(viewCtx.localizationManager.GetText(mainMenuUIJsonId, 8));
+            newGamePlusButton.SetDotText(_dotText);
+        }
+
         if (null != loadGameButton)
         {
             loadGameButton.SetText(viewCtx.localizationManager.GetText(mainMenuUIJsonId, 2));
@@ -605,6 +628,91 @@ public class UI_MainMenu : MonoBehaviour
         }
     }
     
+    /// <summary>
+    /// 새 게임+: 새로하기처럼 기존 세이브를 덮어쓴다는 경고를 띄우고, 그 아래 초록 글씨로 새 게임+가
+    /// 더 빠르고 크게 성장하는 모드라는 안내를 덧붙인다. 세이브가 없으면 덮어쓰기 경고 없이 안내만 띄운다.
+    /// </summary>
+    private void OnNewGamePlusClicked()
+    {
+        if (true == isInputBlocked) return;
+        isInputBlocked = true;
+
+        if (null == parentView) return;
+
+        if (null == warningPopup || null == viewCtx || null == viewCtx.localizationManager)
+        {
+            ExecuteNewGamePlus();
+            return;
+        }
+
+        isNewGamePlusConfirmationOpen = true;
+        UnhoverAllButtons();
+
+        string _modeMsg = viewCtx.localizationManager.GetText("NewGamePlusWarning");
+        string _warnMsg = true == parentView.HasSaveData()
+            ? viewCtx.localizationManager.GetText("NewGameWarning") + "\n\n" + _modeMsg
+            : _modeMsg;
+
+        warningPopup.ShowWarning(
+            _warnMsg,
+            cachedExecuteNewGamePlus,
+            cachedCancelNewGamePlus,
+            SoundID.ResultUIOpen,
+            SoundID.ResultUIClose,
+            SoundID.ResultUIHover);
+    }
+
+    private void ExecuteNewGamePlus()
+    {
+        if (true == isNewGamePlusConfirmationOpen)
+        {
+            isNewGamePlusConfirmationOpen = false;
+            Sound.PlayUI(SoundID.MainClick);
+        }
+
+        if (null != newGamePlusButton)
+        {
+            newGamePlusButton.PlayDisappearSequenceManually(cachedOnNewGamePlusDisappearComplete);
+        }
+        else
+        {
+            OnNewGamePlusDisappearComplete();
+        }
+    }
+
+    private void OnNewGamePlusDisappearComplete()
+    {
+        if (null != parentView)
+        {
+            parentView.OnNewGamePlusStartButton();
+        }
+    }
+
+    private void CancelNewGamePlus()
+    {
+        if (true == isNewGamePlusConfirmationOpen)
+        {
+            isNewGamePlusConfirmationOpen = false;
+            Sound.PlayUI(SoundID.MainClick);
+        }
+
+        isInputBlocked = false;
+
+        if (null != newGamePlusButton)
+        {
+            newGamePlusButton.ResetButtonState();
+        }
+
+        if (null != viewCtx && null != viewCtx.inputManager && true == viewCtx.inputManager.IsGamepadMode)
+        {
+            if (null != newGamePlusButton && null != EventSystem.current)
+            {
+                EventSystem.current.SetSelectedGameObject(newGamePlusButton.gameObject);
+                newGamePlusButton.ForceHover();
+            }
+        }
+    }
+
     private void OnLoadGameClicked()
     {
         if (true == isInputBlocked) return;
@@ -719,6 +827,11 @@ public class UI_MainMenu : MonoBehaviour
         if (null != newGameButton)
         {
             newGameButton.Release();
+        }
+
+        if (null != newGamePlusButton)
+        {
+            newGamePlusButton.Release();
         }
         
         if (null != loadGameButton)

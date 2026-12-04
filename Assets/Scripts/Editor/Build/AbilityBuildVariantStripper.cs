@@ -49,6 +49,13 @@ public class AbilityBuildVariantStripper : IPreprocessBuildWithReport, IPostproc
 
         _serializedData.FindProperty(_unusedNodeProperty).objectReferenceValue = null;
         _serializedData.FindProperty(_unusedSkillProperty).objectReferenceValue = null;
+
+        // 새 게임+ 세트는 정식 빌드 안의 모드라 정식 빌드에는 남기고, 엔딩이 없는 데모 빌드에서만 뺀다.
+        if (true == BuildInfo.IsDemo)
+        {
+            _serializedData.FindProperty("ngPlusAbilityNodeDatabase").objectReferenceValue = null;
+            _serializedData.FindProperty("ngPlusSkillDataBase").objectReferenceValue = null;
+        }
         _serializedData.ApplyModifiedPropertiesWithoutUndo();
 
         EditorUtility.SetDirty(_data);

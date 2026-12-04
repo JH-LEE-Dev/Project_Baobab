@@ -799,6 +799,15 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
         TakeDamageInternal(_damage, true, false, false);
     }
 
+    /// <summary>
+    /// 루미(새 게임+ 특성)의 추가 타격. 주 타격(평타·충격파) 바로 뒤에 따라오는 작은 타격이라
+    /// 타격음과 진동 없이 피해만 준다(피격 연출은 평소와 같다).
+    /// </summary>
+    public void TakeLumiDamage(float _damage)
+    {
+        TakeDamageInternal(_damage, false, false, false);
+    }
+
     /// <summary>타격음 없이 피해를 주되, 치명타면(_bCritical) 피격 플래시를 빨간색으로 번쩍인다(드론 치명타 적용 특성).</summary>
     public void TakeDamageWithoutHitSound(float _damage, bool _bCritical)
     {

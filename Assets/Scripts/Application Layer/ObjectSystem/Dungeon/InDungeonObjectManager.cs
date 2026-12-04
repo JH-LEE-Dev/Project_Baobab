@@ -1023,6 +1023,21 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     }
 
     /// <summary>
+    /// 새 게임+ 시작 혜택: 바람개비 씨앗(LostAndFoundBox)을 처음부터 가진 상태로 만든다.
+    /// 숲에서 줍는 획득(OnLootDataCommitted)과 달리 결과창 집계·획득 이벤트·마을 기둥 등장 연출·도전과제는 거치지 않는다
+    /// (기둥은 처음부터 서 있다). 대시는 평소처럼 GameInstaller가 씬 진입 때 이 영구 획득 여부로 켠다.
+    /// </summary>
+    public void GrantStartingLostAndFoundBox()
+    {
+        if (!currentOwnedLoots.Contains(LootType.LostAndFoundBox))
+        {
+            currentOwnedLoots.Add(LootType.LostAndFoundBox);
+        }
+
+        bHasAcquiredLostAndFoundBox = true;
+    }
+
+    /// <summary>
     /// 전리품 획득 데이터 확정. 런 진행 중에는 도착 순간에, 런이 끝나는 순간 공중에 있던 것은
     /// 도착을 기다리지 않고 바로 불린다(LootManager.CommitRunEnd). 전리품 하나당 한 번만 불린다.
     /// </summary>

@@ -9,6 +9,8 @@ using System.Collections.Generic;
 public class UIView_MainMenu : UIView
 {
     public event Action NewGameButtonClickedEvent;
+    // 새 게임+ 버튼(엔딩을 보면 해금). 확인 팝업을 지나 메인메뉴가 걷힌 뒤 발행된다.
+    public event Action NewGamePlusButtonClickedEvent;
     public event Action LoadGameButtonClickedEvent;
     public event Action ExitButtonClickedEvent;
     public event Action<EOptionLanguage> OnLanguageOptionChangedEvent;
@@ -97,6 +99,7 @@ public class UIView_MainMenu : UIView
     private Action currentEnterCompleteAction;
     private TweenCallback onEnterAnimationCompleteCallback;
     private TweenCallback invokeNewGameEventCallback;
+    private TweenCallback invokeNewGamePlusEventCallback;
     private TweenCallback invokeLoadGameEventCallback;
     private Action onOptionUIClosedCallback;
     private Action showMainMenuCallback;
@@ -119,6 +122,11 @@ public class UIView_MainMenu : UIView
     public bool HasSaveData()
     {
         return null != saveSystem && true == saveSystem.HasSaveData();
+    }
+
+    public bool IsNewGamePlusUnlocked()
+    {
+        return null != saveSystem && true == saveSystem.IsNewGamePlusUnlocked();
     }
 
     public override void Initialize(UIViewContext _ctx)
@@ -428,6 +436,12 @@ public class UIView_MainMenu : UIView
         PlayGameStartSequence(invokeNewGameEventCallback);
     }
 
+    public void OnNewGamePlusStartButton()
+    {
+        if (null == invokeNewGamePlusEventCallback) invokeNewGamePlusEventCallback = InvokeNewGamePlusEvent;
+        PlayGameStartSequence(invokeNewGamePlusEventCallback);
+    }
+
     public void OnLoadGameButtonClicked()
     {
         if (null == invokeLoadGameEventCallback) invokeLoadGameEventCallback = InvokeLoadGameEvent;
@@ -494,6 +508,11 @@ public class UIView_MainMenu : UIView
     private void InvokeNewGameEvent()
     {
         NewGameButtonClickedEvent?.Invoke();
+    }
+
+    private void InvokeNewGamePlusEvent()
+    {
+        NewGamePlusButtonClickedEvent?.Invoke();
     }
 
     private void InvokeLoadGameEvent()
@@ -837,6 +856,7 @@ public class UIView_MainMenu : UIView
         RestoreOffscreenCanvas();
 
         NewGameButtonClickedEvent = null;
+        NewGamePlusButtonClickedEvent = null;
         LoadGameButtonClickedEvent = null;
         ExitButtonClickedEvent = null;
         OnLanguageOptionChangedEvent = null;
