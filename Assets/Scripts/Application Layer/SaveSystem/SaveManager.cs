@@ -139,11 +139,15 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         townUnitSpawner = _townUnitSpawner;
 
         SubscribeSignals();
+
+        PlaytestLog.Attach(this, _signalHub, _skillSystem, _inventoryManager, _densityManager, _inDungeonObjectManager, _tutorialSystem, _offroadContainer); // PLAYTEST
     }
 
     public void Release()
     {
         UnSubscribeSignals();
+
+        PlaytestLog.Detach(); // PLAYTEST
     }
 
     private void SubscribeSignals()
@@ -805,6 +809,8 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         bEndingSeen = false;
         PlayStatsTracker.Reset();
 
+        PlaytestLog.NewGame(); // PLAYTEST
+
         Debug.Log("[SaveManager] Existing save data deleted for New Game.");
     }
 
@@ -928,6 +934,8 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         // 0. 엔딩 시청
         bEndingSeen = _data.bEndingSeen;
         PlayStatsTracker.Load(_data.playStats);
+
+        PlaytestLog.SaveLoaded(); // PLAYTEST
 
         // 1. 스킬 데이터 복구
         if (skillSystem != null && skillSystem.skillManager != null)

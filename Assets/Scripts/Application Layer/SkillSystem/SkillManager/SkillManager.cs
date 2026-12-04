@@ -173,6 +173,8 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
         // 레벨업
         node.currentLevel++;
 
+        PlaytestLog.TraitBought(_type, node.currentLevel, node.maxLevel, moneyCost, carrotCost); // PLAYTEST
+
         // 특성을 찍는 순간 (가벼운 진동)
         Rumble.Play(EHapticEvent.SkillPoint);
 

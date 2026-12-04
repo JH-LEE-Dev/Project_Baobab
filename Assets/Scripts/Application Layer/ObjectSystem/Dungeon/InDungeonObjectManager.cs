@@ -3344,6 +3344,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     private void TriggerSporeBigExplosion(Vector3 _centerPos, int _tier)
     {
+        PlaytestLog.SporeBigExplosion(_tier); // PLAYTEST
+
         // 이펙트는 나무가 쓰러진 이 프레임에 시작한다(응집 0.2초 뒤 폭발). 범위는 판정과 같은 값을 넘겨 보이는 범위를 맞춘다.
         inDungeonVFXManager?.PlaySporeBigExplosionVFX(_centerPos, sporeBigExplosionRange, _tier);
         StartCoroutine(SporeBigExplosionRoutine(_centerPos, _tier));

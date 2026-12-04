@@ -112,6 +112,7 @@ python -m venv <폴더>/upy
 | 지도 전체 해금, 디버그 소리, FPS 표시, 테스트 버튼 등 | `#if UNITY_EDITOR`(촬영용은 `UNITY_EDITOR \|\| BAOBAB_TRAILER`), `DebugSwitchBuildGuard` | `leak_scan` : 디버그 이름 25개 0건(촬영용 빌드는 지도 해금 이름이 있는 게 정상) |
 | 튜토리얼 꺼짐, 테스트 씬, 자동저장 꺼짐 | `DebugSwitchBuildGuard`, `AutoSaveBuildGuard` | 빌드 전 검사 0건 |
 | 개발 빌드, 촬영용 빌드, 벤치마크 빌드 | 스탬프 `DEVELOPMENT`/`PURPOSE`, `BenchmarkBuildToggle`, 업로드 전 검사 | `leak_scan` 스탬프 OK, 업로드 전 검사 오류 0 |
+| 지인 플레이 테스트 기록(`Assets/Scripts/Playtest`, 테스터 PC에 플레이 기록 파일을 씀) | `BAOBAB_PLAYTEST` 디파인(`PlaytestBuildToggle`, 켠 채 스토어 출력 폴더로 배포 빌드하면 실패), 업로드 전 검사 | 업로드 전 검사 오류 0, `leak_scan` 디버그 이름 `PlaytestRecorder`·`playtest_log` 0건. 진입점 `PlaytestLog`는 빈 함수 껍데기라 남아도 정상 |
 | 실행 중 생긴 오브젝트가 프리팹에 저장된 것(`(Clone)`, `_UIParent`, 빠진 스크립트) | `DemoContentStripper.VerifyModifiedAssetsSaved` 가 저장 실패를 잡음 | 빌드 로그에 `Error while saving Prefab … missing script` 없음 |
 
 ### 2-7. 스토어 섞임
