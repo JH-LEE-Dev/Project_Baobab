@@ -307,7 +307,9 @@ public class DebugSwitchBuildGuard : IPreprocessBuildWithReport
 
             if (true == _term.Contains("!")) return false;
             // BAOBAB_TRAILER 는 촬영용 빌드에만 extraScriptingDefines 로 붙는다. 프로젝트 설정에 들어가 있으면 Validate 가 따로 막는다.
-            if (false == _term.Contains("UNITY_EDITOR") && false == _term.Contains("DEVELOPMENT_BUILD") && false == _term.Contains(BuildRunner.TRAILER_DEFINE)) return false;
+            // BAOBAB_PLAYTEST 는 지인 플레이 테스트 빌드에만 일부러 켠다. 켠 채 스토어 폴더로 빌드하면 PlaytestBuildToggle 이,
+            // 업로드하려 하면 UploadPreflightCheck 가 따로 막는다.
+            if (false == _term.Contains("UNITY_EDITOR") && false == _term.Contains("DEVELOPMENT_BUILD") && false == _term.Contains(BuildRunner.TRAILER_DEFINE) && false == _term.Contains(PlaytestBuildToggle.PLAYTEST_DEFINE)) return false;
         }
 
         return true;
