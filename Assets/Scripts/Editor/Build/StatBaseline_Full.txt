@@ -1,11 +1,13 @@
 # 정식 배포 빌드의 스탯 승인 기준값입니다. GameStatBuildGuard 가 이 값과 대조합니다.
 # 직접 고치지 말고 Tools > 빌드 > 스탯 기준값 승인 (정식) 로 갱신한 뒤, 바뀐 에셋과 함께 커밋하십시오.
 # 형식: 출처|오브젝트|필드 경로 = 값
-# 승인: 2026-11-20 17:59
+# 승인: 2026-12-04 20:54
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm1]|parents = AxeCriticalDamage1,MultiAttack
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm1]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm2]|parents = AxeRange2
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm2]|requiredPrestigeLevel = 0
+Data/Ability/AbilityNodeDatabase_Full|node[AutoLoadAnywhere]|parents = RemoteLogTransport
+Data/Ability/AbilityNodeDatabase_Full|node[AutoLoadAnywhere]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[AutoLoadInRestArea]|parents = FatigueMaxIncrease5,StaminaRecover
 Data/Ability/AbilityNodeDatabase_Full|node[AutoLoadInRestArea]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[AxeAttackSpeed1]|parents = AxeDurability1
@@ -108,7 +110,7 @@ Data/Ability/AbilityNodeDatabase_Full|node[ConveyorSpeed1]|parents = LogProcessi
 Data/Ability/AbilityNodeDatabase_Full|node[ConveyorSpeed1]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[ConveyorSpeed2]|parents = LogProcessingSpeed3
 Data/Ability/AbilityNodeDatabase_Full|node[ConveyorSpeed2]|requiredPrestigeLevel = 0
-Data/Ability/AbilityNodeDatabase_Full|node[ConveyorSpeed3]|parents = LogProcessingSpeed5,SawmillLogStorageExpansion3
+Data/Ability/AbilityNodeDatabase_Full|node[ConveyorSpeed3]|parents = LogProcessingSpeed6
 Data/Ability/AbilityNodeDatabase_Full|node[ConveyorSpeed3]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[DiamondTreeChance]|parents = GoldTreeChance
 Data/Ability/AbilityNodeDatabase_Full|node[DiamondTreeChance]|requiredPrestigeLevel = 0
@@ -254,7 +256,7 @@ Data/Ability/AbilityNodeDatabase_Full|node[OverheatEfficiency]|parents = Overhea
 Data/Ability/AbilityNodeDatabase_Full|node[OverheatEfficiency]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[OverheatGainBonus1]|parents = ShieldExplosionDamage1
 Data/Ability/AbilityNodeDatabase_Full|node[OverheatGainBonus1]|requiredPrestigeLevel = 9
-Data/Ability/AbilityNodeDatabase_Full|node[OverheatGainBonus2]|parents = TreeHeatResistance1
+Data/Ability/AbilityNodeDatabase_Full|node[OverheatGainBonus2]|parents = OverheatGainBonus1
 Data/Ability/AbilityNodeDatabase_Full|node[OverheatGainBonus2]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[OverheatGainBonus3]|parents = OverheatGainBonus2
 Data/Ability/AbilityNodeDatabase_Full|node[OverheatGainBonus3]|requiredPrestigeLevel = 0
@@ -330,6 +332,8 @@ Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveRange1]|parents = Shockwave1
 Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveRange1]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveRange2]|parents = ShockwaveRange1
 Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveRange2]|requiredPrestigeLevel = 0
+Data/Ability/AbilityNodeDatabase_Full|node[SimultaneousProcessing]|parents = SawmillLogStorageExpansion4
+Data/Ability/AbilityNodeDatabase_Full|node[SimultaneousProcessing]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[SourceOfSpeed1]|parents = FatigueMaxIncrease2
 Data/Ability/AbilityNodeDatabase_Full|node[SourceOfSpeed1]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[SourceOfSpeed2]|parents = LogInsurance1
@@ -364,7 +368,7 @@ Data/Ability/AbilityNodeDatabase_Full|node[StarMarkDamage1]|parents = ShieldExpl
 Data/Ability/AbilityNodeDatabase_Full|node[StarMarkDamage1]|requiredPrestigeLevel = 6
 Data/Ability/AbilityNodeDatabase_Full|node[StarMarkDamage2]|parents = StarMarkDamage1
 Data/Ability/AbilityNodeDatabase_Full|node[StarMarkDamage2]|requiredPrestigeLevel = 0
-Data/Ability/AbilityNodeDatabase_Full|node[StarMarkDamage3]|parents = BarrierPenetration1,ManifestationBrand1,StarMarkDamage2
+Data/Ability/AbilityNodeDatabase_Full|node[StarMarkDamage3]|parents = BarrierPenetration1,ConstellationDamage2,ManifestationBrand1,StarMarkDamage2,StarPathSpeedBoost2
 Data/Ability/AbilityNodeDatabase_Full|node[StarMarkDamage3]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[StarPathSpeedBoost1]|parents = StarMarkDamage1
 Data/Ability/AbilityNodeDatabase_Full|node[StarPathSpeedBoost1]|requiredPrestigeLevel = 0
@@ -384,14 +388,12 @@ Data/Ability/AbilityNodeDatabase_Full|node[SteelAxe5]|parents = AxeAttackSpeed3,
 Data/Ability/AbilityNodeDatabase_Full|node[SteelAxe5]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[TopgradeAssessment1]|parents = BountifulTree3
 Data/Ability/AbilityNodeDatabase_Full|node[TopgradeAssessment1]|requiredPrestigeLevel = 0
-Data/Ability/AbilityNodeDatabase_Full|node[TopgradeAssessment2]|parents = RainbowTreeChance,TopgradeAssessment1
+Data/Ability/AbilityNodeDatabase_Full|node[TopgradeAssessment2]|parents = BountifulTree6
 Data/Ability/AbilityNodeDatabase_Full|node[TopgradeAssessment2]|requiredPrestigeLevel = 0
-Data/Ability/AbilityNodeDatabase_Full|node[TreeHeatResistance1]|parents = OverheatGainBonus1
+Data/Ability/AbilityNodeDatabase_Full|node[TreeHeatResistance1]|parents = OverheatGainBonus2
 Data/Ability/AbilityNodeDatabase_Full|node[TreeHeatResistance1]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[TreeHeatResistance2]|parents = OverheatGainBonus3
 Data/Ability/AbilityNodeDatabase_Full|node[TreeHeatResistance2]|requiredPrestigeLevel = 0
-Data/Ability/AbilityNodeDatabase_Full|node[TreeVitamin1]|parents = BountifulTree6
-Data/Ability/AbilityNodeDatabase_Full|node[TreeVitamin1]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[WeakPointHit1]|parents = AxeCriticalDamage2,MultiAttack
 Data/Ability/AbilityNodeDatabase_Full|node[WeakPointHit1]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[WeakPointHit2]|parents = Hello
@@ -751,8 +753,8 @@ Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectMa
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/ItemManager/LogItemController:LogItemController|logDropCntDatas[treeType=OakTree].maxCnt = 3
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/ItemManager/LogItemController:LogItemController|logDropCntDatas[treeType=OakTree].minCnt = 2
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/ItemManager/LogItemController:LogItemController|logDropCntDatas[treeType=OakTree].treeType = OakTree
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/ItemManager/LogItemController:LogItemController|logDropCntDatas[treeType=ObsidianTree].maxCnt = 5
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/ItemManager/LogItemController:LogItemController|logDropCntDatas[treeType=ObsidianTree].minCnt = 4
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/ItemManager/LogItemController:LogItemController|logDropCntDatas[treeType=ObsidianTree].maxCnt = 3
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/ItemManager/LogItemController:LogItemController|logDropCntDatas[treeType=ObsidianTree].minCnt = 2
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/ItemManager/LogItemController:LogItemController|logDropCntDatas[treeType=ObsidianTree].treeType = ObsidianTree
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/ItemManager/LogItemController:LogItemController|logDropCntDatas[treeType=PineTree].maxCnt = 3
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/ItemManager/LogItemController:LogItemController|logDropCntDatas[treeType=PineTree].minCnt = 2
@@ -825,36 +827,36 @@ Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectMa
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[15].maxPoolSize = 2
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[15].uiParticleScale = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[16].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[16].initialPoolSize = 2
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[16].maxPoolSize = 6
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[16].initialPoolSize = 6
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[16].maxPoolSize = 24
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[16].uiParticleScale = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[17].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[17].initialPoolSize = 3
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[17].maxPoolSize = 12
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[17].initialPoolSize = 4
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[17].maxPoolSize = 16
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[17].uiParticleScale = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[18].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[18].initialPoolSize = 3
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[18].maxPoolSize = 8
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[18].initialPoolSize = 0
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[18].maxPoolSize = 70
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[18].uiParticleScale = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[19].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[19].initialPoolSize = 3
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[19].maxPoolSize = 12
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[19].initialPoolSize = 0
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[19].maxPoolSize = 70
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[19].uiParticleScale = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[1].allowDynamicExpansion = 1
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[1].initialPoolSize = 6
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[1].maxPoolSize = 24
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[1].uiParticleScale = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[20].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[20].initialPoolSize = 6
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[20].maxPoolSize = 24
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[20].initialPoolSize = 0
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[20].maxPoolSize = 70
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[20].uiParticleScale = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[21].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[21].initialPoolSize = 4
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[21].maxPoolSize = 16
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[21].initialPoolSize = 0
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[21].maxPoolSize = 70
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[21].uiParticleScale = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[22].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[22].initialPoolSize = 2
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[22].maxPoolSize = 4
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[22].initialPoolSize = 0
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[22].maxPoolSize = 70
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[22].uiParticleScale = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[23].allowDynamicExpansion = 1
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[23].initialPoolSize = 0
@@ -900,26 +902,6 @@ Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectMa
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[32].initialPoolSize = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[32].maxPoolSize = 70
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[32].uiParticleScale = 0
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[33].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[33].initialPoolSize = 0
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[33].maxPoolSize = 70
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[33].uiParticleScale = 0
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[34].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[34].initialPoolSize = 0
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[34].maxPoolSize = 70
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[34].uiParticleScale = 0
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[35].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[35].initialPoolSize = 0
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[35].maxPoolSize = 70
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[35].uiParticleScale = 0
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[36].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[36].initialPoolSize = 0
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[36].maxPoolSize = 70
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[36].uiParticleScale = 0
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[37].allowDynamicExpansion = 1
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[37].initialPoolSize = 0
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[37].maxPoolSize = 70
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[37].uiParticleScale = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[3].allowDynamicExpansion = 1
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[3].initialPoolSize = 20
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager/VFXManager:VFXComponent|vfxPoolDataList[3].maxPoolSize = 70
@@ -1007,13 +989,13 @@ Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectMa
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|obsidianCharmTier3PrestigeLevel = 11
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeCooldown = 15
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeMaxStack = 100
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeStackPerEmberMax = 3
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeStackPerEmberMin = 2
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeTier1FlashScale = 0.5
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeTier1MaxHpRatio = 0.1
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeStackPerEmberMax = 2
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeStackPerEmberMin = 1
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeTier1FlashScale = 0.35
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeTier1MaxHpRatio = 0.05
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeTier1Radius = 8
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeTier3FlashScale = 0.7
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeTier3MaxHpRatio = 0.15
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeTier3FlashScale = 0.5
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|quakeTier3MaxHpRatio = 0.075
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|spawnInitialTreesInOneFrame = 1
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|sporeBigExplosionRange = 2.5
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|sporeBigExplosionTier1Chance = 0.05
@@ -1060,7 +1042,7 @@ Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectMa
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|treeSpawnMinPerFrame = 1
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[0] = 40
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[10] = 80
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[11] = 150
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[11] = 140
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[1] = 40
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[2] = 60
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[3] = 60
@@ -1213,6 +1195,8 @@ Prefabs/Installer/Installer/GameInstaller|GameInstaller/UnitSystem/OffroadContai
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/UnitSystem/OffroadContainer:OffroadContainer|depositVolumeBoostMax = 1.3
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/UnitSystem/OffroadContainer:OffroadContainer|itemTransferSpeedMul = 1
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/UnitSystem/OffroadContainer:OffroadContainer|maxItemsPerSlot = 5
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/UnitSystem/OffroadContainer:OffroadContainer|popupFadeDistance = 0.5
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/UnitSystem/OffroadContainer:OffroadContainer|popupMinAlpha = 0.5
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/UnitSystem/OffroadContainer:OffroadContainer|transferInterval = 0
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/UnitSystem:UnitLogicManager|staminaData[forestType=FluffySporeForest_1].decAmount = 30
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/UnitSystem:UnitLogicManager|staminaData[forestType=FluffySporeForest_1].forestType = FluffySporeForest_1
@@ -1318,8 +1302,6 @@ Prefabs/Objects/Boomerang/Boomerang|Boomerang:Boomerang|catchSwellPortion = 0.4
 Prefabs/Objects/Boomerang/Boomerang|Boomerang:Boomerang|catchSwellScale = 1.2
 Prefabs/Objects/Boomerang/Boomerang|Boomerang:Boomerang|damageInterval = 0.3
 Prefabs/Objects/Boomerang/Boomerang|Boomerang:Boomerang|effectHDRIntensity = 2
-Prefabs/Objects/Boomerang/Boomerang|Boomerang:Boomerang|heatAuraHDR = 2.4
-Prefabs/Objects/Boomerang/Boomerang|Boomerang:Boomerang|heatAuraScale = 1.14
 Prefabs/Objects/Boomerang/Boomerang|Boomerang:Boomerang|hitRadius = 0.5
 Prefabs/Objects/Boomerang/Boomerang|Boomerang:Boomerang|holdAtPeakDuration = 0.12
 Prefabs/Objects/Boomerang/Boomerang|Boomerang:Boomerang|launchOvershoot = 3
@@ -1389,7 +1371,7 @@ Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|boomer
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|boomerangHitRadius = 0.5
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|boomerangMajorAxisRatio = 1
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|boomerangOverheatCooldownMul = 0.5
-Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|boomerangOverheatHitRadiusPerLevel = 0.02
+Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|boomerangOverheatHitRadiusPerLevel = 0.008
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|ciriticalDamageMul = 2
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|criticalChance = 0
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|dashMaxChargesBonus = 0
@@ -1413,7 +1395,7 @@ Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|helloD
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|magCap = 2
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|maxStamina = 100
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|originalSpeed = 1
-Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|overheatAxeAttackSpeedPerLevel = 0.005
+Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|overheatAxeAttackSpeedPerLevel = 0.002
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|overheatBurnRatios[0] = 0.02
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|overheatBurnRatios[1] = 0.03
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|overheatBurnRatios[2] = 0.04
@@ -1441,7 +1423,7 @@ Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|shockW
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|shockWaveDamage = 2
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|shockWaveDuration = 0.25
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|shockWaveOverheatDurationBase = 1
-Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|shockWaveOverheatDurationPerLevel = 0.02
+Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|shockWaveOverheatDurationPerLevel = 0.008
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|shockWaveSpeed = 3
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|shotDelay = 1
 Prefabs/Objects/Character/Character|Character/StatComponent:StatComponent|sourceOfSpeedAmount = 0
@@ -1896,9 +1878,9 @@ Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|repairBounceFrequency = 22
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|repairFlashDuration = 0.25
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|throwArcHeight = 1
+Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|throwAxeFps = 16
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|throwDuration = 0.3
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|throwLocalTarget = (-0.15625, 0.65625)
-Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|throwSpinDegrees = 360
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:VFXComponent|initializeOnAwake = 1
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:VFXComponent|isUIComponent = 0
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:VFXComponent|vfxPoolDataList[0].allowDynamicExpansion = 1
@@ -2097,6 +2079,7 @@ Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|logItemDurabilityDatas[logState=Per
 Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|logStateVFXColorDatas[logState=Advanced].logState = Advanced
 Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|logStateVFXColorDatas[logState=Fascinating].logState = Fascinating
 Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|logStateVFXColorDatas[logState=Perfect].logState = Perfect
+Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|minProcessingTime = 0.25
 Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|treeVFXColorDatas[treeType=BellpineTree].treeType = BellpineTree
 Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|treeVFXColorDatas[treeType=BirchTree].treeType = BirchTree
 Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|treeVFXColorDatas[treeType=CinderTree].treeType = CinderTree
@@ -2179,6 +2162,7 @@ Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|logItemDurabilityD
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|logStateVFXColorDatas[logState=Advanced].logState = Advanced
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|logStateVFXColorDatas[logState=Fascinating].logState = Fascinating
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|logStateVFXColorDatas[logState=Perfect].logState = Perfect
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|minProcessingTime = 0.25
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|treeVFXColorDatas[treeType=BellpineTree].treeType = BellpineTree
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|treeVFXColorDatas[treeType=BirchTree].treeType = BirchTree
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|treeVFXColorDatas[treeType=CinderTree].treeType = CinderTree
@@ -2276,6 +2260,7 @@ Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|logItemDurabilityD
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|logStateVFXColorDatas[logState=Advanced].logState = Advanced
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|logStateVFXColorDatas[logState=Fascinating].logState = Fascinating
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|logStateVFXColorDatas[logState=Perfect].logState = Perfect
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|minProcessingTime = 0.25
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|treeVFXColorDatas[treeType=BellpineTree].treeType = BellpineTree
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|treeVFXColorDatas[treeType=BirchTree].treeType = BirchTree
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|treeVFXColorDatas[treeType=CinderTree].treeType = CinderTree
@@ -2357,6 +2342,7 @@ Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|logItemDurabilityD
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|logStateVFXColorDatas[logState=Advanced].logState = Advanced
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|logStateVFXColorDatas[logState=Fascinating].logState = Fascinating
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|logStateVFXColorDatas[logState=Perfect].logState = Perfect
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|minProcessingTime = 0.25
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|treeVFXColorDatas[treeType=BellpineTree].treeType = BellpineTree
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|treeVFXColorDatas[treeType=BirchTree].treeType = BirchTree
 Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|treeVFXColorDatas[treeType=CinderTree].treeType = CinderTree
@@ -2619,9 +2605,9 @@ Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[map
 Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[mapType=MagmaForest].densityData[forestType=MagmaForest_3].isNew = 0
 Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[mapType=MagmaForest].densityData[forestType=MagmaForest_3].isUnlocked = 0
 Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[mapType=MagmaForest].densityData[forestType=MagmaForest_3].limitHiddenGauge = 0
-Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[mapType=MagmaForest].densityData[forestType=MagmaForest_3].spawnTreeTypes[treeType=LavasapTree].regenProb = 60
+Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[mapType=MagmaForest].densityData[forestType=MagmaForest_3].spawnTreeTypes[treeType=LavasapTree].regenProb = 35
 Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[mapType=MagmaForest].densityData[forestType=MagmaForest_3].spawnTreeTypes[treeType=LavasapTree].treeType = LavasapTree
-Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[mapType=MagmaForest].densityData[forestType=MagmaForest_3].spawnTreeTypes[treeType=ObsidianTree].regenProb = 40
+Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[mapType=MagmaForest].densityData[forestType=MagmaForest_3].spawnTreeTypes[treeType=ObsidianTree].regenProb = 65
 Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[mapType=MagmaForest].densityData[forestType=MagmaForest_3].spawnTreeTypes[treeType=ObsidianTree].treeType = ObsidianTree
 Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[mapType=MagmaForest].densityData[forestType=MagmaForest_3].treeMaxDensityRatio = 0.06
 Scriptable Obj/DensityData/Density Data Base|MapDensityDataBase|densityDatas[mapType=MagmaForest].densityData[forestType=MagmaForest_3].treeRegenMaxTime = 15
@@ -3567,6 +3553,9 @@ Scriptable Obj/SkillData/SkillCommand/Advanced Log Chance|SC_AdvancedLogChance|s
 Scriptable Obj/SkillData/SkillCommand/Attack Rythm|SC_AttackRythm|amount = 0
 Scriptable Obj/SkillData/SkillCommand/Attack Rythm|SC_AttackRythm|level = 0
 Scriptable Obj/SkillData/SkillCommand/Attack Rythm|SC_AttackRythm|skillCommandType = AttackRythm
+Scriptable Obj/SkillData/SkillCommand/Auto Load Anywhere|SC_AutoLoadAnywhere|amount = 0
+Scriptable Obj/SkillData/SkillCommand/Auto Load Anywhere|SC_AutoLoadAnywhere|level = 0
+Scriptable Obj/SkillData/SkillCommand/Auto Load Anywhere|SC_AutoLoadAnywhere|skillCommandType = AutoLoadAnywhere
 Scriptable Obj/SkillData/SkillCommand/Auto Load In Rest Area|SC_AutoLoadInRestArea|amount = 0
 Scriptable Obj/SkillData/SkillCommand/Auto Load In Rest Area|SC_AutoLoadInRestArea|level = 0
 Scriptable Obj/SkillData/SkillCommand/Auto Load In Rest Area|SC_AutoLoadInRestArea|skillCommandType = AutoLoadInRestArea
@@ -3888,6 +3877,9 @@ Scriptable Obj/SkillData/SkillCommand/ShockWave Overheat Boost|SC_ShockWaveOverh
 Scriptable Obj/SkillData/SkillCommand/Shockwave Range|SC_ShockwaveRange|amount = 0
 Scriptable Obj/SkillData/SkillCommand/Shockwave Range|SC_ShockwaveRange|level = 0
 Scriptable Obj/SkillData/SkillCommand/Shockwave Range|SC_ShockwaveRange|skillCommandType = ShockwaveRange
+Scriptable Obj/SkillData/SkillCommand/Simultaneous Processing|SC_SimultaneousProcessing|amount = 0
+Scriptable Obj/SkillData/SkillCommand/Simultaneous Processing|SC_SimultaneousProcessing|level = 0
+Scriptable Obj/SkillData/SkillCommand/Simultaneous Processing|SC_SimultaneousProcessing|skillCommandType = SimultaneousProcessing
 Scriptable Obj/SkillData/SkillCommand/SourceOfSpeed|SC_SourceOfSpeed|amount = 0
 Scriptable Obj/SkillData/SkillCommand/SourceOfSpeed|SC_SourceOfSpeed|level = 0
 Scriptable Obj/SkillData/SkillCommand/SourceOfSpeed|SC_SourceOfSpeed|skillCommandType = SourceOfSpeed
@@ -3972,6 +3964,16 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Attac
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AttackRythm2].skillTypes[skillCommandType=AttackRythm].amountCurve.baseValue = 1.5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AttackRythm2].skillTypes[skillCommandType=AttackRythm].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AttackRythm2].skillTypes[skillCommandType=AttackRythm].skillCommandType = AttackRythm
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadAnywhere].cost.carrotCurve.baseValue = 0
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadAnywhere].cost.carrotCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadAnywhere].cost.moneyCurve.baseValue = 1E+13
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadAnywhere].cost.moneyCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadAnywhere].maxLevel = 1
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadAnywhere].prerequisiteSkills[0] = RemoteLogTransport
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadAnywhere].skillType = AutoLoadAnywhere
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadAnywhere].skillTypes[skillCommandType=AutoLoadAnywhere].amountCurve.baseValue = 1
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadAnywhere].skillTypes[skillCommandType=AutoLoadAnywhere].amountCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadAnywhere].skillTypes[skillCommandType=AutoLoadAnywhere].skillCommandType = AutoLoadAnywhere
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadInRestArea].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadInRestArea].cost.carrotCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AutoLoadInRestArea].cost.moneyCurve.baseValue = 5000000
@@ -4005,7 +4007,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeAt
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeAttackSpeed2].skillTypes[skillCommandType=AxeAttackSpeed].skillCommandType = AxeAttackSpeed
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeAttackSpeed3].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeAttackSpeed3].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeAttackSpeed3].cost.moneyCurve.baseValue = 1E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeAttackSpeed3].cost.moneyCurve.baseValue = 1E+13
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeAttackSpeed3].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeAttackSpeed3].maxLevel = 4
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeAttackSpeed3].prerequisiteSkills[0] = AxeDamage7
@@ -4143,7 +4145,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeDa
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeDamage7].maxLevel = 10
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeDamage7].prerequisiteSkills[0] = AxeDamage6
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeDamage7].skillType = AxeDamage7
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeDamage7].skillTypes[skillCommandType=AxeDamage].amountCurve.baseValue = 3000
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeDamage7].skillTypes[skillCommandType=AxeDamage].amountCurve.baseValue = 5000
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeDamage7].skillTypes[skillCommandType=AxeDamage].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeDamage7].skillTypes[skillCommandType=AxeDamage].skillCommandType = AxeDamage
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=AxeDurability1].cost.carrotCurve.baseValue = 0
@@ -4349,18 +4351,18 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Boome
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage3].skillTypes[skillCommandType=BoomerangDamage].skillCommandType = BoomerangDamage
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].cost.moneyCurve.baseValue = 3E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].cost.moneyCurve.baseValue = 1E+13
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].prerequisiteSkills[0] = BoomerangOverheatBoost
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].prerequisiteSkills[1] = BoomerangAttackSpeed2
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].skillType = BoomerangDamage4
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].skillTypes[skillCommandType=BoomerangDamage].amountCurve.baseValue = 500
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].skillTypes[skillCommandType=BoomerangDamage].amountCurve.baseValue = 1500
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].skillTypes[skillCommandType=BoomerangDamage].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangDamage4].skillTypes[skillCommandType=BoomerangDamage].skillCommandType = BoomerangDamage
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangOverheatBoost].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangOverheatBoost].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangOverheatBoost].cost.moneyCurve.baseValue = 3E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangOverheatBoost].cost.moneyCurve.baseValue = 4E+13
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangOverheatBoost].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangOverheatBoost].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BoomerangOverheatBoost].prerequisiteSkills[0] = ShockWaveOverheatBoost
@@ -4441,7 +4443,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Bount
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BountifulTree5].skillTypes[skillCommandType=LogValue].skillCommandType = LogValue
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BountifulTree6].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BountifulTree6].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BountifulTree6].cost.moneyCurve.baseValue = 2E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BountifulTree6].cost.moneyCurve.baseValue = 4E+12
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BountifulTree6].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BountifulTree6].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=BountifulTree6].prerequisiteSkills[0] = LogValue6
@@ -4506,10 +4508,9 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Conve
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ConveyorSpeed3].cost.moneyCurve.baseValue = 5E+11
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ConveyorSpeed3].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ConveyorSpeed3].maxLevel = 5
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ConveyorSpeed3].prerequisiteSkills[0] = LogProcessingSpeed5
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ConveyorSpeed3].prerequisiteSkills[1] = SawmillLogStorageExpansion3
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ConveyorSpeed3].prerequisiteSkills[0] = LogProcessingSpeed6
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ConveyorSpeed3].skillType = ConveyorSpeed3
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ConveyorSpeed3].skillTypes[skillCommandType=ConveyorSpeed].amountCurve.baseValue = 160
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ConveyorSpeed3].skillTypes[skillCommandType=ConveyorSpeed].amountCurve.baseValue = 100
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ConveyorSpeed3].skillTypes[skillCommandType=ConveyorSpeed].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ConveyorSpeed3].skillTypes[skillCommandType=ConveyorSpeed].skillCommandType = ConveyorSpeed
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DiamondTreeChance].cost.carrotCurve.baseValue = 0
@@ -4627,11 +4628,11 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Drone
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].cost.carrotCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].cost.moneyCurve.baseValue = 2E+10
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].cost.moneyCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].maxLevel = 5
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].maxLevel = 3
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].prerequisiteSkills[0] = DroneAttackSpeed2
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].prerequisiteSkills[1] = DroneChainAttack1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].skillType = DroneChainAttackRange1
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].skillTypes[skillCommandType=DroneChainAttackRange].amountCurve.baseValue = 20
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].skillTypes[skillCommandType=DroneChainAttackRange].amountCurve.baseValue = 30
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].skillTypes[skillCommandType=DroneChainAttackRange].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneChainAttackRange1].skillTypes[skillCommandType=DroneChainAttackRange].skillCommandType = DroneChainAttackRange
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneCritical].cost.carrotCurve.baseValue = 0
@@ -4677,18 +4678,18 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Drone
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage3].skillTypes[skillCommandType=DroneDamage].skillCommandType = DroneDamage
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].cost.moneyCurve.baseValue = 3E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].cost.moneyCurve.baseValue = 1E+13
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].prerequisiteSkills[0] = DroneOverheatBoost
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].prerequisiteSkills[1] = Drone3
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].skillType = DroneDamage4
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].skillTypes[skillCommandType=DroneDamage].amountCurve.baseValue = 500
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].skillTypes[skillCommandType=DroneDamage].amountCurve.baseValue = 800
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].skillTypes[skillCommandType=DroneDamage].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneDamage4].skillTypes[skillCommandType=DroneDamage].skillCommandType = DroneDamage
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneOverheatBoost].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneOverheatBoost].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneOverheatBoost].cost.moneyCurve.baseValue = 3E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneOverheatBoost].cost.moneyCurve.baseValue = 4E+13
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneOverheatBoost].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneOverheatBoost].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DroneOverheatBoost].prerequisiteSkills[0] = FinalAttack
@@ -4739,7 +4740,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Ember
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=EmberDropBonus2].skillTypes[skillCommandType=EmberDropBonus].skillCommandType = EmberDropBonus
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=EmberEverywhere].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=EmberEverywhere].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=EmberEverywhere].cost.moneyCurve.baseValue = 5E+10
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=EmberEverywhere].cost.moneyCurve.baseValue = 5E+11
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=EmberEverywhere].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=EmberEverywhere].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=EmberEverywhere].prerequisiteSkills[0] = Preheat1
@@ -4905,8 +4906,8 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Incre
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].cost.moneyCurve.manualValues[0] = 3E+10
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].cost.moneyCurve.manualValues[1] = 5E+10
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].cost.moneyCurve.manualValues[2] = 1E+11
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].cost.moneyCurve.manualValues[3] = 5E+11
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].cost.moneyCurve.manualValues[4] = 1E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].cost.moneyCurve.manualValues[3] = 1E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].cost.moneyCurve.manualValues[4] = 1E+13
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].cost.moneyCurve.type = Manual
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].prerequisiteSkills[0] = Repair1
@@ -4926,7 +4927,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Inven
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=InventoryExpansion1].skillTypes[skillCommandType=InventoryExpansion].skillCommandType = InventoryExpansion
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=InventoryExpansion2].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=InventoryExpansion2].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=InventoryExpansion2].cost.moneyCurve.baseValue = 1E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=InventoryExpansion2].cost.moneyCurve.baseValue = 5E+12
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=InventoryExpansion2].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=InventoryExpansion2].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=InventoryExpansion2].prerequisiteSkills[0] = MovementSpeed3
@@ -4946,7 +4947,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ItemT
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ItemTransferSpeedUP1].skillTypes[skillCommandType=ItemTransferSpeedUP].skillCommandType = ItemTransferSpeedUP
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ItemTransferSpeedUP2].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ItemTransferSpeedUP2].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ItemTransferSpeedUP2].cost.moneyCurve.baseValue = 1E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ItemTransferSpeedUP2].cost.moneyCurve.baseValue = 2E+12
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ItemTransferSpeedUP2].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ItemTransferSpeedUP2].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ItemTransferSpeedUP2].prerequisiteSkills[0] = InventoryExpansion2
@@ -4986,7 +4987,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogCa
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogCapacityIncrease3].skillTypes[skillCommandType=LogCapacityIncrease].skillCommandType = LogCapacityIncrease
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogCapacityIncrease4].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogCapacityIncrease4].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogCapacityIncrease4].cost.moneyCurve.baseValue = 2E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogCapacityIncrease4].cost.moneyCurve.baseValue = 1E+13
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogCapacityIncrease4].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogCapacityIncrease4].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogCapacityIncrease4].prerequisiteSkills[0] = WoodenTransportBoxExpansion4
@@ -5086,13 +5087,13 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogPr
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed6].skillTypes[skillCommandType=LogProcessingSpeed].skillCommandType = LogProcessingSpeed
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].cost.moneyCurve.baseValue = 1E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].cost.moneyCurve.baseValue = 5E+11
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].prerequisiteSkills[0] = LogProcessingSpeed6
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].prerequisiteSkills[1] = LogProcessorSpeedUp
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].skillType = LogProcessingSpeed7
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].skillTypes[skillCommandType=LogProcessingSpeed].amountCurve.baseValue = 100000
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].skillTypes[skillCommandType=LogProcessingSpeed].amountCurve.baseValue = 500000
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].skillTypes[skillCommandType=LogProcessingSpeed].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessingSpeed7].skillTypes[skillCommandType=LogProcessingSpeed].skillCommandType = LogProcessingSpeed
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogProcessorSpeedUp].cost.carrotCurve.baseValue = 0
@@ -5162,7 +5163,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogVa
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogValue5].skillTypes[skillCommandType=LogValue].skillCommandType = LogValue
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogValue6].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogValue6].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogValue6].cost.moneyCurve.baseValue = 1E+11
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogValue6].cost.moneyCurve.baseValue = 1.5E+11
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogValue6].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogValue6].maxLevel = 10
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=LogValue6].prerequisiteSkills[0] = BountifulTree5
@@ -5178,11 +5179,11 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Magma
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[2] = 2E+09
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[3] = 4E+09
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[4] = 8E+09
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[5] = 1.6E+10
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[6] = 3.2E+10
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[7] = 6.4E+10
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[8] = 1.28E+11
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[9] = 2.56E+11
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[5] = 1.5E+10
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[6] = 3E+10
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[7] = 7E+10
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[8] = 1.5E+11
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.manualValues[9] = 3E+11
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].cost.moneyCurve.type = Manual
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].maxLevel = 10
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MagmaForestOverGrowth].prerequisiteSkills[0] = LogValue5
@@ -5252,7 +5253,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Multi
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=MultiAttack].skillTypes[skillCommandType=MultiAttack].skillCommandType = MultiAttack
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatEfficiency].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatEfficiency].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatEfficiency].cost.moneyCurve.baseValue = 2.5E+11
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatEfficiency].cost.moneyCurve.baseValue = 3E+12
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatEfficiency].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatEfficiency].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatEfficiency].prerequisiteSkills[0] = OverheatGainBonus3
@@ -5275,14 +5276,14 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Overh
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus2].cost.moneyCurve.baseValue = 7E+09
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus2].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus2].maxLevel = 10
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus2].prerequisiteSkills[0] = TreeHeatResistance1
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus2].prerequisiteSkills[0] = OverheatGainBonus1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus2].skillType = OverheatGainBonus2
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus2].skillTypes[skillCommandType=OverheatGainBonus].amountCurve.baseValue = 30
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus2].skillTypes[skillCommandType=OverheatGainBonus].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus2].skillTypes[skillCommandType=OverheatGainBonus].skillCommandType = OverheatGainBonus
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus3].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus3].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus3].cost.moneyCurve.baseValue = 1E+11
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus3].cost.moneyCurve.baseValue = 3E+11
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus3].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus3].maxLevel = 10
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus3].prerequisiteSkills[0] = OverheatGainBonus2
@@ -5292,7 +5293,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Overh
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatGainBonus3].skillTypes[skillCommandType=OverheatGainBonus].skillCommandType = OverheatGainBonus
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatMaxIncrease].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatMaxIncrease].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatMaxIncrease].cost.moneyCurve.baseValue = 1.5E+11
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatMaxIncrease].cost.moneyCurve.baseValue = 1E+12
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatMaxIncrease].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatMaxIncrease].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=OverheatMaxIncrease].prerequisiteSkills[0] = EmberDropBonus2
@@ -5327,7 +5328,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Picku
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange3].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange3].prerequisiteSkills[0] = PickupRange2
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange3].skillType = PickupRange3
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange3].skillTypes[skillCommandType=PickupRange].amountCurve.baseValue = 120
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange3].skillTypes[skillCommandType=PickupRange].amountCurve.baseValue = 150
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange3].skillTypes[skillCommandType=PickupRange].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange3].skillTypes[skillCommandType=PickupRange].skillCommandType = PickupRange
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange4].cost.carrotCurve.baseValue = 0
@@ -5337,12 +5338,12 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Picku
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange4].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange4].prerequisiteSkills[0] = PickupRange3
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange4].skillType = PickupRange4
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange4].skillTypes[skillCommandType=PickupRange].amountCurve.baseValue = 10000
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange4].skillTypes[skillCommandType=PickupRange].amountCurve.baseValue = 1300
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange4].skillTypes[skillCommandType=PickupRange].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PickupRange4].skillTypes[skillCommandType=PickupRange].skillCommandType = PickupRange
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PicnicBasket].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PicnicBasket].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PicnicBasket].cost.moneyCurve.baseValue = 1E+13
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PicnicBasket].cost.moneyCurve.baseValue = 1E+14
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PicnicBasket].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PicnicBasket].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=PicnicBasket].prerequisiteSkills[0] = ShieldExplosionDamage1
@@ -5493,7 +5494,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Sawmi
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SawmillLogStorageExpansion3].skillTypes[skillCommandType=SawmillLogStorageExpansion].skillCommandType = SawmillLogStorageExpansion
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SawmillLogStorageExpansion4].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SawmillLogStorageExpansion4].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SawmillLogStorageExpansion4].cost.moneyCurve.baseValue = 1E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SawmillLogStorageExpansion4].cost.moneyCurve.baseValue = 5E+12
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SawmillLogStorageExpansion4].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SawmillLogStorageExpansion4].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SawmillLogStorageExpansion4].prerequisiteSkills[0] = SawmillLogStorageExpansion3
@@ -5556,7 +5557,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Shock
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockWaveMastery].skillTypes[skillCommandType=ShockWaveMastery].skillCommandType = ShockWaveMastery
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockWaveOverheatBoost].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockWaveOverheatBoost].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockWaveOverheatBoost].cost.moneyCurve.baseValue = 2.5E+11
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockWaveOverheatBoost].cost.moneyCurve.baseValue = 1E+13
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockWaveOverheatBoost].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockWaveOverheatBoost].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockWaveOverheatBoost].prerequisiteSkills[0] = ShockwaveDamage3
@@ -5628,12 +5629,12 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Shock
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage3].skillTypes[skillCommandType=ShockwaveDamage].skillCommandType = ShockwaveDamage
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].cost.moneyCurve.baseValue = 7.5E+11
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].cost.moneyCurve.baseValue = 1E+13
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].cost.moneyCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].maxLevel = 10
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].prerequisiteSkills[0] = ShockWaveOverheatBoost
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].skillType = ShockwaveDamage4
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].skillTypes[skillCommandType=ShockwaveDamage].amountCurve.baseValue = 1000
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].skillTypes[skillCommandType=ShockwaveDamage].amountCurve.baseValue = 12000
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].skillTypes[skillCommandType=ShockwaveDamage].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveDamage4].skillTypes[skillCommandType=ShockwaveDamage].skillCommandType = ShockwaveDamage
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange1].cost.carrotCurve.baseValue = 0
@@ -5656,6 +5657,16 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Shock
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange2].skillTypes[skillCommandType=ShockwaveRange].amountCurve.baseValue = 30
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange2].skillTypes[skillCommandType=ShockwaveRange].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange2].skillTypes[skillCommandType=ShockwaveRange].skillCommandType = ShockwaveRange
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SimultaneousProcessing].cost.carrotCurve.baseValue = 0
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SimultaneousProcessing].cost.carrotCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SimultaneousProcessing].cost.moneyCurve.baseValue = 3E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SimultaneousProcessing].cost.moneyCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SimultaneousProcessing].maxLevel = 3
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SimultaneousProcessing].prerequisiteSkills[0] = SawmillLogStorageExpansion4
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SimultaneousProcessing].skillType = SimultaneousProcessing
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SimultaneousProcessing].skillTypes[skillCommandType=SimultaneousProcessing].amountCurve.baseValue = 1
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SimultaneousProcessing].skillTypes[skillCommandType=SimultaneousProcessing].amountCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SimultaneousProcessing].skillTypes[skillCommandType=SimultaneousProcessing].skillCommandType = SimultaneousProcessing
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SourceOfSpeed1].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SourceOfSpeed1].cost.carrotCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SourceOfSpeed1].cost.moneyCurve.baseValue = 3000
@@ -5844,6 +5855,8 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=StarM
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=StarMarkDamage3].prerequisiteSkills[0] = StarMarkDamage2
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=StarMarkDamage3].prerequisiteSkills[1] = BarrierPenetration1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=StarMarkDamage3].prerequisiteSkills[2] = ManifestationBrand1
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=StarMarkDamage3].prerequisiteSkills[3] = ConstellationDamage2
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=StarMarkDamage3].prerequisiteSkills[4] = StarPathSpeedBoost2
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=StarMarkDamage3].skillType = StarMarkDamage3
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=StarMarkDamage3].skillTypes[skillCommandType=StarMarkDamage].amountCurve.baseValue = 0.4
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=StarMarkDamage3].skillTypes[skillCommandType=StarMarkDamage].amountCurve.type = Constant
@@ -5930,34 +5943,33 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Steel
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe4].skillTypes[skillCommandType=SteelAxe].skillCommandType = SteelAxe
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].cost.moneyCurve.baseValue = 3E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].cost.moneyCurve.baseValue = 2E+13
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].prerequisiteSkills[0] = AxeAttackSpeed3
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].prerequisiteSkills[1] = SteelAxe4
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].skillType = SteelAxe5
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].skillTypes[skillCommandType=SteelAxe].amountCurve.baseValue = 0
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].skillTypes[skillCommandType=SteelAxe].amountCurve.baseValue = 60
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].skillTypes[skillCommandType=SteelAxe].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=SteelAxe5].skillTypes[skillCommandType=SteelAxe].skillCommandType = SteelAxe
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].cost.carrotCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].cost.moneyCurve.baseValue = 4000000
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].cost.moneyCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].maxLevel = 5
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].maxLevel = 4
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].prerequisiteSkills[0] = BountifulTree3
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].skillType = TopgradeAssessment1
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].skillTypes[skillCommandType=TopgradeAssessment].amountCurve.baseValue = 4
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].skillTypes[skillCommandType=TopgradeAssessment].amountCurve.baseValue = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].skillTypes[skillCommandType=TopgradeAssessment].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment1].skillTypes[skillCommandType=TopgradeAssessment].skillCommandType = TopgradeAssessment
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].cost.moneyCurve.baseValue = 5E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].cost.moneyCurve.baseValue = 4E+12
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].cost.moneyCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].maxLevel = 5
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].prerequisiteSkills[0] = RainbowTreeChance
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].prerequisiteSkills[1] = TopgradeAssessment1
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].maxLevel = 4
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].prerequisiteSkills[0] = BountifulTree6
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].skillType = TopgradeAssessment2
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].skillTypes[skillCommandType=TopgradeAssessment].amountCurve.baseValue = 16
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].skillTypes[skillCommandType=TopgradeAssessment].amountCurve.baseValue = 20
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].skillTypes[skillCommandType=TopgradeAssessment].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TopgradeAssessment2].skillTypes[skillCommandType=TopgradeAssessment].skillCommandType = TopgradeAssessment
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance1].cost.carrotCurve.baseValue = 0
@@ -5965,14 +5977,14 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeH
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance1].cost.moneyCurve.baseValue = 3E+09
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance1].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance1].maxLevel = 5
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance1].prerequisiteSkills[0] = OverheatGainBonus1
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance1].prerequisiteSkills[0] = OverheatGainBonus2
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance1].skillType = TreeHeatResistance1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance1].skillTypes[skillCommandType=TreeHeatResistance].amountCurve.baseValue = 8
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance1].skillTypes[skillCommandType=TreeHeatResistance].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance1].skillTypes[skillCommandType=TreeHeatResistance].skillCommandType = TreeHeatResistance
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance2].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance2].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance2].cost.moneyCurve.baseValue = 2E+11
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance2].cost.moneyCurve.baseValue = 3E+11
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance2].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance2].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance2].prerequisiteSkills[0] = OverheatGainBonus3
@@ -5980,16 +5992,6 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeH
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance2].skillTypes[skillCommandType=TreeHeatResistance].amountCurve.baseValue = 12
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance2].skillTypes[skillCommandType=TreeHeatResistance].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeHeatResistance2].skillTypes[skillCommandType=TreeHeatResistance].skillCommandType = TreeHeatResistance
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeVitamin1].cost.carrotCurve.baseValue = 0
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeVitamin1].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeVitamin1].cost.moneyCurve.baseValue = 5E+12
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeVitamin1].cost.moneyCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeVitamin1].maxLevel = 5
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeVitamin1].prerequisiteSkills[0] = BountifulTree6
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeVitamin1].skillType = TreeVitamin1
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeVitamin1].skillTypes[skillCommandType=TreeVitamin].amountCurve.baseValue = 500
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeVitamin1].skillTypes[skillCommandType=TreeVitamin].amountCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=TreeVitamin1].skillTypes[skillCommandType=TreeVitamin].skillCommandType = TreeVitamin
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=WeakPointHit1].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=WeakPointHit1].cost.carrotCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=WeakPointHit1].cost.moneyCurve.baseValue = 250000
@@ -6073,7 +6075,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Woode
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=WoodenTransportBoxExpansion3].skillTypes[skillCommandType=WoodenTransportBox].skillCommandType = WoodenTransportBox
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=WoodenTransportBoxExpansion4].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=WoodenTransportBoxExpansion4].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=WoodenTransportBoxExpansion4].cost.moneyCurve.baseValue = 1E+12
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=WoodenTransportBoxExpansion4].cost.moneyCurve.baseValue = 5E+12
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=WoodenTransportBoxExpansion4].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=WoodenTransportBoxExpansion4].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=WoodenTransportBoxExpansion4].prerequisiteSkills[0] = WoodenTransportBoxExpansion3
