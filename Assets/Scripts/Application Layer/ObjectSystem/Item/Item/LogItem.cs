@@ -186,11 +186,6 @@ public class LogItem : Item, IStaticCollidable
     // 착지하지 않고 공중에서 서서히 사라지는 연출(버려진 아이템 등) 관련 상태
     private bool bFadeAndVanish = false;
     private const float VanishFadeStartT = 0.35f; // 이 시점(t) 이후부터 착지 시점(t=1)까지 알파를 1->0으로 서서히 감소
-    // 착지 전에 사라지기(로그라이크 벌목 원목): 정점 앞(t 0.3)부터 흐려지기 시작해 t 0.8(아직 정점 높이의 64% 공중)에 알파 0이 되고
-    // 그 자리에서 소멸한다. 기본(false)이면 위의 VanishFadeStartT ~ 착지(t=1) 페이드 그대로다.
-    private bool bVanishBeforeLanding = false;
-    private const float EarlyVanishFadeStartT = 0.3f;
-    private const float EarlyVanishEndT = 0.8f;
 
     private Color originalColor;
     private Color originalOutlineColor;
@@ -260,7 +255,7 @@ public class LogItem : Item, IStaticCollidable
     /// <summary>
     /// 본편 숲에서 날아가는 원목(포물선 · 전송 · 흡입 중)의 정렬 순서를 이 프레임 수에 한 번만 다시 맞춘다(원목마다 박자를 흩음).
     /// 겹쳐 날아가는 원목끼리의 앞뒤가 최대 (값 - 1)프레임 늦게 바뀐다. 1 이하면 예전처럼 매 프레임 맞춘다(비교 · 진단용).
-    /// 숲의 원목 갱신 루프(LogItemController.Update)가 bFlyingSortLagScope를 켠 동안에만 적용되고, 로그라이크 · 마을 · 차량 전송 등 다른 갱신 경로는 매 프레임 그대로다.
+    /// 숲의 원목 갱신 루프(LogItemController.Update)가 bFlyingSortLagScope를 켠 동안에만 적용되고, 마을 · 차량 전송 등 다른 갱신 경로는 매 프레임 그대로다.
     /// </summary>
     public static int FlyingSortInterval = 3;
     /// <summary>지금 도는 갱신 루프가 날아가는 원목의 정렬 늦추기를 허용하는지(LogItemController.Update만 켠다).</summary>
@@ -349,9 +344,9 @@ public class LogItem : Item, IStaticCollidable
         // 최적화: GetComponentInChildren 캐싱 (Awake에서 이미 끝났으면 즉시 반환한다)
         CacheRenderers();
 
-        // 본편이면 몸통 · 고리 재질을 합친 셰이더 재질로, 로그라이크면 프리팹 재질로(풀에서 다시 꺼낸 원목도 매번 맞춘다)
+        // 몸통 · 고리 재질을 합친 셰이더 재질로 맞춘다(bMergedRingShader가 꺼져 있으면 프리팹 재질, 풀에서 다시 꺼낸 원목도 매번 맞춘다)
         ApplyRingMergeMaterials();
-        // 본편이면 고리 오브젝트를 몸통 그림의 자식으로, 로그라이크면 프리팹 구조로
+        // 고리 오브젝트를 몸통 그림의 자식으로
         ApplyOutlineParenting();
 
         if (spriteRenderer != null)
@@ -774,11 +769,9 @@ public class LogItem : Item, IStaticCollidable
 
     // 활성화하면 다음 Launch()의 포물선 비행 도중 알파가 서서히 0으로 줄어들어, 착지 전에
     // 사라진 채로 비행을 마친다(= 땅에 떨어져 보이지 않고 공중에서 소멸).
-    /// <param name="_bBeforeLanding">true면 착지(t=1)까지 가지 않고 EarlyVanishEndT에 알파 0이 되어 공중에서 사라진다(로그라이크 벌목 원목).</param>
-    public void SetFadeAndVanish(bool _boolean, bool _bBeforeLanding = false)
+    public void SetFadeAndVanish(bool _boolean)
     {
         bFadeAndVanish = _boolean;
-        bVanishBeforeLanding = _boolean && _bBeforeLanding;
     }
 
     /// <param name="_durationScale">계산된 비행시간에 곱하는 배율(궤적은 그대로). 1보다 작으면 같은 포물선을 더 빨리 난다.</param>
@@ -960,7 +953,6 @@ public class LogItem : Item, IStaticCollidable
         // 여기서 true로 되돌리면 그 사용처들의 동작이 함께 바뀐다.
         // 던전 드랍 아이템의 bDrop 보장은 LogItemController.OnGetLogItem에서 국소적으로 한다.
         bFadeAndVanish = false;
-        bVanishBeforeLanding = false;
         // 풀에서 재사용될 때 이전 소유자(예: DropAllItem)가 남긴 구독이 새 사용처로 잘못 넘어가지 않도록 초기화
         LogItemVanishedEvent = null;
         // 벨트 연출 트윈이 걸린 적 없는 원목은 죽일 트윈이 없다(DOKill이 아무것도 하지 않는다)
@@ -1191,27 +1183,16 @@ public class LogItem : Item, IStaticCollidable
         transform.localScale = Vector3.one * targetScale;
 
         // 착지 전에 서서히 사라지는 연출: VanishFadeStartT 시점부터 착지(t=1)까지 알파를 1->0으로 선형 감소
-        // (착지 전에 사라지기면 EarlyVanishFadeStartT ~ EarlyVanishEndT 구간에서 1->0)
-        bool bVanishNow = false;
         if (bFadeAndVanish)
         {
             float fadeT;
-            if (bVanishBeforeLanding)
-            {
-                fadeT = t <= EarlyVanishFadeStartT ? 0f : Mathf.Min(1f, (t - EarlyVanishFadeStartT) / (EarlyVanishEndT - EarlyVanishFadeStartT));
-                bVanishNow = EarlyVanishEndT <= t;
-            }
-            else
-            {
-                fadeT = t <= VanishFadeStartT ? 0f : (t - VanishFadeStartT) / (1f - VanishFadeStartT);
-            }
+            fadeT = t <= VanishFadeStartT ? 0f : (t - VanishFadeStartT) / (1f - VanishFadeStartT);
             ApplyLaunchFadeAlpha(1f - fadeT);
         }
 
         CollisionSystem.Instance?.UpdatePosition(this, transform.position);
 
-        // 착지 전에 사라지기는 알파가 0이 된 순간 아래 착지 정리(보이지 않는 채 자리·회전·높이를 되돌림)를 거쳐 바로 소멸한다.
-        if (t >= 1.0f || bVanishNow)
+        if (t >= 1.0f)
         {
             transform.position = GlobalPixelSnapper.Snap(endPos);
             if (visualTransform != null)
@@ -1952,7 +1933,7 @@ public class LogItem : Item, IStaticCollidable
         if (outlineObj == null || visualTransform == null) return;
         if (outlineTransform == null) outlineTransform = outlineObj.transform;
 
-        bool bWant = true == bOutlineUnderVisual && false == GameModeContext.IsRoguelike && null == outlineSR && null != outlineStencilSR;
+        bool bWant = true == bOutlineUnderVisual && null == outlineSR && null != outlineStencilSR;
         if (bWant == bOutlineParented) return;
 
         if (true == bWant)
@@ -2056,7 +2037,7 @@ public class LogItem : Item, IStaticCollidable
 
         Material body = prefabBodyMaterial;
         Material ring = prefabRingMaterial;
-        if (true == bMergedRingShader && false == GameModeContext.IsRoguelike)
+        if (true == bMergedRingShader)
         {
             Material mergedBody = GetMergedRingMaterial(prefabBodyMaterial, false);
             Material mergedRing = GetMergedRingMaterial(prefabRingMaterial, true);

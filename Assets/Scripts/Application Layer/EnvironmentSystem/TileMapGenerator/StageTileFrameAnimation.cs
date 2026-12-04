@@ -8,7 +8,7 @@ using UnityEngine.Tilemaps;
 /// 셰이더는 지금 프레임 그림이 첫 프레임 그림에서 텍스처 칸 몇 개 뒤인지만큼 UV를 옮겨 읽으므로 보이는 그림·박자는 같다.
 /// 타일맵이 매 프레임 화면 밖까지 모든 애니메이션 타일을 훑던 비용(Tilemap.Update)이 없어진다.
 /// 한 층이라도 조건(같은 바둑판 텍스처·같은 프레임 순서와 속도·시작 시간/프레임/플래그 없음·사각형 그림 등)에 안 맞으면
-/// 아무것도 바꾸지 않고 원래 타일을 그대로 깐다. 꺼진 곳·로그라이크에서도 바꾸지 않는다. 렌더링만 바뀌고 게임 동작에는 영향이 없다.
+/// 아무것도 바꾸지 않고 원래 타일을 그대로 깐다. 꺼진 곳에서도 바꾸지 않는다. 렌더링만 바뀌고 게임 동작에는 영향이 없다.
 /// </summary>
 public sealed class StageTileFrameAnimation
 {
@@ -70,7 +70,7 @@ public sealed class StageTileFrameAnimation
     {
         End();
 
-        if (false == _enabled || GameModeContext.IsRoguelike || null == _layers || _layers.Length == 0)
+        if (false == _enabled || null == _layers || _layers.Length == 0)
         {
             return false;
         }

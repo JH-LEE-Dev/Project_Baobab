@@ -115,7 +115,6 @@ public class GameplayUICoordinator
         signalHub.Subscribe<TreeGetHitSignal>(TreeGetHit);
         signalHub.Subscribe<TreeGemTransformedSignal>(TreeGemTransformed);
         signalHub.Subscribe<TreeShieldRecoveringSignal>(TreeShieldRecovering);
-        signalHub.Subscribe<RoguelikeFieldTreesRevertedSignal>(RoguelikeFieldTreesReverted);
         signalHub.Subscribe<CharacterSpawnedSignal>(CharacterSpawned);
         signalHub.Subscribe<ContainerUpdatedSignal>(ContainerUpdated);
         signalHub.Subscribe<ContainerInteractStateChangedSignal>(ContainerInteractStateChanged);
@@ -187,7 +186,6 @@ public class GameplayUICoordinator
         signalHub.UnSubscribe<TreeGetHitSignal>(TreeGetHit);
         signalHub.UnSubscribe<TreeGemTransformedSignal>(TreeGemTransformed);
         signalHub.UnSubscribe<TreeShieldRecoveringSignal>(TreeShieldRecovering);
-        signalHub.UnSubscribe<RoguelikeFieldTreesRevertedSignal>(RoguelikeFieldTreesReverted);
         signalHub.UnSubscribe<CharacterSpawnedSignal>(CharacterSpawned);
         signalHub.UnSubscribe<ContainerUpdatedSignal>(ContainerUpdated);
         signalHub.UnSubscribe<ContainerInteractStateChangedSignal>(ContainerInteractStateChanged);
@@ -504,12 +502,6 @@ public class GameplayUICoordinator
     private void TreeShieldRecovering(TreeShieldRecoveringSignal treeShieldRecoveringSignal)
     {
         unitUI.TreeShieldRecovering(treeShieldRecoveringSignal.treeObj);
-    }
-
-    // 로그라이크 웨이브 클리어: 묘목으로 돌아가는 나무의 HP 바를 바로 내린다. 본편에서는 발행되지 않는다.
-    private void RoguelikeFieldTreesReverted(RoguelikeFieldTreesRevertedSignal _signal)
-    {
-        unitUI.HideTreeHpBars();
     }
 
     private void CharacterSpawned(CharacterSpawnedSignal characterSpawendSignal)
@@ -1156,8 +1148,7 @@ public class GameplayUICoordinator
         // bWaitingIntroProductionEnd는 MainMenu → Dungeon 튜토리얼의 스튜디오 로고 연출이 끝난 뒤부터
         // 이번 HUDGoUp의 완료 콜백(HUDGoUpCompleted)에서 꺼질 때까지만 true이므로, 튜토리얼 최초 HUD
         // 노출인지 여기서 정확히 판별할 수 있다. 이 진입에서는 던전 상태 배너를 띄우지 않는다.
-        // 로그라이크에는 던전 상태 배너(숲 이름·상태 문구)가 없다. 본편에서는 IsRoguelike가 항상 false라 기존 판정 그대로다.
-        hudUI.HUDGoUp(HUDGoUpCompleted, bWaitingIntroProductionEnd || GameModeContext.IsRoguelike);
+        hudUI.HUDGoUp(HUDGoUpCompleted, bWaitingIntroProductionEnd);
         popUpUI.PopupGoUp();
         worldPopupUI.WorldPopupGoUp();
     }

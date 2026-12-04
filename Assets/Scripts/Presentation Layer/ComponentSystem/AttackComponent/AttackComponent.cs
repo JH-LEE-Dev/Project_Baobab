@@ -33,8 +33,8 @@ public class AttackComponent : PComponent
     //최적화를 위한 재사용 컬렉션
     private List<IStaticCollidable> collisionResults = new List<IStaticCollidable>(16);
     private List<IStaticCollidable> multiAttackResults = new List<IStaticCollidable>(16);
-    // [로그라이크] 도끼 연속 타격(RunCombatOverrides.AxeExtraStrikes) 대상. 본편에서는 쓰이지 않는다.
-    // 대상 객체는 풀에서 재사용될 수 있으므로(나무, 스텔라 별) 맞힌 순간의 재사용 번호(나무)와 위치(모든 정적 대상)를 함께 기억해,
+    // 회전베기 순차 타격 대상.
+    // 대상 객체는 풀에서 재사용될 수 있으므로(나무) 맞힌 순간의 재사용 번호(나무)와 위치(모든 정적 대상)를 함께 기억해,
     // 사이에 사라졌다가 다른 자리에 새로 놓인 객체는 치지 않는다.
     private struct ExtraStrikeTarget
     {
@@ -45,42 +45,8 @@ public class AttackComponent : PComponent
         public Vector2 position;
     }
 
-    // 연속 타격 대상 목록의 재사용 풀. 처음 쓸 때 만든다(본편은 연속 타격이 없어 만들지 않는다).
-    private Stack<List<ExtraStrikeTarget>> extraStrikeListPool;
-
-    // [로그라이크] 반복 공격(충격파 2중·도끼 연속 타격·회전베기 추가 회전) 간격 대기. 값이 바뀔 때만 새로 만든다(shockWaveCreateDelayWait와 같은 방식).
-    private WaitForSeconds extraShockWaveWait;
-    private float extraShockWaveWaitSeconds = -1f;
-    private WaitForSeconds extraStrikeWait;
-    private float extraStrikeWaitSeconds = -1f;
-    // [로그라이크] 회전베기 추가 회전 사이 대기(칼날 한 바퀴 시간). 값이 바뀔 때만 새로 만든다.
-    private WaitForSeconds whirlwindRepeatWait;
-    private float whirlwindRepeatWaitSeconds = -1f;
-
-    private static WaitForSeconds GetCachedWait(ref WaitForSeconds _cache, ref float _cachedSeconds, float _seconds)
-    {
-        if (null == _cache || _cachedSeconds != _seconds)
-        {
-            _cache = new WaitForSeconds(_seconds);
-            _cachedSeconds = _seconds;
-        }
-
-        return _cache;
-    }
     private List<TreeObj> currentlyDetectedTrees = new List<TreeObj>(16);
     private List<TreeObj> previouslyDetectedTrees = new List<TreeObj>(16);
-
-    // [로그라이크] 기본 휘두름으로만 맞는 대상(스텔라의 별). 나무와 별개로 범위 안이면 강조되고 휘두를 때 늘 맞는다.
-    // 본편에는 이런 대상이 없어 두 목록은 늘 비어 있다.
-    private List<IBasicAxeOnlyTarget> currentlyHighlightedAxeOnly = new List<IBasicAxeOnlyTarget>(4);
-    private List<IBasicAxeOnlyTarget> previouslyHighlightedAxeOnly = new List<IBasicAxeOnlyTarget>(4);
-    private readonly List<IStaticCollidable> axeOnlyHits = new List<IStaticCollidable>(4);
-
-    // [로그라이크] 범위 증가 패시브의 "도끼 동시 타격 수"(RunCombatOverrides.AxeMaxTargets) 후보 나무와 등각 거리.
-    // 휘두름 범위 안 나무를 모아 가까운 순으로 그 수만큼 친다. 본편은 덮어쓰기 값이 0이라 늘 비어 있다.
-    private readonly List<IStaticCollidable> runAxeTargetCandidates = new List<IStaticCollidable>(16);
-    private readonly List<float> runAxeTargetDistSq = new List<float>(16);
-    private readonly List<IStaticCollidable> runAxeOutlineScratch = new List<IStaticCollidable>(8);
 
     private WeaponMode currentWeaponMode = WeaponMode.Axe;
 
@@ -189,7 +155,7 @@ public class AttackComponent : PComponent
     //  다음 스윙에도 회전 베기가 연속으로 나가는 문제가 있었다.)
     private int whirlwindSwingCount = 0;
     private const int WhirlwindSwingInterval = 3;
-    // 회전 베기의 기본 범위(평타 사거리 대비)·피해(도끼 피해 대비) 배율. 본편·로그라이크 공통이며, 로그라이크 회전베기 카드 배율(RunCombatOverrides)은 이 위에 곱한다.
+    // 회전 베기의 기본 범위(평타 사거리 대비)·피해(도끼 피해 대비) 배율.
     private const float WhirlwindBaseRangeMultiplier = 2f;
     private const float WhirlwindBaseDamageMultiplier = 1.5f;
 
@@ -495,16 +461,11 @@ public class AttackComponent : PComponent
         bool bIsWhirlwindStrike = false;
         if (ctx.characterStat.bWhirlWind)
         {
-            // 로그라이크 카드가 발동 간격을 바꿀 수 있다. 덮어쓰기가 없으면(본편) 기본 상수 그대로다.
-            int swingInterval = RunCombatOverrides.WhirlwindSwingInterval > 0 ? RunCombatOverrides.WhirlwindSwingInterval : WhirlwindSwingInterval;
-            whirlwindSwingCount = (whirlwindSwingCount + 1) % swingInterval;
+            whirlwindSwingCount = (whirlwindSwingCount + 1) % WhirlwindSwingInterval;
             bIsWhirlwindStrike = (whirlwindSwingCount == 0);
         }
 
         Vector3 centerPos = transform.position;
-
-        // 로그라이크 조합 카드용 알림. 본편에서는 구독자가 없어 아무 일도 일어나지 않는다(RunCombatHooks 참고).
-        RunCombatHooks.NotifyAxeSwung(centerPos);
 
         // 마스터리 충격파는 나무를 맞추지 않아도 스윙당 1회 굴린다. 실제 생성은 도끼 타격 여부가
         // 정해진 뒤(FireMasteryShockWave)에 한다 - 도끼가 헛쳤을 때만 "충격파가 나무를 맞추면 내구도 감소"를 걸어야 하기 때문.
@@ -513,9 +474,9 @@ public class AttackComponent : PComponent
 
         float effectiveEllipseRadius = ellipseAttackRadius * ctx.characterStat.axeAttackRangeMultiplier;
 
-        // 회전 베기 범위·피해: 기본 배율에 로그라이크 회전베기 카드 배율을 곱한다(본편은 카드 배율이 1).
-        float whirlwindRangeMultiplier = WhirlwindBaseRangeMultiplier * RunCombatOverrides.WhirlwindRangeMultiplier;
-        float whirlwindDamageMultiplier = WhirlwindBaseDamageMultiplier * RunCombatOverrides.WhirlwindDamageMultiplier;
+        // 회전 베기 범위·피해 배율.
+        float whirlwindRangeMultiplier = WhirlwindBaseRangeMultiplier;
+        float whirlwindDamageMultiplier = WhirlwindBaseDamageMultiplier;
         if (bIsWhirlwindStrike) effectiveEllipseRadius *= whirlwindRangeMultiplier;
 
         // 회전 베기 연출(VFX·360도 회전·카메라 흔들림)은 범위 안에 아무것도 없어도(헛스윙) 나가야 하므로
@@ -528,10 +489,6 @@ public class AttackComponent : PComponent
             StopSwingPunch();
             WhirlwindStrikeEvent?.Invoke();
             CameraMoveController.Instance?.ShakeCamera(2f, 0.15f);
-
-            // [로그라이크] 다다익선: 첫 회전이 끝난 직후 추가 회전을 이어 건다(본편은 AxeExtraStrikes가 0이라 걸리지 않는다).
-            // 첫 회전에 맞는 나무가 없어 아래에서 일찍 반환돼도 추가 회전은 나가므로 탐색보다 먼저 건다.
-            if (RunCombatOverrides.AxeExtraStrikes > 0) StartCoroutine(WhirlwindRepeatRoutine(RunCombatOverrides.AxeExtraStrikes));
         }
 
         // 1단계: 타원 판정 범위를 모두 포함할 수 있도록 타원의 장반경(effectiveEllipseRadius)으로 1차 탐색
@@ -556,12 +513,6 @@ public class AttackComponent : PComponent
 
         bool bMultiAttack = ctx.characterStat.bMultiAttack;
         multiAttackResults.Clear();
-        axeOnlyHits.Clear();
-
-        // [로그라이크] 도끼 동시 타격 수가 2 이상이면 가장 가까운 한 그루 대신 가까운 순 N그루를 친다(본편은 0이라 false).
-        bool bRunMultiTarget = RunCombatOverrides.AxeMaxTargets > 1 && false == bMultiAttack && false == bIsWhirlwindStrike;
-        runAxeTargetCandidates.Clear();
-        runAxeTargetDistSq.Clear();
 
         IStaticCollidable nearestDamageable = null;
         float minDistanceSqr = float.MaxValue;
@@ -580,18 +531,6 @@ public class AttackComponent : PComponent
             // 묘목은 어떤 상호작용도 받지 않는다. 대상 후보에서 아예 빼야 가장 가까운 대상으로 묘목이 뽑혀
             // 그 뒤의 나무가 가려지거나, 묘목만 맞았는데 카메라가 흔들리는 일이 없다.
             if (target is IDamageable targetDamageable && !targetDamageable.bCanApplyDamage) continue;
-
-            // [로그라이크] 기본 휘두름으로만 맞는 대상(스텔라의 별)은 "가장 가까운 대상" 다툼에 끼지 않고, 휘두름 범위(인디케이터)에 조금이라도
-            // 들어와 있으면 나무와 별개로 늘 맞는다(기획서 v2.8 6-1 "범위 안의 별은 무조건 타격"). 회전베기 360도는 스텔라 III에서만 친다
-            // (RunCombatOverrides.bSkillsHitRunTargets, 본편은 항상 false). 본편에는 이런 대상이 없어 이 분기를 타지 않는다.
-            if (target is IBasicAxeOnlyTarget axeOnly)
-            {
-                // 회전베기 범위 증가는 360도로 별을 칠 때(스텔라 III)만 붙고, 아니면 평소 휘두름 범위다.
-                bool bAxeOnlyFullCircle = bIsWhirlwindStrike && RunCombatOverrides.bSkillsHitRunTargets;
-                float axeOnlyRadius = bIsWhirlwindStrike && false == bAxeOnlyFullCircle ? ellipseAttackRadius * ctx.characterStat.axeAttackRangeMultiplier : effectiveEllipseRadius;
-                if (IsAxeOnlyTargetInSwing(target, axeOnly, centerPos, isoAttackDir, axeOnlyRadius, bAxeOnlyFullCircle)) axeOnlyHits.Add(target);
-                continue;
-            }
 
             Vector3 targetPos = target.Position + target.Offset;
 
@@ -623,12 +562,6 @@ public class AttackComponent : PComponent
                 }
                 else
                 {
-                    if (bRunMultiTarget && target is TreeObj)
-                    {
-                        runAxeTargetCandidates.Add(target);
-                        runAxeTargetDistSq.Add(isoDistSq);
-                    }
-
                     if (isoDistSq < minDistanceSqr)
                     {
                         minDistanceSqr = isoDistSq;
@@ -636,13 +569,6 @@ public class AttackComponent : PComponent
                     }
                 }
             }
-        }
-
-        // [로그라이크] 후보 나무 중 가까운 순 N그루를 다중 타격 목록으로 옮긴다. 나무가 없으면 예전처럼 가장 가까운 대상 하나를 친다.
-        if (bRunMultiTarget)
-        {
-            TakeNearestRunAxeTargets(RunCombatOverrides.AxeMaxTargets, multiAttackResults);
-            bRunMultiTarget = multiAttackResults.Count > 0;
         }
 
         if (bIsWhirlwindStrike && multiAttackResults.Count > 0)
@@ -656,7 +582,7 @@ public class AttackComponent : PComponent
                 bAxeHit = true;
             }
         }
-        else if ((bMultiAttack || bRunMultiTarget) && multiAttackResults.Count > 0)
+        else if (bMultiAttack && multiAttackResults.Count > 0)
         {
             CameraMoveController.Instance?.ShakeCamera(2f, 0.15f);
             bool bAnyHit = false;
@@ -709,54 +635,6 @@ public class AttackComponent : PComponent
             }
         }
 
-        // [로그라이크] 범위 안의 별은 나무 타격과 함께 맞는다. 본편은 목록이 늘 비어 있다.
-        if (axeOnlyHits.Count > 0)
-        {
-            bool bAnyAxeOnlyHit = false;
-            for (int i = 0; i < axeOnlyHits.Count; i++)
-            {
-                if (axeOnlyHits[i] is IDamageable axeOnlyTarget && axeOnlyTarget.bCanApplyDamage)
-                {
-                    ProcessAxeHit(axeOnlyTarget, centerPos);
-                    bAnyAxeOnlyHit = true;
-                }
-            }
-
-            axeOnlyHits.Clear();
-
-            // 나무는 못 맞히고 별만 맞혔으면 예전에 별이 가장 가까운 대상으로 맞았을 때처럼 타격 성공으로 친다.
-            if (bAnyAxeOnlyHit && false == bAxeHit)
-            {
-                CameraMoveController.Instance?.ShakeCamera(2f, 0.15f);
-                AttackSuccessEvent?.Invoke();
-                bAxeHit = true;
-            }
-        }
-
-        // [로그라이크] 루비 다다익선 "도끼 공격 연속 2회 타격": 방금 맞힌 대상을 간격을 두고 한 번 더 친다. 본편은 덮어쓰기 값이 0이라 지나가지 않는다.
-        // 회전베기는 이 연속 타격 대신 첫 회전 직후 추가 회전을 연다(WhirlwindRepeatRoutine, 위 회전베기 발동부에서 건다).
-        if (bAxeHit && RunCombatOverrides.AxeExtraStrikes > 0 && false == bIsWhirlwindStrike)
-        {
-            if (null == extraStrikeListPool) extraStrikeListPool = new Stack<List<ExtraStrikeTarget>>(4);
-            List<ExtraStrikeTarget> targets = 0 < extraStrikeListPool.Count ? extraStrikeListPool.Pop() : new List<ExtraStrikeTarget>(16);
-            targets.Clear();
-
-            if ((bMultiAttack || bRunMultiTarget) && multiAttackResults.Count > 0)
-            {
-                for (int i = 0; i < multiAttackResults.Count; i++)
-                {
-                    if (multiAttackResults[i] is IDamageable extraTarget) AddExtraStrikeTarget(targets, extraTarget);
-                }
-            }
-            else if (nearestDamageable is IDamageable extraSingle)
-            {
-                AddExtraStrikeTarget(targets, extraSingle);
-            }
-
-            if (targets.Count > 0) StartCoroutine(ExtraAxeStrikeRoutine(RunCombatOverrides.AxeExtraStrikes, targets, 1f));
-            else extraStrikeListPool.Push(targets);
-        }
-
         if (bShockWaveTriggered) FireMasteryShockWave(centerPos, bAxeHit);
 
         // [공격당 1회 충격파]
@@ -768,9 +646,7 @@ public class AttackComponent : PComponent
         // N배로 들어갔다. 판정을 여기로 올려 원래 의도대로 되돌린다.
         //
         // 마스터리 쪽(FireMasteryShockWave)은 "스윙당 1회"라 원래부터 중복이 없었고, 그대로 둔다.
-        // [로그라이크] 회전베기 스윙은 도끼 타격을 대체하므로 이 판정에서 제외한다(본편은 bWhirlwindSkipsShockWave가 false라 그대로).
-        if (false == ctx.characterStat.bShockWaveMastery && shockWaveSourceTree != null && axeExtraAttackCreator != null
-            && false == (bIsWhirlwindStrike && RunCombatOverrides.bWhirlwindSkipsShockWave))
+        if (false == ctx.characterStat.bShockWaveMastery && shockWaveSourceTree != null && axeExtraAttackCreator != null)
         {
             if (UnityEngine.Random.Range(0f, 100f) < ctx.characterStat.shockWaveChance)
             {
@@ -778,29 +654,6 @@ public class AttackComponent : PComponent
                 StartCoroutine(CreateShockWaveRoutine(centerPos, direction));
             }
         }
-    }
-
-    /// <summary>
-    /// [로그라이크] runAxeTargetCandidates에서 가까운 순으로 _count개를 _results에 더하고 후보 목록을 비운다.
-    /// 후보는 휘두름 한 번의 범위 안 나무라 몇 그루 안 되므로 _count번 최솟값을 고른다(정렬 할당 없음).
-    /// </summary>
-    private void TakeNearestRunAxeTargets(int _count, List<IStaticCollidable> _results)
-    {
-        for (int n = 0; n < _count && runAxeTargetCandidates.Count > 0; n++)
-        {
-            int best = 0;
-            for (int i = 1; i < runAxeTargetDistSq.Count; i++)
-            {
-                if (runAxeTargetDistSq[i] < runAxeTargetDistSq[best]) best = i;
-            }
-
-            _results.Add(runAxeTargetCandidates[best]);
-            runAxeTargetCandidates.RemoveAt(best);
-            runAxeTargetDistSq.RemoveAt(best);
-        }
-
-        runAxeTargetCandidates.Clear();
-        runAxeTargetDistSq.Clear();
     }
 
     // 판정은 부메랑·드론·충격파의 마무리 벌목과 같은 함수를 쓴다(FinalAttackRule).
@@ -895,17 +748,9 @@ public class AttackComponent : PComponent
         yield return shockWaveCreateDelayWait;
 
         SpawnShockWave(_position, _direction, _onFirstTreeHit);
-
-        // [로그라이크] 충격파 MAX "2중 발생": 같은 자리·방향으로 바로 뒤이어 더 내보낸다(두 번째는 피해 60%). 본편은 덮어쓰기 값이 0이라 지나가지 않는다.
-        // 첫 타격 콜백(내구도)은 첫 충격파에만 건다.
-        for (int i = 0; i < RunCombatOverrides.ShockWaveExtraCount; i++)
-        {
-            yield return GetCachedWait(ref extraShockWaveWait, ref extraShockWaveWaitSeconds, RunCombatOverrides.ShockWaveExtraDelay);
-            SpawnShockWave(_position, _direction, null, RunCombatOverrides.ShockWaveExtraDamageMultiplier);
-        }
     }
 
-    private void SpawnShockWave(Vector3 _position, Vector3 _direction, Action _onFirstTreeHit, float _damageMultiplier = 1f)
+    private void SpawnShockWave(Vector3 _position, Vector3 _direction, Action _onFirstTreeHit)
     {
         if (axeExtraAttackCreator == null) return;
 
@@ -913,20 +758,10 @@ public class AttackComponent : PComponent
         ShockWave sw = axeExtraAttackCreator.CreateShockWave(spawnPos);
         if (sw != null)
         {
-            if (1f != _damageMultiplier) sw.MultiplyDamage(_damageMultiplier);
             sw.SetDirection(_direction);
             sw.SetFirstTreeHitCallback(_onFirstTreeHit);
             axeExtraAttackCreator.PlayShockWaveVisual(sw);
         }
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] 루비 다다익선 "도끼 공격 연속 2회 타격". 방금 맞힌 대상에 간격을 두고 도끼 피해를 다시 준다.
-    /// 새 휘두름이 아니므로 충격파·회전베기 카운트·휘두름 알림은 내지 않고, 사이에 쓰러진 대상은 건너뛴다.
-    /// </summary>
-    private static void AddExtraStrikeTarget(List<ExtraStrikeTarget> _targets, IDamageable _target)
-    {
-        _targets.Add(MakeStrikeTarget(_target));
     }
 
     private static ExtraStrikeTarget MakeStrikeTarget(IDamageable _target)
@@ -951,7 +786,7 @@ public class AttackComponent : PComponent
         // 맞힌 뒤 쓰러져 풀로 돌아갔거나, 그 사이 다른 자리의 새 나무로 다시 쓰인 객체는 건너뛴다.
         if (null != _entry.tree && (_entry.tree.IsPooled || _entry.tree.bDead || _entry.tree.ReuseCount != _entry.reuseCount)) return false;
 
-        // 나무가 아닌 정적 대상(스텔라 별 등)은 재사용 번호가 없다. 맞힌 자리에서 옮겨졌으면 다른 대상으로 다시 놓인 것이다.
+        // 나무가 아닌 정적 대상은 재사용 번호가 없다. 맞힌 자리에서 옮겨졌으면 다른 대상으로 다시 놓인 것이다.
         if (null != _entry.collidable && (_entry.collidable.Position - _entry.position).sqrMagnitude > 0.0001f) return false;
 
         return true;
@@ -959,7 +794,7 @@ public class AttackComponent : PComponent
 
     /// <summary>
     /// 회전베기 순차 타격을 건다. multiAttackResults의 대상마다 이펙트 칼날이 그 방향을 지나는 시각을 구해 그 순서대로 친다.
-    /// 한 회전에 대상마다 한 번만 친다(다다익선의 연속 2회전은 WhirlwindRepeatRoutine이 추가 회전을 따로 연다).
+    /// 한 회전에 대상마다 한 번만 친다.
     /// 실제로 걸린 타격이 있으면 _bAnyQueued가 true이고, 걸린 나무 중 가장 가까운 것을 돌려준다(공격당 1회 충격파 판정용).
     /// _vfx(없으면 null)에는 칼날이 나무를 벨 때마다 그 자리를 알려 베인 자국과 불꽃을 낸다.
     /// </summary>
@@ -1017,94 +852,6 @@ public class AttackComponent : PComponent
         _hits.Insert(index, _hit);
     }
 
-    /// <summary>
-    /// [로그라이크 전용] 루비 다다익선 "회전베기 연속 2회전". 첫 회전의 칼날이 한 바퀴를 다 돈 직후마다(WhirlwindVFX.SweepDuration) 추가 회전을 연다.
-    /// _count는 RunCombatOverrides.AxeExtraStrikes(= 추가 회전 수)이고, 추가 회전은 다시 추가 회전을 만들지 않으므로 이 루틴 하나가 순서대로 연다.
-    /// 귀환 확정 · 조작 잠금 등으로 공격할 수 없게 되면 남은 추가 회전은 버린다(WhirlwindSweepRoutine과 같은 규칙).
-    /// </summary>
-    private System.Collections.IEnumerator WhirlwindRepeatRoutine(int _count)
-    {
-        for (int n = 0; n < _count; n++)
-        {
-            yield return GetCachedWait(ref whirlwindRepeatWait, ref whirlwindRepeatWaitSeconds, WhirlwindVFX.SweepDuration);
-            if (false == bCanAttack) yield break;
-
-            PlayExtraWhirlwind();
-        }
-    }
-
-    /// <summary>
-    /// 추가 회전 1회. 중심은 그 순간의 플레이어 위치이고, 반경 · 피해 배율은 첫 회전과 같은 식으로 구한다(Attack의 회전베기 경로).
-    /// 이펙트를 다시 띄우고 대상을 다시 탐색한 뒤 QueueWhirlwindSweep으로 순차 타격한다. 탐색 → 큐 등록은 한 프레임 안에서 끝내
-    /// 공유 버퍼(collisionResults · multiAttackResults · axeOnlyHits)를 다른 공격과 섞어 쓰지 않는다.
-    /// 첫 회전에서 이미 처리한 휘두름 카운트 · NotifyAxeSwung · 마스터리/공격당 충격파 · AttackSuccessEvent · WhirlwindStrikeEvent는 다시 내지 않는다.
-    /// 첫 회전의 탐색 루프(Attack)와 같은 규칙이며, 그 루프는 건드리지 않으려고 회전베기 분기만 여기에 따로 둔다.
-    /// </summary>
-    private void PlayExtraWhirlwind()
-    {
-        if (null == CollisionSystem.Instance) return;
-
-        Vector3 centerPos = transform.position;
-
-        float effectiveEllipseRadius = ellipseAttackRadius * ctx.characterStat.axeAttackRangeMultiplier;
-        float whirlwindRangeMultiplier = WhirlwindBaseRangeMultiplier * RunCombatOverrides.WhirlwindRangeMultiplier;
-        float whirlwindDamageMultiplier = WhirlwindBaseDamageMultiplier * RunCombatOverrides.WhirlwindDamageMultiplier;
-        effectiveEllipseRadius *= whirlwindRangeMultiplier;
-
-        WhirlwindVFX whirlwindVfx = WhirlwindVFX.Spawn(centerPos, effectiveEllipseRadius);
-        CameraMoveController.Instance?.ShakeCamera(2f, 0.15f);
-
-        CollisionSystem.Instance.GetCollidablesInRadius(centerPos, effectiveEllipseRadius, targetLayer, collisionResults);
-
-        Vector3 attackDirVec = attackPointTransform.position - centerPos;
-        Vector3 isoAttackDir = Vector3.right;
-        if (attackDirVec.sqrMagnitude > 0.0001f)
-        {
-            isoAttackDir = new Vector3(attackDirVec.x, attackDirVec.y * 2f, 0f).normalized;
-        }
-
-        float radiusSq = effectiveEllipseRadius * effectiveEllipseRadius;
-        multiAttackResults.Clear();
-        axeOnlyHits.Clear();
-
-        for (int i = 0; i < collisionResults.Count; i++)
-        {
-            IStaticCollidable target = collisionResults[i];
-
-            // 묘목은 어떤 상호작용도 받지 않는다(첫 회전과 같다).
-            if (target is IDamageable targetDamageable && false == targetDamageable.bCanApplyDamage) continue;
-
-            // 스텔라의 별 같은 도끼 전용 대상: 360도는 스텔라 III(bSkillsHitRunTargets)에서만, 아니면 평소 휘두름 범위(첫 회전과 같다).
-            if (target is IBasicAxeOnlyTarget axeOnly)
-            {
-                bool bAxeOnlyFullCircle = RunCombatOverrides.bSkillsHitRunTargets;
-                float axeOnlyRadius = false == bAxeOnlyFullCircle ? ellipseAttackRadius * ctx.characterStat.axeAttackRangeMultiplier : effectiveEllipseRadius;
-                if (IsAxeOnlyTargetInSwing(target, axeOnly, centerPos, isoAttackDir, axeOnlyRadius, bAxeOnlyFullCircle)) axeOnlyHits.Add(target);
-                continue;
-            }
-
-            // 등각 타원 거리로 2차 필터링. 회전베기는 360도 전체를 친다.
-            Vector3 targetPos = target.Position + target.Offset;
-            if (GetIsometricDistSq(targetPos, centerPos) > radiusSq) continue;
-
-            multiAttackResults.Add(target);
-        }
-
-        if (0 < multiAttackResults.Count)
-        {
-            // 내구도 · 콤보(AttackSuccessEvent)와 충격파 기준 나무는 첫 회전에서만 처리하므로 반환값은 쓰지 않는다.
-            QueueWhirlwindSweep(centerPos, whirlwindDamageMultiplier, whirlwindVfx, out _);
-        }
-
-        // 범위 안의 별은 첫 회전처럼 회전 시작 순간 맞는다.
-        for (int i = 0; i < axeOnlyHits.Count; i++)
-        {
-            if (axeOnlyHits[i] is IDamageable axeOnlyTarget && axeOnlyTarget.bCanApplyDamage) ProcessAxeHit(axeOnlyTarget, centerPos);
-        }
-
-        axeOnlyHits.Clear();
-    }
-
     private System.Collections.IEnumerator WhirlwindSweepRoutine(List<WhirlwindHit> _hits, Vector3 _center, float _damageScale, WhirlwindVFX _vfx, int _vfxPlayId)
     {
         try
@@ -1114,7 +861,7 @@ public class AttackComponent : PComponent
 
             while (next < _hits.Count)
             {
-                // 귀환 확정·조작 잠금 등으로 공격할 수 없게 되면 남은 타격은 버린다(ExtraAxeStrikeRoutine과 같다).
+                // 귀환 확정·조작 잠금 등으로 공격할 수 없게 되면 남은 타격은 버린다.
                 if (false == bCanAttack) yield break;
 
                 if (_hits[next].time <= elapsed)
@@ -1150,45 +897,6 @@ public class AttackComponent : PComponent
         {
             _hits.Clear();
             whirlwindHitListPool.Push(_hits);
-        }
-    }
-
-    private System.Collections.IEnumerator ExtraAxeStrikeRoutine(int _count, List<ExtraStrikeTarget> _targets, float _damageScale)
-    {
-        try
-        {
-            for (int n = 0; n < _count; n++)
-            {
-                yield return GetCachedWait(ref extraStrikeWait, ref extraStrikeWaitSeconds, RunCombatOverrides.AxeExtraStrikeDelay);
-                if (false == bCanAttack) yield break;
-
-                Vector3 centerPos = transform.position;
-                bool bAnyHit = false;
-
-                TreeTileWriteBatch.Begin();
-                try
-                {
-                    for (int i = 0; i < _targets.Count; i++)
-                    {
-                        ExtraStrikeTarget entry = _targets[i];
-                        if (false == IsStrikeTargetValid(entry)) continue;
-
-                        ProcessAxeHit(entry.target, centerPos, _damageScale);
-                        bAnyHit = true;
-                    }
-                }
-                finally
-                {
-                    TreeTileWriteBatch.End();
-                }
-
-                if (bAnyHit) CameraMoveController.Instance?.ShakeCamera(1.2f, 0.08f);
-            }
-        }
-        finally
-        {
-            _targets.Clear();
-            extraStrikeListPool.Push(_targets);
         }
     }
 
@@ -1321,12 +1029,6 @@ public class AttackComponent : PComponent
 
         bool bMultiAttack = ctx.characterStat.bMultiAttack;
         currentlyDetectedTrees.Clear();
-        currentlyHighlightedAxeOnly.Clear();
-
-        // [로그라이크] 도끼 동시 타격 수가 2 이상이면 Attack()과 같이 가까운 순 N그루를 강조한다(본편은 0이라 false).
-        bool bRunMultiTarget = RunCombatOverrides.AxeMaxTargets > 1 && false == bMultiAttack;
-        runAxeTargetCandidates.Clear();
-        runAxeTargetDistSq.Clear();
 
         IStaticCollidable nearest = null;
         float minDistanceSqr = float.MaxValue;
@@ -1337,13 +1039,6 @@ public class AttackComponent : PComponent
 
             // 묘목은 감지(아웃라인) 대상도 아니다. Attack()의 대상 선택과 같은 기준.
             if (target is IDamageable targetDamageable && !targetDamageable.bCanApplyDamage) continue;
-
-            // [로그라이크] 별은 Attack()과 같은 기준으로 가장 가까운 대상 다툼에서 빼고, 범위에 조금이라도 들어와 있으면 따로 강조한다.
-            if (target is IBasicAxeOnlyTarget axeOnlyTarget)
-            {
-                if (IsAxeOnlyTargetInSwing(target, axeOnlyTarget, centerPos, isoAttackDir, effectiveEllipseRadius, false)) currentlyHighlightedAxeOnly.Add(axeOnlyTarget);
-                continue;
-            }
 
             Vector3 targetPos = target.Position + target.Offset;
 
@@ -1369,12 +1064,6 @@ public class AttackComponent : PComponent
                 }
                 else
                 {
-                    if (bRunMultiTarget && target is TreeObj)
-                    {
-                        runAxeTargetCandidates.Add(target);
-                        runAxeTargetDistSq.Add(isoDistSq);
-                    }
-
                     if (isoDistSq < minDistanceSqr)
                     {
                         minDistanceSqr = isoDistSq;
@@ -1386,19 +1075,8 @@ public class AttackComponent : PComponent
 
         nearestTarget = nearest;
 
-        if (bRunMultiTarget)
-        {
-            // [로그라이크] 가까운 순 N그루(가장 가까운 나무 포함)를 감지 목록에 넣는다.
-            TakeNearestRunAxeTargets(RunCombatOverrides.AxeMaxTargets, runAxeOutlineScratch);
-            for (int i = 0; i < runAxeOutlineScratch.Count; i++)
-            {
-                if (runAxeOutlineScratch[i] is TreeObj runTree) currentlyDetectedTrees.Add(runTree);
-            }
-
-            runAxeOutlineScratch.Clear();
-        }
         // 광역 공격 모드가 아니고 가장 가까운 대상이 나무라면 감지 목록에 추가
-        else if (!bMultiAttack && nearest is TreeObj nearestTree)
+        if (!bMultiAttack && nearest is TreeObj nearestTree)
         {
             currentlyDetectedTrees.Add(nearestTree);
         }
@@ -1429,31 +1107,7 @@ public class AttackComponent : PComponent
         currentlyDetectedTrees = temp;
         currentlyDetectedTrees.Clear();
 
-        UpdateAxeOnlyHighlights();
-
         SetTreesDetected(previouslyDetectedTrees.Count > 0);
-    }
-
-    // [로그라이크] 범위에서 빠진 별은 강조를 끄고 새로 들어온 별은 켠다. 본편은 두 목록이 늘 비어 있어 아무 일도 없다.
-    private void UpdateAxeOnlyHighlights()
-    {
-        if (0 == previouslyHighlightedAxeOnly.Count && 0 == currentlyHighlightedAxeOnly.Count) return;
-
-        for (int i = 0; i < previouslyHighlightedAxeOnly.Count; i++)
-        {
-            if (!currentlyHighlightedAxeOnly.Contains(previouslyHighlightedAxeOnly[i])) previouslyHighlightedAxeOnly[i].SetAxeHighlighted(false);
-        }
-
-        // 켜기는 매번 다시 건다 - 강조된 채 거둬졌다가 같은 객체로 다시 놓인 별도 다시 켜진다(SetAxeHighlighted는 같은 상태면 아무 일도 하지 않는다).
-        for (int i = 0; i < currentlyHighlightedAxeOnly.Count; i++)
-        {
-            currentlyHighlightedAxeOnly[i].SetAxeHighlighted(true);
-        }
-
-        var temp = previouslyHighlightedAxeOnly;
-        previouslyHighlightedAxeOnly = currentlyHighlightedAxeOnly;
-        currentlyHighlightedAxeOnly = temp;
-        currentlyHighlightedAxeOnly.Clear();
     }
 
     private void ClearDetectedTreeOutlines()
@@ -1464,13 +1118,6 @@ public class AttackComponent : PComponent
         }
         previouslyDetectedTrees.Clear();
         currentlyDetectedTrees.Clear();
-
-        for (int i = 0; i < previouslyHighlightedAxeOnly.Count; i++)
-        {
-            previouslyHighlightedAxeOnly[i].SetAxeHighlighted(false);
-        }
-        previouslyHighlightedAxeOnly.Clear();
-        currentlyHighlightedAxeOnly.Clear();
 
         SetTreesDetected(false);
     }
@@ -1667,36 +1314,6 @@ public class AttackComponent : PComponent
 
     }
 
-    // [로그라이크] 기본 휘두름으로만 맞는 대상(스텔라의 별)이 휘두름 범위(등각 타원 반경 _radius, 반각 attackAngle)에 조금이라도 들어왔는지.
-    // 별은 바닥 위치에서 떠 있는 그림 중심(AxeHitTopOffset)까지 길게 보이므로 그 막대 위 몇 점을 별 크기(Radius)만큼 넉넉하게 본다 -
-    // 한 점만 보면 나무를 벤 자리에 생긴 별이 판정점만 살짝 범위 밖이라 같은 자리에서 휘둘러도 맞지 않는다.
-    private const int AxeOnlyHitSamples = 3;
-
-    private bool IsAxeOnlyTargetInSwing(IStaticCollidable _target, IBasicAxeOnlyTarget _axeOnly, Vector3 _center, Vector3 _isoAttackDir, float _radius, bool _bFullCircle)
-    {
-        Vector2 basePos = _target.Position;
-        Vector2 top = _axeOnly.AxeHitTopOffset;
-        float size = Mathf.Max(0f, _target.Radius);
-
-        for (int i = 0; i < AxeOnlyHitSamples; i++)
-        {
-            Vector2 point = basePos + top * (i / (float)(AxeOnlyHitSamples - 1));
-            float dx = point.x - _center.x;
-            float dy = (point.y - _center.y) * 2f;
-            float dist = Mathf.Sqrt(dx * dx + dy * dy);
-
-            if (dist - size > _radius) continue;
-            if (_bFullCircle || dist <= size) return true;
-
-            // 각도도 별 크기만큼 넉넉하게: 별의 가장자리가 부채꼴 안에 걸치면 맞는다.
-            float angle = Mathf.Acos(Mathf.Clamp((dx * _isoAttackDir.x + dy * _isoAttackDir.y) / dist, -1f, 1f)) * Mathf.Rad2Deg;
-            float slack = Mathf.Asin(Mathf.Min(1f, size / dist)) * Mathf.Rad2Deg;
-            if (angle <= attackAngle + slack) return true;
-        }
-
-        return false;
-    }
-
     private float GetIsometricDistSq(Vector3 _p1, Vector3 _p2)
     {
         float _dx = _p1.x - _p2.x;
@@ -1830,9 +1447,6 @@ public class AttackComponent : PComponent
     }
 
     public bool IsCursorEnabled => bCursorEnable;
-
-    /// <summary>공격 범위 인디케이터가 지금 켜져 있는지.</summary>
-    public bool IsIndicatorActive => null != ellipseRadiusIndicator && ellipseRadiusIndicator.activeSelf;
 
     public void SetCursorEnable(bool _boolean)
     {

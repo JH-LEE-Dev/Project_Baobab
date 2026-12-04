@@ -34,8 +34,6 @@ public class UI_EscapeMenu : MonoBehaviour
     [Header("Button Container & Buttons")]
     [SerializeField] private RectTransform buttonContainer;
     [SerializeField] private UI_EscapeMenuButton resumeButton;
-    [Tooltip("[로그라이크 전용] 도전과제 버튼. 로그라이크 런 도중(SetLobbyMode(true))에만 계속하기 바로 아래에 보인다.")]
-    [SerializeField] private UI_EscapeMenuButton challengesButton;
     [SerializeField] private UI_EscapeMenuButton optionButton;
     [SerializeField] private UI_EscapeMenuButton mainMenuButton;
     [SerializeField] private UI_EscapeMenuButton exitButton;
@@ -58,19 +56,10 @@ public class UI_EscapeMenu : MonoBehaviour
     [SerializeField] private string exitWarningKey = "ExitGameWarning";
     [SerializeField] private string mainMenuWarningKey = "MainMenuWarning";
 
-    [Header("Roguelike")]
-    [Tooltip("로그라이크 런 도중 메인메뉴 버튼 자리에 쓰는 '로비' 문구와 확인 문구(기획서 3-7 '런 중도 나가기').")]
-    [SerializeField] private int lobbyTextId = 7;
-    [SerializeField] private string lobbyWarningKey = "LobbyWarning";
-    [Tooltip("도전과제 버튼 문구 키. 메인메뉴 로그라이크 메뉴의 도전과제와 같은 문구를 쓴다.")]
-    [SerializeField] private string challengesTextKey = "Roguelike_Menu_Challenges";
+    // 버튼은 4개(계속하기 · 옵션 · 메인메뉴 · 게임 종료)다. 등장 효과음 콜백 캐시 크기.
+    private const int MaxButtonCount = 4;
 
-    // 버튼은 최대 5개(계속하기 · 도전과제 · 옵션 · 로비 · 게임 종료)다. 등장 효과음 콜백 캐시 크기.
-    private const int MaxButtonCount = 5;
-
-    // 로그라이크 런 도중에만 true. 본편에서는 아무도 켜지 않아 기존 문구 그대로다.
-    private bool bLobbyMode = false;
-    // 활성 버튼 구성(로비 모드)이 바뀌어 버튼 배열 · 내비게이션 · BG 띠를 다시 맞춰야 하면 true.
+    // 버튼 배열 · 내비게이션 · BG 띠를 다시 맞춰야 하면 true(꺼진 계층에서 맞춰 레이아웃이 계산되지 않은 경우).
     private bool bButtonLayoutDirty = true;
 
     private LocalizationManager localizationManager;
@@ -82,7 +71,6 @@ public class UI_EscapeMenu : MonoBehaviour
     private InputManager inputManager;
 
     private Action onResumeCallback;
-    private Action onChallengesCallback;
     private Action onOptionCallback;
     private Action onMainMenuCallback;
     private Action onExitCallback;
@@ -163,7 +151,6 @@ public class UI_EscapeMenu : MonoBehaviour
         }
 
         onResumeCallback = null;
-        onChallengesCallback = null;
         onOptionCallback = null;
         onMainMenuCallback = null;
         onExitCallback = null;
@@ -195,12 +182,10 @@ public class UI_EscapeMenu : MonoBehaviour
         Action _onMainMenu,
         Action _onExit,
         UI_WarningPopup _warningPopup = null,
-        InputManager _inputManager = null,
-        Action _onChallenges = null)
+        InputManager _inputManager = null)
     {
         localizationManager = _localizationManager;
         onResumeCallback = _onResume;
-        onChallengesCallback = _onChallenges;
         onOptionCallback = _onOption;
         onMainMenuCallback = _onMainMenu;
         onExitCallback = _onExit;
@@ -238,7 +223,6 @@ public class UI_EscapeMenu : MonoBehaviour
         cachedCancelWarningAndRestoreMenu = CancelWarningAndRestoreMenu;
 
         if (null != resumeButton) resumeButton.Initialize(OnResumeButtonClicked, inputManager);
-        if (null != challengesButton) challengesButton.Initialize(OnChallengesButtonClicked, inputManager);
         if (null != optionButton) optionButton.Initialize(OnOptionButtonClicked, inputManager);
         if (null != mainMenuButton) mainMenuButton.Initialize(OnMainMenuButtonClicked, inputManager);
         if (null != exitButton) exitButton.Initialize(OnExitButtonClicked, inputManager);
@@ -258,34 +242,15 @@ public class UI_EscapeMenu : MonoBehaviour
         }
     }
 
-    /// <summary>[로그라이크 전용] 메인메뉴 버튼을 "로비(포기)" 문구로 바꾸거나 되돌린다. 버튼 동작은 그대로다.</summary>
-    public void SetLobbyMode(bool _bLobbyMode)
-    {
-        if (bLobbyMode == _bLobbyMode) return;
-
-        bLobbyMode = _bLobbyMode;
-        bButtonLayoutDirty = true;
-        RefreshLocalizedTexts();
-
-        // 메뉴가 열려 있지도 연출 중이지도 않으면 바로 맞춘다. 그렇지 않으면 다음 PlayOpenProduction이 맞춘다.
-        if (false == isMenuOpen && null == openSequence && null == closeSequence)
-        {
-            RebuildButtonLayout();
-        }
-    }
-
     /// <summary>
-    /// 지금 모드에서 보여 줄 버튼(계속하기 · [도전과제] · 옵션 · 메인메뉴/로비 · 종료)만 표시 순서대로 모아
+    /// 보여 줄 버튼(계속하기 · 옵션 · 메인메뉴 · 종료)을 표시 순서대로 모아
     /// 버튼 배열 · 등장/퇴장/효과음 콜백 · 위아래 순환 내비게이션 · 버튼 영역 위치 · BG 띠를 다시 맞춘다.
-    /// 효과음은 활성 순서 번호로 묶는다(본편 4개 = Dot00~03, 로그라이크 5개 = Dot00~04). 모드가 바뀔 때만 불린다.
+    /// 효과음은 활성 순서 번호로 묶는다(4개 = Dot00~03).
     /// </summary>
     private void RebuildButtonLayout()
     {
-        if (null != challengesButton) challengesButton.gameObject.SetActive(bLobbyMode);
-
         activeButtonBuffer.Clear();
         if (null != resumeButton) activeButtonBuffer.Add(resumeButton);
-        if (null != challengesButton && true == bLobbyMode) activeButtonBuffer.Add(challengesButton);
         if (null != optionButton) activeButtonBuffer.Add(optionButton);
         if (null != mainMenuButton) activeButtonBuffer.Add(mainMenuButton);
         if (null != exitButton) activeButtonBuffer.Add(exitButton);
@@ -352,7 +317,7 @@ public class UI_EscapeMenu : MonoBehaviour
 
     /// <summary>
     /// 버튼 영역 높이와 중심 Y 오프셋에 맞춰 BG 띠 수·높이·위치를 정한다.
-    /// 본편 100px = 5줄 × 20px(y 40 ~ -40), 로그라이크 125px = 5줄 × 25px(y 50.5 ~ -49.5, 상·하 경계 +63 ~ -62).
+    /// 100px = 5줄 × 20px(y 40 ~ -40).
     /// 모자라면 마지막 띠를 복제해 늘리고 남는 띠는 끈다.
     /// </summary>
     private void LayoutBGStrips(float _contentHeight, float _offsetY)
@@ -456,12 +421,6 @@ public class UI_EscapeMenu : MonoBehaviour
             if (false == string.IsNullOrEmpty(_text)) resumeButton.SetText(_text);
         }
 
-        if (null != challengesButton)
-        {
-            string _text = localizationManager.GetText(challengesTextKey);
-            if (false == string.IsNullOrEmpty(_text)) challengesButton.SetText(_text);
-        }
-
         if (null != optionButton)
         {
             string _text = localizationManager.GetText(localizationJsonId, optionTextId);
@@ -470,7 +429,7 @@ public class UI_EscapeMenu : MonoBehaviour
 
         if (null != mainMenuButton)
         {
-            string _text = localizationManager.GetText(localizationJsonId, bLobbyMode ? lobbyTextId : mainMenuTextId);
+            string _text = localizationManager.GetText(localizationJsonId, mainMenuTextId);
             if (false == string.IsNullOrEmpty(_text)) mainMenuButton.SetText(_text);
         }
 
@@ -485,7 +444,7 @@ public class UI_EscapeMenu : MonoBehaviour
     {
         KillProductionSequences();
 
-        // 로비 모드가 바뀐 뒤 처음 여는 것이면 버튼 구성 · BG 띠를 먼저 맞춘다.
+        // 꺼진 계층에서 맞춰 둔 뒤 처음 여는 것이면 버튼 구성 · BG 띠를 먼저 맞춘다.
         if (true == bButtonLayoutDirty)
         {
             RebuildButtonLayout();
@@ -670,38 +629,6 @@ public class UI_EscapeMenu : MonoBehaviour
         }
     }
 
-    public void SelectChallengesButton()
-    {
-        if (null == inputManager || false == inputManager.IsGamepadMode) return;
-
-        if (null != allButtons)
-        {
-            for (int i = 0; allButtons.Length > i; i++)
-            {
-                UI_EscapeMenuButton _btn = allButtons[i];
-                if (null != _btn && _btn != challengesButton)
-                {
-                    _btn.ForceUnhover();
-                }
-            }
-        }
-
-        if (null != challengesButton && true == challengesButton.gameObject.activeInHierarchy)
-        {
-            if (null != EventSystem.current)
-            {
-                if (EventSystem.current.currentSelectedGameObject == challengesButton.gameObject)
-                {
-                    challengesButton.ForceHover();
-                }
-                else
-                {
-                    EventSystem.current.SetSelectedGameObject(challengesButton.gameObject);
-                }
-            }
-        }
-    }
-
     public void SelectOptionButton()
     {
         if (null == inputManager || false == inputManager.IsGamepadMode) return;
@@ -850,7 +777,7 @@ public class UI_EscapeMenu : MonoBehaviour
 
     /// <summary>
     /// 버튼과 백그라운드를 되감기(Rewind)하듯이 역순으로 축소/퇴장시키는 역모션 연출을 재생합니다.
-    /// _bPlayCloseSound = false: 메뉴 버튼(계속하기 · 옵션 · 도전과제 · 메인메뉴/로비 · 게임 종료)을 눌러 닫힐 때. 버튼 클릭음(MainClick)이 이미 나므로
+    /// _bPlayCloseSound = false: 메뉴 버튼(계속하기 · 옵션 · 메인메뉴 · 게임 종료)을 눌러 닫힐 때. 버튼 클릭음(MainClick)이 이미 나므로
     /// 닫힘음(ResultUIClose)을 겹쳐 내지 않는다. ESC 키 · 패드 B로 닫을 때만 닫힘음이 난다.
     /// </summary>
     public void PlayCloseProduction(Action _onComplete, bool _bPlayCloseSound = true)
@@ -1024,7 +951,6 @@ public class UI_EscapeMenu : MonoBehaviour
             case 1: Sound.PlayUI(SoundID.MainMenuDot01); break;
             case 2: Sound.PlayUI(SoundID.MainMenuDot02); break;
             case 3: Sound.PlayUI(SoundID.MainMenuDot03); break;
-            case 4: Sound.PlayUI(SoundID.MainMenuDot04); break;
         }
     }
 
@@ -1335,14 +1261,6 @@ public class UI_EscapeMenu : MonoBehaviour
         if (null != onResumeCallback) onResumeCallback.Invoke();
     }
 
-    private void OnChallengesButtonClicked()
-    {
-        if (false == isMenuOpen || true == isClosing || true == isButtonClicked) return;
-        isButtonClicked = true;
-        LockAllButtonsClick();
-        if (null != onChallengesCallback) onChallengesCallback.Invoke();
-    }
-
     private void OnOptionButtonClicked()
     {
         if (false == isMenuOpen || true == isClosing || true == isButtonClicked) return;
@@ -1360,7 +1278,7 @@ public class UI_EscapeMenu : MonoBehaviour
         if (null != warningPopup && null != localizationManager)
         {
             PlayCloseProduction(null, false);
-            string _warningMsg = localizationManager.GetText(bLobbyMode ? lobbyWarningKey : mainMenuWarningKey);
+            string _warningMsg = localizationManager.GetText(mainMenuWarningKey);
             warningPopup.ShowWarning(
                 _warningMsg,
                 cachedConfirmMainMenu,

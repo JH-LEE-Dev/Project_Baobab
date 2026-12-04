@@ -39,20 +39,16 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
     // 성장 연출 정점 콜백. 나무는 풀에서 반복 사용되므로 델리게이트를 매번 새로 만들지 않고 캐싱한다.
     private Action cachedGrowUpFlashAction;
 
-    // [로그라이크] 웨이브 클리어 역성장에서 나무가 다 줄어든 순간 묘목 그림으로 바꾸는 콜백과, 그때 끼울 묘목 그림 보정.
-    private Action cachedRevertShrunkAction;
-    private Sprite pendingSaplingTopOverride;
-
     // StarrootForest 별 표식 - Stage3TreeGenerationStrategySO가 스폰 시 부여
     public bool bStarMarked { get; private set; } = false;
     public int StarGroupId { get; private set; } = -1;
 
-    public void SetStarMarked(bool _boolean, float _markHdrOverride = 0f)
+    public void SetStarMarked(bool _boolean)
     {
         bStarMarked = _boolean;
         if (treeVisualComponent != null)
         {
-            treeVisualComponent.SetConstellationMarkActive(_boolean, _markHdrOverride);
+            treeVisualComponent.SetConstellationMarkActive(_boolean);
         }
     }
 
@@ -320,7 +316,7 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
     // 기존 타이머는 그대로 유지되고, 발산이 끝나면 다시 피격 시 재발동 가능한 상태로 돌아간다.
     public Vector3Int CellPos { get; private set; }
     private float heatDamageAmount = 0f;
-    // 깎인 모습(금·숯불)을 그리는 맵인지. 렌더링 전용이라 열기 기믹을 끈 로그라이크에서도 맵대로 켠다(SetDamageLookEnabled).
+    // 깎인 모습(금·숯불)을 그리는 맵인지. 렌더링 전용이다(SetDamageLookEnabled).
     private bool bDamageLookEnabled = false;
     private bool bHeatCounting = false;
     private Coroutine heatCoroutine;
@@ -535,7 +531,7 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
     // 깎인 정도를 금·숯불로 보여 줄 때 끊는 단계 수. 단계가 바뀔 때만 렌더러에 쓴다.
     private const int DamageCrackSteps = 12;
 
-    // 깎인 정도(0~1)를 나무 그림에 넘긴다. 깎인 모습을 그리는 맵(본편 4스테이지, 로그라이크 용암 숲)에서만 쓰고,
+    // 깎인 정도(0~1)를 나무 그림에 넘긴다. 깎인 모습을 그리는 맵(본편 4스테이지)에서만 쓰고,
     // 그리는 쪽도 그 맵에서만 그린다. 돌처럼 생긴 나무는 금이 가고, 침엽수 모양인 잿불 나무는 금 대신 속에서 숯불이 붙는다.
     // 보석 단계 나무는 재질이 달라 둘 다 그리지 않으므로 지운다.
     private void RefreshDamageCrack()
@@ -610,7 +606,6 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
         healthComponent.Initialize(_shieldStatProvider);
 
         cachedGrowUpFlashAction = PlayGrowUpFlash;
-        cachedRevertShrunkAction = OnRevertShrunkForRun;
 
         saplingVEComponent = GetComponentInChildren<SaplingVEComponent>();
         if (saplingVEComponent != null)
@@ -700,99 +695,10 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
         }
     }
 
-    /// <summary>
-    /// [로그라이크 전용] 웨이브 클리어 순간 "묘목으로 돌아가는" 상태로 바꾼다(기획서 3-1 "달성 즉시").
-    /// 묘목은 어떤 피해도 받지 않으므로(bCanApplyDamage) 이 순간부터 도트·폭발로도 죽지 않고 골드도 주지 않는다.
-    /// 다시 자라지 않도록 성장 시간을 무한으로 둔다. 실제 회수(풀 반환)는 연출이 끝난 뒤 매니저가 한다.
-    ///
-    /// SetIsSapling과 달리 성장 사운드를 내지 않는다. 필드의 나무 수십 그루가 같은 프레임에 들어오기 때문이다.
-    /// 본편 성장을 거꾸로 돌린다: 나무가 출렁이며 줄어든 순간 하얗게 번쩍이며 묘목 그림으로 바뀌고, 묘목도 출렁이다
-    /// _vanishSeconds 안에 사라진다(SaplingVEComponent). 피해 차단은 연출과 무관하게 지금 바로 걸린다. 0이면 그림만 바꾼다.
-    /// 본편에서는 호출되지 않는다.
-    /// </summary>
-    public void RevertToSaplingForRun(float _vanishSeconds, Sprite _saplingTopOverride = null)
-    {
-        if (bDead || IsPooled) return;
-
-        bIsSapling = true;
-        growTime = float.MaxValue;
-        pendingSaplingTopOverride = _saplingTopOverride;
-
-        if (_vanishSeconds > 0f && saplingVEComponent != null)
-        {
-            saplingVEComponent.AnimateReverseGrowAndVanishForRun(_vanishSeconds, cachedRevertShrunkAction);
-            return;
-        }
-
-        ApplySaplingVisualForRun();
-    }
-
-    // 역성장으로 나무가 묘목 크기까지 줄어든 순간. 회수(풀 반환)가 먼저 오면 ResetVisualState가 트윈을 죽여 불리지 않는다.
-    private void OnRevertShrunkForRun()
-    {
-        ApplySaplingVisualForRun();
-
-        // 본편 성장 정점과 같은 하얀 플래시(처음이 가장 하얗고 0.35초에 걸쳐 빠진다)로 그림이 바뀌는 순간을 덮는다.
-        // 회수(풀 반환) 때 ResetVisualState가 남은 플래시를 지운다.
-        if (treeVisualComponent != null) treeVisualComponent.PlayGrowUpFlash();
-    }
-
-    private void ApplySaplingVisualForRun()
-    {
-        Sprite saplingTopOverride = pendingSaplingTopOverride;
-        pendingSaplingTopOverride = null;
-
-        if (treeVisualComponent == null) return;
-
-        treeVisualComponent.DeActivateOnWaterObject();
-        treeVisualComponent.ApplySaplingVisual(treeData);
-        // 공용 나무 데이터의 묘목 그림이 다른 종류 것으로 잘못 들어 있는 경우 로그라이크가 넘겨준 제 묘목 그림으로 바꿔 끼운다.
-        if (null != saplingTopOverride) treeVisualComponent.SetSaplingTopSpriteForRun(saplingTopOverride);
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] 웨이브 클리어 순간 남은 나무를 "정리 대기" 상태로 둔다(기획서 3-1 "달성 즉시"). 그림은 그대로 두고 피해만 막는다 -
-    /// 묘목처럼 어떤 피해도 받지 않으므로(bCanApplyDamage) 이 순간부터 도트·폭발로도 죽지 않고 골드도 주지 않는다. 다시 자라지 않게
-    /// 성장 시간을 무한으로 둔다. 빛 고리가 지나가면 HideForRun으로 감추고, 실제 회수(풀 반환)는 연출이 끝난 뒤 매니저가 한다.
-    /// 본편에서는 호출되지 않는다.
-    /// </summary>
-    public void FreezeForRunClear()
-    {
-        if (bDead || IsPooled) return;
-
-        bIsSapling = true;
-        growTime = float.MaxValue;
-    }
-
-    /// <summary>[로그라이크 전용] 웨이브 클리어 정리 연출: 나무를 그 자리에서 바로 감춘다. 크기는 RestoreAfterVanishForRun이 되돌린다.</summary>
-    public void HideForRun()
-    {
-        if (saplingVEComponent != null) saplingVEComponent.HideForRun();
-    }
-
-    /// <summary>[로그라이크 전용] RevertToSaplingForRun·HideForRun으로 사라진 크기를 되돌린다. 풀로 돌아가기 전에 불러야 재사용 때 보인다.</summary>
-    public void RestoreAfterVanishForRun()
-    {
-        if (saplingVEComponent != null) saplingVEComponent.RestoreScaleForRun();
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] 묘목 단계 없이 심은 나무에 본편의 "다 자랄 때" 연출(성장 스케일 + 플래시 + 성장음)을 바로 재생한다.
-    /// 본편에서는 호출되지 않는다(본편 성장은 SetIsSapling → 시간 경과 → GrowUp 경로).
-    /// </summary>
-    public void PlayGrowUpForRun()
-    {
-        if (bDead || IsPooled) return;
-        GrowUp();
-    }
-
     [HideInInspector] public bool bLastHitByPlayer = true;
 
     // "포자 포션" 포자 대폭발에 맞은 나무가 이후 받는 피해 증폭률(0.2 = +20%). 여러 번 맞아도 겹치지 않고 가장 큰 값을 쓴다.
     private float sporeDamageAmplify = 0f;
-
-    /// <summary>지금 걸려 있는 포자 대폭발 피해 증폭률(0이면 없음). 로그라이크 오염 표시가 풀릴 때 본편 표시로 되돌리는 데 쓴다.</summary>
-    public float SporeDamageAmplify => sporeDamageAmplify;
 
     /// <summary>이후 받는 모든 피해를 _amplify만큼 늘린다(포자 대폭발). 이미 더 큰 증폭이 걸려 있으면 그대로 둔다.</summary>
     public void ApplySporeDamageAmplify(float _amplify)
@@ -965,7 +871,7 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
                 TreeSporeDebuffVfx.NotifyHit(this);
             }
 
-            // 과열(4스테이지 불씨) - 화상을 뺀 모든 공격의 마지막에 곱한다. 과열이 0이면(다른 스테이지·마을·로그라이크) 1이다.
+            // 과열(4스테이지 불씨) - 화상을 뺀 모든 공격의 마지막에 곱한다. 과열이 0이면(다른 스테이지·마을) 1이다.
             _damage *= overheatDamageProvider?.OverheatDamageMultiplier ?? 1f;
 
             // 3스테이지 배리어 - 관통한 비율만 들어간다(배리어가 없으면 1).

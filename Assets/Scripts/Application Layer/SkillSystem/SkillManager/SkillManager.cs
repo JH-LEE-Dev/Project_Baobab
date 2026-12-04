@@ -331,20 +331,6 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
     }
 
     /// <summary>
-    /// 현재 특성 DB의 모든 특성이 최대 레벨인지. 로그라이크 해금 조건(모든 특성 + 엔딩 시청)에 쓴다.
-    /// </summary>
-    public bool AreAllSkillsMaxed()
-    {
-        if (skillNodeMap == null || skillNodeMap.Count == 0) return false;
-
-        foreach (var pair in skillNodeMap)
-        {
-            if (pair.Value.currentLevel < pair.Value.maxLevel) return false;
-        }
-        return true;
-    }
-
-    /// <summary>
     /// 특정 스킬의 선행 스킬 노드 리스트를 반환 (ISkillSystemProvider 구현)
     /// </summary>
     public List<SkillNode> GetPrerequisites(SkillType _type)

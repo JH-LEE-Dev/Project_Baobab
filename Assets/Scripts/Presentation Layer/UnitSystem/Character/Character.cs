@@ -337,9 +337,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
     private float treeScanTimer = 0f;
     private float boomerangCooldownTimer = 0f;
     private bool bBoomerangSystemPaused = false; // WarningUI가 떠 있거나 마을로 돌아가는 동안 새로 발사되지 않도록 막는다
-    // [로그라이크] 부메랑 나무 조준(RunCombatOverrides.bBoomerangAimAtTrees)에서 나무가 없을 때 던질 마지막 이동 방향(월드, 정규화).
-    // 아직 움직인 적이 없으면 zero이고 그때는 바라보는 방향을 쓴다. 본편에서는 기록도 사용도 하지 않는다.
-    private Vector2 lastBoomerangMoveDirection = Vector2.zero;
 
     [Header("Drone Settings")]
     [SerializeField] private DroneCreator droneCreator;
@@ -358,13 +355,10 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
     private float droneBehindAngleDeg = 270f; // 대형 기준 방향의 현재 각도(도). 목표(조준 반대 방향) 각도로 MoveTowardsAngle 보간된다. 270 = Down
 
     private readonly List<Drone> activeDrones = new List<Drone>(4);
-    // [로그라이크 전용] 드론 레이저 조합 색(스텔라 + 드론). 소환 초기화가 Default로 되돌리므로 소환 · 재소환 직후 다시 칠한다. 본편은 늘 Default다.
-    private PresentationLayer.VFX.EDroneLaserTint droneLaserTintForRun = PresentationLayer.VFX.EDroneLaserTint.Default;
     private readonly List<IStaticCollidable> droneScanResults = new List<IStaticCollidable>(16);
     private readonly List<ITreeObj> droneClaimedTargets = new List<ITreeObj>(4); // 한 번의 Activate/재타겟팅 호출 안에서 드론끼리 서로 다른 나무를 고르도록
     private readonly List<ITreeObj> droneChainHitTrees = new List<ITreeObj>(8); // 한 번의 연쇄공격 전이 동안 이미 맞은 나무(중복 전이 방지)
     private readonly List<Vector3> droneChainZapPoints = new List<Vector3>(8); // muzzle -> 각 나무 top 위치. 연쇄공격 VFX(LightningZap) 재생용
-    private readonly List<Vector3> droneChainHitGroundPoints = new List<Vector3>(8); // [로그라이크] 주 대상 -> 연쇄 대상의 바닥 위치. RunCombatHooks 알림용
     private float droneRetargetTimer = 0f;
     private bool bDronesPaused = false; // WarningUI로 드론을 멈춘 동안 Character 쪽 대형 갱신/분리 밀어내기/재타겟팅도 함께 건너뛴다
     private const float DroneRetargetInterval = 0.15f; // 타겟을 잃은 드론에게 새 나무를 물 흐르듯 이어서 배정하는 주기
@@ -404,15 +398,9 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
     // 대시 충전 횟수와 해금 여부. HUD는 IDashState(ICharacter.dashState)로 읽는다.
     // 최대 횟수·충전 속도 = 성장 단계 값(dashTier*) + StatComponent 보너스(dashMaxChargesBonus / dashRechargePerSecondBonus).
     // "원목 보험 증서" 전리품을 얻어야 대시를 쓸 수 있다. 해금은 씬마다 GameInstaller가 정한다(본편 던전만
-    // 영구 획득 여부로 켜고, 로그라이크·마을은 끈다). 원정 도중 획득하면 다음 숲 방문부터 켜진다.
+    // 영구 획득 여부로 켜고, 마을은 끈다). 원정 도중 획득하면 다음 숲 방문부터 켜진다.
     private DashCharge dashCharge;
-    // [로그라이크] 카드 선택처럼 timeScale은 그대로인데 시간이 흐르지 않는 단계 동안 대시 충전을 멈춘다(SetDashRechargePaused).
-    // ESC 메뉴·보유 카드 창은 timeScale 0이라 FixedUpdate가 돌지 않아 자연히 멈춘다.
-    private bool bDashRechargePaused = false;
 
-    // [로그라이크] 이동속도 증가 패시브의 대쉬(III 1개, V 2개, 충전식). 0이면 덮어쓰지 않는다 - 본편은 늘 0이라 전리품 단계 그대로다.
-    private int runDashMaxCharges;
-    private float runDashRechargeSeconds;
     // 원목 보험 증서 성장 단계(1~3). 0이면 미보유라 대시를 쓸 수 없다.
     private int dashTier = 0;
     private bool bDashing = false;
@@ -549,15 +537,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         UpdateStaminaAmounts();
     }
 
-    /// <summary>
-    /// [로그라이크] 스탯의 최대 스태미너를 체력 컴포넌트에 바로 반영한다. 본편은 던전 입장(SetStaminaUpDownState) 때만 맞추면 되지만
-    /// 로그라이크는 런 도중 카드로 최대치가 바뀐다. 늘어난 만큼 현재치도 함께 늘어난다(PHealthComponent.SetMaxStamina).
-    /// </summary>
-    public void SyncMaxStaminaForRun()
-    {
-        healthComponent.SetMaxStamina(statComponent.maxStamina);
-    }
-
     private void UpdateStaminaAmounts()
     {
         // 최대 스태미나 동기화
@@ -594,7 +573,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         // 새 판에서는 대시를 가득 채우고 남은 요청을 비운다. (해금 여부는 GameInstaller가 씬마다 정한다 - dashCharge 참고)
         dashCharge.Refill();
         bDashRequested = false;
-        bDashRechargePaused = false;
 
         bDronesPaused = false;
         ClearActiveDrones();
@@ -1236,47 +1214,18 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
 
         dashCharge.Configure(GetDashMaxCharges(), GetDashRechargePerSecond());
         dashCharge.Refill();
-        dashCharge.SetUnlocked(dashTier > 0 || 0 < runDashMaxCharges);
-    }
-
-    /// <summary>
-    /// [로그라이크] 이동속도 증가 패시브가 주는 대쉬(기획서 v2.7 6-3: III 1개, V 2개, 개당 쿨타임). _maxCharges가 0이면 덮어쓰기를 풀고
-    /// 전리품 단계(SetDashTier) 값으로 돌아간다. 개수가 늘면 늘어난 칸은 쿨타임만큼 이어서 차오른다(DashCharge.Configure).
-    /// </summary>
-    public void SetDashForRun(int _maxCharges, float _rechargeSeconds)
-    {
-        int maxCharges = Mathf.Max(0, _maxCharges);
-        if (maxCharges == runDashMaxCharges && Mathf.Approximately(_rechargeSeconds, runDashRechargeSeconds)) return;
-
-        runDashMaxCharges = maxCharges;
-        runDashRechargeSeconds = _rechargeSeconds;
-
-        dashCharge.Configure(GetDashMaxCharges(), GetDashRechargePerSecond());
-        dashCharge.SetUnlocked(0 < runDashMaxCharges || 0 < dashTier);
-    }
-
-    /// <summary>
-    /// [로그라이크] 시간이 흐르지 않는 단계(카드 선택) 동안 대시 충전을 멈춘다. 본편은 부르지 않는다.
-    /// </summary>
-    public void SetDashRechargePaused(bool _bPaused)
-    {
-        bDashRechargePaused = _bPaused;
+        dashCharge.SetUnlocked(dashTier > 0);
     }
 
     // 성장 단계 값 + 특성 보너스. 미보유(0단계)일 때는 I단계 값을 쓴다(쓸 수는 없지만 HUD가 읽을 값은 있어야 한다).
-    // 로그라이크에서 패시브 대쉬를 받았으면 그 값을 쓴다(SetDashForRun).
     private int GetDashMaxCharges()
     {
-        if (0 < runDashMaxCharges) return runDashMaxCharges;
-
         int tierMaxCharges = (3 == dashTier) ? dashTier3MaxCharges : (2 == dashTier) ? dashTier2MaxCharges : dashTier1MaxCharges;
         return tierMaxCharges + statComponent.dashMaxChargesBonus;
     }
 
     private float GetDashRechargePerSecond()
     {
-        if (0 < runDashMaxCharges) return 0f < runDashRechargeSeconds ? 1f / runDashRechargeSeconds : 0f;
-
         float tierRechargeSeconds = (3 == dashTier) ? dashTier3RechargeSeconds : (2 == dashTier) ? dashTier2RechargeSeconds : dashTier1RechargeSeconds;
         float tierPerSecond = (0f < tierRechargeSeconds) ? 1f / tierRechargeSeconds : 0f;
         return tierPerSecond + statComponent.dashRechargePerSecondBonus;
@@ -1436,9 +1385,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         // 아예 발사되지 않는다.
         if (statComponent.boomerangCount <= 0) return;
 
-        // [로그라이크] 나무가 없을 때 쓸 마지막 이동 방향은 스캔 주기와 무관하게 매 틱 기록한다. 본편(false)은 기록하지 않는다.
-        if (RunCombatOverrides.bBoomerangAimAtTrees) RecordBoomerangMoveDirection();
-
         boomerangCooldownTimer -= Time.fixedDeltaTime;
 
         treeScanTimer += Time.fixedDeltaTime;
@@ -1447,13 +1393,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
 
         if (boomerangCooldownTimer > 0f) return;
         if (activeBoomerangTargets.Count >= statComponent.boomerangCount) return;
-
-        // [로그라이크] 기획서 v2.7 6-1 - 나무가 다 노려졌거나 없어도 던진다(ThrowBoomerangForRun 참고).
-        if (RunCombatOverrides.bBoomerangAimAtTrees)
-        {
-            ThrowBoomerangForRun();
-            return;
-        }
 
         ITreeObj nearestTree = FindNearestTree();
         if (nearestTree == null) return;
@@ -1512,8 +1451,8 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         LaunchBoomerang(origin, dir, _tree);
     }
 
-    // 정규화된 방향으로 부메랑 하나를 던진다. 본편(ThrowBoomerangAt)과 로그라이크 조준(ThrowBoomerangForRun)이 같이 쓴다.
-    // _tree는 이 부메랑이 노리는 나무로 동시 발사 분배(activeBoomerangTargets)에 쓰이고, 로그라이크에서 나무 없이 던질 때만 null이다.
+    // 정규화된 방향으로 부메랑 하나를 던진다(ThrowBoomerangAt).
+    // _tree는 이 부메랑이 노리는 나무로 동시 발사 분배(activeBoomerangTargets)에 쓰인다.
     private void LaunchBoomerang(Vector3 _origin, Vector3 _dir, ITreeObj _tree)
     {
         // "부메랑 사정거리" 스킬(boomerangMajorAxisRatio)을 타원 장축 비율로 그대로 전달한다.
@@ -1540,105 +1479,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         thrownBoomerang.TargetTree = _tree;
         thrownBoomerang.LaunchedOverheat = bIsOverheat;
         activeBoomerangs.Add(thrownBoomerang);
-    }
-
-    // [로그라이크] 기획서 v2.7 6-1 부메랑 발사 방향. RunCombatOverrides.bBoomerangAimAtTrees일 때만 UpdateTreeBoomerang이 부른다.
-    // 발사 주기·사거리·복귀는 본편과 같고 방향만 다르게 고른다.
-    // - 나무가 있으면 가장 가까운 나무. 이미 다른 부메랑이 노리는 나무는 뒤로 미뤄 동시에 날아가는 부메랑끼리 서로 다른 나무로 나눈다.
-    // - 나무보다 부메랑이 많으면 노리는 부메랑이 가장 적은 나무를 가까운 순으로 다시 노린다(가까운 나무부터 한 바퀴씩 돌려 나눔).
-    //   본편은 이때 던지지 않는다.
-    // - 나무가 하나도 없으면 마지막 이동 방향으로 던진다(조작 가능할 때만). 본편은 이때도 던지지 않는다.
-    private void ThrowBoomerangForRun()
-    {
-        Vector3 origin = transform.position;
-        ITreeObj tree = FindBoomerangTreeForRun();
-
-        if (null != tree)
-        {
-            Vector3 treeDir = GetTreeTopPosition(tree) - origin;
-            // 나무 꼭대기가 캐릭터와 겹칠 만큼 붙어 있으면 방향을 정할 수 없으므로 아래 이동 방향으로 던지되, 그 나무를 노린 것으로 센다.
-            if (treeDir.sqrMagnitude >= 0.0001f)
-            {
-                LaunchBoomerang(origin, treeDir.normalized, tree);
-                return;
-            }
-        }
-
-        // 나무 없이 빈 방향으로 던지는 것은 조작할 수 있을 때(전투 중)만 한다. 카드 선택 · 웨이브 클리어 · 티어 전환 연출처럼
-        // 조작이 잠긴 동안은 커서가 꺼져 있다(PauseCharacter, 대쉬와 같은 조건) - 그때는 본편처럼 던지지 않는다.
-        if (null == tree && (null == attackComponent || false == attackComponent.IsCursorEnabled)) return;
-
-        LaunchBoomerang(origin, GetBoomerangFallbackDirection(), tree);
-    }
-
-    // [로그라이크] 부메랑이 노릴 나무. 본편 FindNearestTree와 같은 반경(treeSensorRadius)·등각 거리(세로 2배)를 쓰고,
-    // 유효성은 FindNearestTreeForDrone과 같은 기준(살아 있음, bCanApplyDamage, 풀로 돌아가 비활성화된 나무 제외)으로 거른다.
-    // 노리는 부메랑 수가 적은 나무를 먼저, 같으면 가까운 나무를 고른다. 이미 노려진 나무만 남아도 null이 아니다.
-    private ITreeObj FindBoomerangTreeForRun()
-    {
-        if (null == CollisionSystem.Instance) return null;
-
-        CollisionSystem.Instance.GetCollidablesInRadius(transform.position, treeSensorRadius, treeLayer.value, treeScanResults);
-
-        ITreeObj best = null;
-        int bestClaimCount = int.MaxValue;
-        float bestIsoSqr = float.MaxValue;
-        Vector2 myPos = transform.position;
-
-        for (int i = 0; i < treeScanResults.Count; i++)
-        {
-            if (treeScanResults[i] is not ITreeObj treeObj || treeObj.bDead) continue;
-
-            // 묘목(그루터기에서 리셋된 나무 포함)은 공격할 수 없으므로 뺀다.
-            if (false == ((treeObj as IDamageable)?.bCanApplyDamage ?? true)) continue;
-
-            // 풀로 돌아간 나무는 CollisionSystem에 남아 검색되므로 비활성 오브젝트를 거른다(FindNearestTreeForDrone 참고).
-            Transform treeTransform = treeObj.GetTransform();
-            if (null == treeTransform || false == treeTransform.gameObject.activeInHierarchy) continue;
-
-            int claimCount = CountBoomerangClaims(treeObj);
-            float isoSqr = GetIsometricDistSq(treeScanResults[i].Position, myPos);
-
-            if (claimCount < bestClaimCount || (claimCount == bestClaimCount && isoSqr < bestIsoSqr))
-            {
-                bestClaimCount = claimCount;
-                bestIsoSqr = isoSqr;
-                best = treeObj;
-            }
-        }
-
-        return best;
-    }
-
-    // [로그라이크] 지금 날아가는 부메랑 중 이 나무를 노리는 수.
-    private int CountBoomerangClaims(ITreeObj _tree)
-    {
-        int count = 0;
-        for (int i = 0; i < activeBoomerangTargets.Count; i++)
-        {
-            if (activeBoomerangTargets[i] == _tree) count++;
-        }
-        return count;
-    }
-
-    // [로그라이크] 이동 입력이 있으면 RunState.ApplyMovement와 같은 등각 변환으로 실제 걷는 방향을 기록한다(GetDashDirection과 같은 기준).
-    private void RecordBoomerangMoveDirection()
-    {
-        Vector2 moveInput = ctx.moveInput;
-        if (0.0001f >= moveInput.sqrMagnitude) return;
-
-        Vector2 moveDir = RunState.GetIsometricVector(moveInput);
-        if (0.0001f < moveDir.sqrMagnitude) lastBoomerangMoveDirection = moveDir.normalized;
-    }
-
-    // [로그라이크] 나무가 없을 때의 발사 방향. 마지막 이동 방향, 아직 움직인 적이 없으면 바라보는 방향(GetDashDirection의 폴백과 같다).
-    private Vector3 GetBoomerangFallbackDirection()
-    {
-        if (0.0001f < lastBoomerangMoveDirection.sqrMagnitude) return lastBoomerangMoveDirection;
-
-        float facingAngle = bWhirlwindSpinning ? whirlwindSpinStartAngle : characterVisualComponent.CurrentFacingAngle;
-        float facingRad = facingAngle * Mathf.Deg2Rad;
-        return new Vector3(Mathf.Cos(facingRad), Mathf.Sin(facingRad), 0f);
     }
 
     // 부메랑 왕복이 끝나 풀로 돌아가기 직전에 1회 호출된다(예전의 발사별 클로저와 같은 처리).
@@ -1738,8 +1578,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             drone.SetAttackPhaseOffset(i * droneAttackStaggerStep); // 꼭짓점 드론이 먼저, 양옆이 차례로 쏘는 계단식 사격 위상
             drone.SetRetargetCallback(RequestDroneRetarget);
             drone.SetChainAttackCallback(OnDroneChainAttack);
-            drone.SetPriorityShotCallback(OnDronePriorityShot);
-            if (PresentationLayer.VFX.EDroneLaserTint.Default != droneLaserTintForRun) drone.SetLaserTint(droneLaserTintForRun);
             activeDrones.Add(drone);
 
             // Town → Dungeon 진입은 캐릭터가 차량 탑승으로 비활성화된 채 SetupGameInstaller까지 오므로, 이 시점에 소환되는
@@ -2124,42 +1962,11 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         droneChainZapPoints.Add(primaryTopPos);
         _drone.PlayAtkHitVfx(primaryTopPos);
 
-        // [로그라이크] 레이저가 맞힌 나무의 바닥 위치(포자 레이저의 대폭발 자리). 본편은 듣는 쪽이 없어 모으지 않는다.
-        bool bCollectHitGround = RunCombatHooks.HasDroneLaserListener;
-        droneChainHitGroundPoints.Clear();
-        if (bCollectHitGround) droneChainHitGroundPoints.Add(primaryTransform.position);
-
-        ChainDroneLaser(_drone, _primaryTarget, primaryTransform.position, bIsOverheat, bCollectHitGround);
+        ChainDroneLaser(_drone, _primaryTarget, primaryTransform.position, bIsOverheat);
     }
 
-    // [로그라이크] 드론이 임팩트 프레임에 묻는다(Drone.SetPriorityShotCallback). 스텔라 III에서 사거리 안에 별이 있으면 이번 레이저의
-    // 1차 타겟은 노리던 나무가 아니라 그 별이다(기획서 v2.8 6-1): 레이저는 총구 → 별로 나가고, 체인(5레벨부터)은 별 자리에서 나무로 이어진다.
-    // 본편은 창구(RunCombatOverrides.DronePriorityTarget)가 비어 있어 false로 끝나고 드론은 예전처럼 나무를 친다.
-    private bool OnDronePriorityShot(Drone _drone)
-    {
-        RunCombatOverrides.DronePriorityTargetFinder finder = RunCombatOverrides.DronePriorityTarget;
-        if (finder == null || statComponent == null || _drone == null) return false;
-        if (false == finder(_drone.transform.position, statComponent.droneAttackRange, out Vector3 groundPos, out Vector3 aimPos)) return false;
-
-        using var _playerAttackScope = PlayerAttackDamageScope.Enter();
-
-        bool bIsOverheat = statComponent.bDroneOverheatBoost;
-
-        droneChainZapPoints.Clear();
-        droneChainZapPoints.Add(_drone.GetMuzzlePosition());
-        droneChainZapPoints.Add(aimPos);
-        _drone.PlayAtkHitVfx(aimPos);
-
-        // 별은 나무가 아니라 바닥 위치 목록(포자 레이저의 대폭발 자리)에 넣지 않는다.
-        bool bCollectHitGround = RunCombatHooks.HasDroneLaserListener;
-        droneChainHitGroundPoints.Clear();
-
-        ChainDroneLaser(_drone, null, groundPos, bIsOverheat, bCollectHitGround);
-        return true;
-    }
-
-    // 1차 타겟(_primaryTarget, 별이면 null) 자리 _origin에서 체인을 이어 피해를 주고, 레이저 그림을 재생한다.
-    private void ChainDroneLaser(Drone _drone, ITreeObj _primaryTarget, Vector3 _origin, bool _bIsOverheat, bool _bCollectHitGround)
+    // 1차 타겟(_primaryTarget) 자리 _origin에서 체인을 이어 피해를 주고, 레이저 그림을 재생한다.
+    private void ChainDroneLaser(Drone _drone, ITreeObj _primaryTarget, Vector3 _origin, bool _bIsOverheat)
     {
         int finalChainCount = statComponent.droneChainCount;
         float finalChainRange = statComponent.droneChainRange;
@@ -2191,9 +1998,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
                     ITreeObj next = FindNearestChainTarget(origin, finalChainRange);
                     if (next == null) break;
 
-                    // 피해로 쓰러져 풀에 돌아가기 전의 자리를 잡아 둔다.
-                    if (_bCollectHitGround) droneChainHitGroundPoints.Add(next.GetTransform().position);
-
                     if (next is TreeObj nextTree)
                     {
                         // 마무리 벌목: 체력이 기준 이하인 나무는 남은 체력 전부(이번 발사 치명타 배율 포함)를 받는다.
@@ -2222,9 +2026,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
                 TreeTileWriteBatch.End();
             }
         }
-
-        // 로그라이크 스텔라 III · 포자 레이저용 알림(레이저가 지나간 경로, 맞힌 나무의 바닥 위치). 본편에서는 구독자가 없어 아무 일도 일어나지 않는다(RunCombatHooks 참고).
-        if (_bCollectHitGround) RunCombatHooks.NotifyDroneLaser(droneChainZapPoints, droneChainHitGroundPoints);
 
         _drone.PlayChainZap(droneChainZapPoints, droneChainZapPoints.Count);
     }
@@ -2327,7 +2128,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         PostProcessSettingsApplier.Instance?.UpdateLowStaminaChromaticAberration(_fatigueRatio);
 
         // 나무 열기 판정(InDungeonObjectManager)이 쓰는 캐릭터 칸 위치.
-        // 용암 등 위험 지형은 그림만 있고 효과가 없다(스태미나 소모 · 열기 적립 모두 없앴다, 본편 · 로그라이크 공통).
+        // 용암 등 위험 지형은 그림만 있고 효과가 없다(스태미나 소모 · 열기 적립 모두 없앴다).
         CurrentCell = environmentProvider.tilemapDataProvider.WorldToCell(transform.position);
     }
 
@@ -2348,8 +2149,8 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             // 단계 값·보너스를 매 틱 반영한다 - 특성으로 늘어난 값과 플레이 중 튜닝이 바로 먹고, 값이 같으면 아무 일도 하지 않는다.
             dashCharge.Configure(GetDashMaxCharges(), GetDashRechargePerSecond());
 
-            // 일시정지 동안은 차오르지 않는다 - WarningUI(bDronesPaused, 피로도 감소도 멈춘다)·로그라이크 카드 선택(bDashRechargePaused).
-            if (!bDronesPaused && !bDashRechargePaused)
+            // 일시정지 동안은 차오르지 않는다 - WarningUI(bDronesPaused, 피로도 감소도 멈춘다).
+            if (!bDronesPaused)
                 dashCharge.Tick(Time.fixedDeltaTime);
         }
         if (!bDronesPaused)
@@ -2415,21 +2216,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         shadowObject.gameObject.SetActive(true);
     }
 
-    /// <summary>
-    /// [로그라이크 전용] 공격 인디케이터만 캐릭터 정면(아래)을 향하게 띄운다. 조준(마우스 추적)과 공격은 켜지 않는다 -
-    /// 낙하 착지부터 조작이 풀릴 때(EnableAim·ActivateCharacter)까지 아래를 보고 있게 한다. 본편에서는 호출되지 않는다.
-    /// </summary>
-    public void ShowAttackIndicatorFacingDownForRun()
-    {
-        if (bAxeDeposited) return;
-
-        attackComponent.SetCursorEnable(false);
-        armComponent.ResetRotation();
-        attackComponent.ResetAttackTransform();
-        UpdateFacingByAttackPoint();
-        attackComponent.SetEnable(true);
-    }
-
     public void DisableAttackComponent()
     {
         // 귀환 확정(HandleGameEnd) 또는 플레이 시작 전 대기 상태. 스태미나는 낮은 값 그대로 남을 수
@@ -2472,11 +2258,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         UpdateFacingByAttackPoint();
     }
 
-    /// <param name="_bKeepVisibleIndicator">
-    /// [로그라이크] true면 이미 떠 있는 공격 인디케이터를 다시 페이드하지 않는다(착지 때 먼저 띄워 둔 경우).
-    /// 본편 호출은 전부 기본값(false)이라 예전과 같다.
-    /// </param>
-    public void ActivateCharacter(bool _bKeepVisibleIndicator = false)
+    public void ActivateCharacter()
     {
         // 지연 발행되는 ActivateCharacterSignal(입장 연출 0.7초 뒤)이 도착했을 때 이미 차량에 타 있거나
         // 꺼져 있다면 활성화하지 않는다. 원정 종료 상태(InDungeonObjectManager.RunEndState)가 정상적으로는
@@ -2505,7 +2287,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             attackComponent.ResetAimToDefaultPose();
         }
 
-        if (false == _bKeepVisibleIndicator || false == attackComponent.IsIndicatorActive) attackComponent.SetEnable(true);
+        attackComponent.SetEnable(true);
         attackComponent.SetbCanAttack(true);
         armComponent.SetbCanAttack(true);
         bWhileReset = false;
@@ -2532,7 +2314,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         boomerangCooldownTimer = 0f;
         dashCharge.Refill();
         bDashRequested = false;
-        bDashRechargePaused = false;
         bBoomerangSystemPaused = false;
         bDronesPaused = false;
 
@@ -2593,55 +2374,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             attackComponent.SetbCanAttack(true);
             armComponent.SetbCanAttack(true);
         }
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] 드론 수 스탯이 판 도중에 바뀌었을 때 떠 있는 드론을 다시 맞춘다.
-    /// 본편은 던전 입장(SetWhereIsCharacter)·재시작(ResetStatus)에서만 드론을 소환하므로 이 메서드를 부르지 않는다.
-    /// </summary>
-    public void RefreshDronesForRun()
-    {
-        if (bInDungeon == false || bDead) return;
-        if (activeDrones.Count == statComponent.droneCount) return;
-
-        ClearActiveDrones();
-        SpawnDrones();
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] 도끼질과 무관하게 드론이 발사 주기마다 쏘도록 활성 상태를 이어 붙인다(기획서 v2.5 6-1 드론 "자동 발사").
-    /// 지속시간이 끝난 드론이 있을 때만 공격 키를 누른 것과 같은 활성화를 다시 건다 - 물고 있는 타겟과 발사 주기는 그대로다(Drone.Activate).
-    /// 본편은 공격 키(SetbCanAction)에서만 활성화하고 이 메서드를 부르지 않는다.
-    /// </summary>
-    public void KeepDronesActiveForRun()
-    {
-        for (int i = 0; i < activeDrones.Count; i++)
-        {
-            if (activeDrones[i].IsActive) continue;
-
-            ActivateDrones();
-            return;
-        }
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] 떠 있는 드론과 앞으로 소환할 드론의 레이저 색(스텔라 + 드론 조합 푸른색 / 기본). 본편은 부르지 않는다.
-    /// </summary>
-    public void SetDroneLaserTintForRun(PresentationLayer.VFX.EDroneLaserTint _tint)
-    {
-        droneLaserTintForRun = _tint;
-        for (int i = 0; i < activeDrones.Count; i++)
-        {
-            if (activeDrones[i] == null) continue; // Unity null 비교 - 종료/씬 해제 순서에 따라 이미 파괴된 드론일 수 있다
-            activeDrones[i].SetLaserTint(_tint);
-        }
-    }
-
-    /// <summary>[로그라이크 전용] 웨이브 클리어 회복 같은 단발 회복. "체력의 원천"과 같은 회복 경로(HUD 연출 포함)를 탄다.</summary>
-    public void RecoverStaminaForRun(float _amount)
-    {
-        if (_amount <= 0f || bDead) return;
-        healthComponent.StaminaRecover(_amount);
     }
 
     public void StaminaRecover()

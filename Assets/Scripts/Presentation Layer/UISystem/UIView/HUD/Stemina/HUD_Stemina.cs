@@ -284,12 +284,10 @@ public class HUD_Stemina : MonoBehaviour
     private HUD_ScreenBlood screenBloodComponent;
     // 던전에서만 true. 마을에서는 게이지가 숨겨지고 저피로도 경고(게이지 흔들림/붉은 화면)도 판정하지 않는다.
     private bool bActive = false;
-    // 게이지 경고(흔들림 + 색 핑퐁)가 실제로 켜져 있는지. 저피로도 경고와 로그라이크 강제 경고 중 하나라도 켜져 있으면 true.
+    // 게이지 경고(흔들림 + 색 핑퐁)가 실제로 켜져 있는지. 저피로도 경고가 켜져 있고 무적이 아니면 true(RefreshWarning).
     private bool bWarningGauge = false;
-    // 경고의 원천 둘. 저피로도(startPoint 이하)는 게이지 경고 + 붉은 화면, 로그라이크 강제 경고(임계점 초과 / 한 번 맞으면 죽는 상태)는 호출한 쪽이 정한다.
+    // 경고의 원천. 저피로도(startPoint 이하)는 게이지 경고 + 붉은 화면.
     private bool bLowStaminaWarning = false;
-    private bool bForcedBarWarning = false;
-    private bool bForcedScreenBlood = false;
     private MotionEntry shakeMotion;
     private MotionEntry colorMotion;
 
@@ -611,8 +609,6 @@ public class HUD_Stemina : MonoBehaviour
         // 숨겨지는 동안 남아 있던 연출이 다음에 나타날 때 이어 보이지 않도록 정리한다.
         ResetEffects();
         bLowStaminaWarning = false;
-        bForcedBarWarning = false;
-        bForcedScreenBlood = false;
         RefreshWarning();
 
         // 던전에서는 정지 중에도 젤리 머리가 호흡하므로, 활성화되면 곧바로 깨운다.
@@ -1680,30 +1676,15 @@ public class HUD_Stemina : MonoBehaviour
             255);
     }
 
-    /// <summary>
-    /// 로그라이크 강제 경고(기획서 v2.5 10-1). 저피로도 경고와는 별개의 원천이라 둘 중 하나라도 켜져 있으면 켜진다.
-    ///   _bBarWarning  게이지 경고(흔들림 + 색 핑퐁). 임계점을 넘었거나 한 번 맞으면 죽는 상태일 때.
-    ///   _bScreenBlood 붉은 화면(BloodScreen). 임계점을 넘었을 때만 - 죽을 수 있다는 예고는 게이지만 깜빡인다.
-    /// 던전 활성 여부와 무관하게 받는다(SetActivate가 맵이 바뀔 때 모두 끈다).
-    /// </summary>
-    public void SetForcedWarning(bool _bBarWarning, bool _bScreenBlood)
-    {
-        if (bForcedBarWarning == _bBarWarning && bForcedScreenBlood == _bScreenBlood) return;
-
-        bForcedBarWarning = _bBarWarning;
-        bForcedScreenBlood = _bScreenBlood;
-        RefreshWarning();
-    }
-
-    /// <summary>경고 원천(저피로도 · 강제)을 합쳐 게이지 경고 모션과 붉은 화면을 맞춘다. 무적 중에는 게이지 경고 모션을 끄고 붉은 화면만 남긴다.</summary>
+    /// <summary>저피로도 경고에 맞춰 게이지 경고 모션과 붉은 화면을 맞춘다. 무적 중에는 게이지 경고 모션을 끄고 붉은 화면만 남긴다.</summary>
     private void RefreshWarning()
     {
-        bool _bBar = (true == bLowStaminaWarning || true == bForcedBarWarning) && false == IsInvincible;
-        bool _bBlood = true == bLowStaminaWarning || true == bForcedScreenBlood;
+        bool _bBar = true == bLowStaminaWarning && false == IsInvincible;
+        bool _bBlood = true == bLowStaminaWarning;
 
         if (true == _bBar)
         {
-            // 이미 켜져 있으면 모션을 다시 시작하지 않는다(다른 원천이 겹쳐도 깜빡임이 끊기지 않게).
+            // 이미 켜져 있으면 모션을 다시 시작하지 않는다(깜빡임이 끊기지 않게).
             if (false == bWarningGauge && null != motionPlayer)
             {
                 shakeMotion = motionPlayer.Play(shakeTag, bReset: true);

@@ -610,7 +610,6 @@ public class TownSystem : MonoBehaviour
     private bool CanStartEnding()
     {
         return true == BuildInfo.IsFullRelease
-            && false == GameModeContext.IsRoguelike
             && false == bEndingSeen
             && false == bEndingDeparture
             && false == bTutorialAxeUpgradePending
@@ -800,28 +799,10 @@ public class TownSystem : MonoBehaviour
 
         // "목재 공장" 도전과제: 제재소 라인 3개. 증설과 세이브 로드 모두 이 이벤트를 거치므로
         // 도전과제 도입 전에 이미 3개로 늘린 세이브도 이어하기 때 해금된다.
-        if (3 <= _activeLineCount && false == GameModeContext.IsRoguelike)
+        if (3 <= _activeLineCount)
         {
             SteamAchievementService.Unlock(AchievementID.SawmillLine3);
         }
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] GameInstaller 프리팹에 함께 들어 있는 마을 오브젝트(상점·텐트·용광로)를 치우고,
-    /// 캐릭터가 던전 타일맵을 보게 한다. 던전 진입(DungeonStarted)의 앞부분과 같은 처리이며,
-    /// 카메라 하강·커튼 처리처럼 던전 원정 흐름에 묶인 부분은 하지 않는다. 본편에서는 호출되지 않는다.
-    /// </summary>
-    public void PrepareForRoguelike()
-    {
-        character?.SetTilemapDataProvider(environmentProvider.tilemapDataProvider);
-
-        logProcessingManager.DisableShopObj();
-        tentManager.DisableTent();
-        blastFurnaceManager?.MoveOffscreen();
-        puppyManager?.ExitTown();
-
-        bCurrentlyTownScene = false;
-        townProductionManager.bCurrentlyTownScene = false;
     }
 
     private void DungeonStarted(DungeonStartSignal _dungeonStartSignal)

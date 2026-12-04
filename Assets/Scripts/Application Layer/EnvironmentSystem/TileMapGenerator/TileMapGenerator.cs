@@ -28,7 +28,6 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
     [SerializeField] private float centerSafeZoneRadius = 15f;
     // 본편 보호 구역 중심을 맵 중앙 칸에서 이만큼(칸 좌표) 옮긴다. 휴식 특성 모닥불이 놓이는 칸
     // (차량 StaminaRecoverCircle.centerOffset)에 맞춘 값이라, 모닥불 위치를 바꾸면 이 값도 같이 바꿔야 한다.
-    // 로그라이크 타원 섬(bEllipseIsland)은 모닥불이 없으므로 예전처럼 맵 중앙 칸 그대로다.
     [SerializeField] private Vector2Int centerSafeZoneOffset = new Vector2Int(-1, -1);
 
     [Header("섬 내부 웅덩이 설정")]
@@ -171,74 +170,13 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
 
     // // 퍼블릭 초기화 및 제어 메서드
 
-    /// <summary>
-    /// [로그라이크 전용] 중앙 보호 구역 반경을 바꾼다. 로그라이크 필드는 플레이어 주변 작은 영역이라,
-    /// 본편 값(15칸)으로는 필드 안에 나무를 심을 자리가 없다. 배열 크기와 무관한 값이라 그리드 구조는 그대로다.
-    /// 로그라이크 세션의 인스톨러는 메인메뉴로 돌아갈 때 통째로 파괴되므로 본편에 값이 남지 않는다.
-    /// </summary>
-    public void SetCenterSafeZoneRadiusOverride(float _radius)
-    {
-        centerSafeZoneRadius = Mathf.Max(0f, _radius);
-    }
-
-    // [로그라이크 전용] 화면 기준 섬(타원 또는 마름모). 반지름이 0이면 꺼져 있다(본편).
-    private float ellipseIslandRadiusX;
-    private float ellipseIslandRadiusY;
-    private IslandShapeType ellipseIslandShape = IslandShapeType.Ellipse;
-
-    /// <summary>
-    /// [로그라이크 전용] 노이즈 섬 대신 플레이어 시작 칸을 중심으로 한 섬(_shape: 타원 또는 마름모)을 만든다. 반지름은 월드 단위(화면 가로·세로)다.
-    /// 섬 밖은 전부 물, 안은 전부 육지다(해안선·물 타일·장식은 기존 규칙 그대로 붙는다). 0 이하를 넣으면 꺼진다.
-    /// 로그라이크 세션의 인스톨러는 메인메뉴로 돌아갈 때 파괴되므로 본편에 값이 남지 않는다.
-    /// </summary>
-    public void SetEllipseIslandOverride(float _radiusX, float _radiusY, IslandShapeType _shape = IslandShapeType.Ellipse)
-    {
-        bool bEnabled = _radiusX > 0f && _radiusY > 0f;
-        ellipseIslandRadiusX = bEnabled ? _radiusX : 0f;
-        ellipseIslandRadiusY = bEnabled ? _radiusY : 0f;
-        ellipseIslandShape = bEnabled ? _shape : IslandShapeType.Ellipse;
-    }
-
-    private bool bEllipseIsland => ellipseIslandRadiusX > 0f && ellipseIslandRadiusY > 0f;
-
     /// <summary>셀 한 칸의 월드 크기(아이소메트릭 마름모의 가로·세로). 그리드가 없으면 (1, 0.5).</summary>
     public Vector2 CellSize => null != grid ? (Vector2)grid.cellSize : new Vector2(1f, 0.5f);
 
-    /// <summary>[로그라이크 전용] 그리드 전체 칸 범위(0,0 ~ 가로·세로). 바닥 타일 파도 연출이 칸 단위로 다시 깔 범위를 고른다.</summary>
-    public BoundsInt GridBoundsForRun => new BoundsInt(0, 0, 0, width, height, 1);
-
-    /// <summary>[로그라이크 전용] 칸 중심의 월드 위치. 그리드가 없으면 zero.</summary>
-    public Vector3 GetCellCenterWorldForRun(Vector3Int _cell) => null != grid ? grid.GetCellCenterWorld(_cell) : Vector3.zero;
-
-    /// <summary>[로그라이크 전용] 지금 맵 종류의 물 장식 프리팹(본편 물에 뜨는 연잎·물결·용암 거품 등). 없으면 null.</summary>
-    public List<DecoSpritePatternAnimator> WaterDecoPrefabsForRun => null != stageTileData ? stageTileData.WaterAnimatedObjPrefabs : null;
-
     /// <summary>
-    /// [로그라이크 전용] 장식 자리(GetWaterDecoWorldPosForRun)가 _worldRect 안에 드는 깊은 물 칸을 모은다.
-    /// 깊은 물은 둘레 8칸에 육지가 없는 물로, 본편 물 장식이 뜨는 칸과 같은 기준이다. 맵을 깐 뒤에 부른다.
-    /// </summary>
-    public void GetDeepWaterCellsForRun(Rect _worldRect, List<Vector3Int> _outCells)
-    {
-        _outCells.Clear();
-        if (null == deepWaterTileFlags || null == worldPosMap) return;
-
-        int size = Mathf.Min(deepWaterTileFlags.Length, worldPosMap.Length);
-        for (int i = 0; i < size; i++)
-        {
-            if (false == deepWaterTileFlags[i]) continue;
-            if (false == _worldRect.Contains(worldPosMap[i])) continue;
-
-            _outCells.Add(new Vector3Int(i % width, i / width, 0));
-        }
-    }
-
-    /// <summary>[로그라이크 전용] 칸에 물 장식을 놓을 월드 위치. 본편 물 장식과 같은 자리(칸 중심에서 반 칸 위)다.</summary>
-    public Vector3 GetWaterDecoWorldPosForRun(Vector3Int _cell) => GetWorldPos(_cell.x + _cell.y * width);
-
-    /// <summary>
-    /// [로그라이크·본편 지진] 바닥 타일 파도 연출이 다시 깔 시각 타일맵. _floor는 바닥 블록(0번이 파도로 떨어지는 층), _water는 물 층
-    /// (0번이 물 타일), _shore는 물 가장자리(해안선) 층이다. 지형 전환 파도는 한 칸의 세 묶음을 함께 띄운다.
-    /// 본편 지진 물결(EnvironmentSystem.PlayQuakeRipple → QuakeTileRipple)도 같은 묶음을 복제층에 옮겨 그린다(읽기만 한다).
+    /// [본편 지진] 지진 물결이 다시 깔 시각 타일맵. _floor는 바닥 블록(0번이 물결로 떨어지는 층), _water는 물 층
+    /// (0번이 물 타일), _shore는 물 가장자리(해안선) 층이다.
+    /// 본편 지진 물결(EnvironmentSystem.PlayQuakeRipple → QuakeTileRipple)이 이 묶음을 복제층에 옮겨 그린다(읽기만 한다).
     /// 충돌 타일맵은 넣지 않는다(보이지 않고, 생성 결과가 곧바로 맞아야 한다).
     /// </summary>
     public void GetVisualTilemapsForRun(List<Tilemap> _floor, List<Tilemap> _water, List<Tilemap> _shore)
@@ -460,9 +398,7 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
         }
 
         // 스테이지 분위기 연출(돌풍·물 반짝임) 셰이더 전역값. 렌더링만 바뀌고, 꺼진 스테이지는 0으로 비운다.
-        // 로그라이크 지형 전환이면 직전 연출을 서서히 끈 뒤에 바꾸도록 모아 둔다(StageAmbienceFade). 본편은 늘 바로 한다.
-        if (StageAmbienceFade.IsCapturing) StageAmbienceFade.TryDefer(ApplyStageAmbienceForStage);
-        else ApplyStageAmbienceForStage();
+        ApplyStageAmbienceForStage();
 
         // 이전 던전의 초기 스폰 코루틴이 아직 돌던 중(스폰 배치가 열린 채)에 새 맵을 만드는 경우,
         // 모아둔 충돌 타일 심기/데코 걷어내기는 옛 맵에 대한 것이므로 새 맵 위에 반영되면 안 된다.
@@ -489,9 +425,7 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
         ApplyOuterWaterTiles();
 
         // 바닥·물 타일(맵 안팎)과 재질이 모두 정해진 뒤에 줄 메쉬를 굽는다. 타일 데이터는 건드리지 않는다.
-        // 로그라이크는 지형을 실행 중에 바꾸므로 쓰지 않는다(이전 맵의 줄 메쉬만 걷는다).
-        if (true == GameModeContext.IsRoguelike) rowStrips.Clear();
-        else rowStrips.Rebuild(groundTilemap, waterTilemap);
+        rowStrips.Rebuild(groundTilemap, waterTilemap);
 
         // 인자 순서 주의: (잔디 타일 수, 걷기 가능 타일 수)다.
         // 나무는 잔디에만 심기고(TilemapGeneratedEvent가 넘기는 grassPositions가 곧 스폰 후보다)
@@ -904,21 +838,21 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
         ApplyStencilMaterialsForStage();
     }
 
-    // 맵에 깔린 타일에 맞춰 띄우는 분위기 파티클 연출(렌더링 전용). _bSpawnDeco가 false(로그라이크 섬)면 장식이 없으므로
-    // 장식에 붙는 연출(버섯 포자·장식 숨쉬기·데코 증기)은 끈다. 용암 불씨·기둥은 용암 칸에서, 반딧불은 물가(와 풀 장식)에서 생긴다.
-    private void ApplyStageAmbienceParticles(bool _bSpawnDeco)
+    // 맵에 깔린 타일에 맞춰 띄우는 분위기 파티클 연출(렌더링 전용).
+    // 용암 불씨·기둥은 용암 칸에서, 반딧불은 물가(와 풀 장식)에서 생긴다.
+    private void ApplyStageAmbienceParticles()
     {
         string sceneName = StageAmbienceShaderGlobals.AmbienceSceneName;
         // 버섯 포자 뿜기(스테이지 데이터에 켠 스테이지만). 렌더링 전용.
-        StageMushroomSpores.Apply(_bSpawnDeco && null != stageTileData ? stageTileData.MushroomSpores : null, animatedObjGenerator, sceneName);
+        StageMushroomSpores.Apply(null != stageTileData ? stageTileData.MushroomSpores : null, animatedObjGenerator, sceneName);
         // 장식 숨쉬기(꺼진 스테이지는 아무것도 만들지 않는다)
-        StageDecoBreath.Apply(_bSpawnDeco && null != stageTileData ? stageTileData.DecoBreath : null, animatedObjGenerator, sceneName);
+        StageDecoBreath.Apply(null != stageTileData ? stageTileData.DecoBreath : null, animatedObjGenerator, sceneName);
         // 용암 불씨(꺼진 스테이지는 아무것도 만들지 않는다). 렌더링 전용.
         StageLavaEmbers.Apply(null != stageTileData ? stageTileData.LavaEmbers : null, waterTilemap, sceneName);
         // 용암 기둥(꺼진 스테이지는 아무것도 만들지 않는다). 렌더링 전용.
         StageLavaSpouts.Apply(null != stageTileData ? stageTileData.LavaSpouts : null, waterTilemap, sceneName);
         // 데코 증기(꺼진 스테이지는 아무것도 만들지 않는다). 렌더링 전용.
-        StageDecoSteam.Apply(_bSpawnDeco && null != stageTileData ? stageTileData.DecoSteam : null, bloomDecoTilemap, sceneName);
+        StageDecoSteam.Apply(null != stageTileData ? stageTileData.DecoSteam : null, bloomDecoTilemap, sceneName);
         // 물가·풀숲 반딧불(꺼진 스테이지는 아무것도 만들지 않는다). 물가는 맵 생성 끝의 물가 지도로 고른다. 렌더링 전용.
         StageFireflies.Apply(null != stageTileData ? stageTileData.Fireflies : null, decoTilemap, sceneName);
     }
@@ -1153,13 +1087,6 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
 
     private void GenerateNoiseMap()
     {
-        // [로그라이크] 타원 섬. 본편은 반지름이 0이라 이 분기를 타지 않는다.
-        if (ellipseIslandRadiusX > 0f && ellipseIslandRadiusY > 0f)
-        {
-            GenerateEllipseIslandMap();
-            return;
-        }
-
         float invWidth = 1f / width;
         float invHeight = 1f / height;
         float centerX = width * 0.5f;
@@ -1240,43 +1167,6 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
                 }
 
                 noiseValues[i] = val;
-            }
-        }
-
-        ApplyInnerPuddleDensity();
-        MarkMainland();
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] 플레이어 시작 칸(DetermineSpawns와 같은 칸)을 중심으로 화면에서 완벽한 타원(또는 마름모, ellipseIslandShape)이 되는 섬을 찍는다.
-    ///
-    /// 아이소메트릭 셀 (x, y)의 월드 위치는 ((x - y) × 셀 가로/2, (x + y) × 셀 세로/2)다. 중심 칸과의 차이를 정수 셀 좌표로
-    /// 구해 이 식으로 바꾸면, 화면 좌우 반전(셀 x·y 교환)과 상하 반전(부호 교환과 x·y 교환)에 대응하는 칸이 정확히 같은
-    /// 값을 받는다. 부동소수 월드 좌표(worldPosMap)를 쓰지 않는 이유가 이것이다 - 경계에 걸린 칸이 한쪽에서만 뒤집히지 않는다.
-    ///
-    /// 섬 안은 잔디 값(1)으로 채워 내부 웅덩이·모래 얼룩이 생기지 않는다. 해안선 모래는 isShoreline이 따로 붙인다.
-    /// </summary>
-    private void GenerateEllipseIslandMap()
-    {
-        int centerCellX = width / 2;
-        int centerCellY = (height / 2) - 1;
-
-        Vector2 cell = CellSize;
-        float halfW = cell.x * 0.5f;
-        float halfH = cell.y * 0.5f;
-        for (int y = 0; y < height; y++)
-        {
-            int rowOffset = y * width;
-            int oy = y - centerCellY;
-
-            for (int x = 0; x < width; x++)
-            {
-                int ox = x - centerCellX;
-                float wx = (ox - oy) * halfW;
-                float wy = (ox + oy) * halfH;
-
-                bool bInside = IslandShape.Contains(ellipseIslandShape, wx, wy, ellipseIslandRadiusX, ellipseIslandRadiusY);
-                noiseValues[x + rowOffset] = bInside ? 1f : 0f;
             }
         }
 
@@ -1680,20 +1570,15 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
         // 칸마다 다시 물어볼 값이 아니라 루프 밖에서 한 번만 읽는다.
         bool bDecoReplacesGround = stageTileData != null && stageTileData.UseGroundTilemapForDeco;
 
-        // [로그라이크] 타원 섬은 모든 티어에서 장식을 하나도 만들지 않는다(장식 타일·움직이는 장식 오브젝트·물 장식).
-        // 바닥·물·해안선과 물 전체에 까는 블룸 층은 장식이 아니라 그대로 둔다. 본편은 bEllipseIsland가 항상 false라
-        // 아래 조건들이 예전과 같고, 무작위 판정 순서도 바뀌지 않는다(&&의 앞 조건이 true라 뒤 판정이 그대로 실행된다).
-        bool bSpawnDeco = false == bEllipseIsland;
-
         Vector3 portalPos = GetPortalSpawnPosition();
         Vector3 playerPos = GetPlayerSpawnPosition();
 
         float centerX = width * 0.5f;
         float centerY = height * 0.5f;
         float safeRadiusSq = centerSafeZoneRadius * centerSafeZoneRadius;
-        // 보호 구역만 모닥불 칸 기준(centerSafeZoneOffset 주석 참고). 로그라이크 타원 섬은 맵 중앙 그대로다.
-        float safeCenterX = bEllipseIsland ? centerX : centerX + centerSafeZoneOffset.x;
-        float safeCenterY = bEllipseIsland ? centerY : centerY + centerSafeZoneOffset.y;
+        // 보호 구역만 모닥불 칸 기준(centerSafeZoneOffset 주석 참고).
+        float safeCenterX = centerX + centerSafeZoneOffset.x;
+        float safeCenterY = centerY + centerSafeZoneOffset.y;
 
         float mapRadius = baseMapRadius;
         float outerRadius = mapRadius + outerWaterDepth;
@@ -1758,7 +1643,7 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
                 {
                     if (stageTileData != null)
                     {
-                        if (bSpawnDeco && stageTileData.WaterDecoTiles != null && stageTileData.WaterDecoTiles.Count > 0 && UnityEngine.Random.value < stageTileData.WaterDecoDensity)
+                        if (stageTileData.WaterDecoTiles != null && stageTileData.WaterDecoTiles.Count > 0 && UnityEngine.Random.value < stageTileData.WaterDecoDensity)
                         {
                             waterDecoTilesToApply[i] = stageTileData.WaterDecoTiles[UnityEngine.Random.Range(0, stageTileData.WaterDecoTiles.Count)];
                         }
@@ -1786,10 +1671,8 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
                 }
                 else
                 {
-                    // [로그라이크] 타원 섬은 풀 타일 한 종류(목록의 첫 칸)만 쓴다. 본편은 기존처럼 무작위 변형.
-                    bool bSingleGrass = bEllipseIsland;
                     groundTiles[i] = (stageTileData != null && stageTileData.GrassTiles != null && stageTileData.GrassTiles.Count > 0)
-                        ? stageTileData.GrassTiles[bSingleGrass ? 0 : UnityEngine.Random.Range(0, stageTileData.GrassTiles.Count)]
+                        ? stageTileData.GrassTiles[UnityEngine.Random.Range(0, stageTileData.GrassTiles.Count)]
                         : null;
                 }
 
@@ -1815,8 +1698,7 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
                         density = stageTileData.GrassStaticObjDensity;
                     }
 
-                    // [로그라이크] 충돌 장식(바위 등 StaticObj + 충돌 타일)도 장식이라 만들지 않는다(bSpawnDeco 참고).
-                    if (bSpawnDeco && staticPrefabs != null && staticPrefabs.Count > 0 && UnityEngine.Random.value < density)
+                    if (staticPrefabs != null && staticPrefabs.Count > 0 && UnityEngine.Random.value < density)
                     {
                         if (!inSafeZone && isMainland[i])
                         {
@@ -1839,7 +1721,7 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
                 // 애니메이션 오브젝트를 스폰하지 않는다. _hasRockDeco로 이미 배제했으므로 같은 타일에
                 // Static과 Animated가 겹쳐 생성되지 않는다.
                 bool _hasAnimatedObj = false;
-                if (bSpawnDeco && false == _hasRockDeco)
+                if (false == _hasRockDeco)
                 {
                     if (_isShoreline)
                     {
@@ -1860,7 +1742,7 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
                 }
 
                 bool _hasGroundDeco = false;
-                if (bSpawnDeco && false == _hasRockDeco && false == _hasAnimatedObj && stageTileData != null)
+                if (false == _hasRockDeco && false == _hasAnimatedObj && stageTileData != null)
                 {
                     float _groundDecoProb = _isSand ? stageTileData.SandDecoDensity : stageTileData.GroundDecoDensity;
                     float _bloomDecoProb = _isSand ? stageTileData.BloomSandDecoDensity : stageTileData.BloomGroundDecoDensity;
@@ -1877,7 +1759,7 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
                     }
                 }
 
-                if (bSpawnDeco && false == _isSand && false == _hasRockDeco && false == _hasAnimatedObj && false == _hasGroundDeco && stageTileData != null)
+                if (false == _isSand && false == _hasRockDeco && false == _hasAnimatedObj && false == _hasGroundDeco && stageTileData != null)
                 {
                     if (stageTileData.GrassDecoTiles != null && stageTileData.GrassDecoTiles.Count > 0 && UnityEngine.Random.value < stageTileData.GrassDecoDensity)
                     {
@@ -1906,22 +1788,13 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
             }
         }
 
-        if (bSpawnDeco) PlaceWaterAnimatedObjects(size);
+        PlaceWaterAnimatedObjects(size);
         // 물가 갈대(스테이지 데이터에 켠 스테이지만). 물 장식을 다 놓은 뒤 그 자리를 피해 놓는다.
-        if (bSpawnDeco) PlaceShoreReeds(size);
+        PlaceShoreReeds(size);
         // 분위기 파티클 연출(버섯 포자·장식 숨쉬기·용암 불씨·용암 기둥·데코 증기·반딧불). 렌더링 전용.
-        // 로그라이크 지형 전환이면 직전 연출을 서서히 끈 뒤에 바꾸도록 모아 둔다(StageAmbienceFade).
-        if (StageAmbienceFade.IsCapturing)
-        {
-            bool bDeferredSpawnDeco = bSpawnDeco;
-            StageAmbienceFade.TryDefer(() => ApplyStageAmbienceParticles(bDeferredSpawnDeco));
-        }
-        else
-        {
-            ApplyStageAmbienceParticles(bSpawnDeco);
-        }
+        ApplyStageAmbienceParticles();
 
-        // 셰이더 타일 애니메이션(켠 스테이지만, 로그라이크는 끈다). 꺼지면 아래 Convert가 원본 배열을 그대로 돌려준다. 렌더링 전용.
+        // 셰이더 타일 애니메이션(켠 스테이지만). 꺼지면 아래 Convert가 원본 배열을 그대로 돌려준다. 렌더링 전용.
         tileFrameAnimation.Begin(null != stageTileData && stageTileData.ShaderTileAnimation, "DungeonScene", new[]
         {
             new StageTileFrameAnimation.Layer { tilemap = waterTilemap, tiles = waterTiles, extra = null != stageTileData ? stageTileData.WaterTile : null },
@@ -2069,7 +1942,7 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
 
     private void PlaceShoreReeds(int _size)
     {
-        if (animatedObjGenerator == null || stageTileData == null || GameModeContext.IsRoguelike) return;
+        if (animatedObjGenerator == null || stageTileData == null) return;
 
         ShoreReedSettings settings = stageTileData.ShoreReeds;
         if (null == settings || false == settings.enabled || null == settings.prefab || (settings.clusterDensity <= 0f && settings.pondClusterDensity <= 0f)) return;
@@ -3063,7 +2936,7 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
         TileBase stencilTile = stageTileData.StencilTile;
         TileBase defaultWaterTile = stageTileData.WaterTile;
 
-        // 맵 밖 바다 장식도 모양 판정을 쓴다. 맵 안 물 장식을 만들지 않은 맵(로그라이크 타원 섬)이면 여기서 준비한다.
+        // 맵 밖 바다 장식도 모양 판정을 쓴다. 맵 안 물 장식에서 아직 준비하지 않았으면 여기서 준비한다.
         if (animatedObjGenerator != null && false == bWaterDecoGridReady)
         {
             PrepareWaterDecoGrid();
@@ -3159,8 +3032,6 @@ public class TileMapGenerator : MonoBehaviour, ITilemapDataProvider
         if (bloomWaterDecoTilemap != null) bloomWaterDecoTilemap.SetTilesBlock(extBounds, extBloomWaterDecoTiles);
 
         // 용암 빛 번짐·용암 바다 지도·물가 지도. 렌더링 전용.
-        // 로그라이크 지형 전환이면 직전 연출을 서서히 끈 뒤에 바꾸도록 모아 둔다(StageAmbienceFade).
-        if (StageAmbienceFade.IsCapturing) StageAmbienceFade.TryDefer(() => ApplyStageAmbienceMaps(extWaterTiles, extBounds));
-        else ApplyStageAmbienceMaps(extWaterTiles, extBounds);
+        ApplyStageAmbienceMaps(extWaterTiles, extBounds);
     }
 }

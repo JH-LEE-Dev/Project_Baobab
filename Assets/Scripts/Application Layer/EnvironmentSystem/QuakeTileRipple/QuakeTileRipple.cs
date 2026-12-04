@@ -321,9 +321,6 @@ public sealed class QuakeTileRipple
     // 틈 빛 타일(띠 높이 1~MaxGlowRows별, 0번은 비움). 왼쪽 위·오른쪽 위 모서리용.
     private static Tile[] glowLeftTiles;
     private static Tile[] glowRightTiles;
-    // 같은 모양의 흰 틈 빛(로그라이크 파도가 칸 색으로 물들여 물빛으로 쓴다). 지진 물결은 쓰지 않는다.
-    private static Tile[] whiteGlowLeftTiles;
-    private static Tile[] whiteGlowRightTiles;
     // 원래 타일 → 피벗을 옮긴 사본(가로·세로 픽셀 오프셋별). 타일 에셋은 씬이 바뀌어도 그대로라 한 번 만든 사본을 계속 쓴다.
     private static readonly Dictionary<TileBase, Dictionary<int, TileBase>> offsetTiles = new Dictionary<TileBase, Dictionary<int, TileBase>>(16);
     // SetTiles에 넘기는 배열(길이 2의 거듭제곱별로 재사용). SetTiles는 배열 전체를 쓰므로 남는 자리는 마지막 항목을 되풀이해 채운다
@@ -1172,7 +1169,7 @@ public sealed class QuakeTileRipple
     ///   같은 전제). 그래서 로딩 중 미리 준비(Prewarm) 때 그 층의 맵 전체를 한 번 떠 두고, 지진마다 그 표에서 영역만 베낀다.
     ///   타일맵에서 바로 뜨면 바닥 층 한 장이 지진을 거는 프레임에 1ms 넘게 든다(실측 2026-12-01: 영역 약 8,700칸에 1.1 ~ 1.7ms).
     /// [쓰는 조건] 줄 메쉬가 그 층을 그리고 있고, 표를 뜬 뒤로 줄 메쉬가 다시 만들어지지 않았고(BuildSerial), 타일맵의 칸 범위가 그대로일
-    ///   때만 쓴다. 그 밖에는(장식 · 해안선 층, 로그라이크 · 마을, 미리 준비를 거치지 않은 맵) 타일맵에서 바로 뜬다.
+    ///   때만 쓴다. 그 밖에는(장식 · 해안선 층, 마을, 미리 준비를 거치지 않은 맵) 타일맵에서 바로 뜬다.
     ///   장식 층은 쓰지 않는다 - 미리 준비 뒤에도 장식 타일이 더해진다(실측: 표에 없는 장식 타일이 지진 14번 중 11번에서 나왔다).
     ///   꺼낸 영역은 몇 칸을 실제 타일맵과 맞춰 보고, 다르면 그 표를 버리고 바로 뜬다(전제가 크게 깨졌을 때의 안전장치 - 드문 변화는 못 잡는다).
     /// </summary>
@@ -1274,7 +1271,7 @@ public sealed class QuakeTileRipple
 
     /// <summary>
     /// 이번 물결의 복제층을 줄 메쉬 렌더러에 알린다. 본편 숲에서 바닥·물을 줄 메쉬로 그리는 동안에만 쓴다
-    /// (같은 범위 - 로그라이크·마을은 복제층 타일맵 그대로). 줄 메쉬를 쓰는 물결은 복제층 타일맵에 쓰지 않는다.
+    /// (같은 범위 - 마을은 복제층 타일맵 그대로). 줄 메쉬를 쓰는 물결은 복제층 타일맵에 쓰지 않는다.
     /// </summary>
     private void BeginLiftStrips()
     {
@@ -1416,7 +1413,7 @@ public sealed class QuakeTileRipple
     ///   그대로 흉내 내어 Tick 수를 세고(몫이 떨어진 채 칸이 남으면 Tick을 넘기는 것까지), 그 수에 층마다의 일의 양(칸 수 + 줄 수 × CopyRowWeight)을
     ///   고르게 나눈다. 옮기는 칸과 그 차례는 예전과 같고, 어느 Tick에 옮기는지만 다르다(복제층은 옮겨 쓰는 동안 숨겨져 있다).
     ///   물 · 해안선 층의 타일은 제 차례가 아니라 여기서 미리 뜬다(세려면 필요하다).
-    /// 줄 메쉬가 받지 않는 물결(로그라이크 · 마을, 줄 메쉬로 못 그리는 물결)은 예전 방식 그대로다.
+    /// 줄 메쉬가 받지 않는 물결(마을, 줄 메쉬로 못 그리는 물결)은 예전 방식 그대로다.
     /// </summary>
     private void PlanEvenCopy()
     {
@@ -2290,13 +2287,6 @@ public sealed class QuakeTileRipple
         return (_bLeft ? glowLeftTiles : glowRightTiles)[_rows];
     }
 
-    /// <summary>GlowTile과 모양·진하기가 같은 흰 틈 빛. 칸 색으로 물들여 쓴다(로그라이크 파도의 물빛 틈 빛).</summary>
-    internal static Tile WhiteGlowTile(int _rows, bool _bLeft)
-    {
-        if (null == whiteGlowLeftTiles) BuildGlowTiles(whiteGlowPalette, "RoguelikeWaveCrackGlow", out whiteGlowLeftTiles, out whiteGlowRightTiles);
-        return (_bLeft ? whiteGlowLeftTiles : whiteGlowRightTiles)[_rows];
-    }
-
     // 용암 타일 그림(Stage04_WaterTile)의 색: 가장자리 노랑 → 호박 → 주황 → 붉은 주황.
     private static readonly Color32[] glowPalette =
     {
@@ -2305,16 +2295,6 @@ public sealed class QuakeTileRipple
         new Color32(242, 125, 9, 255),
         new Color32(223, 67, 5, 255),
         new Color32(215, 51, 3, 255),
-    };
-
-    // 흰 틈 빛: 틈 바닥의 심만 희고 위로 갈수록 살짝 덜 밝다(진하기는 용암과 같이 알파로 옅어진다).
-    private static readonly Color32[] whiteGlowPalette =
-    {
-        new Color32(255, 255, 255, 255),
-        new Color32(240, 240, 240, 255),
-        new Color32(220, 220, 220, 255),
-        new Color32(200, 200, 200, 255),
-        new Color32(185, 185, 185, 255),
     };
 
     private static void BuildGlowTiles(Color32[] _palette, string _name, out Tile[] _leftTiles, out Tile[] _rightTiles)
@@ -2472,7 +2452,7 @@ public sealed class QuakeTileRipple
 
     /// <summary>
     /// 칸 윗면(마름모) 타일을 만든다. 테두리는 _rimAlpha(기본 불투명) 흰색, 안쪽은 _fillAlpha(0이면 비움) 흰색이다. 칸 색으로 물들인다.
-    /// 지진 물결 테두리(OutlineTile)는 안쪽이 빈 것이고, 로그라이크 파도는 마루를 밝히는 데 안쪽을 채운 것을 쓴다.
+    /// 지진 물결 테두리(OutlineTile)는 안쪽이 빈 것을 쓴다.
     /// </summary>
     internal static Tile CreateFaceTile(string _name, byte _fillAlpha, byte _rimAlpha = 255)
     {

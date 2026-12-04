@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 /// <summary>
 /// 스테이지(마을 포함) 전용 색보정 볼륨을 그 씬에 하나 띄운다. 렌더링만 바꾸고 게임 동작에는 영향이 없다.
 /// 해당 씬에 붙여 두므로 씬이 내려가면 같이 사라지고, 다시 켤 때는 이전 것을 지우고 새로 만든다.
-/// 꺼진 곳에서는 아무것도 만들지 않는다. 로그라이크 지형 전환 때는 볼륨 세기가 화면 전체 연출 세기(StageAmbienceFade.ScreenVisibility)를 따른다.
+/// 꺼진 곳에서는 아무것도 만들지 않는다. 지형 전환(StageAmbienceFade) 때는 볼륨 세기가 화면 전체 연출 세기(StageAmbienceFade.ScreenVisibility)를 따른다.
 /// </summary>
 public class StageAtmosphere : MonoBehaviour
 {

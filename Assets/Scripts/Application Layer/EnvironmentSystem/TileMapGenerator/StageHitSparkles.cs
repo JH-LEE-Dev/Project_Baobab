@@ -44,7 +44,7 @@ public class StageHitSparkles : MonoBehaviour
     {
         if (null != current)
         {
-            // 로그라이크 지형 전환으로 바뀔 때는 이미 떠 있는 알갱이가 수명대로 사라지게 둔다(StageAmbienceFade).
+            // 지형 전환(StageAmbienceFade)으로 바뀔 때는 이미 떠 있는 알갱이가 수명대로 사라지게 둔다(StageAmbienceFade).
             if (false == StageAmbienceFade.TryRetire(current))
             {
                 Destroy(current.gameObject);

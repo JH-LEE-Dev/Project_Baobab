@@ -180,7 +180,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // 이번 숲 방문에 적용되는 단계(0이면 효과 없음). 숲에 들어올 때 정하고 방문 도중에는 바꾸지 않는다.
     private int starCompassTierThisRun;
     // 유성우 스택(0~meteorShowerMaxStack). 원정이 끝나도(마을 귀환·재도전 포함) 유지되고 세이브에 저장된다.
-    // 로그라이크 판 동안만 0부터 따로 차고, 본편 값은 판이 끝날 때 되돌린다(SetRunTreeRules).
     private int meteorShowerStack;
     // 유성우가 쏟아지는 중인지. 그동안은 게이지가 차지 않는다.
     private bool bMeteorShowerActive;
@@ -194,8 +193,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     public float MeteorShowerCharge => (float)meteorShowerStack / GetMeteorShowerMaxStack();
     /// <summary>지금 유성우 스택. HUD 게이지 기준이다.</summary>
     public int MeteorShowerStack => meteorShowerStack;
-    /// <summary>세이브할 유성우 스택. 로그라이크 판 동안에는 판 시작 때 보관해 둔 본편 값이다.</summary>
-    public int SavedMeteorShowerStack => null != runTreeRules ? mainMeteorShowerStack : meteorShowerStack;
+    /// <summary>세이브할 유성우 스택.</summary>
+    public int SavedMeteorShowerStack => meteorShowerStack;
     /// <summary>이번 숲 방문에서 별빛 나침반(유성우) 효과가 활성화되어 있는지.</summary>
     public bool IsMeteorShowerActiveThisRun => 0 < starCompassTierThisRun;
     /// <summary>이번 숲 방문에서 흑요 부적(지진) 효과가 활성화되어 있는지.</summary>
@@ -252,16 +251,13 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     private float quakeTier3MaxHpRatio = 0.15f;
     // 이번 숲 방문에 적용되는 단계(0이면 효과 없음). 숲에 들어올 때 정하고 방문 도중에는 바꾸지 않는다.
     private int obsidianCharmTierThisRun;
-    // 지진 스택(0~quakeMaxStack). 유성우 스택과 같이 원정이 끝나도 유지되고 세이브에 저장된다(로그라이크 판 동안만 따로).
+    // 지진 스택(0~quakeMaxStack). 유성우 스택과 같이 원정이 끝나도 유지되고 세이브에 저장된다.
     private int quakeStack;
     // 남은 지진 쿨타임(초). 발동할 때 quakeCooldown으로 채우고 Update에서 줄인다. 숲 방문마다 0으로 비운다.
     private float quakeCooldownRemaining;
     // 이번 숲 방문에서 스택이 가득 찼는데 쿨타임이 남아 기다리는 중인지. 이때만 쿨타임이 끝나는 순간 저절로 발동한다(TickQuakeCooldown).
     // 지난 원정에서 가득 찬 채 넘어온 스택은 이 표시 없이 기다리다가 다음 불씨를 주울 때 발동한다(ChargeQuake).
     private bool bQuakeWaitingCooldown;
-    // 로그라이크 판 동안 보관해 둔 본편 스택(판 시작 때 넣고 끝날 때 되돌린다).
-    private int mainMeteorShowerStack;
-    private int mainQuakeStack;
     // 던전 정리 때 올라간다. 퍼지던 지진이 다음 맵의 나무를 때리지 않게 한다.
     private int quakeVersion = 0;
     // 지진에 쓰러진 나무가 공중으로 튀어 올랐다 터지는 연출(렌더링 전용 - QuakeTreeLaunch). 처음 쓸 때 만든다.
@@ -280,21 +276,14 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     public float QuakeCharge => (float)quakeStack / GetQuakeMaxStack();
     /// <summary>지금 지진 스택. HUD 게이지 기준이다.</summary>
     public int QuakeStack => quakeStack;
-    /// <summary>세이브할 지진 스택. 로그라이크 판 동안에는 판 시작 때 보관해 둔 본편 값이다.</summary>
-    public int SavedQuakeStack => null != runTreeRules ? mainQuakeStack : quakeStack;
+    /// <summary>세이브할 지진 스택.</summary>
+    public int SavedQuakeStack => quakeStack;
 
     /// <summary>세이브에서 유성우·지진 스택을 되돌린다. 발동 목표 스택 범위로 자른다.</summary>
     public void RestoreRelicStacks(int _meteorShowerStack, int _quakeStack)
     {
         int meteor = Mathf.Clamp(_meteorShowerStack, 0, GetMeteorShowerMaxStack());
         int quake = Mathf.Clamp(_quakeStack, 0, GetQuakeMaxStack());
-
-        if (null != runTreeRules)
-        {
-            mainMeteorShowerStack = meteor;
-            mainQuakeStack = quake;
-            return;
-        }
 
         meteorShowerStack = meteor;
         quakeStack = quake;
@@ -484,137 +473,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     public IReadOnlyList<ITreeObj> trees => activeTrees;
 
-    // // 로그라이크 전용 훅
-    //
-    // 아래 필드와 메서드는 로그라이크 모드(RoguelikeSystem)만 호출한다. 본편에서는 runTreeRules가 항상 null이고
-    // 외부 전략도 주입되지 않으므로, 이 블록을 보는 기존 분기는 전부 예전과 같은 경로를 탄다.
-
-    private IRunTreeRules runTreeRules;
-
-    /// <summary>[로그라이크] 판 단위 나무 규칙을 건다. null이면 해제(본편 동작).</summary>
-    public void SetRunTreeRules(IRunTreeRules _rules)
-    {
-        bool bEnterRun = null == runTreeRules && null != _rules;
-        bool bLeaveRun = null != runTreeRules && null == _rules;
-
-        // 본편 유성우·지진 스택은 원정이 끝나도 유지되므로, 판 동안 보관했다가 판이 끝나면 되돌린다(판은 지금처럼 0부터 찬다).
-        if (true == bEnterRun)
-        {
-            mainMeteorShowerStack = meteorShowerStack;
-            mainQuakeStack = quakeStack;
-        }
-
-        runTreeRules = _rules;
-
-        // 로그라이크 판 시작도 숲 방문이다. 판 도중엔 전리품이 떨어지지 않으므로 지금까지와 같다.
-        sporePotionTierThisRun = GetLootGrowthTier(LootType.SporePotion);
-        starCompassTierThisRun = GetLootGrowthTier(LootType.StarCompass);
-        obsidianCharmTierThisRun = GetLootGrowthTier(LootType.ObsidianCharm);
-
-        if (true == bLeaveRun)
-        {
-            meteorShowerStack = mainMeteorShowerStack;
-            quakeStack = mainQuakeStack;
-            BeginMeteorShowerVisit();
-            BeginQuakeVisit();
-            return;
-        }
-
-        ResetMeteorShowerCharge();
-        ResetQuakeCharge();
-    }
-
-    /// <summary>
-    /// [로그라이크] MapType별 전략 표를 거치지 않고 외부에서 만든 전략을 쓴다. 전략 에셋의 수명은 호출한 쪽이 관리한다
-    /// (여기서 Instantiate/Destroy하지 않는다). 다음 ReadyTrees부터 적용된다.
-    /// </summary>
-    public void SetExternalTreeGenerationStrategy(TreeGenerationStrategySO _strategy, MapType _mapType)
-    {
-        DestroyOwnedStrategyInstance();
-
-        currentMapType = _mapType;
-        currentTreeGenerationStrategy = _strategy;
-
-        if (null != currentTreeGenerationStrategy)
-        {
-            currentTreeGenerationStrategy.currentMapType = _mapType;
-        }
-
-        RefreshConstellationDottedLinesVisible();
-    }
-
-    /// <summary>
-    /// [로그라이크] 필드의 모든 나무를 "묘목으로 돌아가는" 상태로 바꾼다. 이 순간부터 피해·골드가 없다.
-    /// _vanishSeconds 동안 본편 성장을 거꾸로 돌려 나무 → 묘목 → 사라짐으로 줄어든다. 회수(ClearTreesForRun)는 그 뒤에 한다.
-    /// </summary>
-    public void RevertAllTreesToSaplingForRun(float _vanishSeconds, Func<TreeType, Sprite> _saplingTopOverride = null)
-    {
-        for (int i = activeTrees.Count - 1; i >= 0; i--)
-        {
-            TreeObj tree = activeTrees[i];
-            if (null == tree) continue;
-
-            // 로그라이크가 나무 종류별 묘목 그림 보정을 넘기면 그 그림으로 되돌린다(없으면 공용 데이터 그대로).
-            tree.RevertToSaplingForRun(_vanishSeconds, null != _saplingTopOverride ? _saplingTopOverride(tree.GetTreeType()) : null);
-        }
-    }
-
-    /// <summary>
-    /// [로그라이크] 웨이브 클리어 순간 필드의 모든 나무를 "정리 대기" 상태로 둔다(그림은 그대로, 이 순간부터 피해·골드가 없다).
-    /// 정리 연출(빛 고리)이 지나가며 BurstTreeForRun으로 하나씩 터뜨리고, 회수(ClearTreesForRun)는 그 뒤에 한다.
-    /// </summary>
-    public void FreezeAllTreesForRun()
-    {
-        for (int i = activeTrees.Count - 1; i >= 0; i--)
-        {
-            if (null != activeTrees[i]) activeTrees[i].FreezeForRunClear();
-        }
-    }
-
-    /// <summary>
-    /// [로그라이크] 정리 연출: 나무를 쓰러질 때와 같은 사망 이펙트로 터뜨리고 그 자리에서 감춘다. 연출만 한다 - 벌목 수·드랍·사망 이벤트·
-    /// 충돌 타일은 건드리지 않는다(회수는 ClearTreesForRun). 이미 회수됐거나 쓰러진 나무면 false.
-    /// </summary>
-    public bool BurstTreeForRun(TreeObj _tree)
-    {
-        if (null == _tree || _tree.IsPooled || _tree.bDead) return false;
-
-        if (null != inDungeonVFXManager && null != _tree.treeVisualComponent)
-        {
-            inDungeonVFXManager.PlayTreeDeadVFX(_tree.treeVisualComponent, _tree.treeData.type, _tree.gemStage);
-        }
-
-        _tree.HideForRun();
-        return true;
-    }
-
-    /// <summary>
-    /// [로그라이크] 필드의 나무를 드랍 없이 전부 회수한다. 성장 루틴은 멈추지 않는다 - 로그라이크 전략의 성장 루틴은
-    /// 웨이브가 진행 중일 때만 심으므로, 웨이브 사이에는 스스로 쉬고 있다가 다음 웨이브에 그대로 이어서 쓴다.
-    /// _bKeepPlayingVfx면 재생 중인 단발 이펙트를 거두지 않는다(웨이브 클리어 정리 연출에서 막 터진 나무 이펙트가 끝까지 보이게).
-    /// </summary>
-    public void ClearTreesForRun(bool _bKeepPlayingVfx = false)
-    {
-        StopDelayedGrassOpen();
-
-        // 웨이브 클리어로 작아져 사라진 나무를 원래 크기로 되돌린 뒤 풀에 넣는다(다시 꺼낼 때 보이도록).
-        for (int i = activeTrees.Count - 1; i >= 0; i--)
-        {
-            if (null != activeTrees[i]) activeTrees[i].RestoreAfterVanishForRun();
-        }
-
-        ClearTrees(false == _bKeepPlayingVfx);
-    }
-
-    /// <summary>
-    /// [로그라이크] ReadyTrees가 예약한 "5초 뒤 시작점·포탈 옆 잔디칸 개방"을 취소한다. 로그라이크 전략은 그 칸을
-    /// 처음부터 스폰 후보에 넣고 웨이브마다 후보를 새로 깐다. 예약이 남아 있으면 웨이브 도중에 같은 칸이 한 번 더 들어간다.
-    /// </summary>
-    public void CancelDelayedGrassOpenForRun()
-    {
-        StopDelayedGrassOpen();
-    }
-
     [SerializeField] private TreeVisualDataBase treeVisualDataBase;
     [SerializeField] private TreeStatDataBase treeStatDataBase;
     [SerializeField] private List<TreeGradeStatMultiplierData> treeGradeStatMultiplierDatas;
@@ -775,7 +633,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     private bool bConstellationManifestUnlocked = false;
 
     // 별자리 발현(별 등장·점선·발현)이 켜져 있는지. 3스테이지(별자리 숲 전략)에서는 맵 기본 기믹이라 특성과 무관하게 항상 켜지고,
-    // 그 밖(로그라이크 웨이브 전략 등)에서는 예전처럼 "별자리 발현" 특성 여부를 따른다.
+    // 그 밖에서는 예전처럼 "별자리 발현" 특성 여부를 따른다.
     private bool IsConstellationManifestActive =>
         currentTreeGenerationStrategy is Stage3TreeGenerationStrategySO || bConstellationManifestUnlocked;
 
@@ -1205,10 +1063,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
 
         // 씨앗 획득 도전과제. 이미 해금됐으면 아무 일도 없다. (이어하기 때 GameInstaller.LoadGame에서도 다시 시도)
-        if (false == GameModeContext.IsRoguelike)
-        {
-            SteamAchievementService.UnlockSeed(_lootType);
-        }
+        SteamAchievementService.UnlockSeed(_lootType);
     }
 
     /// <summary>
@@ -1361,12 +1216,10 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     // 이번 원정에서 나무가 오를 수 있는 최고 보석 단계(1 황금 ~ 3 무지개). 보석 사망 이펙트 공유 이미터를 원정 준비 중에 미리 만드는 데 쓴다.
     // 등급 확률(특성)로 뽑힐 수 있는 가장 높은 등급과, 쓰러지기 직전 Fascinating으로 올려 주는 황금 나무 보장을 본다.
-    // 로그라이크는 등급을 굴리지 않는다(CalculateRandomTreeData와 같은 조건).
     private int GetMaxGemStageThisRun()
     {
         TreeGrade maxGrade = TreeGrade.Normal;
-        bool bForceNormalGrade = null != runTreeRules && runTreeRules.bForceNormalGrade;
-        if (false == bForceNormalGrade && treeGradeProbs != null)
+        if (treeGradeProbs != null)
         {
             for (int i = 0; i < treeGradeProbs.Count; i++)
             {
@@ -1394,9 +1247,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
             // 계열·1스테이지 임팩트는 아래 초기 스폰에서 나무가 나올 때 만든다(OnGetTree).
             inDungeonVFXManager?.PrewarmGemTreeDeadVFX(GetMaxGemStageThisRun());
 
-            // 4스테이지 불씨: 이전 원정의 불씨를 치우고 이번 맵에서 나오는지 정한다(로그라이크는 스테이지 기믹을 끈다).
+            // 4스테이지 불씨: 이전 원정의 불씨를 치우고 이번 맵에서 나오는지 정한다.
             // "산불 조심" 특성이면 다른 숲에서도 나오고, "불씨 드랍량 증가" 특성 배율을 이번 원정 동안 쓴다.
-            itemManager?.BeginEmberRun(currentMapType, null != runTreeRules && runTreeRules.bDisableStageGimmicks, CanSpawnMoreEmbers,
+            itemManager?.BeginEmberRun(currentMapType, CanSpawnMoreEmbers,
                 character != null && character.bEmberEverywhere, character != null ? character.EmberDropMultiplier : 1f, IsInOpenRestArea);
             bPreheatAppliedThisRun = false;
 
@@ -1529,11 +1382,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
             tree.SetOnWaterObjectState(isWaterNearby);
 
             tree.SetCellPos(cellPos);
-            // 로그라이크는 스테이지 기믹(나무 열기)을 끈다. 본편은 runTreeRules가 null이라 기존 값 그대로다.
-            bool bNoGimmick = null != runTreeRules && runTreeRules.bDisableStageGimmicks;
             float mapTreeHeat = environmentProvider.tilemapDataProvider.TreeHeatStaminaDamage;
-            tree.SetHeatDamageAmount(bNoGimmick ? 0f : mapTreeHeat);
-            // 깎인 모습(금·숯불)은 렌더링 전용이라 기믹을 끈 로그라이크에서도 맵(나무 열기가 있는 맵)대로 켠다.
+            tree.SetHeatDamageAmount(mapTreeHeat);
+            // 깎인 모습(금·숯불)은 렌더링 전용이라 맵(나무 열기가 있는 맵)대로 켠다.
             tree.SetDamageLookEnabled(0f < mapTreeHeat);
 
             tree.PoolIndex = activeTrees.Count;
@@ -1613,7 +1464,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
             tree.EnableOutline();
 
             // 3스테이지(본편 별뿌리 숲) - 모든 나무를 배리어로 감싸고 스폰한다. 별자리 별 표식을 받는 나무는
-            // Stage3TreeGenerationStrategySO.AssignConstellationStars가 곧바로 배리어를 걷는다. 로그라이크 전략은 이 타입이 아니다.
+            // Stage3TreeGenerationStrategySO.AssignConstellationStars가 곧바로 배리어를 걷는다.
             if (currentTreeGenerationStrategy is Stage3TreeGenerationStrategySO)
             {
                 tree.SetBarrier(true);
@@ -1655,7 +1506,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         return false;
     }
 
-    // _bStopPooledVfx: 재생 중인 단발 이펙트도 풀로 되돌린다. 로그라이크 웨이브 클리어 정리만 false로 부른다(본편은 항상 true).
+    // _bStopPooledVfx: 재생 중인 단발 이펙트도 풀로 되돌린다(모든 호출이 기본값 true).
     private void ClearTrees(bool _bStopPooledVfx = true)
     {
         // 전량 반환 중에는 나무마다 cullingGroup 개수를 다시 세지 않고, 충돌 타일 쓰기도 모아둔다.
@@ -1790,11 +1641,11 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     /// [본편] 원정이 끝난 순간(귀환 확정 HandleGameEnd · 쓰러짐 OnCharacterDeathStarted)부터 숲의 나무가 피해를 받지 않게 한다.
     /// 예전엔 끝난 뒤에도 충격파 · 포자 대폭발 · 화상 틱 · 회오리 등 남은 공격이 나무를 쓰러뜨려 결과 창 벌목 수 · 원목 · 유성우 충전이
     /// 늘었다(쓰러진 뒤의 부메랑은 Character.StaminaIsEmpty가 따로 없앤다). 메인 메뉴 이탈(FreezeTreesForMainMenuExit)과 같은
-    /// 나무 표시를 쓰고, 공격 연출 자체는 그대로 보인다. 로그라이크는 이 경로를 쓰지 않는다(runTreeRules).
+    /// 나무 표시를 쓰고, 공격 연출 자체는 그대로 보인다.
     /// </summary>
     private void FreezeTreesForRunEnd()
     {
-        if (null != runTreeRules || true == bTreesFrozenForRunEnd) return;
+        if (true == bTreesFrozenForRunEnd) return;
 
         bTreesFrozenForRunEnd = true;
         for (int i = activeTrees.Count - 1; i >= 0; i--)
@@ -2020,20 +1871,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // SYSTEM_VAR.GEM_ORE_SYSTEM_ENABLED가 꺼져 있으면 이 분기를 타지 않는다.
         // 원석 계열이 들어오기 전에는 보석 나무도 그냥 원목을 떨궜으므로, 그때의 동작 그대로다.
         // 여기가 원석이 게임에 들어오는 유일한 입구라, 이 한 줄만 막으면 원석은 생성 자체가 없다.
-        //
-        // [로그라이크] 보상은 골드뿐이라 원목·원석·전리품을 하나도 떨어뜨리지 않는다(골드는 로그라이크 전략의
-        // OnTreeDead가 따로 뿌린다). 본편은 runTreeRules가 null이라 bSuppressDrops가 항상 false다.
-        // 다만 bVanishLogDrops면 원목은 본편과 같은 길(SpawnTreeStageLogs)로 튀기고, 아웃라인과 함께 흐려져 착지 전에 공중에서 사라지게 한다(줍지 못함).
-        bool bSuppressDrops = null != runTreeRules && runTreeRules.bSuppressItemDrops;
-
-        if (bSuppressDrops)
-        {
-            if (true == runTreeRules.bVanishLogDrops)
-            {
-                SpawnTreeStageLogs(_treeObj, _treeObj.gemStage, _treeObj.treeData.grade, dropMultiplier, true);
-            }
-        }
-        else if (SYSTEM_VAR.GEM_ORE_SYSTEM_ENABLED && _treeObj.bIsGemStage)
+        if (SYSTEM_VAR.GEM_ORE_SYSTEM_ENABLED && _treeObj.bIsGemStage)
         {
             itemManager.SpawnGemOre(_treeObj, dropMultiplier);
         }
@@ -2043,10 +1881,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
 
         // 4스테이지 불씨 - 쓰러진 나무마다 튀어나온다(희귀나무는 등급이 바뀔 때도, OnTreeGemTransformed).
-        if (!bSuppressDrops)
-        {
-            itemManager.SpawnEmberDrop(treePos);
-        }
+        itemManager.SpawnEmberDrop(treePos);
 
         // 죽은 위치 재사용 준비
         Vector3 deadPos = treePos;
@@ -2057,7 +1892,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // "분실물 보관함" - 나무를 죽여 LogItem이 드랍될 때 함께 스폰을 시도한다.
         // 이미 획득했거나(영구 저장 플래그) 이번 런에서 이미 스폰을 시도했으면(습득 완료 전 중복 방지)
         // 더 이상 시도하지 않는다. 영구 플래그는 획득 데이터 확정 시점(OnLootDataCommitted)에만 세팅된다.
-        if (!bSuppressDrops && !bHasAcquiredLostAndFoundBox && !bLostAndFoundBoxSpawnedThisRun && lootManager != null && character != null)
+        if (!bHasAcquiredLostAndFoundBox && !bLostAndFoundBoxSpawnedThisRun && lootManager != null && character != null)
         {
             bool bShouldSpawnLostAndFoundBox = false;
 
@@ -2084,7 +1919,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
         // "포자 포션" - "2-1,2-2,2-3"에서 확률적으로 드랍(못 얻은 채로 벨 때마다 누적 상승), "3-1" 이후 모든 숲에서 구제 보장.
         // 포자막 폭발 특성(SC_ShieldExplosionUnlock)을 배운 뒤에만 드랍된다. 배우기 전 벌목은 확률 누적에도 세지 않는다.
-        if (!bSuppressDrops && bShieldExplosionUnlocked && !bHasAcquiredSporePotion && !bSporePotionSpawnedThisRun && lootManager != null && character != null)
+        if (bShieldExplosionUnlocked && !bHasAcquiredSporePotion && !bSporePotionSpawnedThisRun && lootManager != null && character != null)
         {
             bool bShouldSpawnSporePotion = false;
 
@@ -2112,7 +1947,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
         // "별빛 나침반" - "3-2"에서 확률 드랍(못 얻은 채로 벨 때마다 누적 상승), "3-3" 이후 모든 숲에서 구제 보장.
         // 어느 한 곳에서 획득하면 영구 플래그가 세팅되어 더 이상 드랍되지 않는다.
-        if (!bSuppressDrops && !bHasAcquiredStarCompass && !bStarCompassSpawnedThisRun && lootManager != null && character != null)
+        if (!bHasAcquiredStarCompass && !bStarCompassSpawnedThisRun && lootManager != null && character != null)
         {
             bool bShouldSpawnStarCompass = false;
 
@@ -2136,7 +1971,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
 
         // "흑요 부적" - "4-1"에서 확률 드랍(못 얻은 채로 벨 때마다 누적 상승), "4-2" 이후 모든 숲에서 구제 보장.
-        if (!bSuppressDrops && !bHasAcquiredObsidianCharm && !bObsidianCharmSpawnedThisRun && lootManager != null && character != null)
+        if (!bHasAcquiredObsidianCharm && !bObsidianCharmSpawnedThisRun && lootManager != null && character != null)
         {
             if (currentForestType == ForestType.MagmaForest_1)
             {
@@ -2175,7 +2010,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
         inDungeonResultManager.IncreaseTreeKillCnt();
         // 엔딩 기록 화면의 벌목한 나무 수(본편만, 원정 결과창 벌목 수와 같은 기준, 게임 동작과 무관).
-        if (null == runTreeRules) PlayStatsTracker.AddTreeKill();
+        PlayStatsTracker.AddTreeKill();
     }
 
     // // 오브젝트 풀 콜백
@@ -2211,22 +2046,12 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         TreeType type = environmentProvider.densityProvider.GetTreeTypeToSpawn();
         TreeGrade grade = TreeGrade.Normal;
 
-        // [로그라이크] 웨이브 구간별 나무 종류(티어 안 비주얼 진화). 본편은 runTreeRules가 null이라 건너뛴다.
-        if (null != runTreeRules)
-        {
-            type = runTreeRules.PickTreeType(type);
-        }
-
         // 1. 등급 결정 (히든 맵 또는 일반 던전 데이터 기반)
         //
         // [미사용 확정] 첫 갈래(히든맵)는 죽은 길입니다. hiddenMapGrade를 None 밖으로 바꾸는
         // InDungeonSystem.SetHiddenMapGrade()에 호출부가 없어, 실제로는 항상 아래 else 갈래
         // (treeGradeProbs = 특성이 올려주는 확률)만 탑니다.
-        if (null != runTreeRules && runTreeRules.bForceNormalGrade)
-        {
-            // [로그라이크] 등급을 굴리지 않고 Normal로 둔다. 보석 회생이 생기면 처치 수와 골드가 꼬인다.
-        }
-        else if (hiddenMapGrade != HiddenMapGrade.None && hiddenMapTreeGradeDatas != null)
+        if (hiddenMapGrade != HiddenMapGrade.None && hiddenMapTreeGradeDatas != null)
         {
             for (int i = 0; i < hiddenMapTreeGradeDatas.Count; i++)
             {
@@ -2301,17 +2126,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
 
         statData.hp *= multiplier;
-
-        // [로그라이크] 웨이브 구간별 절대 HP와 기믹(실드) 제거. 본편은 runTreeRules가 null이라 건너뛴다.
-        if (null != runTreeRules)
-        {
-            if (runTreeRules.TreeHp > 0f) statData.hp = runTreeRules.TreeHp;
-
-            if (runTreeRules.bDisableStageGimmicks)
-            {
-                statData.sp = 0f;
-            }
-        }
 
         return new TreeData(type, grade, treeVisualDataBase.Get(type), statData);
     }
@@ -2509,14 +2323,13 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     // 보석 단계 _gemStage(0 일반, 1 황금, 2 다이아, 3 무지개)의 나무가 쓰러질 때의 원목을 _grade 등급으로 떨어뜨린다.
     // 쓰러질 때(OnTreeDead)와 다음 단계로 변할 때(OnTreeGemTransformed, 직전 단계 원목) 모두 이 길로 같은 원목을 뿌린다.
-    // _bVanish면 원목이 착지 전에 공중에서 사라진다(로그라이크 벌목 연출, 기본 false면 예전과 같다).
-    private void SpawnTreeStageLogs(TreeObj _treeObj, int _gemStage, TreeGrade _grade, float _dropMultiplier, bool _bVanish = false)
+    private void SpawnTreeStageLogs(TreeObj _treeObj, int _gemStage, TreeGrade _grade, float _dropMultiplier)
     {
         if (0 < _gemStage)
         {
             // 보석 나무 원목은 단계가 높을수록 더 높이 튄다(비행 시간·착지 자리는 그대로). 다이아 이상은 튄 원목마다 잔광 꼬리가 붙는다.
             gemLaunchedLogs.Clear();
-            itemManager.SpawnLogItem(_treeObj, _dropMultiplier, GetGemLogHeightScale(_gemStage), 2 <= _gemStage ? gemLaunchedLogs : null, _grade, _bVanish);
+            itemManager.SpawnLogItem(_treeObj, _dropMultiplier, GetGemLogHeightScale(_gemStage), 2 <= _gemStage ? gemLaunchedLogs : null, _grade);
             if (0 < gemLaunchedLogs.Count)
             {
                 inDungeonVFXManager?.PlayGemLogTrails(gemLaunchedLogs, _gemStage);
@@ -2525,7 +2338,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
         else
         {
-            itemManager.SpawnLogItem(_treeObj, _dropMultiplier, 1f, null, _grade, _bVanish);
+            itemManager.SpawnLogItem(_treeObj, _dropMultiplier, 1f, null, _grade);
         }
     }
 
@@ -2547,10 +2360,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // 변하기 직전 단계의 벌목 원목을 그 단계 나무가 쓰러질 때와 똑같이 떨어뜨린다
         // (일반→황금이면 일반 원목, 황금→다이아면 황금 원목, 다이아→프리즘이면 다이아 원목. 마지막 단계 원목은 OnTreeDead).
         // 이 이벤트 시점에는 gemStage가 이미 한 단계 올라가 있다. 단계 s의 원목 등급은 Normal + s다(TreeObj.GetMaxGemStage와 같은 대응).
-        // [로그라이크] 쓰러질 때와 마찬가지로 원목을 떨어뜨리지 않는다(본편은 runTreeRules가 null).
-        bool bSuppressDrops = null != runTreeRules && runTreeRules.bSuppressItemDrops;
         int prevGemStage = _treeObj.gemStage - 1;
-        if (false == bSuppressDrops && itemManager != null && 0 <= prevGemStage)
+        if (itemManager != null && 0 <= prevGemStage)
         {
             TreeGrade prevGrade = (TreeGrade)((int)TreeGrade.Normal + prevGemStage);
             SpawnTreeStageLogs(_treeObj, prevGemStage, prevGrade, GetTreeGradeDropMultiplier(prevGrade));
@@ -2560,7 +2371,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         itemManager?.SpawnEmberDrop(_treeObj.transform.position);
 
         // 엔딩 기록 화면의 발견한 보석 나무 수(본편만, 게임 동작과 무관).
-        if (null == runTreeRules) PlayStatsTracker.AddGemTreeStage(_treeObj.gemStage);
+        PlayStatsTracker.AddGemTreeStage(_treeObj.gemStage);
 
         // VFX 유무와 무관하게 외부(UI 등)에 어떤 나무가 변했는지 알린다.
         TreeGemTransformedEvent?.Invoke(_treeObj);
@@ -2882,7 +2693,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     private void PlayTreeHeatHitFeedback(TreeObj _tree)
     {
         // 이 피해로 쓰러졌으면 사망 연출(흔들림·진동·하얀 플래시)에 맡긴다.
-        if (GameModeContext.IsRoguelike || character.bDead) return;
+        if (character.bDead) return;
 
         Vector3 pushDirection = character.transform.position - _tree.transform.position;
         pushDirection.z = 0f;
@@ -2975,13 +2786,12 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     /// <summary>
     /// "예열" 특성 - 캐릭터가 움직일 수 있게 된 순간(InDungeonSystem의 ActivateCharacterSignal) 과열 수치를 올린다.
-    /// "산불 조심" 없이도 모든 숲에서 원정마다 한 번 적용한다(로그라이크는 스테이지 기믹을 꺼서 예전처럼 적용하지 않는다).
+    /// "산불 조심" 없이도 모든 숲에서 원정마다 한 번 적용한다.
     /// 과열 리셋(Character.SetWhereIsCharacter)보다 늦은 시점이라 지워지지 않는다.
     /// </summary>
     public void ApplyPreheat()
     {
         if (bPreheatAppliedThisRun || character == null) return;
-        if (null != runTreeRules && runTreeRules.bDisableStageGimmicks) return;
 
         bPreheatAppliedThisRun = true;
         if (character.PreheatAmount > 0f)
@@ -3104,7 +2914,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
         RunEndState = ERunEndState.EndingByDeath;
         // 엔딩 기록 화면의 탈진 횟수(본편만, 게임 동작과 무관).
-        if (null == runTreeRules) PlayStatsTracker.AddExhaustion();
+        PlayStatsTracker.AddExhaustion();
 
         // 쓰러지는 순간 공중에 있던 전리품의 획득 데이터를 지금 확정한다(연출은 그대로 시체로 빨려 든다).
         // 마지막으로 벤 나무에서 나온 전리품도 이번 원정의 획득으로 남는다(결과창 집계·영구 획득 여부).
@@ -3371,8 +3181,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     private void OnTreeShieldRecovering(TreeObj _treeObj)
     {
-        // 묘목은 HP 바를 띄우지 않는다. 로그라이크 웨이브 클리어로 묘목이 된 나무는 포자막이 계속 차오르는데, 그 알림이
-        // 내려 둔 HP 바를 다시 띄운다. 본편 묘목은 포자막이 가득 찬 채로 생겨 회복 알림이 없으므로 그대로다.
+        // 묘목은 HP 바를 띄우지 않는다(본편 묘목은 포자막이 가득 찬 채로 생겨 회복 알림이 없다).
         if (false == _treeObj.bCanApplyDamage) return;
 
         // 포자막 차오름 연출(켜진 스테이지에서만, 꺼진 곳은 아무 일도 하지 않는다)
@@ -3656,13 +3465,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         MeteorShowerChargeChangedEvent?.Invoke(meteorShowerStack, GetMeteorShowerMaxStack());
     }
 
-    // [로그라이크] 판 시작 초기화. 판 동안의 유성우 게이지는 0부터 찬다(본편 값은 SetRunTreeRules가 보관한다).
-    private void ResetMeteorShowerCharge()
-    {
-        meteorShowerStack = 0;
-        MeteorShowerChargeChangedEvent?.Invoke(0, GetMeteorShowerMaxStack());
-    }
-
     // 유성우가 발동하는 스택. 버프 HUD 숫자·게이지 기준이다.
     private int GetMeteorShowerMaxStack()
     {
@@ -3847,15 +3649,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         quakeCooldownRemaining = 0f;
         bQuakeWaitingCooldown = false;
         QuakeChargeChangedEvent?.Invoke(quakeStack, GetQuakeMaxStack());
-    }
-
-    // [로그라이크] 판 시작 초기화. 판 동안의 지진 게이지는 0부터 찬다(본편 값은 SetRunTreeRules가 보관한다). 쿨타임도 비운다.
-    private void ResetQuakeCharge()
-    {
-        quakeStack = 0;
-        quakeCooldownRemaining = 0f;
-        bQuakeWaitingCooldown = false;
-        QuakeChargeChangedEvent?.Invoke(0, GetQuakeMaxStack());
     }
 
     // 지진이 발동하는 스택. 버프 HUD 숫자·게이지 기준이다.

@@ -96,10 +96,6 @@ public class RegionGuideSystem
     // TownStarted가 currentMapType을 None으로 돌려두므로 아래 대상 판정에서 걸러진다.
     private void CharacterActivated(ActivateCharacterSignal _signal)
     {
-        // 로그라이크는 본편 대지역 안내 대상이 아니다.
-        if (true == GameModeContext.IsRoguelike)
-            return;
-
         if (true == bGuideActive)
             return;
 

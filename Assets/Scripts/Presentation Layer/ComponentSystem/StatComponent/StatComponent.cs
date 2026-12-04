@@ -32,8 +32,8 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
 
     [Header("Movement")]
     public float originalSpeed = 1f;
-    // [로그라이크] 공격 중 감속을 적용하지 않는다(기획서 v2.2 3-1). 본편은 행동 중 speedDecreaseWhileAction배로 줄어든다.
-    public float speed => (activeActionCount > 0 && false == GameModeContext.IsRoguelike) ? originalSpeed * speedDecreaseWhileAction : originalSpeed;
+    // 행동 중에는 speedDecreaseWhileAction배로 줄어든다.
+    public float speed => (activeActionCount > 0) ? originalSpeed * speedDecreaseWhileAction : originalSpeed;
 
     private int activeActionCount = 0;
 
@@ -323,70 +323,6 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
         axeDamage = baseAxeDamage * axeDamageMultiplier;
     }
 
-    /// <summary>도끼·충격파·부메랑·드론의 기준값(증가 배율을 곱하기 전 값). 로그라이크가 런 동안 바꿔 끼운다.</summary>
-    public struct CombatBaseStats
-    {
-        public float axeDamage;
-        public float axeAttackCoolTime;
-        public float shockWaveDamage;
-        public float boomerangDamage;
-        public float boomerangDamageInterval;
-        public float boomerangCooldown;
-        public float boomerangMajorAxisRatio;
-        public float droneDamage;
-        public float droneDamageInterval;
-    }
-
-    public CombatBaseStats GetCombatBaseStats()
-    {
-        return new CombatBaseStats
-        {
-            axeDamage = baseAxeDamage,
-            axeAttackCoolTime = baseAxeAttackCoolTime,
-            shockWaveDamage = baseShockWaveDamage,
-            boomerangDamage = baseBoomerangDamage,
-            boomerangDamageInterval = baseBoomerangDamageInterval,
-            boomerangCooldown = baseBoomerangCooldown,
-            boomerangMajorAxisRatio = baseBoomerangMajorAxisRatio,
-            droneDamage = baseDroneDamage,
-            droneDamageInterval = baseDroneDamageInterval,
-        };
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] 기준값을 바꾸고, 이미 쌓인 증가 배율을 그대로 다시 곱해 현재 값을 맞춘다.
-    /// 본편은 부르지 않는다. 로그라이크는 런이 끝나면 GetCombatBaseStats로 받아 둔 원래 값으로 되돌린다.
-    /// </summary>
-    public void SetCombatBaseStats(in CombatBaseStats _stats)
-    {
-        baseAxeDamage = _stats.axeDamage;
-        axeDamage = baseAxeDamage * axeDamageMultiplier;
-
-        baseAxeAttackCoolTime = _stats.axeAttackCoolTime;
-        RecalculateAxeAttackCoolTime();
-
-        baseShockWaveDamage = _stats.shockWaveDamage;
-        shockWaveDamage = baseShockWaveDamage * shockWaveDamageMultiplier;
-
-        baseBoomerangDamage = _stats.boomerangDamage;
-        boomerangDamage = baseBoomerangDamage * boomerangDamageMultiplier;
-
-        baseBoomerangDamageInterval = _stats.boomerangDamageInterval;
-        boomerangDamageInterval = baseBoomerangDamageInterval / boomerangAttackSpeedMultiplier;
-
-        baseBoomerangCooldown = _stats.boomerangCooldown;
-        boomerangCooldown = baseBoomerangCooldown * Mathf.Max(0f, 1f - (boomerangCooldownReductionAlpha / 100.0f));
-
-        baseBoomerangMajorAxisRatio = _stats.boomerangMajorAxisRatio;
-        boomerangMajorAxisRatio = baseBoomerangMajorAxisRatio * boomerangDistanceMultiplier;
-
-        baseDroneDamage = _stats.droneDamage;
-        droneDamage = baseDroneDamage * droneDamageMultiplier;
-
-        baseDroneDamageInterval = _stats.droneDamageInterval;
-        droneDamageInterval = baseDroneDamageInterval / droneAttackSpeedMultiplier;
-    }
-
     public void CanHunting()
     {
         bCanHunting = true;
@@ -525,7 +461,7 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
 
     /// <summary>
     /// 과열 수치로 오르는 도끼 공격속도 배율. 특성 배율(axeAttackSpeedMultiplier)과 따로 들고 있다가 마지막에 곱한다.
-    /// OverheatComponent만 넣는다. 과열이 0이면 1이라 본편 다른 스테이지와 로그라이크는 값이 그대로다.
+    /// OverheatComponent만 넣는다. 과열이 0이면 1이라 다른 스테이지는 값이 그대로다.
     /// </summary>
     public float overheatAxeAttackSpeedMultiplier { get; private set; } = 1.0f;
 

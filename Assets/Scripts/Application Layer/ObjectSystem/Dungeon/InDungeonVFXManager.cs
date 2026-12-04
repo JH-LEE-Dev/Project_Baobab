@@ -113,13 +113,6 @@ public class InDungeonVFXManager : MonoBehaviour
 
     private IObjectPool<TreeStarMarkGroundAnimator> treeStarMarkGroundPool;
 
-    /// <summary>
-    /// [로그라이크] 땅 별 그림 중심이 스폰 위치에서 떨어진 거리(프리팹의 visualLocalOffset, 흔들림 제외). 별 중심끼리 선을 이을 때 쓴다.
-    /// 읽기 전용이라 본편 동작에는 영향이 없다.
-    /// </summary>
-    public Vector3 ConstellationGroundMarkVisualOffset =>
-        null != treeStarMarkGroundPrefab ? treeStarMarkGroundPrefab.VisualWorldPosition - treeStarMarkGroundPrefab.transform.position : Vector3.zero;
-
     // 그룹(별자리)별로 아직 발현되지 않아 살아있는 그라운드 마크 인스턴스들을 추적한다.
     private readonly Dictionary<int, List<TreeStarMarkGroundAnimator>> activeGroundMarksByGroup = new Dictionary<int, List<TreeStarMarkGroundAnimator>>();
     // 발현이 끝나 사전에서 빠진 그룹 리스트를 모아 뒀다가 새 groupId에 재사용한다(그룹마다 새 List를 만들지 않는다).
@@ -967,20 +960,19 @@ public class InDungeonVFXManager : MonoBehaviour
     {
         if (treeStarMarkGroundPool == null) return;
 
-        TreeStarMarkGroundAnimator _instance = SpawnConstellationGroundMark(_position, _sortingOrder, _groupId, false);
+        TreeStarMarkGroundAnimator _instance = SpawnConstellationGroundMark(_position, _sortingOrder, _groupId);
         PlayStarAppearAura(_instance);
         AddGroundMarkToGroup(_instance, _groupId);
     }
 
-    /// <summary>땅 별 하나를 풀에서 꺼내 자리·정렬·그룹을 맞추고 재생을 시작한다(_bLanded면 등장 연출 없이 내려앉은 모습으로).</summary>
-    private TreeStarMarkGroundAnimator SpawnConstellationGroundMark(Vector3 _position, int _sortingOrder, int _groupId, bool _bLanded)
+    /// <summary>땅 별 하나를 풀에서 꺼내 자리·정렬·그룹을 맞추고 재생을 시작한다.</summary>
+    private TreeStarMarkGroundAnimator SpawnConstellationGroundMark(Vector3 _position, int _sortingOrder, int _groupId)
     {
         TreeStarMarkGroundAnimator _instance = treeStarMarkGroundPool.Get();
         _instance.transform.position = _position;
         _instance.SetSortingOrder(_sortingOrder);
         _instance.SetGroupId(_groupId);
-        if (_bLanded) _instance.PlayLandedForRun();
-        else _instance.Play();
+        _instance.Play();
         return _instance;
     }
 
@@ -992,29 +984,6 @@ public class InDungeonVFXManager : MonoBehaviour
             activeGroundMarksByGroup[_groupId] = _list;
         }
         _list.Add(_instance);
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] PlayConstellationGroundMarkVFX와 같지만 등장 연출·등장 오라 없이 이미 내려앉은 모습으로 놓는다.
-    /// 나무 정리(ClearTrees)가 땅 별을 일괄 회수한 뒤, 웨이브를 넘어 남은 로그라이크 별을 다시 그릴 때 쓴다. 본편에서는 호출되지 않는다.
-    /// </summary>
-    public void PlayConstellationGroundMarkLandedForRun(Vector3 _position, int _sortingOrder, int _groupId)
-    {
-        if (treeStarMarkGroundPool == null) return;
-
-        TreeStarMarkGroundAnimator _instance = SpawnConstellationGroundMark(_position, _sortingOrder, _groupId, true);
-        AddGroundMarkToGroup(_instance, _groupId);
-    }
-
-    /// <summary>[로그라이크 전용] 그룹(로그라이크는 별 하나가 한 그룹)의 땅 별을 도끼 범위 강조로 켜거나 끈다. 본편에서는 호출되지 않는다.</summary>
-    public void SetConstellationGroundMarkHighlightForRun(int _groupId, bool _bHighlighted)
-    {
-        if (!activeGroundMarksByGroup.TryGetValue(_groupId, out List<TreeStarMarkGroundAnimator> _list)) return;
-
-        for (int i = 0; i < _list.Count; i++)
-        {
-            if (_list[i] != null) _list[i].SetHighlightedForRun(_bHighlighted);
-        }
     }
 
     /// <summary>
@@ -1289,35 +1258,7 @@ public class InDungeonVFXManager : MonoBehaviour
 
         dottedLineGroups[_groupId] = _group;
 
-        if (bConstellationDottedLinesVisible || alwaysVisibleDottedLineGroups.Contains(_groupId)) ShowDottedLine(_groupId, _group);
-    }
-
-    // [로그라이크] "별자리 발현" 특성과 무관하게 늘 보이는 점선 그룹(로그라이크 스텔라 별 이음선). 본편은 아무것도 넣지 않아
-    // 비어 있으므로 본편 점선의 표시 규칙은 예전과 같다.
-    private readonly HashSet<int> alwaysVisibleDottedLineGroups = new HashSet<int>();
-
-    /// <summary>
-    /// [로그라이크 전용] 특성 표시 여부(SetConstellationDottedLinesVisible)와 무관하게 늘 보이는 점선을 등록한다.
-    /// 전체 표시 여부를 바꾸면 같은 필드의 본편 별자리 점선까지 켜지거나 꺼지므로 그룹 단위로 둔다. 거둘 때는 RemoveConstellationDottedLine.
-    /// </summary>
-    public void RegisterConstellationDottedLineAlwaysVisibleForRun(int _groupId, IReadOnlyList<Vector3> _points, bool _bAllFelled = false)
-    {
-        // 등록이 같은 그룹의 이전 등록을 먼저 거두므로(그때 표시 목록에서도 빠진다), 등록한 뒤에 표시 목록에 넣고 보인다.
-        RegisterConstellationDottedLine(_groupId, _points);
-        if (false == dottedLineGroups.TryGetValue(_groupId, out DottedLineGroup _group)) return;
-
-        // 전 구간을 벌목된 푸른 큰 별 상태로 시작한다(스텔라 이음선). 등록 중 이미 표시됐다면(발현 특성 켜짐) 푸른색으로 다시 그린다.
-        if (_bAllFelled)
-        {
-            HideDottedLine(_group);
-            for (int i = 0; i < _group.felled.Count; i++)
-            {
-                _group.felled[i] = true;
-            }
-        }
-
-        alwaysVisibleDottedLineGroups.Add(_groupId);
-        ShowDottedLine(_groupId, _group);
+        if (bConstellationDottedLinesVisible) ShowDottedLine(_groupId, _group);
     }
 
     /// <summary>
@@ -1352,11 +1293,10 @@ public class InDungeonVFXManager : MonoBehaviour
         }
     }
 
-    // 별자리를 이룰 별 표식 나무가 하나만 남았는지(마지막 별 예고 맥동). 로그라이크의 늘 보이는 점선은 나무 벌목으로
-    // 진행되는 별자리가 아니므로 제외한다.
+    // 별자리를 이룰 별 표식 나무가 하나만 남았는지(마지막 별 예고 맥동).
     private bool IsLastStarRemaining(int _groupId, DottedLineGroup _group)
     {
-        if (2 > _group.nodes.Count || alwaysVisibleDottedLineGroups.Contains(_groupId)) return false;
+        if (2 > _group.nodes.Count) return false;
 
         int remaining = 0;
         for (int i = 0; i < _group.felled.Count; i++)
@@ -1375,7 +1315,6 @@ public class InDungeonVFXManager : MonoBehaviour
         if (!dottedLineGroups.TryGetValue(_groupId, out DottedLineGroup _group)) return;
 
         dottedLineGroups.Remove(_groupId);
-        alwaysVisibleDottedLineGroups.Remove(_groupId);
         HideDottedLine(_group);
         spareDottedLineGroups.Push(_group);
     }
@@ -1391,7 +1330,7 @@ public class InDungeonVFXManager : MonoBehaviour
         foreach (KeyValuePair<int, DottedLineGroup> _pair in dottedLineGroups)
         {
             if (_visible) ShowDottedLine(_pair.Key, _pair.Value);
-            else if (false == alwaysVisibleDottedLineGroups.Contains(_pair.Key)) HideDottedLine(_pair.Value);
+            else HideDottedLine(_pair.Value);
         }
     }
 
@@ -1407,7 +1346,6 @@ public class InDungeonVFXManager : MonoBehaviour
             spareDottedLineGroups.Push(_group);
         }
         dottedLineGroups.Clear();
-        alwaysVisibleDottedLineGroups.Clear();
     }
 
     private void ShowDottedLine(int _groupId, DottedLineGroup _group)
@@ -1988,136 +1926,6 @@ public class InDungeonVFXManager : MonoBehaviour
         // 풀 재생 직후(메쉬 시작은 첫 LateUpdate로 미뤄져 있다) 이번 재생의 범위를 덮어쓴다.
         PresentationLayer.VFX.VFX_ConstellationNova nova = effect.GetComponentInChildren<PresentationLayer.VFX.VFX_ConstellationNova>(true);
         if (nova != null) nova.SetRadius(_radius);
-    }
-
-    /// <summary>
-    /// [로그라이크] 스텔라 + 드론 노바. 섬 중심(_center)에서 아레나 가장자리에 맞춘 마름모 노바(VFX_ConstellationNova, shape = ArenaDiamond)를 재생한다.
-    /// _halfWidth · _halfHeight는 아레나의 보이는 가장자리 반폭 · 반높이(월드 유닛)이다. 본편 별자리 발현(PlayConstellationNovaVFX, 원형)과 별개다.
-    /// </summary>
-    public void PlayRoguelikeArenaNovaVFX(Vector3 _center, float _halfWidth, float _halfHeight)
-    {
-        if (vfxComponent == null) return;
-
-        // 별자리 노바와 같은 소팅 레이어/순서.
-        const string sortingLayerName = "FlyingItem";
-        const int sortingOrder = 10;
-
-        ParticleSystem effect = vfxComponent.Play(new VFXPlaySettings(
-            "RoguelikeArenaNovaEffect",
-            _center,
-            Quaternion.identity,
-            sortingLayerName,
-            sortingOrder,
-            null
-        ));
-
-        if (effect == null || _halfWidth <= 0.0f || _halfHeight <= 0.0f) return;
-
-        // 풀 재생 직후(메쉬 시작은 첫 LateUpdate로 미뤄져 있다) 이번 재생의 아레나 크기를 덮어쓴다.
-        PresentationLayer.VFX.VFX_ConstellationNova nova = effect.GetComponentInChildren<PresentationLayer.VFX.VFX_ConstellationNova>(true);
-        if (nova != null) nova.SetArenaExtents(_halfWidth, _halfHeight);
-    }
-
-    /// <summary>
-    /// [로그라이크] 스텔라 별 폭발(VFX_StellaBurst). _groundPosition은 별의 바닥 위치(별 그림 높이는 이펙트가 맡는다),
-    /// _radius는 폭발 판정 반경(월드 유닛, 가로 반지름)이다. 0 이하이면 프리팹의 maxRadius.
-    /// </summary>
-    public void PlayStellaBurstVFX(Vector3 _groundPosition, float _radius, int _sortingOrder)
-    {
-        if (vfxComponent == null) return;
-
-        ParticleSystem effect = vfxComponent.Play(new VFXPlaySettings(
-            "StellaBurstEffect",
-            _groundPosition,
-            Quaternion.identity,
-            "FlyingItem",
-            _sortingOrder,
-            null
-        ));
-
-        if (effect == null) return;
-
-        // 풀에서 꺼낸 직후(첫 LateUpdate 전)에 이번 재생의 반지름을 정해야 한다.
-        PresentationLayer.VFX.VFX_StellaBurst burst = effect.GetComponentInChildren<PresentationLayer.VFX.VFX_StellaBurst>(true);
-        if (burst != null) burst.SetRadius(_radius);
-    }
-
-    /// <summary>
-    /// [로그라이크] 별이 필드에 있는 동안 유지되는 폭발 범위 링(VFX_StellaRange, 루프). 별 하나에 하나이며,
-    /// 호출부가 별이 터지거나 사라질 때 VFX_StellaRange.End()를 불러야 풀로 돌아온다.
-    /// </summary>
-    public ParticleSystem PlayStellaRangeVFX(Vector3 _groundPosition, float _radius)
-    {
-        if (vfxComponent == null) return null;
-
-        ParticleSystem effect = vfxComponent.Play(new VFXPlaySettings(
-            "StellaRangeEffect",
-            _groundPosition,
-            Quaternion.identity,
-            "ShockWave",
-            0,
-            null
-        ));
-
-        if (effect == null) return null;
-
-        PresentationLayer.VFX.VFX_StellaRange range = effect.GetComponentInChildren<PresentationLayer.VFX.VFX_StellaRange>(true);
-        if (range != null) range.SetRadius(_radius);
-        return effect;
-    }
-
-    /// <summary>
-    /// [로그라이크] 별 위에 뜨는 유지시간 게이지(VFX_StellaDurationGauge). 별 하나에 하나이며, 남은 수명이 0이 되거나
-    /// 호출부가 VFX_StellaDurationGauge.End()를 부르면 퇴장 연출 뒤 스스로 풀로 돌아온다.
-    /// </summary>
-    public ParticleSystem PlayStellaGaugeVFX(Vector3 _groundPosition, float _lifetime, int _sortingOrder)
-    {
-        if (vfxComponent == null) return null;
-
-        ParticleSystem effect = vfxComponent.Play(new VFXPlaySettings(
-            "StellaGaugeEffect",
-            _groundPosition,
-            Quaternion.identity,
-            "FlyingItem",
-            _sortingOrder,
-            null
-        ));
-
-        if (effect == null) return null;
-
-        PresentationLayer.VFX.VFX_StellaDurationGauge gauge = effect.GetComponentInChildren<PresentationLayer.VFX.VFX_StellaDurationGauge>(true);
-        if (gauge != null)
-        {
-            gauge.SetSortingOrder(_sortingOrder);
-            gauge.Begin(_lifetime);
-        }
-
-        return effect;
-    }
-
-    /// <summary>
-    /// [로그라이크] 오프로드 소환 위치 · 이동 경로 표시(VFX_OffroadLane, 기획서 v2.8). 위치가 정해지는 시점(발동 주기 시작)에 부르고,
-    /// 돌려받은 컴포넌트에 발동 때 Fire, 웨이브 종료 때 Cancel을 부른다. _from/_to는 출발점/도착점, _halfWidth는 돌진 폭의 반폭
-    /// (0 이하이면 프리팹의 laneHalfWidth)이다. _tiles(필드 타일맵)를 주면 물 타일 칸은 켜지 않는다(null이면 가리지 않는다). Fire 뒤 경로가 걷히면 스스로 풀로 돌아온다.
-    /// </summary>
-    public PresentationLayer.VFX.VFX_OffroadLane PlayOffroadLaneVFX(Vector3 _from, Vector3 _to, float _halfWidth, ITilemapDataProvider _tiles = null)
-    {
-        if (vfxComponent == null) return null;
-
-        ParticleSystem effect = vfxComponent.Play(new VFXPlaySettings(
-            "OffroadLaneEffect",
-            _from,
-            Quaternion.identity,
-            "FlyingItem",
-            0,
-            null
-        ));
-
-        if (effect == null) return null;
-
-        PresentationLayer.VFX.VFX_OffroadLane lane = effect.GetComponentInChildren<PresentationLayer.VFX.VFX_OffroadLane>(true);
-        if (lane != null) lane.Begin(_from, _to, _halfWidth, _tiles);
-        return lane;
     }
 
     /// <summary>

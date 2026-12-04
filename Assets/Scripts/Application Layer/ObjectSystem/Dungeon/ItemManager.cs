@@ -93,9 +93,9 @@ public class ItemManager : MonoBehaviour
     /// <param name="_heightScale">원목이 튀는 높이 배율(비행 시간·착지 자리는 그대로). 보석 나무 연출용, 기본 1.</param>
     /// <param name="_launched">null이 아니면 이번에 튄 원목을 담아 준다(이펙트가 따라갈 때).</param>
     /// <param name="_gradeOverride">None이 아니면 나무 등급 대신 이 등급의 원목을 떨어뜨린다(보석 변신 때 직전 단계 원목). 기본 None.</param>
-    public void SpawnLogItem(TreeObj _treeObj, float _multiplier, float _heightScale = 1f, System.Collections.Generic.List<LogItem> _launched = null, TreeGrade _gradeOverride = TreeGrade.None, bool _bVanish = false)
+    public void SpawnLogItem(TreeObj _treeObj, float _multiplier, float _heightScale = 1f, System.Collections.Generic.List<LogItem> _launched = null, TreeGrade _gradeOverride = TreeGrade.None)
     {
-        logItemController?.SpawnLogItem(_treeObj, _multiplier, _heightScale, _launched, _gradeOverride, _bVanish);
+        logItemController?.SpawnLogItem(_treeObj, _multiplier, _heightScale, _launched, _gradeOverride);
     }
 
     public void ReturnLogToPool(LogItem _item)
@@ -128,10 +128,10 @@ public class ItemManager : MonoBehaviour
 
     // ── 4스테이지 불씨 (EmberItemController) ──
 
-    public void BeginEmberRun(MapType _mapType, bool _bStageGimmicksDisabled, Func<bool> _canSpawnMore, bool _bEverywhere, float _dropMultiplier,
+    public void BeginEmberRun(MapType _mapType, Func<bool> _canSpawnMore, bool _bEverywhere, float _dropMultiplier,
         Func<Vector3, bool> _isBlockedPosition)
     {
-        emberItemController?.BeginRun(_mapType, _bStageGimmicksDisabled, _canSpawnMore, _bEverywhere, _dropMultiplier, _isBlockedPosition);
+        emberItemController?.BeginRun(_mapType, _canSpawnMore, _bEverywhere, _dropMultiplier, _isBlockedPosition);
     }
 
     public void SpawnInitialEmbers(System.Collections.Generic.IReadOnlyList<TreeObj> _trees)

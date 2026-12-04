@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// 엔딩 크레딧 동안 오솔길을 달리는 오프로드 차량. 본편 차량의 차체·내부·바퀴·그림자 그림과 바퀴 애니메이터를 쓴다
-/// (RoguelikeOffroadVisual과 같은 구성에 소풍 바구니를 실은 짐칸 그림을 더했다).
+/// 엔딩 크레딧 동안 오솔길을 달리는 오프로드 차량. 본편 차량의 차체·내부·바퀴·그림자 그림과 바퀴 애니메이터를 쓰고,
+/// 소풍 바구니를 실은 짐칸 그림을 더했다.
 ///
 /// 위치와 속도는 EndingDirector가 정하고, 이 컴포넌트는 차체의 손맛만 맡는다.
 ///   주행: 본편 TravelSequence처럼 차체에 매 프레임 잔떨림(shakeIntensity)을 주고, 바퀴가 속도에 맞춰 돈다.

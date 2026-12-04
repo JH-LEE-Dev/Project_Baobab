@@ -11,7 +11,7 @@ using UnityEngine;
 /// 알갱이는 씬에 파티클 시스템 둘(빨려 드는 알갱이, 튀는 조각)만 두고 Emit으로 뿌린다.
 /// 맞았거나 회복 중인 나무만 목록에 올려 LateUpdate에서 틱하고, 다 가라앉으면 0으로 되돌린 뒤 뺀다.
 /// 해당 씬에 붙여 두므로 씬이 내려가면 같이 사라지고, 다시 켤 때는 이전 것을 지우고 새로 만든다.
-/// 꺼진 곳·로그라이크에서는 아무것도 만들지 않는다(Notify는 아무 일도 하지 않는다).
+/// 꺼진 곳에서는 아무것도 만들지 않는다(Notify는 아무 일도 하지 않는다).
 /// </summary>
 public class StageSporeShieldFx : MonoBehaviour
 {
@@ -57,7 +57,7 @@ public class StageSporeShieldFx : MonoBehaviour
         Remove();
 
         // 타격·회복 알림은 플레이 중에만 오므로 에디터 맵 미리보기(편집 모드)에서는 만들지 않는다(편집 씬에 남지 않게).
-        if (null == _settings || false == _settings.enabled || null == _settings.material || GameModeContext.IsRoguelike
+        if (null == _settings || false == _settings.enabled || null == _settings.material
             || false == Application.isPlaying)
         {
             return;

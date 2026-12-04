@@ -71,11 +71,7 @@ namespace Diagnostics.VfxGolden
                 ByName("Skill_ConstellationNova_R4", 2),
                 ByName("Skill_ConstellationLaser_Loop5", 4),
                 ByName("Skill_Whirlwind_Hits14", 4),
-                ByName("Skill_Whirlwind_BoomerangLoop", 4),
                 ByName("Skill_OverheatAura_BlueFlame", 4),
-                ByName("Skill_StellaBurst_R4", 3),
-                ByName("StellaRange", 6),
-                ByName("Skill_OffroadLane_TwoLanes", 2),
 
                 // 마을·원목·전리품(화면에 많이 깔리는 것)
                 ByName("TownLoot_ItemAura_Perfect", 30),

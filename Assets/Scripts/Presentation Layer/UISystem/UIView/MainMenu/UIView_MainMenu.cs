@@ -11,8 +11,6 @@ public class UIView_MainMenu : UIView
     public event Action NewGameButtonClickedEvent;
     public event Action LoadGameButtonClickedEvent;
     public event Action ExitButtonClickedEvent;
-    /// <summary>로그라이크 모드 버튼(기획서 4장 "모드 진입"). 버튼 배치·해금 표시는 UI 담당이 UI_MainMenu에 붙인다.</summary>
-    public event Action RoguelikeButtonClickedEvent;
     public event Action<EOptionLanguage> OnLanguageOptionChangedEvent;
 
     [Header("UI References")]
@@ -34,16 +32,6 @@ public class UIView_MainMenu : UIView
 
     [Header("Sub Views")]
     [SerializeField] private UI_Option optionUI; // 공용 옵션 UI
-
-    [Header("Roguelike Records (메인메뉴 로그라이크 하위 메뉴의 기록 창)")]
-    [SerializeField, Tooltip("기록 창 프리팹(UIView_RoguelikeRecords). 처음 열 때 이 화면 위에 만든다.")]
-    private UIView_RoguelikeRecords roguelikeRecordsPrefab;
-    [SerializeField, Tooltip("기록의 카드 ID를 아이콘으로 바꿀 카드 데이터베이스(RoguelikeSystem 프리팹과 같은 에셋).")]
-    private CardDatabaseSO roguelikeCardDatabase;
-    [SerializeField, Tooltip("도전과제 창 프리팹(UIView_RoguelikeChallenges). 처음 열 때 이 화면 위에 만든다.")]
-    private UIView_RoguelikeChallenges roguelikeChallengesPrefab;
-    [SerializeField, Tooltip("카드 도감 창 프리팹(UIView_RoguelikeCollection). 처음 열 때 이 화면 위에 만든다.")]
-    private UIView_RoguelikeCollection roguelikeCollectionPrefab;
     [SerializeField] private UI_Credit creditUI; // 크레딧 UI
     [SerializeField] private UI_InitialSetupPopup initialSetupPopup; // 초기 언어 및 약관 동의 팝업
 
@@ -58,10 +46,6 @@ public class UIView_MainMenu : UIView
     private Image backgroundDimmer; 
     [SerializeField] private float dimmerTargetAlpha = 0.3f;
     [SerializeField] private float dimmerFadeDuration = 1f;
-
-    [Header("Roguelike Entry")]
-    [SerializeField, Tooltip("로그라이크 버튼을 누른 뒤 메인메뉴 화면에 걸리는 디스토션 링 수치(기획서 v2.2 9-1 1단계). 암전 유지·페이드 아웃은 로그라이크 쪽(RoguelikeSystem 프리팹) 값을 쓴다.")]
-    private RoguelikeScreenTransitionSettings roguelikeEntryTransition = new RoguelikeScreenTransitionSettings();
 
     [Header("Exit Animation")]
     [SerializeField] private float exitMoveDuration = 1.8f;
@@ -81,26 +65,6 @@ public class UIView_MainMenu : UIView
     private RectTransform rootRectTransform;
     private Vector2 restAnchoredPosition;
     private int mainMenuUIJsonId = 8; // MainMenuUI.json의 ID
-    // 로그라이크 진입 디스토션 중(버튼을 누른 뒤 메인메뉴가 내려갈 때까지). 그동안 다른 메뉴 버튼은 무시한다 -
-    // 본편 버튼은 누르는 즉시 메뉴를 내리지만 로그라이크는 메뉴를 띄운 채 출렁이게 하므로, 그 사이 이어하기 등이 눌리면 두 흐름이 겹친다.
-    private bool bRoguelikeEntryPlaying;
-
-    // 로그라이크 기록 창 · 복귀 상태
-    private UIView_RoguelikeRecords roguelikeRecordsView;
-    private Action roguelikeRecordsClosedCallback;
-    private Action cachedOnRoguelikeRecordsViewClosed;
-    private UIView_RoguelikeChallenges roguelikeChallengesView;
-    private Action roguelikeChallengesClosedCallback;
-    private Action cachedOnRoguelikeChallengesViewClosed;
-    private readonly List<RoguelikeChallengeViewData> roguelikeChallengeBuffer = new List<RoguelikeChallengeViewData>(24);
-    private UIView_RoguelikeCollection roguelikeCollectionView;
-    private Action roguelikeCollectionClosedCallback;
-    private Action cachedOnRoguelikeCollectionViewClosed;
-    private readonly List<RoguelikeCollectionViewData> roguelikeCollectionBuffer = new List<RoguelikeCollectionViewData>(32);
-    private readonly List<string> roguelikeCollectionSeenBuffer = new List<string>(32);
-    private bool bOpenRoguelikeMenuOnShow;
-    private readonly List<RoguelikeRecordViewData> roguelikeClearRankingBuffer = new List<RoguelikeRecordViewData>(5);
-    private readonly List<RoguelikeRecordViewData> roguelikeUnlimitRankingBuffer = new List<RoguelikeRecordViewData>(5);
     private IMainMenuSaveSystem saveSystem;
     // 엔딩을 마치고 돌아와 "계속 하려면 아무 키나 누르십시오"를 띄운 상태인지. 키를 누르면 평소 문구로 돌아간다.
     private bool bEndingPressAnyKey;
@@ -134,7 +98,6 @@ public class UIView_MainMenu : UIView
     private TweenCallback onEnterAnimationCompleteCallback;
     private TweenCallback invokeNewGameEventCallback;
     private TweenCallback invokeLoadGameEventCallback;
-    private TweenCallback invokeRoguelikeEventCallback;
     private Action onOptionUIClosedCallback;
     private Action showMainMenuCallback;
     private Action onSplashScreenCompletedCallback;
@@ -156,11 +119,6 @@ public class UIView_MainMenu : UIView
     public bool HasSaveData()
     {
         return null != saveSystem && true == saveSystem.HasSaveData();
-    }
-
-    public bool IsRoguelikeUnlockedInSave()
-    {
-        return null != saveSystem && true == saveSystem.IsRoguelikeUnlockedInSave();
     }
 
     public override void Initialize(UIViewContext _ctx)
@@ -193,10 +151,6 @@ public class UIView_MainMenu : UIView
             if (null != discordButton)
             {
                 mainMenuUI.SetDiscordButton(discordButton);
-            }
-            if (null != logoAnimUI)
-            {
-                mainMenuUI.SetLogoAnim(logoAnimUI);
             }
         }
 
@@ -352,13 +306,6 @@ public class UIView_MainMenu : UIView
         {
             mainMenuUI.gameObject.SetActive(true);
             mainMenuUI.ResetAndShowButtons();
-
-            // 로그라이크 결과 화면에서 메인메뉴로 돌아온 경우: 로그라이크 하위 메뉴를 연 상태로 보여 준다(OpenRoguelikeMenuOnShow, 한 번만).
-            if (true == bOpenRoguelikeMenuOnShow)
-            {
-                bOpenRoguelikeMenuOnShow = false;
-                mainMenuUI.OpenRoguelikeMenu(false);
-            }
         }
 
         if (null != otherCanvasGroup)
@@ -477,73 +424,22 @@ public class UIView_MainMenu : UIView
 
     public void OnNewGameStartButton()
     {
-        if (bRoguelikeEntryPlaying) return;
         if (null == invokeNewGameEventCallback) invokeNewGameEventCallback = InvokeNewGameEvent;
         PlayGameStartSequence(invokeNewGameEventCallback);
     }
 
     public void OnLoadGameButtonClicked()
     {
-        if (bRoguelikeEntryPlaying) return;
         if (null == invokeLoadGameEventCallback) invokeLoadGameEventCallback = InvokeLoadGameEvent;
         PlayGameStartSequence(invokeLoadGameEventCallback);
     }
 
-    /// <summary>
-    /// 로그라이크 모드 버튼에서 부른다. 해금 조건(본편 모든 특성 해금 + 엔딩)은 본편 엔딩이 아직 없어
-    /// 적용하지 않는다(기획서 9장 - 개발 중에는 상시 활성).
-    /// 진입 연출 1~2단계(기획서 4-1): 지금 메인메뉴 화면에 디스토션이 걸리고 검게 덮인다. 검은 화면 아래에서
-    /// 새로하기·이어하기와 같은 퇴장 정리(버튼·딤머·로고)를 바로 끝내고 씬을 넘긴다. 검은 화면은 로그라이크 씬 진입 후 시스템(RoguelikeScreenTransition.ClearIfCovering)이 걷는다.
-    /// </summary>
-    public void OnRoguelikeButtonClicked()
-    {
-        if (bRoguelikeEntryPlaying) return;
-
-        bRoguelikeEntryPlaying = true;
-        StartCoroutine(RoguelikeEntryRoutine());
-    }
-
-    // 디스토션 도중 메인메뉴가 꺼져 코루틴이 끊기면(씬 전환 요청 전) 버튼 잠금을 풀고 덮어 둔 검은 화면도 걷는다 -
-    // 씬이 바뀌지 않으니 BootStrap의 ClearIfCovering도 불리지 않는다. 씬 전환 요청 뒤에는 이미 false라 아무것도 하지 않는다.
     private void OnDisable()
     {
         RestoreOffscreenCanvas();
-
-        if (false == bRoguelikeEntryPlaying) return;
-
-        bRoguelikeEntryPlaying = false;
-        RoguelikeScreenTransition.ClearIfCovering();
     }
 
-    private System.Collections.IEnumerator RoguelikeEntryRoutine()
-    {
-        // 메인메뉴 BGM은 디스토션 동안 잦아든다(본편 진입 하강이 메인메뉴 BGM을 내리는 것과 같은 역할).
-        Sound.FadeOutBGM(Mathf.Max(0.01f, roguelikeEntryTransition.ringSeconds));
-        yield return RoguelikeScreenTransition.Instance.DistortToBlack(roguelikeEntryTransition);
-
-        // 본편은 씬이 넘어간 뒤 PlayExitAnimation으로 메인메뉴를 위로 밀어 올린다(구름·하강 연출이 그 위를 덮는다).
-        // 로그라이크는 검은 화면 아래라 밀어 올린 끝 자리로 바로 옮긴다 - 돌아갈 때 PlayEnterAnimation이 같은 자리에서 내려온다.
-        if (null != rootRectTransform)
-        {
-            rootRectTransform.DOKill();
-            rootRectTransform.anchoredPosition += Vector2.up * exitMoveDistance;
-        }
-
-        if (null == invokeRoguelikeEventCallback) invokeRoguelikeEventCallback = InvokeRoguelikeEvent;
-        Sequence _seq = PlayGameStartSequence(invokeRoguelikeEventCallback);
-
-        // 메뉴가 내려갔다(PlayGameStartSequence). 씬 전환 요청(Complete → InvokeRoguelikeEvent) 전에 내린다 -
-        // 그 안에서 메인메뉴가 꺼지면 OnDisable이 진입 도중으로 오해해 검은 화면을 걷는다.
-        bRoguelikeEntryPlaying = false;
-        _seq.Complete(true);
-    }
-
-    private void InvokeRoguelikeEvent()
-    {
-        RoguelikeButtonClickedEvent?.Invoke();
-    }
-
-    private Sequence PlayGameStartSequence(TweenCallback _onSequenceCompleted)
+    private void PlayGameStartSequence(TweenCallback _onSequenceCompleted)
     {
         if (null != mainMenuUI)
         {
@@ -575,13 +471,10 @@ public class UIView_MainMenu : UIView
         {
             _seq.OnComplete(_onSequenceCompleted);
         }
-
-        return _seq;
     }
 
     public void OnOptionButtonClicked()
     {
-        if (bRoguelikeEntryPlaying) return;
         if (null == onOptionUIClosedCallback) onOptionUIClosedCallback = OnOptionUIClosed;
 
         if (null != optionUI)
@@ -641,7 +534,7 @@ public class UIView_MainMenu : UIView
     public void PlayEnterAnimation(Action _onComplete)
     {
         // 엔딩에서 돌아오는 중이면 패널이 내려오는 동안에도 엔딩 문구를 보인다(씬이 바뀐 뒤 바뀌면 문구가 튄다).
-        // 평소 복귀(마을·던전·로그라이크)는 이 표시가 꺼져 있어 그대로다. 표시는 PlayButtonsRevealAnimation이 끈다.
+        // 평소 복귀(마을·던전)는 이 표시가 꺼져 있어 그대로다. 표시는 PlayButtonsRevealAnimation이 끈다.
         if (true == EndingContext.bReturningToMainMenu && false == bEndingPressAnyKey)
         {
             bEndingPressAnyKey = true;
@@ -683,7 +576,7 @@ public class UIView_MainMenu : UIView
     {
         ApplyBuildVariantState();
 
-        // 엔딩에서 돌아온 경우에만 문구를 바꾼다. 다른 복귀(마을·던전·로그라이크)는 평소 문구 그대로다.
+        // 엔딩에서 돌아온 경우에만 문구를 바꾼다. 다른 복귀(마을·던전)는 평소 문구 그대로다.
         bEndingPressAnyKey = EndingContext.bReturningToMainMenu;
         EndingContext.bReturningToMainMenu = false;
         ApplyPressAnyKeyText();
@@ -702,8 +595,6 @@ public class UIView_MainMenu : UIView
         {
             logoAnimUI.ResetToInitialState();
             logoAnimUI.SetAlpha(0f);
-            // 로그라이크에서 돌아오면 부제가 켜진 채 남아 "아무 키" 화면에 보이고, 키를 누르면 등장 연출이 한 번 더 재생된다. 여기서 숨겨 두면 키 입력 뒤 하위 메뉴가 열릴 때 한 번만 떨어진다.
-            logoAnimUI.SetRoguelikeSubtitleVisible(false, false, 0f);
         }
 
         if (null != otherCanvasGroup)
@@ -749,7 +640,6 @@ public class UIView_MainMenu : UIView
 
     public void OnCreditButtonClicked()
     {
-        if (bRoguelikeEntryPlaying) return;
         if (null != creditUI)
         {
             creditUI.PlayCredit();
@@ -766,7 +656,6 @@ public class UIView_MainMenu : UIView
 
     public void OnExitButtonClicked()
     {
-        if (bRoguelikeEntryPlaying) return;
         ExitButtonClickedEvent?.Invoke();
     }
 
@@ -856,175 +745,6 @@ public class UIView_MainMenu : UIView
     {
         base.OnHide();
         gameObject.SetActive(false);
-    }
-
-    /// <summary>
-    /// [시스템 연결 지점] 다음에 메인 버튼이 나타날 때 로그라이크 하위 메뉴를 연 상태로 보여 준다(한 번만).
-    /// 로그라이크 결과 화면에서 메인메뉴를 골라 돌아왔을 때 BootStrap이 부른다.
-    /// </summary>
-    public void OpenRoguelikeMenuOnShow()
-    {
-        bOpenRoguelikeMenuOnShow = true;
-    }
-
-    /// <summary>
-    /// 로그라이크 하위 메뉴의 옵션에서 부른다. 메인메뉴 옵션 버튼과 같은 공용 옵션 창(optionUI)을 열고, 닫히면 _onClosed를 부른다.
-    /// 메인메뉴 경로(OnOptionButtonClicked → OnOptionUIClosed)는 하위 메뉴를 닫아 버리므로 닫힘 콜백만 따로 받는다.
-    /// 설정값은 SettingsManager가 소유하고 옵션 창은 열릴 때마다 그 값을 다시 읽으므로 메인메뉴 · ESC 옵션 창과 늘 같다. 열지 못하면 false.
-    /// </summary>
-    public bool OpenRoguelikeOption(Action _onClosed)
-    {
-        if (true == bRoguelikeEntryPlaying || null == optionUI) return false;
-
-        optionUI.Show(_onClosed);
-        return true;
-    }
-
-    /// <summary>
-    /// 로그라이크 하위 메뉴의 기록에서 부른다. 저장 파일(읽기 전용)로 기록 창을 채워 이 화면 위에 연다.
-    /// 창이 닫히면 _onClosed를 부른다. 열지 못하면 false.
-    /// </summary>
-    public bool OpenRoguelikeRecords(Action _onClosed)
-    {
-        if (true == bRoguelikeEntryPlaying || null == roguelikeRecordsPrefab) return false;
-
-        if (null == roguelikeRecordsView)
-        {
-            roguelikeRecordsView = Instantiate(roguelikeRecordsPrefab, transform);
-            RectTransform rect = roguelikeRecordsView.transform as RectTransform;
-            if (null != rect)
-            {
-                rect.anchorMin = Vector2.zero;
-                rect.anchorMax = Vector2.one;
-                rect.offsetMin = Vector2.zero;
-                rect.offsetMax = Vector2.zero;
-            }
-
-            roguelikeRecordsView.Initialize(viewCtx);
-            roguelikeRecordsView.SetStandaloneClose(true);
-            if (null == cachedOnRoguelikeRecordsViewClosed) cachedOnRoguelikeRecordsViewClosed = OnRoguelikeRecordsViewClosed;
-            roguelikeRecordsView.ClosedEvent += cachedOnRoguelikeRecordsViewClosed;
-            roguelikeRecordsView.gameObject.SetActive(false);
-        }
-
-        roguelikeRecordsView.transform.SetAsLastSibling();
-        roguelikeRecordsClosedCallback = _onClosed;
-
-        RoguelikeRecordViewBuilder.Build(RoguelikeRecordRepository.Load(), roguelikeCardDatabase, out RoguelikeRecordViewData recent,
-            roguelikeClearRankingBuffer, roguelikeUnlimitRankingBuffer);
-        roguelikeRecordsView.OpenRecords(in recent, roguelikeClearRankingBuffer, roguelikeUnlimitRankingBuffer);
-        return true;
-    }
-
-    private void OnRoguelikeRecordsViewClosed()
-    {
-        // 기록 창은 로그라이크 모달 공통 입력(RoguelikeModalInput)을 쓴다. 메인메뉴에는 로그라이크 조작 상태가 없어 닫힐 때 이동 잠금이 남으므로
-        // 메인메뉴의 기본 상태(이동 잠금 해제 - BootStrap.SetupMainMenuScene과 같다)로 되돌린다.
-        if (null != viewCtx && null != viewCtx.inputManager) viewCtx.inputManager.PauseMove(false);
-
-        Action callback = roguelikeRecordsClosedCallback;
-        roguelikeRecordsClosedCallback = null;
-        callback?.Invoke();
-    }
-
-    /// <summary>
-    /// 로그라이크 하위 메뉴의 도전과제에서 부른다. 도전과제 창을 이 화면 위에 열고, 창이 닫히면 _onClosed를 부른다. 열지 못하면 false.
-    /// 목록은 열 때마다 기록 파일(RoguelikeRecordRepository)을 읽어 RoguelikeChallenges 정의 순서대로 채운다(기획서 v3.1 8-3, 부록 C-3 4-20).
-    /// </summary>
-    public bool OpenRoguelikeChallenges(Action _onClosed)
-    {
-        if (true == bRoguelikeEntryPlaying || null == roguelikeChallengesPrefab) return false;
-
-        if (null == roguelikeChallengesView)
-        {
-            roguelikeChallengesView = Instantiate(roguelikeChallengesPrefab, transform);
-            RectTransform rect = roguelikeChallengesView.transform as RectTransform;
-            if (null != rect)
-            {
-                rect.anchorMin = Vector2.zero;
-                rect.anchorMax = Vector2.one;
-                rect.offsetMin = Vector2.zero;
-                rect.offsetMax = Vector2.zero;
-            }
-
-            roguelikeChallengesView.Initialize(viewCtx);
-            roguelikeChallengesView.SetStandaloneClose(true);
-            if (null == cachedOnRoguelikeChallengesViewClosed) cachedOnRoguelikeChallengesViewClosed = OnRoguelikeChallengesViewClosed;
-            roguelikeChallengesView.ClosedEvent += cachedOnRoguelikeChallengesViewClosed;
-            roguelikeChallengesView.gameObject.SetActive(false);
-        }
-
-        roguelikeChallengesView.transform.SetAsLastSibling();
-        roguelikeChallengesClosedCallback = _onClosed;
-
-        // [도전과제 데이터 연결 지점] 기록 파일의 달성 상태와 도전과제 정의(13칸)를 정의 순서대로 번역된 뷰 데이터로 채운다.
-        roguelikeChallengeBuffer.Clear();
-        RoguelikeChallenges.FillViewData(RoguelikeRecordRepository.Load(), viewCtx?.localizationManager, roguelikeChallengeBuffer);
-        roguelikeChallengesView.OpenChallenges(roguelikeChallengeBuffer);
-        return true;
-    }
-
-    private void OnRoguelikeChallengesViewClosed()
-    {
-        // 도전과제 창도 로그라이크 모달 공통 입력(RoguelikeModalInput)을 쓰므로 기록 창과 같이 메인메뉴 기본 상태(이동 잠금 해제)로 되돌린다.
-        if (null != viewCtx && null != viewCtx.inputManager) viewCtx.inputManager.PauseMove(false);
-
-        Action callback = roguelikeChallengesClosedCallback;
-        roguelikeChallengesClosedCallback = null;
-        callback?.Invoke();
-    }
-
-    /// <summary>
-    /// 로그라이크 하위 메뉴의 카드 도감에서 부른다. 도감 창을 이 화면 위에 열고, 창이 닫히면 _onClosed를 부른다. 열지 못하면 false.
-    /// 목록은 열 때마다 기록 파일(RoguelikeRecordRepository)을 읽어 도감 순서(창의 collectionCardIds)대로 채운다.
-    /// </summary>
-    public bool OpenRoguelikeCollection(Action _onClosed)
-    {
-        if (true == bRoguelikeEntryPlaying || null == roguelikeCollectionPrefab) return false;
-
-        if (null == roguelikeCollectionView)
-        {
-            roguelikeCollectionView = Instantiate(roguelikeCollectionPrefab, transform);
-            RectTransform rect = roguelikeCollectionView.transform as RectTransform;
-            if (null != rect)
-            {
-                rect.anchorMin = Vector2.zero;
-                rect.anchorMax = Vector2.one;
-                rect.offsetMin = Vector2.zero;
-                rect.offsetMax = Vector2.zero;
-            }
-
-            roguelikeCollectionView.Initialize(viewCtx);
-            roguelikeCollectionView.SetStandaloneClose(true);
-            if (null == cachedOnRoguelikeCollectionViewClosed) cachedOnRoguelikeCollectionViewClosed = OnRoguelikeCollectionViewClosed;
-            roguelikeCollectionView.ClosedEvent += cachedOnRoguelikeCollectionViewClosed;
-            roguelikeCollectionView.gameObject.SetActive(false);
-        }
-
-        roguelikeCollectionView.transform.SetAsLastSibling();
-        roguelikeCollectionClosedCallback = _onClosed;
-
-        RoguelikeCollectionViewBuilder.Build(RoguelikeRecordRepository.Load(), roguelikeCardDatabase, roguelikeCollectionView.CollectionCardIds, roguelikeCollectionBuffer, out bool bCelebrate);
-        roguelikeCollectionView.OpenCollection(roguelikeCollectionBuffer, bCelebrate);
-        return true;
-    }
-
-    private void OnRoguelikeCollectionViewClosed()
-    {
-        // 도감 창도 로그라이크 모달 공통 입력(RoguelikeModalInput)을 쓰므로 기록 창과 같이 메인메뉴 기본 상태(이동 잠금 해제)로 되돌린다.
-        if (null != viewCtx && null != viewCtx.inputManager) viewCtx.inputManager.PauseMove(false);
-
-        // 이번에 앞면으로 보여 준 카드와 최초 완성 축하를 기록에 남긴다(다음에 열 때 NEW · E9가 반복되지 않게, 기획서 v3.3 8-4).
-        if (null != roguelikeCollectionView && false == roguelikeCollectionView.IsDebugOverridden)
-        {
-            roguelikeCollectionSeenBuffer.Clear();
-            roguelikeCollectionView.CollectShownCardIds(roguelikeCollectionSeenBuffer);
-            RoguelikeRecordRepository.SaveCollectionSeen(roguelikeCollectionSeenBuffer, roguelikeCollectionView.IsCelebrated);
-        }
-
-        Action callback = roguelikeCollectionClosedCallback;
-        roguelikeCollectionClosedCallback = null;
-        callback?.Invoke();
     }
 
     private void SetOffscreenCanvas(Canvas _canvas)
@@ -1117,15 +837,8 @@ public class UIView_MainMenu : UIView
         RestoreOffscreenCanvas();
 
         NewGameButtonClickedEvent = null;
-        if (null != roguelikeRecordsView && null != cachedOnRoguelikeRecordsViewClosed) roguelikeRecordsView.ClosedEvent -= cachedOnRoguelikeRecordsViewClosed;
-        roguelikeRecordsClosedCallback = null;
-        if (null != roguelikeChallengesView && null != cachedOnRoguelikeChallengesViewClosed) roguelikeChallengesView.ClosedEvent -= cachedOnRoguelikeChallengesViewClosed;
-        roguelikeChallengesClosedCallback = null;
-        if (null != roguelikeCollectionView && null != cachedOnRoguelikeCollectionViewClosed) roguelikeCollectionView.ClosedEvent -= cachedOnRoguelikeCollectionViewClosed;
-        roguelikeCollectionClosedCallback = null;
         LoadGameButtonClickedEvent = null;
         ExitButtonClickedEvent = null;
-        RoguelikeButtonClickedEvent = null;
         OnLanguageOptionChangedEvent = null;
 
         if (null != viewCtx && null != viewCtx.localizationManager)

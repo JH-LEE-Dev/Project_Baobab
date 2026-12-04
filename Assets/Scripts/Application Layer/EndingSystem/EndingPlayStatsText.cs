@@ -11,16 +11,10 @@ public static class EndingPlayStatsText
     private const string ValueColor = "FF833D";
     // 원정 결과창 제목(Text_Title)과 같은 색·물결.
     private const string TitleFormat = "<COLOR=7EEDBE,EDD87E><Wave>{0}</Wave></COLOR>";
-    private const string UnlockFormat = "<COLOR=FF833D><Wave>{0}</Wave></COLOR>";
 
     public static string FormatTitle(string _text)
     {
         return string.IsNullOrEmpty(_text) ? _text : string.Format(TitleFormat, _text);
-    }
-
-    public static string FormatUnlock(string _text)
-    {
-        return string.IsNullOrEmpty(_text) ? _text : string.Format(UnlockFormat, _text);
     }
 
     public static List<EndingResultPanel.RowFormatter> BuildRows(EndingPlayStats _stats)

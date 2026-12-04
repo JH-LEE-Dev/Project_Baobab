@@ -32,10 +32,8 @@ public class EndingCreditRoll : MonoBehaviour
     [Header("엔딩 문구 (소풍 장면)")]
     [SerializeField] private CanvasGroup messageGroup;
     [SerializeField] private TMPro.TMP_Text thanksText;
-    [SerializeField] private TMPro.TMP_Text unlockText;
     [Tooltip("숲 위에서도 읽히도록 글자 뒤에 까는 1픽셀 검은 그림자(본문 글자의 부모).")]
     [SerializeField] private TMPro.TMP_Text thanksShadowText;
-    [SerializeField] private TMPro.TMP_Text unlockShadowText;
     [Tooltip("그림자에 더해 글자 둘레 8방향에 1픽셀 테두리를 두른다(나무·풀 위에서도 글자 모양이 보이게).")]
     [SerializeField] private bool bOutline = true;
 
@@ -76,7 +74,6 @@ public class EndingCreditRoll : MonoBehaviour
         if (bOutline)
         {
             BuildOutline(thanksText, thanksShadowText);
-            BuildOutline(unlockText, unlockShadowText);
         }
     }
 
@@ -146,14 +143,12 @@ public class EndingCreditRoll : MonoBehaviour
         bScrolling = true;
     }
 
-    /// <summary>소풍 장면 문구. 감사 문구는 항상, 로그라이크 해제 문구는 최초 해제 때만 보인다.</summary>
-    public Tween ShowMessage(string _thanks, string _unlock, float _fadeSeconds)
+    /// <summary>소풍 장면 감사 문구.</summary>
+    public Tween ShowMessage(string _thanks, float _fadeSeconds)
     {
         if (null == messageGroup) return null;
 
-        bool bUnlock = false == string.IsNullOrEmpty(_unlock);
         SetMessageText(thanksText, thanksShadowText, _thanks, true);
-        SetMessageText(unlockText, unlockShadowText, _unlock, bUnlock);
 
         messageGroup.gameObject.SetActive(true);
         messageGroup.DOKill();

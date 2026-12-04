@@ -173,15 +173,9 @@ public class TownTileManager : MonoBehaviour
         ClearLootPillarColliderTiles();
     }
 
-    // 마을 돌풍·물 반짝임·색보정·돌풍 꽃잎·구름 그림자를 켠다. 로그라이크이거나 꺼진 연출은 원래 머티리얼 그대로 둔다.
+    // 마을 돌풍·물 반짝임·색보정·돌풍 꽃잎·구름 그림자를 켠다. 꺼진 연출은 원래 머티리얼 그대로 둔다.
     private void ApplyAmbience()
     {
-        if (GameModeContext.IsRoguelike)
-        {
-            StageAmbienceShaderGlobals.ClearTown();
-            return;
-        }
-
         Material groundMaterial = StageAmbienceShaderGlobals.GetTownGroundMaterialOverride(windGust);
         bool useWind = null != groundMaterial && null != GroundTilemap;
         if (useWind && GroundTilemap.TryGetComponent(out TilemapRenderer groundRenderer))
@@ -199,7 +193,7 @@ public class TownTileManager : MonoBehaviour
     }
 
     // 프리팹에 깔려 있던 애니메이션 타일을 첫 프레임 그림 하나짜리 타일로 바꿔 다시 깐다. 조건(같은 프레임 순서·속도, 셰이더 지원 머티리얼 등)에
-    // 하나라도 안 맞으면 StageTileFrameAnimation이 아무것도 바꾸지 않는다(로그라이크도 그대로).
+    // 하나라도 안 맞으면 StageTileFrameAnimation이 아무것도 바꾸지 않는다.
     // 애니메이션 타일이 속도를 뽑으며 쓰는 난수(Random.Range)는 Instantiate 때 이미 다 쓰였고, 바꾼 타일은 난수를 쓰지 않으므로 난수 흐름도 같다.
     private void ApplyTileFrameAnimation()
     {

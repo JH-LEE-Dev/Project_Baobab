@@ -227,7 +227,7 @@ public class PuppyManager : MonoBehaviour
 
     public bool HasPuppyInTown => true == bInTown && null != puppy && true == puppy.gameObject.activeInHierarchy;
 
-    /// <summary>던전으로 떠나거나(로그라이크 포함) 마을 Grid가 사라질 때 호출한다.</summary>
+    /// <summary>던전으로 떠나거나 마을 Grid가 사라질 때 호출한다.</summary>
     public void ExitTown()
     {
         if (false == bInTown) return;
@@ -279,10 +279,7 @@ public class PuppyManager : MonoBehaviour
                 puppy.Interact();
 
                 // "우리, 친구 할래?" 도전과제. 이미 해금됐으면 아무 일도 없으므로 상호작용마다 불러도 된다.
-                if (false == GameModeContext.IsRoguelike)
-                {
-                    SteamAchievementService.Unlock(AchievementID.PuppyFirstInteract);
-                }
+                SteamAchievementService.Unlock(AchievementID.PuppyFirstInteract);
                 break;
 
             case EInteractTarget.Bowl:

@@ -6,8 +6,8 @@ using UnityEngine;
 /// <summary>
 /// 4스테이지 불씨 이펙트 에셋 구성기. 여러 번 실행해도 같은 결과로 맞춘다.
 ///  1) M_OverheatEmber.mat: 정점 색(RGB) + 정점 알파(발광 세기)를 그리는 BrandWrapGlow 머티리얼. 바닥 붉은 빛은 모닥불의 가산 머티리얼을 같이 쓴다.
-///  2) VFX_OverheatEmberAcquire / VFX_OverheatEmberExpire.prefab: 스텔라 범위 프리팹의 풀 규약 구조(루트 ParticleSystem + 메쉬 자식)를 복제해
-///     VFX_OverheatEmberOneShot으로 교체
+///  2) VFX_OverheatEmberAcquire / VFX_OverheatEmberExpire.prefab: 풀 규약 구조(루트 ParticleSystem + 메쉬 자식)의 기존 프리팹에서
+///     VFX_OverheatEmberOneShot 값을 맞춘다
 ///  3) OverheatEmber.prefab: Visual 아래에 EmberOrb(VFX_OverheatEmber) > EmberGlow(바닥 빛), EmberTrail(드랍 빛 꼬리)을 붙이고
 ///     Visual의 임시 마름모 그림을 지운다(SpriteRenderer는 정렬 기준이라 남긴다)
 ///  5) M_OverheatEmberTrail.mat: 드랍 빛 꼬리용 EmberTrailAdditive 머티리얼(_Intensity 1)
@@ -20,7 +20,6 @@ public static class OverheatEmberBuilder
     private const string ShaderName = "Custom/VFX/BrandWrapGlow";
     private const string TrailMaterialPath = "Assets/Graphics/VFX/Materials/M_OverheatEmberTrail.mat";
     private const string TrailShaderName = "Custom/VFX/EmberTrailAdditive";
-    private const string SourcePrefabPath = "Assets/Prefabs/VFX/Roguelike/VFX_StellaRange.prefab";
     private const string PrefabFolder = "Assets/Prefabs/VFX/Item/OverheatEmber";
     private const string AcquirePrefabPath = PrefabFolder + "/VFX_OverheatEmberAcquire.prefab";
     private const string ExpirePrefabPath = PrefabFolder + "/VFX_OverheatEmberExpire.prefab";
@@ -120,13 +119,11 @@ public static class OverheatEmberBuilder
 
     private static ParticleSystem BuildOneShotPrefab(string _path, string _name, VFX_OverheatEmberOneShot.EKind _kind, Material _material)
     {
+        // 처음 만들 때 복제하던 원본 프리팹은 지워졌으므로, 이미 있는 프리팹의 값만 다시 맞춘다.
         if (null == AssetDatabase.LoadAssetAtPath<GameObject>(_path))
         {
-            if (false == AssetDatabase.CopyAsset(SourcePrefabPath, _path))
-            {
-                Debug.LogError("[OverheatEmberBuilder] 프리팹 복제 실패: " + SourcePrefabPath + " -> " + _path);
-                return null;
-            }
+            Debug.LogError("[OverheatEmberBuilder] 프리팹이 없습니다(복제 원본이 지워져 새로 만들 수 없음): " + _path);
+            return null;
         }
 
         GameObject root = PrefabUtility.LoadPrefabContents(_path);
@@ -135,18 +132,15 @@ public static class OverheatEmberBuilder
         {
             root.name = _name;
 
-            // 메쉬 자식(원래 RangeMesh): 스텔라 범위 컴포넌트를 제거하고 불씨 단발 컴포넌트를 붙인다
-            VFX_StellaRange range = root.GetComponentInChildren<VFX_StellaRange>(true);
+            // 메쉬 자식: 불씨 단발 컴포넌트가 붙어 있는 오브젝트
             VFX_OverheatEmberOneShot effect = root.GetComponentInChildren<VFX_OverheatEmberOneShot>(true);
-            Transform meshTransform = null != effect ? effect.transform : (null != range ? range.transform : null);
+            Transform meshTransform = null != effect ? effect.transform : null;
 
             if (null == meshTransform)
             {
                 Debug.LogError("[OverheatEmberBuilder] 메쉬 자식을 찾지 못했습니다: " + _path);
                 return null;
             }
-
-            if (null != range) Object.DestroyImmediate(range, true);
 
             meshTransform.name = "EmberMesh";
             if (null == effect) effect = meshTransform.gameObject.AddComponent<VFX_OverheatEmberOneShot>();

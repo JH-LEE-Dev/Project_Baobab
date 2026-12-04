@@ -194,6 +194,8 @@ MonoBehaviour:
   col: {fileID: 0}
   itemTransferSpeedMul: 1
   colliderRangeMul: 1
+  popupFadeDistance: 0.5
+  popupMinAlpha: 0.5
 --- !u!114 &8344768423549439187
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -332,7 +334,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 89b0620edf299d84eab26dc6d4fe909f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameInstaller
-  roguelikeSystemPrefab: {fileID: 6556785899967430927, guid: 0decb8ce9f6f89741b55a41460f170d0, type: 3}
 --- !u!114 &34867441274785128
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2005,30 +2006,6 @@ MonoBehaviour:
     allowDynamicExpansion: 1
     maxPoolSize: 2
     uiParticleScale: 0
-  - vfxTag: StellaBurstEffect
-    effectPrefab: {fileID: 1386752551214847544, guid: ff078b01cb87edf4c8666b8789422cf6, type: 3}
-    initialPoolSize: 2
-    allowDynamicExpansion: 1
-    maxPoolSize: 6
-    uiParticleScale: 0
-  - vfxTag: StellaRangeEffect
-    effectPrefab: {fileID: 1386752551214847544, guid: dd29f1d534264e049b4bbc83f3f176b3, type: 3}
-    initialPoolSize: 3
-    allowDynamicExpansion: 1
-    maxPoolSize: 12
-    uiParticleScale: 0
-  - vfxTag: OffroadLaneEffect
-    effectPrefab: {fileID: 1386752551214847544, guid: ef1d304ad65cb1c4e9e49b3f96097807, type: 3}
-    initialPoolSize: 3
-    allowDynamicExpansion: 1
-    maxPoolSize: 8
-    uiParticleScale: 0
-  - vfxTag: StellaGaugeEffect
-    effectPrefab: {fileID: 1386752551214847544, guid: e7da91820a887ea4fa528cd04bc48a3e, type: 3}
-    initialPoolSize: 3
-    allowDynamicExpansion: 1
-    maxPoolSize: 12
-    uiParticleScale: 0
   - vfxTag: TreeBarrierSparkEffect
     effectPrefab: {fileID: 1386752551214847544, guid: 3720eb0977145fd44a479e667b6a6beb, type: 3}
     initialPoolSize: 6
@@ -2040,12 +2017,6 @@ MonoBehaviour:
     initialPoolSize: 4
     allowDynamicExpansion: 1
     maxPoolSize: 16
-    uiParticleScale: 0
-  - vfxTag: RoguelikeArenaNovaEffect
-    effectPrefab: {fileID: 1386752551214847544, guid: ce7cf4b0fe6f61e47889c6e66b19fe82, type: 3}
-    initialPoolSize: 2
-    allowDynamicExpansion: 1
-    maxPoolSize: 4
     uiParticleScale: 0
   - vfxTag: TreeDeadEffect_SporeTop
     effectPrefab: {fileID: 5157871212107107942, guid: c4167cb8fdc61564d970c37e72c5cf1c, type: 3}
@@ -3275,10 +3246,6 @@ MonoBehaviour:
   - {fileID: 3010344662233434431, guid: 49598863ab55d30479b17c3e77cb1510, type: 3}
   - {fileID: 2290007335703501642, guid: 0881de5baa698ad4bae64ae1558ae593, type: 3}
   - {fileID: 1001551444749008, guid: 8431aa96e2f19cdc871c0bcab1e09e9e, type: 3}
-  - {fileID: 1441700753121314982, guid: bce080b463b462d488af255457175f93, type: 3}
-  - {fileID: 4901171589092241585, guid: bd53942b5fcb5594c857c1bf09b67b8b, type: 3}
-  - {fileID: 1859813504115818871, guid: d73c6e98d182ed74696b75c5896b7e68, type: 3}
-  - {fileID: 2090445495839535509, guid: 122d271bb3b38d544adb4340c754d1b5, type: 3}
 --- !u!114 &6498721921695947709
 MonoBehaviour:
   m_ObjectHideFlags: 0

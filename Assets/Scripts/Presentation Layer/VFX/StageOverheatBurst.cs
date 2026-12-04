@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 /// 이 컴포넌트는 물결이 도는 동안 전역값 하나(_OverheatBurstWave: 진원·앞머리 거리·세기)만 매 프레임 채운다.
 /// 불 고리(Custom/VFX/OverheatBurstRing)와 나무(OverheatBurstWave.hlsl)가 같은 값을 읽어 그리므로 서로 어긋나지 않는다.
 /// 렌더링만 하고 게임 동작에는 영향이 없다(시간 배율도 건드리지 않는다). 처음 쓸 때 던전 씬에 만들어 두므로
-/// 씬이 내려가면 같이 사라지고, 사라질 때 전역값을 0으로 돌린다. 로그라이크에서는 아무것도 하지 않는다.
+/// 씬이 내려가면 같이 사라지고, 사라질 때 전역값을 0으로 돌린다.
 /// </summary>
 public class StageOverheatBurst : MonoBehaviour
 {
@@ -46,7 +46,7 @@ public class StageOverheatBurst : MonoBehaviour
     /// <summary>진원(캐릭터 발밑)에서 열기 물결을 한 번 퍼뜨린다. 도는 중에 다시 부르면 새 진원에서 다시 시작한다.</summary>
     public static void Play(Vector3 _center)
     {
-        if (GameModeContext.IsRoguelike || bMaterialMissing)
+        if (bMaterialMissing)
         {
             return;
         }

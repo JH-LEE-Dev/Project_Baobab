@@ -63,7 +63,6 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
         public float height;
         public float rotation;
         public float heightScale;
-        public bool bVanish;
     }
 
     // 나무 네 그루 분량쯤(그루당 4~7개). 이보다 많이 쓰러지는 프레임에만 다음 프레임으로 넘어간다.
@@ -304,8 +303,8 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
             // 이 루프 안에서 원목이 한꺼번에 습득되면 인벤토리 UI가 개수만큼 같은 갱신을 되풀이한다. 루프를 구간으로
             // 표시해 두면 UI가 결과가 같은 갱신을 구간 끝에서 한 번에 처리한다(ItemPickupBatch 참고).
             ItemPickupBatch.Begin();
-            // 본편 숲: 이 루프 안에서만 날아가는 원목의 정렬 순서 갱신을 몇 프레임에 한 번으로 늦춘다(LogItem.FlyingSortInterval). 로그라이크는 매 프레임 그대로.
-            LogItem.bFlyingSortLagScope = false == GameModeContext.IsRoguelike;
+            // 본편 숲: 이 루프 안에서만 날아가는 원목의 정렬 순서 갱신을 몇 프레임에 한 번으로 늦춘다(LogItem.FlyingSortInterval).
+            LogItem.bFlyingSortLagScope = true;
 
             try
             {
@@ -570,9 +569,7 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
     /// <param name="_launched">null이 아니면 이번에 튄 원목을 담아 준다(보석 원목 잔광 꼬리가 따라갈 때).</param>
     /// <param name="_gradeOverride">None이 아니면 나무 등급 대신 이 등급으로 원목 종류·개수를 정한다
     /// (보석 나무가 다음 단계로 변할 때 직전 단계의 원목을 떨어뜨리는 용도). 기본 None이면 예전과 같다.</param>
-    /// <param name="_bVanish">true면 개수·궤적·난수는 그대로 날리되 아웃라인과 함께 공중에서 흐려져 착지 전에 사라지고 풀로 돌아간다
-    /// (줍지 못하는 연출 전용 - 로그라이크 벌목). 기본 false면 예전과 같다.</param>
-    public void SpawnLogItem(TreeObj _treeObj, float _multiplier, float _heightScale = 1f, List<LogItem> _launched = null, TreeGrade _gradeOverride = TreeGrade.None, bool _bVanish = false)
+    public void SpawnLogItem(TreeObj _treeObj, float _multiplier, float _heightScale = 1f, List<LogItem> _launched = null, TreeGrade _gradeOverride = TreeGrade.None)
     {
         using var _profile = ChopProfilerMarkers.SpawnLogs.Auto();
 
@@ -664,35 +661,25 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
                     height = height,
                     rotation = randomRotation,
                     heightScale = _heightScale,
-                    bVanish = _bVanish,
                 });
                 continue;
             }
 
             if (null != _launched) CountLogSpawn();
 
-            LogItem logItem = LaunchLog(typeData, logType, startPos, endPos, height, randomRotation, _heightScale, _bVanish);
+            LogItem logItem = LaunchLog(typeData, logType, startPos, endPos, height, randomRotation, _heightScale);
             _launched?.Add(logItem);
         }
     }
 
     // 원목 하나를 풀에서 꺼내 날린다(예전 SpawnLogItem 루프 안에서 하던 일 그대로).
-    private LogItem LaunchLog(LogItemTypeData _typeData, LogState _logState, Vector3 _startPos, Vector3 _endPos, float _height, float _rotation, float _heightScale, bool _bVanish)
+    private LogItem LaunchLog(LogItemTypeData _typeData, LogState _logState, Vector3 _startPos, Vector3 _endPos, float _height, float _rotation, float _heightScale)
     {
         LogItem logItem = logPool.Get();
 
         logItem.transform.position = _startPos;
         logItem.Initialize(_typeData, _typeData.color, _logState, character);
         logItem.SetInventoryChecker(inventoryChecker);
-
-        if (true == _bVanish)
-        {
-            // 줍지 못하는 연출 전용 원목: 다른 원목처럼 아웃라인을 켠 채 비행 중에 함께 흐려져 착지 전에 사라진다.
-            // 사라진 순간 풀로 돌려준다(구독은 다음 Get의 ResetItem이 비운다).
-            logItem.SetbCanAcquired(false);
-            logItem.SetFadeAndVanish(true, true);
-            logItem.LogItemVanishedEvent += LogItemVanished;
-        }
 
         if (_heightScale > 0f && false == Mathf.Approximately(_heightScale, 1f))
         {
@@ -744,7 +731,7 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
         {
             PendingLogSpawn pending = pendingLogSpawns.Dequeue();
             ++logSpawnsThisFrame;
-            LaunchLog(pending.typeData, pending.logState, pending.startPos, pending.endPos, pending.height, pending.rotation, pending.heightScale, pending.bVanish);
+            LaunchLog(pending.typeData, pending.logState, pending.startPos, pending.endPos, pending.height, pending.rotation, pending.heightScale);
         }
     }
 
@@ -789,13 +776,6 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
 
     public void ReturnToPool(LogItem _item)
     {
-        TryReleaseLogItem(_item);
-    }
-
-    // 착지 전에 사라지는 원목(SpawnLogItem _bVanish)이 알파 0이 되어 소멸한 순간 풀로 돌려준다.
-    private void LogItemVanished(LogItem _item)
-    {
-        _item.LogItemVanishedEvent -= LogItemVanished;
         TryReleaseLogItem(_item);
     }
 

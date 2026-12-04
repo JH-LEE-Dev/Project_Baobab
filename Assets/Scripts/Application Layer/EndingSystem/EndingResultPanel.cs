@@ -11,7 +11,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 엔딩 소풍 장면의 마지막 기록 화면. 본편 원정 결과창(UIView_Result)과 같은 등장 연출을 쓴다.
-///   1. 검은 배경이 결과창과 같은 값(BlackBG 알파·0.3초)으로 깔리고, 제목(감사 문구)·로그라이크 해제 문구가 아래에서 올라오며 나타난다.
+///   1. 검은 배경이 결과창과 같은 값(BlackBG 알파·0.3초)으로 깔리고, 제목(감사 문구)이 아래에서 올라오며 나타난다.
 ///   2. 플레이 기록 줄이 하나씩 차례로 나타난다. 줄마다 글자가 튀어 오르며(TMPInlineStyleAnimator.PlayRevealBounce, FontPop) 숫자가
 ///      0부터 차오른다(결과창 벌목 수와 같은 0.8초 OutQuad, GetItem 음이 조금씩 높아진다). 한 줄이 다 차오르면 다음 줄.
 ///   3. 다 나오면 OK 버튼이 결과창 버튼처럼 올라오고, 누르면(마우스·게임패드 확인) 결과창 닫기 연출 뒤 _onConfirm.
@@ -37,7 +37,6 @@ public class EndingResultPanel : MonoBehaviour
 
     [SerializeField] private Image blackBG;
     [SerializeField] private Row titleRow;
-    [SerializeField] private Row unlockRow;
     [SerializeField] private Row[] statRows;
     [SerializeField] private RectTransform sectionButton;
     [SerializeField] private RectTransform buttonVisual;
@@ -65,7 +64,6 @@ public class EndingResultPanel : MonoBehaviour
 
     private readonly List<Vector2> rowStartPositions = new List<Vector2>();
     private Vector2 titleStart;
-    private Vector2 unlockStart;
     private Vector2 buttonStart;
     private float blackTargetAlpha = 0.984f;
     private bool bCached;
@@ -95,7 +93,6 @@ public class EndingResultPanel : MonoBehaviour
 
         if (null != blackBG) blackTargetAlpha = blackBG.color.a;
         if (null != titleRow.section) titleStart = titleRow.section.anchoredPosition;
-        if (null != unlockRow.section) unlockStart = unlockRow.section.anchoredPosition;
         if (null != sectionButton) buttonStart = sectionButton.anchoredPosition;
         rowStartPositions.Clear();
         if (null != statRows)
@@ -121,9 +118,9 @@ public class EndingResultPanel : MonoBehaviour
     }
 
     /// <summary>
-    /// 기록 화면을 연다. _rows는 statRows 순서대로 한 줄씩의 글 만들기(진행도 0~1 → 글). _unlock이 비면 해제 문구 줄을 숨긴다.
+    /// 기록 화면을 연다. _rows는 statRows 순서대로 한 줄씩의 글 만들기(진행도 0~1 → 글).
     /// </summary>
-    public void Open(string _title, string _unlock, IList<RowFormatter> _rows, Action _onConfirm)
+    public void Open(string _title, IList<RowFormatter> _rows, Action _onConfirm)
     {
         Cache();
         gameObject.SetActive(true);
@@ -144,15 +141,11 @@ public class EndingResultPanel : MonoBehaviour
         EnsureCursor();
         SetButtonInteractable(false);
 
-        bool bUnlock = false == string.IsNullOrEmpty(_unlock);
         if (null != titleRow.text) titleRow.text.text = _title ?? string.Empty;
-        if (null != unlockRow.text) unlockRow.text.text = _unlock ?? string.Empty;
-        if (null != unlockRow.section) unlockRow.section.gameObject.SetActive(bUnlock);
 
         // 숨긴 채 시작
         if (null != blackBG) blackBG.color = WithAlpha(blackBG.color, 0f);
         SetHidden(titleRow.section, titleStart + new Vector2(0f, openYOffset));
-        SetHidden(unlockRow.section, unlockStart + new Vector2(0f, openYOffset));
         SetHidden(sectionButton, buttonStart + new Vector2(0f, openYOffset));
         int rowCount = null != statRows ? statRows.Length : 0;
         for (int i = 0; i < rowCount; i++)
@@ -170,13 +163,6 @@ public class EndingResultPanel : MonoBehaviour
         openSequence.InsertCallback(0f, () => titleRow.animator?.PlayRevealBounce(TryPlayFontPop));
 
         float cursor = openDuration;
-        if (bUnlock)
-        {
-            JoinOpen(openSequence, unlockRow.section, unlockStart, headerOverlapDelay);
-            openSequence.InsertCallback(headerOverlapDelay, () => unlockRow.animator?.PlayRevealBounce(TryPlayFontPop));
-            cursor += headerOverlapDelay;
-        }
-
         cursor += headerOverlapDelay;
         for (int i = 0; i < rowCount && i < _rows.Count; i++)
         {
@@ -247,7 +233,6 @@ public class EndingResultPanel : MonoBehaviour
         closeSequence = DOTween.Sequence();
         if (null != blackBG) closeSequence.Join(blackBG.DOFade(0f, closeDuration).SetEase(openEase));
         JoinClose(closeSequence, titleRow.section, titleStart);
-        JoinClose(closeSequence, unlockRow.section, unlockStart);
         JoinClose(closeSequence, sectionButton, buttonStart);
         int rowCount = null != statRows ? statRows.Length : 0;
         for (int i = 0; i < rowCount; i++) JoinClose(closeSequence, statRows[i].section, rowStartPositions[i]);

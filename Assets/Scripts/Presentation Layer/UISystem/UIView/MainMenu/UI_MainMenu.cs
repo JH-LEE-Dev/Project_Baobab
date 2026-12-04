@@ -1,7 +1,5 @@
-using System;
 using System.Collections.Generic;
 using DG.Tweening;
-using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -10,31 +8,14 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// 메인 메뉴의 실질적인 UI 요소들을 관리하는 스크립트입니다.
 /// UIView_MainMenu에 의해 생성되어 소통 창구 역할을 합니다.
-///
-/// [로그라이크 하위 메뉴 - 로비 폐지, 시안 v3] 로그라이크 버튼을 누르면 메인 버튼이 퇴장 연출로 빠지고, 같은 자리에 로고 아래 Roguelike 부제 + 게임 시작 / 기록 / 옵션 / 뒤로가
-/// 같은 버튼 스타일(UI_MainMenuButton)로 들어온다.
-///   게임 시작 = 기존 로그라이크 진입(UIView_MainMenu.OnRoguelikeButtonClicked). 기록 = 기록 창(UIView_MainMenu.OpenRoguelikeRecords).
-///   옵션 = 메인메뉴와 같은 공용 옵션 창(UIView_MainMenu.OpenRoguelikeOption). 값은 SettingsManager가 소유해 메인메뉴 · ESC 옵션 창과 늘 같다.
-///   기록 · 옵션은 왼쪽 메뉴가 화면 밖으로 빠진 뒤 열리고, 닫히면 제자리로 돌아온다.
-///   뒤로 · Esc · 패드 B = 메인 버튼으로 돌아가고 패드 모드면 로그라이크 버튼을 다시 선택한다(가이드 3-8 "직전 선택 복원").
-///   하위 메뉴가 열리면 패드 모드에서만 게임 시작을 선택한다(마우스 모드는 선택하지 않는다).
 /// </summary>
 public class UI_MainMenu : MonoBehaviour
 {
     // 외부 의존성
     [Header("Main Buttons")]
     [SerializeField] private UI_MainMenuButton newGameButton;
-    [SerializeField] private UI_MainMenuButton roguelikeButton;
     [SerializeField] private UI_MainMenuButton loadGameButton;
     [SerializeField] private UI_MainMenuButton exitButton;
-    public enum ERoguelikeButtonMode
-    {
-        [InspectorName("항상 보임")] AlwaysShow,
-        [InspectorName("잠금 (항상 숨김)")] Locked,
-        [InspectorName("해금 조건 (엔딩 + 모든 특성)")] UnlockCondition,
-    }
-    [SerializeField, Tooltip("메인 메뉴 로그라이크 버튼 표시 방식. 해금 조건 = 세이브의 로그라이크 해금 여부(모든 특성 최대 레벨로 엔딩을 봤을 때 기록됨)를 따른다.")]
-    private ERoguelikeButtonMode roguelikeButtonMode = ERoguelikeButtonMode.AlwaysShow;
 
     [Header("Sub Views")]
     [SerializeField] private UI_MainMenuButton optionButton;
@@ -45,25 +26,6 @@ public class UI_MainMenu : MonoBehaviour
 
     [Header("Popup UI")]
     [SerializeField] private UI_WarningPopup warningPopup;
-
-    [Header("Roguelike Menu (LumberBoy/UI/Build Roguelike Main Menu)")]
-    [SerializeField] private RectTransform roguelikeMenuRoot;
-    [SerializeField] private UI_MainMenuButton roguelikeStartButton;
-    [SerializeField] private UI_MainMenuButton roguelikeRecordsButton;
-    [SerializeField] private UI_MainMenuButton roguelikeChallengesButton;
-    [SerializeField] private UI_MainMenuButton roguelikeCollectionButton;
-    [SerializeField] private UI_MainMenuButton roguelikeOptionButton;
-    [SerializeField] private UI_MainMenuButton roguelikeBackButton;
-    [SerializeField, Tooltip("하위 메뉴 첫 버튼의 Y(BTNs 기준). 명판 아래로 버튼 간격만큼 이어진다.")]
-    private float roguelikeFirstButtonY = -32f;
-    [SerializeField, Tooltip("메인 버튼 퇴장 연출 뒤 하위 메뉴가 들어오기까지의 시간(초, unscaled).")]
-    private float roguelikeSwapDelay = 0.3f;
-    [SerializeField, Tooltip("기록 창을 열 때 왼쪽 하위 메뉴가 화면 밖으로 빠지는 거리(px)와 시간(초, unscaled).")]
-    private float roguelikeMenuExitDistance = 280f;
-    [SerializeField] private float roguelikeMenuExitSeconds = 0.22f;
-    [SerializeField, Tooltip("로그라이크 메뉴 진입 때만 쓰는 시간(초, unscaled). 메인 버튼 퇴장 → 하위 메뉴 등장까지의 대기, 부제 등장. 닫을 때와 기록 · 옵션 창 전환은 위 값을 그대로 쓴다.")]
-    private float roguelikeEnterSwapDelay = 0.38f;
-    [SerializeField] private float roguelikeEnterSlideSeconds = 0.3f;
 
     [Header("Localization Settings")]
     [SerializeField] private int mainMenuUIJsonId = 8;
@@ -76,11 +38,10 @@ public class UI_MainMenu : MonoBehaviour
     
     // 내부 상태
     private UIView_MainMenu parentView;
-    private UI_LogoAnim logoAnim;
     private UIViewContext viewCtx;
     private UI_MainMenuButton lastFocusedMainMenuButton;
     private UI_MainMenuButton[] buttonsInOrder;
-    private readonly List<UI_MainMenuButton> activeButtonsCache = new List<UI_MainMenuButton>(6);
+    private readonly List<UI_MainMenuButton> activeButtonsCache = new List<UI_MainMenuButton>(5);
     
     // 캐싱 델리게이트
     private System.Action cachedExecuteNewGame;
@@ -91,47 +52,6 @@ public class UI_MainMenu : MonoBehaviour
 
     private bool isNewGameConfirmationOpen;
     private bool isInputBlocked;
-
-    // 로그라이크 하위 메뉴 상태
-    private const string RoguelikeStartKey = "Roguelike_Menu_Start";
-    private const string RoguelikeRecordsKey = "Roguelike_Menu_Records";
-    private const string RoguelikeChallengesKey = "Roguelike_Menu_Challenges";
-    private const string RoguelikeCollectionKey = "Roguelike_Menu_Collection";
-    private const string RoguelikeBackKey = "Roguelike_Menu_Back";
-    private const float RoguelikeDisappearStagger = 0.03f;
-    private UI_MainMenuButton[] roguelikeButtons;
-    private bool bRoguelikeMenuOpen;
-    private bool bRoguelikeRecordsOpen;
-    private bool bRoguelikeChallengesOpen;
-    private bool bRoguelikeCollectionOpen;
-    private bool bRoguelikeCancelBound;
-    private Vector2 roguelikeMenuBasePosition;
-    private bool bRoguelikeMenuBaseCaptured;
-    // 기록 창이 닫힌 프레임. 같은 ESC · 패드 B 입력으로 하위 메뉴까지 닫히지 않게 그 프레임의 취소는 무시한다.
-    private int roguelikeRecordsClosedFrame = -1;
-    // 도전과제 창도 기록 창과 같은 이유로 닫힌 프레임의 취소를 무시한다.
-    private int roguelikeChallengesClosedFrame = -1;
-    // 카드 도감 창도 같은 이유로 닫힌 프레임의 취소를 무시한다.
-    private int roguelikeCollectionClosedFrame = -1;
-    // 옵션 창이 열려 있는가 / 닫힌 프레임(기록 창과 같은 이유로 그 프레임의 취소는 무시한다).
-    private bool bRoguelikeOptionOpen;
-    private int roguelikeOptionClosedFrame = -1;
-    // 기록 · 옵션 창이 닫히고 메뉴가 돌아왔을 때 패드 모드에서 다시 고를 버튼(직전 선택 복원).
-    private UI_MainMenuButton roguelikeReturnButton;
-    private TweenCallback cachedOpenRoguelikeOptionAfterExitTween;
-    private Action cachedOnRoguelikeOptionClosed;
-    private TweenCallback cachedOpenRoguelikeRecordsAfterExitTween;
-    private TweenCallback cachedOpenRoguelikeChallengesAfterExitTween;
-    private Action cachedOnRoguelikeChallengesClosed;
-    private TweenCallback cachedOpenRoguelikeCollectionAfterExitTween;
-    private Action cachedOnRoguelikeCollectionClosed;
-    private TweenCallback cachedFinishRoguelikeMenuReturn;
-    private Action cachedOnRoguelikeCancel;
-    private Action cachedOnRoguelikeRecordsClosed;
-    private TweenCallback cachedShowRoguelikeButtons;
-    private TweenCallback cachedShowMainButtonsAfterRoguelike;
-
-    public bool IsRoguelikeMenuOpen => bRoguelikeMenuOpen;
 
     public bool IsInputBlocked => isInputBlocked;
     
@@ -158,11 +78,6 @@ public class UI_MainMenu : MonoBehaviour
         if (null != newGameButton)
         {
             newGameButton.Initialize(OnNewGameClicked, null, _inputMgr);
-        }
-        
-        if (null != roguelikeButton)
-        {
-            roguelikeButton.Initialize(OnRoguelikeClicked, null, _inputMgr);
         }
 
         if (null != loadGameButton)
@@ -191,8 +106,6 @@ public class UI_MainMenu : MonoBehaviour
             warningPopup.Initialize(_uIViewContext);
         }
 
-        InitializeRoguelikeMenu(_inputMgr);
-
         InitButtonsInOrder();
 
         if (null != buttonsInOrder)
@@ -219,14 +132,6 @@ public class UI_MainMenu : MonoBehaviour
             discordButton.SetParentMainMenu(this);
         }
         UpdateButtonLayout();
-    }
-
-    /// <summary>
-    /// 로그라이크 하위 메뉴가 열리고 닫힐 때 부제(Title > Roguelike)를 보이거나 숨길 로고 연출 스크립트를 주입합니다.
-    /// </summary>
-    public void SetLogoAnim(UI_LogoAnim _logoAnim)
-    {
-        logoAnim = _logoAnim;
     }
 
     private void HandleButtonSelected(UI_MainMenuButton _button)
@@ -259,7 +164,6 @@ public class UI_MainMenu : MonoBehaviour
             {
                 loadGameButton,
                 newGameButton,
-                roguelikeButton,
                 optionButton,
                 creditButton,
                 exitButton
@@ -287,21 +191,9 @@ public class UI_MainMenu : MonoBehaviour
         }
 
         if (null != newGameButton) newGameButton.gameObject.SetActive(true);
-        // 로그라이크 모드 진입 버튼. 표시 방식은 roguelikeButtonMode(인스펙터)를 따른다.
-        if (null != roguelikeButton) roguelikeButton.gameObject.SetActive(IsRoguelikeButtonVisible());
         if (null != optionButton) optionButton.gameObject.SetActive(true);
         if (null != creditButton) creditButton.gameObject.SetActive(true);
         if (null != exitButton) exitButton.gameObject.SetActive(true);
-    }
-
-    private bool IsRoguelikeButtonVisible()
-    {
-        switch (roguelikeButtonMode)
-        {
-            case ERoguelikeButtonMode.AlwaysShow: return true;
-            case ERoguelikeButtonMode.UnlockCondition: return null != parentView && true == parentView.IsRoguelikeUnlockedInSave();
-            default: return false;
-        }
     }
 
     private void UpdateButtonLayout()
@@ -370,7 +262,6 @@ public class UI_MainMenu : MonoBehaviour
     /// </summary>
     public void ResetAndShowButtons()
     {
-        CloseRoguelikeMenuImmediate();
         isInputBlocked = false;
         InitButtonsInOrder();
 
@@ -452,12 +343,6 @@ public class UI_MainMenu : MonoBehaviour
 
     private void OnDeviceChanged(EInputDeviceType _device)
     {
-        if (true == bRoguelikeMenuOpen)
-        {
-            HandleRoguelikeDeviceChanged(_device);
-            return;
-        }
-
         if (EInputDeviceType.Gamepad == _device)
         {
             HandleGamepadDeviceTransition();
@@ -590,12 +475,6 @@ public class UI_MainMenu : MonoBehaviour
             newGameButton.SetText(viewCtx.localizationManager.GetText(mainMenuUIJsonId, 1));
             newGameButton.SetDotText(_dotText);
         }
-        
-        if (null != roguelikeButton)
-        {
-            roguelikeButton.SetText(viewCtx.localizationManager.GetText(mainMenuUIJsonId, 8));
-            roguelikeButton.SetDotText(_dotText);
-        }
 
         if (null != loadGameButton)
         {
@@ -620,8 +499,6 @@ public class UI_MainMenu : MonoBehaviour
             exitButton.SetText(viewCtx.localizationManager.GetText(mainMenuUIJsonId, 5));
             exitButton.SetDotText(_dotText);
         }
-
-        SetRoguelikeMenuLocalization(_dotText);
     }
     
     private void UnhoverAllButtons()
@@ -740,16 +617,6 @@ public class UI_MainMenu : MonoBehaviour
         }
     }
     
-    /// <summary>
-    /// 로그라이크 버튼: 로그라이크 하위 메뉴(게임 시작 / 기록 / 뒤로)를 연다(로비 폐지).
-    /// 실제 진입(디스토션 → 암전 → 씬 전환)은 하위 메뉴의 게임 시작(OnRoguelikeStartClicked)이 맡는다.
-    /// </summary>
-    private void OnRoguelikeClicked()
-    {
-        if (true == isInputBlocked) return;
-        OpenRoguelikeMenu(true);
-    }
-
     private void OnExitClicked()
     {
         if (true == isInputBlocked) return;
@@ -817,529 +684,6 @@ public class UI_MainMenu : MonoBehaviour
         }
     }
     
-    // // 로그라이크 하위 메뉴
-
-    private void InitializeRoguelikeMenu(InputManager _inputMgr)
-    {
-        cachedOnRoguelikeCancel = OnRoguelikeCancel;
-        cachedOnRoguelikeRecordsClosed = OnRoguelikeRecordsClosed;
-        cachedShowRoguelikeButtons = ShowRoguelikeButtons;
-        cachedShowMainButtonsAfterRoguelike = ShowMainButtonsAfterRoguelike;
-        cachedOpenRoguelikeRecordsAfterExitTween = OpenRoguelikeRecordsAfterExit;
-        cachedFinishRoguelikeMenuReturn = FinishRoguelikeMenuReturn;
-        cachedOpenRoguelikeOptionAfterExitTween = OpenRoguelikeOptionAfterExit;
-        cachedOnRoguelikeOptionClosed = OnRoguelikeOptionClosed;
-        cachedOpenRoguelikeChallengesAfterExitTween = OpenRoguelikeChallengesAfterExit;
-        cachedOnRoguelikeChallengesClosed = OnRoguelikeChallengesClosed;
-        cachedOpenRoguelikeCollectionAfterExitTween = OpenRoguelikeCollectionAfterExit;
-        cachedOnRoguelikeCollectionClosed = OnRoguelikeCollectionClosed;
-
-        roguelikeButtons = new UI_MainMenuButton[] { roguelikeStartButton, roguelikeRecordsButton, roguelikeChallengesButton, roguelikeCollectionButton, roguelikeOptionButton, roguelikeBackButton };
-
-        if (null != roguelikeStartButton) roguelikeStartButton.Initialize(OnRoguelikeStartClicked, null, _inputMgr);
-        if (null != roguelikeRecordsButton) roguelikeRecordsButton.Initialize(OnRoguelikeRecordsClicked, null, _inputMgr);
-        if (null != roguelikeChallengesButton) roguelikeChallengesButton.Initialize(OnRoguelikeChallengesClicked, null, _inputMgr);
-        if (null != roguelikeCollectionButton) roguelikeCollectionButton.Initialize(OnRoguelikeCollectionClicked, null, _inputMgr);
-        if (null != roguelikeOptionButton) roguelikeOptionButton.Initialize(OnRoguelikeOptionClicked, null, _inputMgr);
-        if (null != roguelikeBackButton) roguelikeBackButton.Initialize(OnRoguelikeBackClicked, null, _inputMgr);
-
-        // 위아래로만 돈다(Explicit - 가이드 3-8).
-        for (int i = 0; roguelikeButtons.Length > i; i++)
-        {
-            if (null == roguelikeButtons[i]) continue;
-
-            Navigation nav = new Navigation
-            {
-                mode = Navigation.Mode.Explicit,
-                selectOnUp = roguelikeButtons[(i - 1 + roguelikeButtons.Length) % roguelikeButtons.Length],
-                selectOnDown = roguelikeButtons[(i + 1) % roguelikeButtons.Length],
-            };
-            roguelikeButtons[i].navigation = nav;
-        }
-
-        if (null != roguelikeMenuRoot) roguelikeMenuRoot.gameObject.SetActive(false);
-    }
-
-    /// <summary>
-    /// 로그라이크 하위 메뉴를 연다. _bAnimated면 메인 버튼 퇴장 연출 뒤에 들어오고, 아니면 바로 열린 상태가 된다
-    /// (로그라이크 결과 화면에서 메인메뉴로 돌아왔을 때 - UIView_MainMenu.OpenRoguelikeMenuOnShow).
-    /// </summary>
-    public void OpenRoguelikeMenu(bool _bAnimated)
-    {
-        if (true == bRoguelikeMenuOpen) return;
-
-        InitButtonsInOrder();
-        bRoguelikeMenuOpen = true;
-        isInputBlocked = true;
-        UnhoverAllButtons();
-        DOTween.Kill(this);
-
-        if (true == _bAnimated)
-        {
-            int index = 0;
-            for (int i = 0; buttonsInOrder.Length > i; i++)
-            {
-                UI_MainMenuButton btn = buttonsInOrder[i];
-                if (null == btn || false == btn.gameObject.activeSelf) continue;
-
-                btn.PlayDisappearMotion(index * RoguelikeDisappearStagger);
-                index++;
-            }
-
-            DOVirtual.DelayedCall(roguelikeEnterSwapDelay, cachedShowRoguelikeButtons, true).SetId(this);
-        }
-        else
-        {
-            ShowRoguelikeButtons();
-        }
-
-        BindRoguelikeCancel(true);
-    }
-
-    private void ShowRoguelikeButtons()
-    {
-        for (int i = 0; buttonsInOrder.Length > i; i++)
-        {
-            if (null != buttonsInOrder[i]) buttonsInOrder[i].gameObject.SetActive(false);
-        }
-
-        if (null != roguelikeMenuRoot) roguelikeMenuRoot.gameObject.SetActive(true);
-
-        // 부제: 로고 아래 "Roguelike"가 페이드로 나타난다.
-        if (null != logoAnim) logoAnim.SetRoguelikeSubtitleVisible(true, true, roguelikeEnterSlideSeconds);
-
-        for (int i = 0; roguelikeButtons.Length > i; i++)
-        {
-            UI_MainMenuButton btn = roguelikeButtons[i];
-            if (null == btn) continue;
-
-            RectTransform rect = btn.GetComponent<RectTransform>();
-            if (null != rect) rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, roguelikeFirstButtonY - i * buttonSpacingY);
-            btn.transform.SetSiblingIndex(i);
-            btn.ResetButtonState();
-            btn.ResetAndPlayAppear(i);
-        }
-
-        isInputBlocked = false;
-
-        if (null != viewCtx && null != viewCtx.inputManager && true == viewCtx.inputManager.IsGamepadMode)
-        {
-            SelectRoguelikeButton(roguelikeStartButton);
-        }
-    }
-
-    /// <summary>하위 메뉴를 닫고 메인 버튼으로 돌아간다(뒤로 · Esc · 패드 B).</summary>
-    public void CloseRoguelikeMenu()
-    {
-        if (false == bRoguelikeMenuOpen) return;
-
-        bRoguelikeMenuOpen = false;
-        isInputBlocked = true;
-        BindRoguelikeCancel(false);
-        DOTween.Kill(this);
-
-        for (int i = 0; roguelikeButtons.Length > i; i++)
-        {
-            if (null != roguelikeButtons[i] && true == roguelikeButtons[i].gameObject.activeInHierarchy)
-            {
-                roguelikeButtons[i].PlayDisappearMotion(i * RoguelikeDisappearStagger);
-            }
-        }
-
-        if (null != logoAnim) logoAnim.SetRoguelikeSubtitleVisible(false, true, roguelikeMenuExitSeconds);
-
-        DOVirtual.DelayedCall(roguelikeSwapDelay, cachedShowMainButtonsAfterRoguelike, true).SetId(this);
-    }
-
-    private void ShowMainButtonsAfterRoguelike()
-    {
-        if (null != roguelikeMenuRoot) roguelikeMenuRoot.gameObject.SetActive(false);
-        ResetAndShowButtons();
-
-        // 직전 선택(로그라이크 버튼)을 복원한다(가이드 3-8). ResetAndShowButtons가 첫 버튼을 고른 뒤 덮어쓴다.
-        if (null != viewCtx && null != viewCtx.inputManager && true == viewCtx.inputManager.IsGamepadMode && null != roguelikeButton && null != EventSystem.current)
-        {
-            UnhoverAllButtonsExcept(roguelikeButton);
-            EventSystem.current.SetSelectedGameObject(roguelikeButton.gameObject);
-        }
-    }
-
-    /// <summary>메인메뉴로 돌아오거나 화면이 다시 열릴 때 하위 메뉴를 연출 없이 닫힌 상태로 되돌린다.</summary>
-    private void CloseRoguelikeMenuImmediate()
-    {
-        DOTween.Kill(this);
-        BindRoguelikeCancel(false);
-        bRoguelikeMenuOpen = false;
-        bRoguelikeRecordsOpen = false;
-        bRoguelikeChallengesOpen = false;
-        bRoguelikeCollectionOpen = false;
-        bRoguelikeOptionOpen = false;
-
-        if (null != logoAnim) logoAnim.SetRoguelikeSubtitleVisible(false, false, 0f);
-
-        if (null != roguelikeButtons)
-        {
-            for (int i = 0; roguelikeButtons.Length > i; i++)
-            {
-                if (null != roguelikeButtons[i]) roguelikeButtons[i].ResetButtonState();
-            }
-        }
-
-        if (null != roguelikeMenuRoot)
-        {
-            roguelikeMenuRoot.DOKill();
-            if (true == bRoguelikeMenuBaseCaptured) roguelikeMenuRoot.anchoredPosition = roguelikeMenuBasePosition;
-            roguelikeMenuRoot.gameObject.SetActive(false);
-        }
-    }
-
-    private void OnRoguelikeStartClicked()
-    {
-        if (true == isInputBlocked || false == bRoguelikeMenuOpen) return;
-        isInputBlocked = true;
-        BindRoguelikeCancel(false);
-
-        if (null != parentView) parentView.OnRoguelikeButtonClicked();
-    }
-
-    /// <summary>
-    /// 기록: 왼쪽 하위 메뉴가 왼쪽 화면 밖으로 빠진 뒤 기록 창이 등장한다(연출 동안 입력 잠금).
-    /// </summary>
-    private void OnRoguelikeRecordsClicked()
-    {
-        if (true == isInputBlocked || false == bRoguelikeMenuOpen || null == parentView) return;
-
-        isInputBlocked = true;
-        bRoguelikeRecordsOpen = true;
-        roguelikeReturnButton = roguelikeRecordsButton;
-
-        // 기록 창이 떠 있는 동안 뒤쪽 버튼이 패드 선택으로 움직이지 않게 선택을 비운다. 닫히면 기록 버튼을 다시 고른다(FinishRoguelikeMenuReturn).
-        if (null != EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
-        for (int i = 0; roguelikeButtons.Length > i; i++)
-        {
-            if (null != roguelikeButtons[i]) roguelikeButtons[i].ForceUnhover();
-        }
-
-        SlideRoguelikeMenu(false);
-
-        // 왼쪽 메뉴가 빠지는 시간 뒤에 기록 창을 연다.
-        DOVirtual.DelayedCall(roguelikeMenuExitSeconds, cachedOpenRoguelikeRecordsAfterExitTween, true).SetId(this);
-    }
-
-    private void OpenRoguelikeRecordsAfterExit()
-    {
-        if (false == bRoguelikeMenuOpen || false == bRoguelikeRecordsOpen) return;
-
-        // 누른 자세(호버로 글자가 앞으로 나온 상태 + 클릭 잠금)를 메뉴가 화면 밖에 있는 지금 원래 자세로 돌려 둔다.
-        // 돌아온 뒤에 초기화하면 들어오는 동안 삐져나와 있다가 툭 원복되어 보인다.
-        if (null != roguelikeRecordsButton)
-        {
-            roguelikeRecordsButton.ResetButtonState();
-            roguelikeRecordsButton.ForceUnhover();
-        }
-
-        bRoguelikeRecordsOpen = null != parentView && parentView.OpenRoguelikeRecords(cachedOnRoguelikeRecordsClosed);
-        if (false == bRoguelikeRecordsOpen)
-        {
-            // 열지 못하면 하위 메뉴를 되돌린다.
-            ReturnRoguelikeMenu();
-        }
-    }
-
-    private void OnRoguelikeRecordsClosed()
-    {
-        bRoguelikeRecordsOpen = false;
-        roguelikeRecordsClosedFrame = Time.frameCount;
-        if (false == bRoguelikeMenuOpen) return;
-
-        ReturnRoguelikeMenu();
-    }
-
-    /// <summary>
-    /// 도전과제: 기록과 같은 연출로 왼쪽 하위 메뉴가 빠진 뒤 도전과제 창이 등장한다(연출 동안 입력 잠금).
-    /// </summary>
-    private void OnRoguelikeChallengesClicked()
-    {
-        if (true == isInputBlocked || false == bRoguelikeMenuOpen || null == parentView) return;
-
-        isInputBlocked = true;
-        bRoguelikeChallengesOpen = true;
-        roguelikeReturnButton = roguelikeChallengesButton;
-
-        // 도전과제 창이 떠 있는 동안 뒤쪽 버튼이 패드 선택으로 움직이지 않게 선택을 비운다. 닫히면 도전과제 버튼을 다시 고른다(FinishRoguelikeMenuReturn).
-        if (null != EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
-        for (int i = 0; roguelikeButtons.Length > i; i++)
-        {
-            if (null != roguelikeButtons[i]) roguelikeButtons[i].ForceUnhover();
-        }
-
-        SlideRoguelikeMenu(false);
-
-        DOVirtual.DelayedCall(roguelikeMenuExitSeconds, cachedOpenRoguelikeChallengesAfterExitTween, true).SetId(this);
-    }
-
-    private void OpenRoguelikeChallengesAfterExit()
-    {
-        if (false == bRoguelikeMenuOpen || false == bRoguelikeChallengesOpen) return;
-
-        // 누른 자세를 메뉴가 화면 밖에 있는 지금 원래대로 돌려 둔다(기록 버튼과 같은 이유).
-        if (null != roguelikeChallengesButton)
-        {
-            roguelikeChallengesButton.ResetButtonState();
-            roguelikeChallengesButton.ForceUnhover();
-        }
-
-        bRoguelikeChallengesOpen = null != parentView && parentView.OpenRoguelikeChallenges(cachedOnRoguelikeChallengesClosed);
-        if (false == bRoguelikeChallengesOpen)
-        {
-            // 열지 못하면 하위 메뉴를 되돌린다.
-            ReturnRoguelikeMenu();
-        }
-    }
-
-    private void OnRoguelikeChallengesClosed()
-    {
-        bRoguelikeChallengesOpen = false;
-        roguelikeChallengesClosedFrame = Time.frameCount;
-        if (false == bRoguelikeMenuOpen) return;
-
-        ReturnRoguelikeMenu();
-    }
-
-    /// <summary>
-    /// 카드 도감: 도전과제와 같은 연출로 왼쪽 하위 메뉴가 빠진 뒤 카드 도감 창이 등장한다(연출 동안 입력 잠금).
-    /// </summary>
-    private void OnRoguelikeCollectionClicked()
-    {
-        if (true == isInputBlocked || false == bRoguelikeMenuOpen || null == parentView) return;
-
-        isInputBlocked = true;
-        bRoguelikeCollectionOpen = true;
-        roguelikeReturnButton = roguelikeCollectionButton;
-
-        // 도감 창이 떠 있는 동안 뒤쪽 버튼이 패드 선택으로 움직이지 않게 선택을 비운다. 닫히면 도감 버튼을 다시 고른다(FinishRoguelikeMenuReturn).
-        if (null != EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
-        for (int i = 0; roguelikeButtons.Length > i; i++)
-        {
-            if (null != roguelikeButtons[i]) roguelikeButtons[i].ForceUnhover();
-        }
-
-        SlideRoguelikeMenu(false);
-
-        DOVirtual.DelayedCall(roguelikeMenuExitSeconds, cachedOpenRoguelikeCollectionAfterExitTween, true).SetId(this);
-    }
-
-    private void OpenRoguelikeCollectionAfterExit()
-    {
-        if (false == bRoguelikeMenuOpen || false == bRoguelikeCollectionOpen) return;
-
-        if (null != roguelikeCollectionButton)
-        {
-            roguelikeCollectionButton.ResetButtonState();
-            roguelikeCollectionButton.ForceUnhover();
-        }
-
-        bRoguelikeCollectionOpen = null != parentView && parentView.OpenRoguelikeCollection(cachedOnRoguelikeCollectionClosed);
-        if (false == bRoguelikeCollectionOpen)
-        {
-            // 열지 못하면 하위 메뉴를 되돌린다.
-            ReturnRoguelikeMenu();
-        }
-    }
-
-    private void OnRoguelikeCollectionClosed()
-    {
-        bRoguelikeCollectionOpen = false;
-        roguelikeCollectionClosedFrame = Time.frameCount;
-        if (false == bRoguelikeMenuOpen) return;
-
-        ReturnRoguelikeMenu();
-    }
-
-    /// <summary>
-    /// 옵션: 기록과 같은 연출로 왼쪽 메뉴가 빠진 뒤 메인메뉴와 같은 공용 옵션 창이 열린다.
-    /// 메인메뉴 옵션 버튼의 닫힘 처리(OnSubViewClosed)는 하위 메뉴를 닫아 버리므로 로그라이크 전용 닫힘 콜백을 쓴다.
-    /// </summary>
-    private void OnRoguelikeOptionClicked()
-    {
-        if (true == isInputBlocked || false == bRoguelikeMenuOpen || null == parentView) return;
-
-        isInputBlocked = true;
-        bRoguelikeOptionOpen = true;
-        roguelikeReturnButton = roguelikeOptionButton;
-
-        // 옵션 창이 떠 있는 동안 뒤쪽 버튼이 패드 선택으로 움직이지 않게 선택을 비운다.
-        if (null != EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
-        for (int i = 0; roguelikeButtons.Length > i; i++)
-        {
-            if (null != roguelikeButtons[i]) roguelikeButtons[i].ForceUnhover();
-        }
-
-        SlideRoguelikeMenu(false);
-
-        DOVirtual.DelayedCall(roguelikeMenuExitSeconds, cachedOpenRoguelikeOptionAfterExitTween, true).SetId(this);
-    }
-
-    private void OpenRoguelikeOptionAfterExit()
-    {
-        if (false == bRoguelikeMenuOpen || false == bRoguelikeOptionOpen) return;
-
-        // 누른 자세를 메뉴가 화면 밖에 있는 지금 원래대로 돌려 둔다(기록 버튼과 같은 이유).
-        if (null != roguelikeOptionButton)
-        {
-            roguelikeOptionButton.ResetButtonState();
-            roguelikeOptionButton.ForceUnhover();
-        }
-
-        bRoguelikeOptionOpen = null != parentView && parentView.OpenRoguelikeOption(cachedOnRoguelikeOptionClosed);
-        if (false == bRoguelikeOptionOpen)
-        {
-            // 열지 못하면 하위 메뉴를 되돌린다.
-            ReturnRoguelikeMenu();
-        }
-    }
-
-    private void OnRoguelikeOptionClosed()
-    {
-        bRoguelikeOptionOpen = false;
-        roguelikeOptionClosedFrame = Time.frameCount;
-        if (false == bRoguelikeMenuOpen) return;
-
-        ReturnRoguelikeMenu();
-    }
-
-    /// <summary>기록 · 옵션 창이 닫힌 뒤: 왼쪽 메뉴가 제자리로 들어오고, 다 들어오면 입력을 푼다.</summary>
-    private void ReturnRoguelikeMenu()
-    {
-        isInputBlocked = true;
-        SlideRoguelikeMenu(true);
-
-        DOVirtual.DelayedCall(roguelikeMenuExitSeconds, cachedFinishRoguelikeMenuReturn, true).SetId(this);
-    }
-
-    private void FinishRoguelikeMenuReturn()
-    {
-        if (false == bRoguelikeMenuOpen) return;
-
-        // 버튼 자세는 기록 · 옵션 창이 열릴 때 이미 원래대로 돌려 두었다(OpenRoguelike*AfterExit). 여기서 다시 초기화하지 않는다.
-        isInputBlocked = false;
-        if (null != viewCtx && null != viewCtx.inputManager && true == viewCtx.inputManager.IsGamepadMode)
-        {
-            SelectRoguelikeButton(null != roguelikeReturnButton ? roguelikeReturnButton : roguelikeRecordsButton);
-        }
-    }
-
-    /// <summary>왼쪽 하위 메뉴(명판 + 버튼) 묶음을 왼쪽 화면 밖으로 빼거나(_bIn = false) 제자리로 들인다. 정수 픽셀, unscaled.</summary>
-    private void SlideRoguelikeMenu(bool _bIn)
-    {
-        if (null == roguelikeMenuRoot) return;
-
-        if (false == bRoguelikeMenuBaseCaptured)
-        {
-            roguelikeMenuBasePosition = roguelikeMenuRoot.anchoredPosition;
-            bRoguelikeMenuBaseCaptured = true;
-        }
-
-        Vector2 outside = roguelikeMenuBasePosition - new Vector2(Mathf.Round(roguelikeMenuExitDistance), 0f);
-        roguelikeMenuRoot.DOKill();
-        roguelikeMenuRoot.DOAnchorPos(true == _bIn ? roguelikeMenuBasePosition : outside, roguelikeMenuExitSeconds, true)
-            .SetEase(true == _bIn ? Ease.OutCubic : Ease.InCubic).SetUpdate(true);
-    }
-
-    private void OnRoguelikeBackClicked()
-    {
-        if (true == isInputBlocked) return;
-        CloseRoguelikeMenu();
-    }
-
-    private void OnRoguelikeCancel()
-    {
-        // 기록 · 도전과제 · 카드 도감 · 옵션 창이 열려 있으면 그 창이 먼저 닫힌다(같은 키로 두 단계가 한 번에 닫히지 않게).
-        if (true == bRoguelikeRecordsOpen || true == bRoguelikeChallengesOpen || true == bRoguelikeCollectionOpen || true == bRoguelikeOptionOpen || true == isInputBlocked || false == bRoguelikeMenuOpen) return;
-        if (Time.frameCount == roguelikeRecordsClosedFrame || Time.frameCount == roguelikeChallengesClosedFrame || Time.frameCount == roguelikeCollectionClosedFrame || Time.frameCount == roguelikeOptionClosedFrame) return;
-        Sound.PlayUI(SoundID.MainClick);
-        CloseRoguelikeMenu();
-    }
-
-    private void BindRoguelikeCancel(bool _bBind)
-    {
-        if (null == viewCtx || null == viewCtx.inputManager || null == viewCtx.inputManager.inputReader) return;
-        if (bRoguelikeCancelBound == _bBind) return;
-
-        bRoguelikeCancelBound = _bBind;
-        InputReader reader = viewCtx.inputManager.inputReader;
-        reader.UICancelEvent -= cachedOnRoguelikeCancel;
-        reader.ESCButtonPressedEvent -= cachedOnRoguelikeCancel;
-        if (false == _bBind) return;
-
-        reader.UICancelEvent += cachedOnRoguelikeCancel;
-        reader.ESCButtonPressedEvent += cachedOnRoguelikeCancel;
-    }
-
-    private void SelectRoguelikeButton(UI_MainMenuButton _button)
-    {
-        if (null == _button || null == EventSystem.current) return;
-
-        for (int i = 0; roguelikeButtons.Length > i; i++)
-        {
-            if (null != roguelikeButtons[i] && roguelikeButtons[i] != _button) roguelikeButtons[i].ForceUnhover();
-        }
-
-        if (EventSystem.current.currentSelectedGameObject == _button.gameObject) _button.ForceHover();
-        else EventSystem.current.SetSelectedGameObject(_button.gameObject);
-    }
-
-    private void HandleRoguelikeDeviceChanged(EInputDeviceType _device)
-    {
-        // 기록 · 도전과제 · 카드 도감 · 옵션 창이 위에 떠 있으면 그 창이 장치 전환을 처리한다(선택을 비우거나 뒤쪽 버튼을 고르지 않는다).
-        if (true == bRoguelikeRecordsOpen || true == bRoguelikeChallengesOpen || true == bRoguelikeCollectionOpen || true == bRoguelikeOptionOpen) return;
-
-        if (EInputDeviceType.Gamepad == _device)
-        {
-            if (true == isInputBlocked) return;
-
-            UI_MainMenuButton target = roguelikeStartButton;
-            for (int i = 0; roguelikeButtons.Length > i; i++)
-            {
-                if (null != roguelikeButtons[i] && true == roguelikeButtons[i].IsMouseOver())
-                {
-                    target = roguelikeButtons[i];
-                    break;
-                }
-            }
-
-            SelectRoguelikeButton(target);
-            return;
-        }
-
-        if (null != EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
-        for (int i = 0; roguelikeButtons.Length > i; i++)
-        {
-            if (null != roguelikeButtons[i]) roguelikeButtons[i].ForceUnhover();
-        }
-    }
-
-    private void SetRoguelikeMenuLocalization(string _dotText)
-    {
-        if (null == viewCtx || null == viewCtx.localizationManager) return;
-
-        LocalizationManager loc = viewCtx.localizationManager;
-        SetRoguelikeButtonText(roguelikeStartButton, loc.GetText(RoguelikeStartKey), _dotText);
-        SetRoguelikeButtonText(roguelikeRecordsButton, loc.GetText(RoguelikeRecordsKey), _dotText);
-        SetRoguelikeButtonText(roguelikeChallengesButton, loc.GetText(RoguelikeChallengesKey), _dotText);
-        SetRoguelikeButtonText(roguelikeCollectionButton, loc.GetText(RoguelikeCollectionKey), _dotText);
-        // 옵션은 메인메뉴 옵션 버튼과 같은 문구(MainMenuUI 3번)를 쓴다.
-        SetRoguelikeButtonText(roguelikeOptionButton, loc.GetText(mainMenuUIJsonId, 3), _dotText);
-        SetRoguelikeButtonText(roguelikeBackButton, loc.GetText(RoguelikeBackKey), _dotText);
-    }
-
-    private static void SetRoguelikeButtonText(UI_MainMenuButton _button, string _text, string _dotText)
-    {
-        if (null == _button) return;
-        _button.SetText(_text);
-        _button.SetDotText(_dotText);
-    }
-
     private MoveDirection GetTriggeringMoveDirection()
     {
         Gamepad _pad = Gamepad.current;
@@ -1402,15 +746,6 @@ public class UI_MainMenu : MonoBehaviour
             warningPopup.Release();
         }
 
-        DOTween.Kill(this);
-        BindRoguelikeCancel(false);
-        if (null != roguelikeMenuRoot) roguelikeMenuRoot.DOKill();
         if (null != discordButton) discordButton.transform.DOKill();
-        if (null != roguelikeStartButton) roguelikeStartButton.Release();
-        if (null != roguelikeRecordsButton) roguelikeRecordsButton.Release();
-        if (null != roguelikeChallengesButton) roguelikeChallengesButton.Release();
-        if (null != roguelikeCollectionButton) roguelikeCollectionButton.Release();
-        if (null != roguelikeOptionButton) roguelikeOptionButton.Release();
-        if (null != roguelikeBackButton) roguelikeBackButton.Release();
     }
 }

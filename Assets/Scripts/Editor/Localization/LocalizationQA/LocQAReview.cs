@@ -1256,13 +1256,12 @@ namespace LocalizationQA
             }
 
             // 그 칸이 보일 때의 화면 상태(고른 탭, 툴팁 내용 등)로 맞춘다.
-            // 로그라이크 화면은 보기 방식과 관계없이 게임 코드로 문구 · 배치를 채운다. (부품 위치 맞추기와 달리 내용이므로)
-            hostPlan = true == settings.InGameView ? LocQAHosting.Begin(instance, _target, _request.entry, table) : LocQARoguelike.Plan(instance, _target, _request.entry);
+            hostPlan = true == settings.InGameView ? LocQAHosting.Begin(instance, _target, _request.entry, table) : null;
             if (null != hostPlan && null != hostPlan.retarget && _langs.Count > 0)
             {
                 TMP_Text _moved = null;
                 try { _moved = hostPlan.retarget(_langs[0]); }
-                catch (Exception _e) { Debug.LogWarning($"[LocalizationQA] 템플릿 칸의 실제 칸 찾기 실패: {LocQARoguelike.Unwrap(_e).Message}"); }
+                catch (Exception _e) { Debug.LogWarning($"[LocalizationQA] 템플릿 칸의 실제 칸 찾기 실패: {LocQAHosting.Unwrap(_e).Message}"); }
                 if (null != _moved)
                 {
                     _text = _moved;

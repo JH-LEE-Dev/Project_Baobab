@@ -2857,7 +2857,6 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
     // ── 운반 상자 특성(자동 적재 / 원격 운반 서비스 / 원목 보험 증서) ─────────────────────
     //
     // 셋 다 특성(SkillCommand)으로만 켜지고, 특성이 없으면 이 아래 코드는 아무 일도 하지 않는다.
-    // 로그라이크 캐릭터는 능력 트리가 비어 있어 셋 다 꺼진 채로 돈다.
 
     // ── 자동 적재 ──
     //

@@ -212,7 +212,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private UIDepthController depthController;
     private int lastHideFrame = -1;
 
-    // 등장 연출 (UIView_RoguelikeRecords.PlayEnter와 동일 규격)
+    // 등장 연출 (페이드 0.18초 · 패널이 6px 아래에서 0.2초 동안 제자리로 올라옴)
     private const float OpenFadeSeconds = 0.18f;
     private const float OpenPanelSeconds = 0.2f;
     private const float OpenPanelOffset = 6f;
