@@ -1363,6 +1363,16 @@ public class UI_TentAbilityComponent : MonoBehaviour
         if (moveTarget == null)
             return;
 
+        // 여는 줌 연출 도중에 닫으면 연출 중간 줌이 아니라 연출이 끝날 시야(열 때 복원한 시야)를 기억한다.
+        // 연출 동안은 입력이 막혀 있어 시야가 바뀌지 않았으므로 그 값이 닫기 직전 시야다.
+        if (isOpeningZoomReveal)
+        {
+            savedZoom = openingZoomTarget;
+            savedViewPosition = ClampViewPosition(-openingZoomFocusPoint * savedZoom, savedZoom);
+            hasSavedView = true;
+            return;
+        }
+
         Vector2 currentViewPosition = moveTarget.anchoredPosition - currentViewShakeOffset;
         float sourceZoom = Mathf.Max(currentZoom, 0.0001f);
         Vector2 currentViewCenter = -currentViewPosition / sourceZoom;
@@ -2116,7 +2126,12 @@ public class UI_TentAbilityComponent : MonoBehaviour
             return;
 
         if (TentAbilityControlMode.Pad == _mode)
+        {
+            // 마우스를 누른 채 패드로 넘어오면 마우스 노드 잡기(캡처)가 남아, 패드 커서로 다른 노드에 올려도 마우스 올림 연출이 막혔다.
+            // 캡처 해제는 마우스 모드의 LateUpdate에서만 돌므로 여기서 푼다(지금 마우스 위치의 올림은 되살리지 않는다).
+            ReleaseCapturedNodeHover(false);
             currentCursorNode?.SuspendPointerHoverForPadMode();
+        }
 
         currentControlMode = _mode;
         ResetPadViewFollowState();

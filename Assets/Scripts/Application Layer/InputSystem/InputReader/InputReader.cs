@@ -97,6 +97,9 @@ public class InputReader
     // 배치가 정해지기 전에도 고정해 둘 수 있다.
     private const string RESERVED_GAMEPAD_CANCEL_PATH = "<Gamepad>/buttonEast";
 
+    // 패드 Start(메뉴) 버튼은 ESC 메뉴 열기에 고정돼 있다. 다른 행동을 여기에 지정하면 누를 때마다 그 행동과 ESC 메뉴가 함께 열린다.
+    private const string RESERVED_GAMEPAD_MENU_PATH = "<Gamepad>/start";
+
     private InputActionRebindingExtensions.RebindingOperation rebindOperation;
 
     private bool bPauseMove = false;
@@ -1474,7 +1477,9 @@ public class InputReader
                 .WithControlsHavingToMatchPath("<Gamepad>/*")
                 // B/○는 취소 전용이라 새 바인딩으로 잡히면 안 된다. 잡히는 순간
                 // 그 유저는 다음부터 리바인딩 대기에서 빠져나올 수단을 잃는다.
-                .WithControlsExcluding(RESERVED_GAMEPAD_CANCEL_PATH);
+                .WithControlsExcluding(RESERVED_GAMEPAD_CANCEL_PATH)
+                // Start는 ESC 메뉴 전용이라 새 바인딩으로 잡지 않는다(키보드 ESC가 취소 키라 잡히지 않는 것과 같은 자리).
+                .WithControlsExcluding(RESERVED_GAMEPAD_MENU_PATH);
         }
         else
         {

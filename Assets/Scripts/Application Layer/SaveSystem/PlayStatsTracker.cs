@@ -8,7 +8,7 @@ using UnityEngine;
 ///   벌목한 나무: 던전에서 완전히 쓰러진 나무 수(InDungeonObjectManager.OnTreeDead, 원정 결과창 벌목 수와 같은 기준).
 ///   발견한 보석 나무: 나무가 황금·다이아·프리즘으로 변한 순간 센다. 한 나무가 황금 → 다이아로 이어 변하면 황금에서 빼고 다이아로 옮겨,
 ///         나무 하나는 지금까지 드러난 가장 높은 단계로 한 번만 센다(InDungeonObjectManager.OnTreeGemTransformed).
-///   숲 방문: 원정 시작마다 그 숲(ForestType, 예: 풀빛너른숲 3)에 1(InDungeonSystem.StartDungeonSystem, 다시 하기 포함).
+///   숲 방문: 원정 시작마다 그 숲(ForestType, 예: 풀빛너른숲 3)에 1(InDungeonSystem.StartDungeonSystem, 다시 하기 포함, 튜토리얼 원정 제외).
 /// 로그라이크는 모두 세지 않는다. 값은 세이브(GameSaveData.playStats)에 함께 저장되고, 이 키가 없는 예전 세이브는 0부터 센다.
 /// 새로하기·불러오기 때 SaveManager가 초기화·복원한다.
 /// </summary>

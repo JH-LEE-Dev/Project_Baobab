@@ -58,6 +58,9 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     public bool bEndingSeen { get; private set; }
     public bool bRoguelikeUnlocked { get; private set; }
 
+    // 플레이 시간에 한 프레임으로 더하는 최대 초(절전 · 멈춤 뒤 한꺼번에 들어오는 시간을 막는다).
+    private const float MAX_PLAY_SECONDS_PER_FRAME = 0.5f;
+
     // 이어하기 가능 여부(HasSaveData) 판정 캐시. 판정에 복호화+파싱이 필요해졌고 UI가 버튼 상태를
     // 갱신할 때마다 여러 번 물어보므로, 세이브 파일이 그대로면 직전 결과를 재사용한다.
     private string cachedSaveStateKey;
@@ -288,7 +291,8 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         if (null != bootstrap && false == bootstrap.IsSceneTransitioning
             && (SceneType.Town == bootstrap.CurrentSceneType || SceneType.DungeonScene == bootstrap.CurrentSceneType))
         {
-            PlayStatsTracker.AddPlaySeconds(Time.unscaledDeltaTime);
+            // 한 프레임 간격에 상한을 둔다. PC 절전 · 창 멈춤 뒤 첫 프레임은 멈춰 있던 시간 전체가 한 번에 들어오기 때문.
+            PlayStatsTracker.AddPlaySeconds(Mathf.Min(Time.unscaledDeltaTime, MAX_PLAY_SECONDS_PER_FRAME));
         }
 
         if (true == bAutoSave) return;
@@ -573,6 +577,9 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
 
     public bool IsRoguelikeUnlockedInSave()
     {
+        // 한 번 해금한 적이 있으면(새로하기로 세이브를 지웠어도) 계속 열려 있다.
+        if (true == HasRoguelikeUnlockFile()) return true;
+
         string stateKey = BuildSaveStateKey();
         if (null != cachedRoguelikeUnlockStateKey && stateKey == cachedRoguelikeUnlockStateKey)
         {
@@ -601,6 +608,29 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         cachedRoguelikeUnlockStateKey = bResolved ? stateKey : null;
         bCachedRoguelikeUnlocked = bUnlocked;
         return bUnlocked;
+    }
+
+    // 로그라이크 해금 표식(GamePaths.RoguelikeUnlockFile). 본편 세이브 밖에 있어 새로하기가 지우지 않는다.
+    private static bool HasRoguelikeUnlockFile()
+    {
+        try
+        {
+            return File.Exists(GamePaths.RoguelikeUnlockFile);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static void WriteRoguelikeUnlockFile()
+    {
+        if (true == HasRoguelikeUnlockFile()) return;
+
+        if (false == SafeFileIO.TryWriteAllText(GamePaths.RoguelikeUnlockFile, "1", out Exception error))
+        {
+            Debug.LogError(GamePaths.Redact($"[SaveManager] Failed to write the roguelike unlock file: {error?.Message}"));
+        }
     }
 
     // 세이브 파일들의 상태를 갱신 시각/크기로 요약한다. 저장/클라우드 반영/외부 삭제가 일어나면 값이 달라져
@@ -819,6 +849,11 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         // (WriteSaveFileWithBackup 경로와 동일한 보호: PreserveForeignSaveOnce 참고)
         PreserveForeignSaveOnce();
 
+        // 로그라이크 해금은 새로하기로 지우지 않는다. 표식이 생기기 전 세이브(세이브 안에만 해금 기록)도
+        // 지우기 전에 읽어 표식으로 옮겨 둔다. 새 게임의 세이브에도 그대로 이어 기록한다.
+        bool bKeepRoguelikeUnlock = bRoguelikeUnlocked || IsRoguelikeUnlockedInSave();
+        if (true == bKeepRoguelikeUnlock) WriteRoguelikeUnlockFile();
+
         TryDeleteFile(GetSaveFilePath());
         TryDeleteFile(GamePaths.GameSaveBackupFile);
 
@@ -848,7 +883,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         HUD_PopupNav_Main.ResetRuntimeSessionState();
 
         bEndingSeen = false;
-        bRoguelikeUnlocked = false;
+        bRoguelikeUnlocked = bKeepRoguelikeUnlock;
         PlayStatsTracker.Reset();
 
         Debug.Log("[SaveManager] Existing save data deleted for New Game.");
@@ -857,8 +892,9 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     public void LoadGameData()
     {
         // 읽을 세이브가 없으면 엔딩 상태도 처음부터다. 읽으면 ApplyLoadedData에서 덮어쓴다.
+        // 로그라이크 해금은 세이브 밖 표식이 있으면 계속 유지한다.
         bEndingSeen = false;
-        bRoguelikeUnlocked = false;
+        bRoguelikeUnlocked = HasRoguelikeUnlockFile();
         PlayStatsTracker.Reset();
 
         string path = GetSaveFilePath();
@@ -975,6 +1011,8 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
             bFirstUnlock = true;
         }
 
+        if (true == bRoguelikeUnlocked) WriteRoguelikeUnlockFile();
+
         if (IsAutoSaveEnabled()) SaveGameData();
         return bFirstUnlock;
     }
@@ -983,7 +1021,9 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     {
         // 0. 엔딩 시청 / 로그라이크 해금
         bEndingSeen = _data.bEndingSeen;
-        bRoguelikeUnlocked = _data.bRoguelikeUnlocked;
+        // 세이브에 해금이 있으면 세이브 밖 표식으로도 남기고(표식이 생기기 전 세이브), 표식이 있으면 세이브에 없어도 해금이다.
+        if (true == _data.bRoguelikeUnlocked) WriteRoguelikeUnlockFile();
+        bRoguelikeUnlocked = _data.bRoguelikeUnlocked || HasRoguelikeUnlockFile();
         PlayStatsTracker.Load(_data.playStats);
 
         // 1. 스킬 데이터 복구

@@ -908,6 +908,10 @@ public class SettingsManager : MonoBehaviour
         isDirty = (ESettingsLoadResult.Discarded == _result)
                || (ESettingsLoadResult.Loaded == _result && true == _corrected);
 
+        // 못 읽은 경우는 저장할 때 파일을 다시 읽어 합친다(RecoverUnreadableFileBeforeSave).
+        bLoadedUnreadable = (ESettingsLoadResult.Unreadable == _result);
+        unreadableBaseline = current;
+
         // 로드 직후의 적용은 Bootstrap이 담당하므로 여기서는 세우지 않는다.
         // (여기서 세우면 유저가 아무것도 바꾸지 않았는데 옵션 창을 닫는 것만으로 화면이 다시 적용된다)
         isDisplayDirty = false;
@@ -925,8 +929,69 @@ public class SettingsManager : MonoBehaviour
 
         if (false == isDirty && false == _force) return;
 
+        // 시작할 때 파일을 못 읽어 기본값으로 진행 중이면, 덮어쓰기 전에 파일을 다시 읽는다(아래 함수 참고).
+        if (true == bLoadedUnreadable && false == RecoverUnreadableFileBeforeSave()) return;
+
         SettingsRepository.Save(current);
         isDirty = false;
+    }
+
+    // 시작할 때 설정 파일이 있었는데 읽지 못했다(잠금 등, ESettingsLoadResult.Unreadable). 이번 실행은 기본값으로 진행 중이다.
+    // 이 상태에서는 첫 실행처럼 보여 언어 · 동의 팝업이 뜨고, 답하는 순간의 저장이 유저 설정 파일을 기본값으로 덮어썼다.
+    private bool bLoadedUnreadable;
+
+    // 읽기 직후의 값(기본값 + 언어 추론). 이번 실행에서 유저가 바꾼 항목을 가려내는 기준이다.
+    private SettingsData unreadableBaseline;
+
+    private static System.Reflection.FieldInfo[] settingsDataFields;
+
+    /// <summary>
+    /// 덮어쓰기 전에 파일을 다시 읽는다. 지금은 읽히면 파일 값 위에 이번 실행에서 바꾼 항목만 얹어 저장하고,
+    /// 여전히 못 읽으면 저장하지 않는다(파일을 지키고 다음 저장 · 종료 때 다시 시도). 파일이 없거나 못 쓰는 파일이면 그대로 저장한다.
+    /// </summary>
+    private bool RecoverUnreadableFileBeforeSave()
+    {
+        ESettingsLoadResult _result = SettingsRepository.TryLoad(out SettingsData _fileData);
+
+        if (ESettingsLoadResult.Unreadable == _result)
+        {
+            Debug.LogWarning("[SettingsManager] The settings file is still unreadable; the save is held so the file is not overwritten.");
+            return false;
+        }
+
+        bLoadedUnreadable = false;
+        if (ESettingsLoadResult.Loaded != _result) return true;
+
+        _fileData.Validate();
+        current = MergeSessionChanges(_fileData, unreadableBaseline, current);
+
+        // 되찾은 설정을 언어 · 소리 · 입력에 바로 반영한다. 화면(해상도 · 창 모드)은 실행 중에 창이 튀지 않도록 다음 실행에 반영된다.
+        ApplyLanguage();
+        ApplyNonDisplaySettings();
+        return true;
+    }
+
+    // _fileData 위에, _session에서 _baseline과 달라진 필드(이번 실행에서 유저가 바꾼 것)만 덮는다.
+    private static SettingsData MergeSessionChanges(SettingsData _fileData, SettingsData _baseline, SettingsData _session)
+    {
+        if (null == settingsDataFields)
+        {
+            settingsDataFields = typeof(SettingsData).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+        }
+
+        object _merged = _fileData;
+        object _base = _baseline;
+        object _now = _session;
+        for (int i = 0; i < settingsDataFields.Length; i++)
+        {
+            System.Reflection.FieldInfo _field = settingsDataFields[i];
+            object _sessionValue = _field.GetValue(_now);
+            if (Equals(_sessionValue, _field.GetValue(_base))) continue;
+
+            _field.SetValue(_merged, _sessionValue);
+        }
+
+        return (SettingsData)_merged;
     }
 
     private const float NO_PENDING_SAVE = -1f;
@@ -988,8 +1053,19 @@ public class SettingsManager : MonoBehaviour
     /// </summary>
     private void OnApplicationQuit()
     {
+        // 옵션 창이 열린 채 꺼지면, 창이 "적용"을 눌러야 반영되는 항목(창 모드·해상도 등)의 바꾸기만 한 값을 먼저 되돌린다.
+        // 그대로 저장하면 적용하지 않은 창 모드로 다음 실행이 켜진다. 바로 반영되는 항목(음량 등)은 그대로 저장한다.
+        Action revert = BeforeQuitSaveRevert;
+        BeforeQuitSaveRevert = null;
+        revert?.Invoke();
+
         Save();
     }
+
+    /// <summary>
+    /// 종료 저장 직전에 부를 되돌리기. 옵션 창이 열려 있는 동안만 창이 넣고, 닫을 때 비운다.
+    /// </summary>
+    public Action BeforeQuitSaveRevert { get; set; }
 
     private void OnDestroy()
     {

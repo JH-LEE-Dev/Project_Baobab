@@ -865,8 +865,14 @@ namespace PresentationLayer.UISystem.CustomNumber
 
         private int BuildDisplayText(ulong _value)
         {
+            return WriteAbbreviated(_value, textBuffer, 0);
+        }
+
+        // 금액 표시와 같은 줄임 표기(1000 미만은 그대로, 그 위는 소수 둘째 자리까지 + K/M/B/T/Q)를 _buffer의 _startIndex부터 쓴다.
+        private int WriteAbbreviated(ulong _value, char[] _buffer, int _startIndex)
+        {
             if (_value < 1000UL)
-                return WriteUnsigned(_value, 0);
+                return WriteUnsigned(_value, _buffer, _startIndex);
 
             int _suffixIndex = 0;
             for (int i = SuffixDivisors.Length - 1; i >= 0; i--)
@@ -882,34 +888,44 @@ namespace PresentationLayer.UISystem.CustomNumber
             ulong _whole = _value / _divisor;
             ulong _fraction = ((_value % _divisor) * 100UL) / _divisor;
 
-            int _index = WriteUnsigned(_whole, 0);
+            int _index = WriteUnsigned(_whole, _buffer, _startIndex);
 
             if (0UL < _fraction)
             {
-                textBuffer[_index++] = '.';
+                _buffer[_index++] = '.';
 
                 if (_fraction < 10UL)
                 {
-                    textBuffer[_index++] = '0';
-                    textBuffer[_index++] = (char)('0' + _fraction);
+                    _buffer[_index++] = '0';
+                    _buffer[_index++] = (char)('0' + _fraction);
                 }
                 else
                 {
-                    textBuffer[_index++] = (char)('0' + (_fraction / 10UL));
+                    _buffer[_index++] = (char)('0' + (_fraction / 10UL));
 
                     ulong _secondDigit = _fraction % 10UL;
                     if (0UL < _secondDigit)
-                        textBuffer[_index++] = (char)('0' + _secondDigit);
+                        _buffer[_index++] = (char)('0' + _secondDigit);
                 }
             }
 
-            textBuffer[_index++] = SuffixChars[_suffixIndex];
+            _buffer[_index++] = SuffixChars[_suffixIndex];
             return _index;
         }
+
+        // 이 값 이상인 증감은 금액 표시처럼 줄여 쓴다(예: +3,823,280,000,000 → +3.82T). 그 아래(최대 +999,999)는 전체 자릿수 그대로다.
+        private const ulong DeltaAbbreviateThreshold = 1000000UL;
 
         private int BuildDeltaText(long _amount)
         {
             ulong _value = _amount < 0L ? (ulong)(-_amount) : (ulong)_amount;
+
+            if (_value >= DeltaAbbreviateThreshold)
+            {
+                deltaTextBuffer[0] = _amount < 0L ? '-' : '+';
+                return WriteAbbreviated(_value, deltaTextBuffer, 1);
+            }
+
             int _digitCount = CountDigits(_value);
             int _commaCount = (_digitCount - 1) / 3;
             int _length = 1 + _digitCount + _commaCount;
@@ -950,20 +966,20 @@ namespace PresentationLayer.UISystem.CustomNumber
             return _count;
         }
 
-        private int WriteUnsigned(ulong _value, int _startIndex)
+        private int WriteUnsigned(ulong _value, char[] _buffer, int _startIndex)
         {
             if (0UL == _value)
             {
-                textBuffer[_startIndex] = '0';
+                _buffer[_startIndex] = '0';
                 return _startIndex + 1;
             }
 
             int _index = _startIndex;
             ulong _temp = _value;
 
-            while (0UL < _temp && _index < textBuffer.Length)
+            while (0UL < _temp && _index < _buffer.Length)
             {
-                textBuffer[_index++] = (char)('0' + (_temp % 10UL));
+                _buffer[_index++] = (char)('0' + (_temp % 10UL));
                 _temp /= 10UL;
             }
 
@@ -971,9 +987,9 @@ namespace PresentationLayer.UISystem.CustomNumber
             int _right = _index - 1;
             while (_left < _right)
             {
-                char _swap = textBuffer[_left];
-                textBuffer[_left] = textBuffer[_right];
-                textBuffer[_right] = _swap;
+                char _swap = _buffer[_left];
+                _buffer[_left] = _buffer[_right];
+                _buffer[_right] = _swap;
                 _left++;
                 _right--;
             }
