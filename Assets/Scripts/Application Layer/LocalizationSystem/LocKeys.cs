@@ -391,6 +391,7 @@ public static class LocKeys
         public const int pressAnyKey = 16777315;
         public const int newGameWarning = 16777222;
         public const int dotText = 16777223;
+        public const int newGamePlus = 16777224;
         public const int languageSelectTitle = 16777316;
         public const int consentTitle = 16777317;
         public const int consentDesc = 16777318;
@@ -586,6 +587,25 @@ public static class LocKeys
     {
         public const int mainText = 8388609;
         public const int subText = 8388610;
+    }
+
+    public static class EndingUI
+    {
+        public const int endingThanks = 37748737;
+        public const int endingPlayTime = 37748738;
+        public const int endingExhaustCount = 37748739;
+        public const int endingTreesFelled = 37748740;
+        public const int endingGemTrees = 37748741;
+        public const int endingMostVisited = 37748742;
+        public const int endingVisitDetail = 37748743;
+        public const int endingNewGamePlusAvailable = 37748744;
+        public const int endingPressAnyKey = 37748745;
+        public const int endingCreditsDevelopment = 37748746;
+        public const int endingCreditsMusic = 37748747;
+        public const int endingCreditsAdditionalSound = 37748748;
+        public const int endingCreditsCapsuleArtwork = 37748749;
+        public const int endingCreditsSpecialThanks = 37748750;
+        public const int endingCreditsThirdPartyAudio = 37748751;
     }
 
 }

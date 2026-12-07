@@ -277,21 +277,14 @@ public class UIView_MainMenu : UIView
     }
 
     // 평소에는 현지화 표의 "아무 키나 누르면 시작됩니다", 엔딩을 마치고 돌아왔을 때는 "계속 하려면 아무 키나 누르십시오".
-    // 엔딩 문구는 아직 현지화 표에 없어 엔딩 씬 문구(EndingDirector)와 같이 한국어·영어만 두고 나머지 언어는 영어를 쓴다.
     private void ApplyPressAnyKeyText()
     {
-        if (null == pressAnyKeyUI) return;
+        LocalizationManager localization = viewCtx?.localizationManager;
+        if (pressAnyKeyUI == null || localization == null) return;
 
-        if (true == bEndingPressAnyKey)
-        {
-            pressAnyKeyUI.SetText(Language.KR == FontLocalizer.CurrentLanguage ? "계속 하려면 아무 키나 누르십시오" : "Press Any Key to Continue");
-            return;
-        }
-
-        if (null != viewCtx && null != viewCtx.localizationManager)
-        {
-            pressAnyKeyUI.SetText(viewCtx.localizationManager.GetText(mainMenuUIJsonId, 99));
-        }
+        pressAnyKeyUI.SetText(bEndingPressAnyKey
+            ? localization.GetText(LocKeys.EndingUI.endingPressAnyKey)
+            : localization.GetText(mainMenuUIJsonId, 99));
     }
 
     private void ShowDimmer()

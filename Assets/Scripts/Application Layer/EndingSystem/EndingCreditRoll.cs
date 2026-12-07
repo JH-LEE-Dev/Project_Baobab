@@ -17,9 +17,17 @@ using UnityEngine.UI;
 /// </summary>
 public class EndingCreditRoll : MonoBehaviour
 {
+    [Serializable]
+    private struct CreditHeading
+    {
+        public string key;
+        public TMPro.TMP_Text text;
+    }
+
     [SerializeField] private RectTransform panel;
     [SerializeField] private RectTransform viewport;
     [SerializeField] private RectTransform contentRoot;
+    [SerializeField] private CreditHeading[] localizedHeadings;
     [Tooltip("패널이 차지하는 오른쪽 비율(카메라 영역 기준).")]
     [SerializeField, Range(0.3f, 0.6f)] private float panelWidthRatio = 0.44f;
     [SerializeField] private float slideDuration = 1.1f;
@@ -109,11 +117,25 @@ public class EndingCreditRoll : MonoBehaviour
         if (null == panel) return null;
 
         panel.gameObject.SetActive(true);
+        ApplyLocalizedHeadings();
         ResetContent();
         KillPanelTween();
         panel.anchoredPosition = new Vector2(GetPanelWidth(), 0f);
         panelTween = panel.DOAnchorPosX(0f, slideDuration).SetEase(slideInEase);
         return panelTween;
+    }
+
+    private void ApplyLocalizedHeadings()
+    {
+        LocalizationManager localization = FindAnyObjectByType<LocalizationManager>();
+        if (localization == null || localizedHeadings == null) return;
+
+        foreach (CreditHeading heading in localizedHeadings)
+        {
+            if (heading.text == null) continue;
+            string translated = localization.GetText(heading.key);
+            if (!string.IsNullOrEmpty(translated)) heading.text.text = translated;
+        }
     }
 
     /// <summary>패널이 오른쪽 밖으로 빠진다.</summary>

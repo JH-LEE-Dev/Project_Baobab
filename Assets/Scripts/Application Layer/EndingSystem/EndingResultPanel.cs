@@ -26,6 +26,8 @@ public class EndingResultPanel : MonoBehaviour
     private const float CountSoundInterval = 0.05f;
     private const float CountPitchStep = 0.02f;
     private const float CountMaxPitch = 1.5f;
+    private const float UnlockRowOffset = 44f; // 22px 기록 줄 하나를 비운다.
+    private const float ButtonBottomMargin = 8f;
 
     [Serializable]
     public struct Row
@@ -65,6 +67,9 @@ public class EndingResultPanel : MonoBehaviour
     private readonly List<Vector2> rowStartPositions = new List<Vector2>();
     private Vector2 titleStart;
     private Vector2 buttonStart;
+    private Row unlockRow;
+    private bool bShowUnlockRow;
+    private float buttonSlideOffset;
     private float blackTargetAlpha = 0.984f;
     private bool bCached;
     private Sequence openSequence;
@@ -120,7 +125,7 @@ public class EndingResultPanel : MonoBehaviour
     /// <summary>
     /// 기록 화면을 연다. _rows는 statRows 순서대로 한 줄씩의 글 만들기(진행도 0~1 → 글).
     /// </summary>
-    public void Open(string _title, IList<RowFormatter> _rows, Action _onConfirm)
+    public void Open(string _title, IList<RowFormatter> _rows, Action _onConfirm, string _unlockMessage = null)
     {
         Cache();
         gameObject.SetActive(true);
@@ -146,12 +151,15 @@ public class EndingResultPanel : MonoBehaviour
         // 숨긴 채 시작
         if (null != blackBG) blackBG.color = WithAlpha(blackBG.color, 0f);
         SetHidden(titleRow.section, titleStart + new Vector2(0f, openYOffset));
-        SetHidden(sectionButton, buttonStart + new Vector2(0f, openYOffset));
-        int rowCount = null != statRows ? statRows.Length : 0;
+        int rowCount = statRows?.Length ?? 0;
+        int visibleRowCount = Mathf.Min(rowCount, _rows.Count);
+        PrepareUnlockRow(_unlockMessage, visibleRowCount);
+        SetHidden(sectionButton, buttonStart);
+        SetButtonSlideOffset(openYOffset);
         for (int i = 0; i < rowCount; i++)
         {
             SetHidden(statRows[i].section, rowStartPositions[i]);
-            if (null != statRows[i].section) statRows[i].section.gameObject.SetActive(i < _rows.Count);
+            if (null != statRows[i].section) statRows[i].section.gameObject.SetActive(i < visibleRowCount);
         }
 
         KillSequences();
@@ -164,7 +172,7 @@ public class EndingResultPanel : MonoBehaviour
 
         float cursor = openDuration;
         cursor += headerOverlapDelay;
-        for (int i = 0; i < rowCount && i < _rows.Count; i++)
+        for (int i = 0; i < visibleRowCount; i++)
         {
             Row row = statRows[i];
             RowFormatter format = _rows[i];
@@ -196,8 +204,21 @@ public class EndingResultPanel : MonoBehaviour
             cursor += countUpDuration + rowGap;
         }
 
-        cursor += beforeButtonDelay - rowGap;
-        JoinOpen(openSequence, sectionButton, buttonStart, cursor);
+        if (bShowUnlockRow)
+        {
+            openSequence.InsertCallback(cursor, () =>
+            {
+                SetVisible(unlockRow.section, true);
+                unlockRow.animator?.PlayRevealBounce(TryPlayFontPop);
+            });
+            cursor += openDuration + beforeButtonDelay;
+        }
+        else
+        {
+            cursor += beforeButtonDelay - rowGap;
+        }
+
+        InsertButtonMotion(openSequence, cursor, openDuration, 0f, 1f);
         openSequence.InsertCallback(cursor + openDuration, () =>
         {
             SetCanvasRaycast(sectionButton, true);
@@ -206,6 +227,70 @@ public class EndingResultPanel : MonoBehaviour
             if (IsGamepadMode()) SelectButton();
             else RefreshButtonHover();
         });
+    }
+
+    private void PrepareUnlockRow(string _message, int _visibleRowCount)
+    {
+        bShowUnlockRow = false;
+        if (!string.IsNullOrEmpty(_message) && _visibleRowCount > 0)
+        {
+            Row lastRow = statRows[_visibleRowCount - 1];
+            if (unlockRow.section == null && lastRow.section != null)
+            {
+                RectTransform section = Instantiate(lastRow.section, lastRow.section.parent);
+                section.name = "Section_NewGamePlus";
+                unlockRow = new Row
+                {
+                    section = section,
+                    text = section.GetComponentInChildren<TMP_Text>(true),
+                    animator = section.GetComponentInChildren<TMPInlineStyleAnimator>(true)
+                };
+            }
+
+            if (unlockRow.text != null)
+            {
+                bShowUnlockRow = true;
+                unlockRow.text.text = _message;
+                SetHidden(unlockRow.section, rowStartPositions[_visibleRowCount - 1] + Vector2.down * UnlockRowOffset);
+            }
+        }
+
+        if (unlockRow.section != null)
+            unlockRow.section.gameObject.SetActive(bShowUnlockRow);
+    }
+
+    private void OnRectTransformDimensionsChange()
+    {
+        if (bCached && bShowUnlockRow)
+            SetButtonSlideOffset(buttonSlideOffset);
+    }
+
+    private void SetButtonSlideOffset(float _offset)
+    {
+        buttonSlideOffset = _offset;
+        if (sectionButton == null)
+            return;
+
+        Vector2 position = buttonStart + Vector2.up * _offset;
+        if (bShowUnlockRow && transform is RectTransform panel)
+        {
+            float buttonHalfHeight = Mathf.Max(buttonVisual != null ? buttonVisual.rect.height : 0f, selectionCursorSize.y) * 0.5f;
+            float bottomLimit = panel.rect.yMin + buttonHalfHeight + ButtonBottomMargin;
+            position.y = Mathf.Max(position.y - UnlockRowOffset, bottomLimit);
+        }
+
+        sectionButton.anchoredPosition = position;
+    }
+
+    private void InsertButtonMotion(Sequence _sequence, float _at, float _duration, float _offset, float _alpha)
+    {
+        if (sectionButton == null)
+            return;
+
+        _sequence.Insert(_at, DOTween.To(() => buttonSlideOffset, SetButtonSlideOffset, _offset, _duration).SetEase(openEase));
+        CanvasGroup group = GetGroup(sectionButton);
+        if (group != null)
+            _sequence.Insert(_at, group.DOFade(_alpha, _duration).SetEase(openEase));
     }
 
     private void Update()
@@ -233,9 +318,11 @@ public class EndingResultPanel : MonoBehaviour
         closeSequence = DOTween.Sequence();
         if (null != blackBG) closeSequence.Join(blackBG.DOFade(0f, closeDuration).SetEase(openEase));
         JoinClose(closeSequence, titleRow.section, titleStart);
-        JoinClose(closeSequence, sectionButton, buttonStart);
+        InsertButtonMotion(closeSequence, 0f, closeDuration, closeYOffset, 0f);
         int rowCount = null != statRows ? statRows.Length : 0;
         for (int i = 0; i < rowCount; i++) JoinClose(closeSequence, statRows[i].section, rowStartPositions[i]);
+        if (bShowUnlockRow)
+            JoinClose(closeSequence, unlockRow.section, unlockRow.section.anchoredPosition);
 
         Action action = confirmAction;
         confirmAction = null;

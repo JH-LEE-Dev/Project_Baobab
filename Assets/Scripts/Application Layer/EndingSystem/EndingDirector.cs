@@ -230,14 +230,16 @@ public class EndingDirector : MonoBehaviour
 
         // 마지막 화면(감사 문구·플레이 기록)에 왔으면 엔딩을 본 것으로 세이브에 남긴다.
         // 그 전에 게임을 끄면 이어하기 후 소풍 바구니를 가진 채 차에 타서 엔딩을 다시 볼 수 있다.
-        MarkEndingSeen();
+        bool bNewGamePlusJustUnlocked = MarkEndingSeen();
+        LocalizationManager localization = FindAnyObjectByType<LocalizationManager>();
+        string thanks = localization?.GetText(LocKeys.EndingUI.endingThanks);
 
         if (null != resultPanel)
         {
-            string title = GetThanksMessage();
             bool bConfirmed = false;
-            resultPanel.Open(EndingPlayStatsText.FormatTitle(title),
-                EndingPlayStatsText.BuildRows(EndingContext.playStats), () => bConfirmed = true);
+            string unlockMessage = bNewGamePlusJustUnlocked ? EndingPlayStatsText.NewGamePlusUnlockedMessage(localization) : null;
+            resultPanel.Open(EndingPlayStatsText.FormatTitle(thanks),
+                EndingPlayStatsText.BuildRows(EndingContext.playStats, localization), () => bConfirmed = true, unlockMessage);
             if (null != picnicPuppy) DOVirtual.DelayedCall(puppyBarkDelay, () => Sound.Play(SoundID.PuppyBark, picnicPuppy.position));
             while (false == bConfirmed) yield return null;
 
@@ -247,7 +249,6 @@ public class EndingDirector : MonoBehaviour
 
         if (null != credits)
         {
-            string thanks = GetThanksMessage();
             Tween messageTween = credits.ShowMessage(thanks, messageFadeSeconds);
             if (null != picnicPuppy) DOVirtual.DelayedCall(puppyBarkDelay, () => Sound.Play(SoundID.PuppyBark, picnicPuppy.position));
             yield return WaitTween(messageTween);
@@ -382,10 +383,10 @@ public class EndingDirector : MonoBehaviour
         if (null != _tween && _tween.IsActive()) yield return _tween.WaitForCompletion();
     }
 
-    private static void MarkEndingSeen()
+    private static bool MarkEndingSeen()
     {
         BootStrap bootStrap = FindAnyObjectByType<BootStrap>();
-        if (null != bootStrap) bootStrap.MarkEndingSeen();
+        return bootStrap != null && bootStrap.MarkEndingSeen();
     }
 
     // 본편 마을 → 메인메뉴와 같은 순서. 문구는 본편 HUD가 내려가듯(PopupUIDown) 상승과 함께 걷는다.
@@ -440,17 +441,6 @@ public class EndingDirector : MonoBehaviour
         ascend.SetEase(returnAscendEase);
         cameraLiftTween = ascend;
         yield return ascend.WaitForCompletion();
-    }
-
-    // 현지화 표는 UI 담당 범위라 건드리지 않는다. 임시로 한국어·영어만 두고 나머지 언어는 영어를 쓴다.
-    private static string GetThanksMessage()
-    {
-        if (Language.KR == FontLocalizer.CurrentLanguage)
-        {
-            return "플레이 해주셔서 감사합니다";
-        }
-
-        return "Thank you for playing!";
     }
 
     private void ApplyShadowColor()
