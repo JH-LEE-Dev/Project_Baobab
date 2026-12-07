@@ -219,6 +219,16 @@ public struct BlastFurnaceSaveData
     public float remainingWork;
 }
 
+/// <summary>
+/// 전리품 화면에서 마지막으로 본 성장 단계(전리품별). "방금 성장" 표시 판정에 쓴다.
+/// </summary>
+[Serializable]
+public struct LootGrowthSeenEntry
+{
+    public LootType lootType;
+    public int tier;
+}
+
 [Serializable]
 public struct MapHiddenGaugeSaveData
 {
@@ -321,6 +331,9 @@ public class GameSaveData
     // 처음 얻었지만 아직 마을에서 기둥 등장 연출을 보지 못한 전리품. 이 키가 없는 예전 세이브는 null로 읽혀
     // 빈 목록이 되므로, 이미 얻어 둔 전리품의 기둥은 연출 없이 서 있다.
     public List<LootType> pendingLootPillarReveals;
+    // 전리품 화면에서 마지막으로 본 성장 단계. 이 키가 없는 예전 세이브는 null로 읽혀 빈 목록이 되며,
+    // 기록이 없는 전리품은 처음 조회할 때 현재 단계를 본 것으로 기록하므로 "방금 성장"이 잘못 뜨지 않는다.
+    public List<LootGrowthSeenEntry> lootGrowthSeenTiers;
 
     // 엔딩을 본 적이 있는지(도중에 게임을 꺼도 본 것으로 친다). 이 키가 없는 예전 세이브는 false로 읽힌다.
     // Clear()에서는 건드리지 않고, 저장 직전에 SaveManager가 항상 현재 값으로 덮어쓴다.
@@ -352,6 +365,9 @@ public class GameSaveData
 
         if (pendingLootPillarReveals == null) pendingLootPillarReveals = new List<LootType>(4);
         else pendingLootPillarReveals.Clear();
+
+        if (lootGrowthSeenTiers == null) lootGrowthSeenTiers = new List<LootGrowthSeenEntry>(4);
+        else lootGrowthSeenTiers.Clear();
 
         if (blastFurnaceSaveDatas == null) blastFurnaceSaveDatas = new List<BlastFurnaceSaveData>(3);
         else blastFurnaceSaveDatas.Clear();

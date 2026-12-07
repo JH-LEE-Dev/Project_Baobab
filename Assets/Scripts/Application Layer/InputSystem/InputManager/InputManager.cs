@@ -422,6 +422,12 @@ public class InputManager : MonoBehaviour
     /// <summary>UI 취소(패드 B/○)를 지금 누르고 있는지입니다.</summary>
     public bool IsGamepadUICancelHeld => null != inputReader && inputReader.IsGamepadUICancelHeld;
 
+    /// <summary>인벤토리 키를 지금 누르고 있는지입니다. (전리품 화면 성장 증가량 미리보기용, 잠금과 무관한 원시 상태)</summary>
+    public bool IsInventoryKeyHeld => null != inputReader && inputReader.IsInventoryKeyHeld;
+
+    /// <summary>IsInventoryKeyHeld를 Func&lt;bool&gt; 델리게이트로 넘기기 위한 메서드 그룹용 래퍼입니다.</summary>
+    public bool GetInventoryKeyHeld() => IsInventoryKeyHeld;
+
     public void PauseInventoryKey(bool _boolean)
     {
         inputReader.PauseInventoryKey(_boolean);

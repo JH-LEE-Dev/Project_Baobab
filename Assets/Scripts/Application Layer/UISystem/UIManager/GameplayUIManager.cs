@@ -52,7 +52,13 @@ public class GameplayUIManager : UIManager
             tentUI.DependencyInjection(skillSystemProvider, moneyData);
 
         if (view is UIView_ScreenModal screenModalUI && inDungeonObjProvider is ILootDataProvider lootDataProvider)
+        {
             screenModalUI.SetGrowthInfoSource(lootDataProvider.GetLootGrowthTier, lootDataProvider.GetNextGrowthPrestigeLevel);
+            screenModalUI.SetGrowthSeenSource(lootDataProvider.GetSeenLootGrowthTier, lootDataProvider.MarkLootGrowthTierSeen);
+
+            // 인벤토리 키 홀드(성장 증가량 미리보기). 가방 열기 이벤트는 기존 잠금이 막는다.
+            if (null != viewCtx.inputManager) screenModalUI.SetGrowthPreviewSource(viewCtx.inputManager.GetInventoryKeyHeld);
+        }
 
         if (view is UIView_MenuPopup menuPopupUI)
             menuPopupUI.DependencyInjection(mapDataProvider, weatherProvider, timeDataProvider);

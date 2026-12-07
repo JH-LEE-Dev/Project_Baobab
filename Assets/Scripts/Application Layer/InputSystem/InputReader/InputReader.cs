@@ -556,6 +556,12 @@ public class InputReader
     public bool IsGamepadUICancelHeld => true == GamepadUICancelButton?.isPressed;
 
     /// <summary>
+    /// 인벤토리 키를 지금 누르고 있는지입니다. 잠금·입력 모드와 무관한 원시 눌림 상태입니다. (전리품 화면 미리보기용)
+    /// 가방을 여는 이벤트는 기존처럼 잠금이 막습니다. 리바인딩·패드(LT 누름 기준값)는 액션이 그대로 처리합니다.
+    /// </summary>
+    public bool IsInventoryKeyHeld => null != actions && true == actions.Normal.Inventory.IsPressed();
+
+    /// <summary>
     /// 휠 한 칸에 해당하는 원시 델타 크기입니다.
     ///
     /// Input System의 기본 설정(ScrollDeltaBehavior.UniformAcrossAllPlatforms)에서는 플랫폼과

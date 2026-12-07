@@ -5356,6 +5356,138 @@
             "source": "코드분석",
             "template": "",
             "samples": ""
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/TMP_Growth",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/TMP_Growth",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_preview_hint",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_dash_cooldown",
+            "source": "코드분석",
+            "template": "",
+            "samples": "4|2.5"
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_dash_charges",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_spore_amplify",
+            "source": "코드분석",
+            "template": "",
+            "samples": "20|50"
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_damage_up",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_meteor_count",
+            "source": "코드분석",
+            "template": "",
+            "samples": "15|25"
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_meteor_duration",
+            "source": "코드분석",
+            "template": "",
+            "samples": "3|5"
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_quake_range",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_dash_cooldown",
+            "source": "코드분석",
+            "template": "",
+            "samples": "3|2.5"
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_damage_up",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_meteor_duration",
+            "source": "코드분석",
+            "template": "",
+            "samples": "4|5"
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_quake_damage",
+            "source": "코드분석",
+            "template": "",
+            "samples": "10|15"
         }
     ],
     "slots": [
@@ -6375,6 +6507,33 @@
             "contextDepth": 1000,
             "defaultText": "W",
             "ignored": true
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthHead",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthHead",
+            "contextDepth": 1,
+            "defaultText": "",
+            "ignored": true
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
+            "contextDepth": 1,
+            "defaultText": "",
+            "ignored": false
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextDepth": 1,
+            "defaultText": "",
+            "ignored": false
         }
     ],
     "rejected": [

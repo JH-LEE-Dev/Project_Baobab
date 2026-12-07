@@ -1,12 +1,14 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using TMPro;
 using DG.Tweening;
 using DG.Tweening.Core;
 using UnityEngine;
 using UnityEngine.UI;
+using PresentationLayer.UISystem;
 using PresentationLayer.VFX;
 
 /// <summary>
@@ -31,7 +33,7 @@ public class HUD_LootReveal : MonoBehaviour
     // ─── Slice BG (UI_EscapeMenu CenterOutward 통일) ─────────────────────────
     [Header("── Slice BG (CenterOutward) ────────────────────────────────────")]
     [SerializeField] private RectTransform sliceBgRoot;     // 가로 띠(BG_0..) 부모 루트
-    [SerializeField] private int sliceCount = 6;            // 슬라이스 분할 개수(132 / 6 = 22px)
+    [SerializeField] private int sliceCount = 6;            // 슬라이스 분할 개수(144 / 6 = 24px)
     [SerializeField] private float bgOpenDuration = 0.25f;  // 조각 1개 확장/축소 시간
     [SerializeField] private float bgPieceOpenDelay = 0.04f;// 중앙에서 외곽까지 조각별 지연
     [SerializeField] private float bgTargetWidth = 700f;    // 확장 목표 가로 폭
@@ -90,6 +92,13 @@ public class HUD_LootReveal : MonoBehaviour
     private Func<LootType, int> growthNextLevelGetter;
     private const string GrowthNextKey = "growth_next";
     private const string GrowthMaxKey = "growth_max";
+    private const string GrowthPreviewHintKey = "growth_preview_hint";
+    // 평소 줄에서 "N 에서 성장"과 키 안내 사이 간격, 미리보기/방금 성장 머리표(꽃 + 초록 N / UP 배지)
+    private const string GrowthHintGapTag = "<space=10>";
+    private const string GrowthFlowerHeadOpenTag = "<sprite=\"LootGrowthIcons\" name=\"flower\"> <COLOR=54D86A>";
+    private const string GrowthFlowerHeadCloseTag = "</COLOR>";
+    private const string GrowthMaxHeadTag = "<sprite=\"LootGrowthIcons\" name=\"master\"> ";
+    private const string GrowthSparkHeadTag = "<sprite=\"LootGrowthIcons\" name=\"up\">";
     [SerializeField] private Ease lootPopEase = Ease.OutBack;
 
     // ─── VFX ──────────────────────────────────────────────────────────────────
@@ -121,6 +130,29 @@ public class HUD_LootReveal : MonoBehaviour
     [SerializeField] private TMP_Text lootGrowthText;
     [Tooltip("단계별 스프라이트(씨앗/꽃/나무). 비워 두면 LootItemTypeDataBase의 기본 스프라이트를 쓴다.")]
     [SerializeField] private LootGrowthVisualData growthVisualData;
+
+    // ─── Growth Change (다음 성장 미리보기 / 방금 성장 증가량) ─────────────────
+    [Header("── Growth Change ────────────────────────────────────────────────")]
+    [Tooltip("평소/최대 성장 줄(lootGrowthText)의 알파 그룹. 증가량 줄과 교차 페이드한다.")]
+    [SerializeField] private CanvasGroup lootGrowthCanvasGroup;
+    [Tooltip("증가량 묶음(머리표 + 최대 2줄)의 루트. 열림 슬라이드를 이 단위로 한다.")]
+    [SerializeField] private RectTransform lootGrowthChangeRoot;
+    [SerializeField] private CanvasGroup lootGrowthChangeCanvasGroup;
+    [Tooltip("증가량 첫 줄 앞 머리표. 미리보기 = 꽃 아이콘 + 다음 성장 레벨, 방금 성장 = UP 배지.")]
+    [SerializeField] private TMP_Text lootGrowthChangeHeadText;
+    [Tooltip("증가량 줄 글자(최대 2칸). 머리표 칸 오른쪽에 왼쪽 정렬한다.")]
+    [SerializeField] private TMP_Text[] lootGrowthChangeRowTexts;
+    [Tooltip("머리표 칸 폭(px). 행 글자는 이 폭만큼 오른쪽에서 시작한다.")]
+    [SerializeField] private float growthHeadWidthPreview = 36f;
+    [SerializeField] private float growthHeadWidthJustGrown = 20f;
+    [Tooltip("미리보기 머리표 글자 폭이 기본 칸 폭보다 넓을 때(두 자리 숫자·넓은 폰트) 머리표 글자 폭에 더하는 여백. 잉크 끝이 preferredWidth보다 약 1px 넓어 실제 간격은 약 4px.")]
+    [SerializeField] private float growthHeadPaddingPreview = 5f;
+    [Tooltip("증가량 줄의 기준선 위치(성장 마스크 중심 기준 Y). 글자 칸은 기준선 정렬이라 칸 중심이 곧 기준선이다.")]
+    [SerializeField] private float growthChangeTopRowY = 3f;
+    [SerializeField] private float growthChangeBottomRowY = -11f;
+    [SerializeField] private float growthChangeSingleRowY = 3f;
+    [Tooltip("평소 ↔ 미리보기 전환: 이전 줄이 사라지는 시간(초). 새 줄은 알파 1로 바로 두고 글자 등장 연출(PlayRevealBounce)로 나타난다.")]
+    [SerializeField] private float growthFadeOutDuration = 0.1f;
 
     // ─── Key Icon (설명 문구 속 {key:액션명} → 키 아이콘) ─────────────────────
     [Header("── Key Icon ─────────────────────────────────────────────────────")]
@@ -179,6 +211,39 @@ public class HUD_LootReveal : MonoBehaviour
     private DOSetter<float> cachedSetBgAnimTime;
     private TweenCallback cachedOnHideFadeComplete;
 
+    // 성장 줄 상태. Normal/Max = lootGrowthText, JustGrown/Preview = 증가량 묶음(lootGrowthChangeRoot)이 보인다.
+    private enum GrowthDisplayState
+    {
+        Hidden,
+        Normal,
+        Max,
+        JustGrown,
+        Preview,
+    }
+
+    // 본 단계 조회/기록, 인벤토리 키 홀드 원천. 윗단이 SetGrowthSeenSource / SetGrowthPreviewSource로 연결해 준다.
+    private Func<LootType, int> growthSeenGetter;
+    private Action<LootType, int> growthSeenSetter;
+    private Func<bool> growthPreviewHeldGetter;
+
+    private GrowthDisplayState growthState = GrowthDisplayState.Hidden;
+    private int growthNextLevel;
+    private bool hasPreviewRows;
+    private readonly List<LootGrowthVisualData.GrowthChangeRow> justGrownRows = new List<LootGrowthVisualData.GrowthChangeRow>(LootGrowthVisualData.MaxChangeRows);
+    private readonly List<LootGrowthVisualData.GrowthChangeRow> previewRows = new List<LootGrowthVisualData.GrowthChangeRow>(LootGrowthVisualData.MaxChangeRows);
+    private readonly StringBuilder growthBuilder = new StringBuilder(256);
+
+    // 평소 ↔ 미리보기 전환(이전 줄 알파 1 → 0, 새 줄은 알파 1 + 글자별 등장)
+    private Tween growthFadeTween;
+    private float growthFadeTime;
+    private CanvasGroup growthFadeOutGroup;
+    private float growthFadeOutStartAlpha;
+    private TMPInlineStyleAnimator growthNormalAnimator;
+    private TMPInlineStyleAnimator growthHeadAnimator;
+    private TMPInlineStyleAnimator[] growthRowAnimators;
+    private DOGetter<float> cachedGetGrowthFadeTime;
+    private DOSetter<float> cachedSetGrowthFadeTime;
+
     private WaitForSeconds cachedHalfBgOpenDelay;
     private WaitForSeconds cachedPillarDelay;
     private WaitForSeconds cachedLootDelay;
@@ -218,6 +283,9 @@ public class HUD_LootReveal : MonoBehaviour
         cachedGetBgAnimTime = GetBgAnimTime;
         cachedSetBgAnimTime = SetBgAnimTime;
         cachedOnHideFadeComplete = OnHideFadeComplete;
+        cachedGetGrowthFadeTime = GetGrowthFadeTime;
+        cachedSetGrowthFadeTime = SetGrowthFadeTime;
+        CacheGrowthAnimators();
 
         if (0f < totalBgProductionDuration)
         {
@@ -273,14 +341,18 @@ public class HUD_LootReveal : MonoBehaviour
             particlesRoot.anchoredPosition = Vector2.SmoothDamp(
                 particlesRoot.anchoredPosition, 
                 pillarRect.anchoredPosition, 
-                ref particlesVelocity, 
+                ref particlesVelocity,
                 particlesFollowSmoothTime
             );
         }
+
+        UpdateGrowthPreview();
     }
-    
+
     private void OnDestroy()
     {
+        KillGrowthFade();
+
         if (null != auraEffect)
         {
             auraEffect.Stop();
@@ -370,6 +442,7 @@ public class HUD_LootReveal : MonoBehaviour
             return;
 
         SetDescText(revealLootType, revealLocManager);
+        RefreshGrowthTexts();
     }
 
     /// <summary>
@@ -380,6 +453,26 @@ public class HUD_LootReveal : MonoBehaviour
     {
         growthTierGetter = _tierGetter;
         growthNextLevelGetter = _nextLevelGetter;
+    }
+
+    /// <summary>
+    /// 전리품별 "본 단계" 원천을 연결한다. _seenGetter는 마지막으로 열람한 성장 단계(처음이면 0), _seenSetter는 열람한 단계를 기록한다.
+    /// 성장 후 첫 열람(1 &lt;= 본 단계 &lt; 현재 단계)에는 방금 성장 증가량을 보이고, 열람하는 즉시 현재 단계로 기록한다.
+    /// 연결하지 않으면 방금 성장은 나오지 않는다.
+    /// </summary>
+    public void SetGrowthSeenSource(Func<LootType, int> _seenGetter, Action<LootType, int> _seenSetter)
+    {
+        growthSeenGetter = _seenGetter;
+        growthSeenSetter = _seenSetter;
+    }
+
+    /// <summary>
+    /// 인벤토리 키를 누르고 있는지 읽는 원천을 연결한다. 평소 상태에서 누르고 있는 동안 다음 성장 증가량을 미리 보여 준다.
+    /// 연결하지 않으면 키 안내와 미리보기는 나오지 않는다.
+    /// </summary>
+    public void SetGrowthPreviewSource(Func<bool> _isPreviewHeld)
+    {
+        growthPreviewHeldGetter = _isPreviewHeld;
     }
 
     public void Show(LootType _lootType, LocalizationManager _locManager)
@@ -434,6 +527,8 @@ public class HUD_LootReveal : MonoBehaviour
         }
 
         isHiding = true;
+        KillGrowthFade();
+        StopGrowthReveals();
         Sound.PlayUI(SoundID.ResultUIClose);
 
         if (null != revealCoroutine)
@@ -557,6 +652,17 @@ public class HUD_LootReveal : MonoBehaviour
             lootGrowthText.rectTransform.anchoredPosition =
                 new Vector2(descSlideFromX, lootGrowthText.rectTransform.anchoredPosition.y);
         }
+
+        if (null != lootGrowthChangeRoot)
+        {
+            lootGrowthChangeRoot.DOKill();
+            lootGrowthChangeRoot.anchoredPosition =
+                new Vector2(descSlideFromX, lootGrowthChangeRoot.anchoredPosition.y);
+        }
+
+        // 페이드가 진행 중이었으면 멈추고, 지금 상태에 맞는 쪽만 보이게 알파를 되돌린다
+        KillGrowthFade();
+        ApplyGrowthGroupAlpha();
     }
 
     private IEnumerator PlayRevealSequence()
@@ -628,7 +734,7 @@ public class HUD_LootReveal : MonoBehaviour
             int _count = Mathf.Max(1, sliceCount);
             float _totalHeight = 0f < sliceBgRoot.rect.height ? sliceBgRoot.rect.height : sliceBgRoot.sizeDelta.y;
             if (0f >= _totalHeight)
-                _totalHeight = 132f;
+                _totalHeight = 144f;
 
             float _stripHeight = _totalHeight / _count;
 
@@ -926,12 +1032,19 @@ public class HUD_LootReveal : MonoBehaviour
             _descRT.DOAnchorPosX(0f, descSlideDuration).SetEase(descSlideEase);
         }
 
-        // 성장 줄은 설명 슬라이드가 끝나갈 즈음 뒤따라 들어온다
+        // 성장 줄은 설명 슬라이드가 끝나갈 즈음 뒤따라 들어온다. 평소/최대 줄과 증가량 묶음을 함께 밀어 넣어
+        // 나중에 교차 페이드로 바뀌어도 둘 다 제자리에 있게 한다(안 보이는 쪽은 알파 0).
         if (null != lootGrowthText && true == lootGrowthText.gameObject.activeSelf)
         {
             RectTransform _growthRT = lootGrowthText.rectTransform;
             _growthRT.anchoredPosition = new Vector2(descSlideFromX, _growthRT.anchoredPosition.y);
             _growthRT.DOAnchorPosX(0f, descSlideDuration).SetEase(descSlideEase).SetDelay(descSlideDelay);
+        }
+
+        if (null != lootGrowthChangeRoot && true == lootGrowthChangeRoot.gameObject.activeSelf)
+        {
+            lootGrowthChangeRoot.anchoredPosition = new Vector2(descSlideFromX, lootGrowthChangeRoot.anchoredPosition.y);
+            lootGrowthChangeRoot.DOAnchorPosX(0f, descSlideDuration).SetEase(descSlideEase).SetDelay(descSlideDelay);
         }
 
         yield return cachedTextSlideEndDelay;
@@ -942,6 +1055,7 @@ public class HUD_LootReveal : MonoBehaviour
     private void SetLocalizedTexts(LootType _lootType, LocalizationManager _locManager)
     {
         revealLocManager = _locManager;
+        ClearGrowthState();
 
         if (null == _locManager)
             return;
@@ -976,7 +1090,10 @@ public class HUD_LootReveal : MonoBehaviour
         return Mathf.Clamp(_tier, 1, 3);
     }
 
-    // 설명 아래 "[꽃] N 에서 성장" / "최대 성장" 한 줄. 정보가 없으면 줄 자체를 숨긴다.
+    // 설명 아래 성장 줄. 정보가 없으면 줄 자체를 숨긴다. 상태는 Show 때 한 번 정한다.
+    //  - 평소: "[꽃] N 에서 성장" (+ 미리보기 원천이 연결돼 있으면 키 안내)
+    //  - 최대: "최대 성장"
+    //  - 방금 성장: 성장 후 첫 열람. 본 단계 → 현재 단계 증가량 (이번 열람 동안 유지)
     private void SetGrowthText(LootType _lootType, LocalizationManager _locManager)
     {
         if (null == lootGrowthText)
@@ -984,19 +1101,399 @@ public class HUD_LootReveal : MonoBehaviour
 
         int _tier = null != growthTierGetter ? growthTierGetter(_lootType) : 0;
 
-        if (_tier <= 0 || null == growthNextLevelGetter)
+        if (0 >= _tier || null == growthNextLevelGetter)
         {
             lootGrowthText.gameObject.SetActive(false);
+            SetGrowthChangeActive(false);
             return;
         }
 
-        int _nextLevel = growthNextLevelGetter(_lootType);
+        growthNextLevel = growthNextLevelGetter(_lootType);
+        DecideGrowthState(_lootType, _tier);
 
         lootGrowthText.gameObject.SetActive(true);
-        lootGrowthText.text = _nextLevel <= 0
-            ? _locManager.GetText(GrowthMaxKey)
-            : string.Format(_locManager.GetText(GrowthNextKey), _nextLevel);
+        SetGrowthChangeActive(true);
+        ComposeGrowthTexts(_locManager);
+    }
+
+    // 본 단계와 현재 단계, 다음 성장 데이터로 성장 줄 상태를 정한다. 본 단계는 여기서 현재 단계로 기록한다.
+    private void DecideGrowthState(LootType _lootType, int _tier)
+    {
+        bool _bSeenConnected = null != growthSeenGetter && null != growthSeenSetter;
+        int _seenTier = true == _bSeenConnected ? growthSeenGetter(_lootType) : _tier;
+
+        if (true == _bSeenConnected)
+        {
+            if (1 <= _seenTier && _seenTier < _tier
+                && null != growthVisualData
+                && 0 < growthVisualData.GetChangeRows(_lootType, _seenTier, _tier, justGrownRows))
+            {
+                growthState = GrowthDisplayState.JustGrown;
+            }
+
+            // 처음 얻은 전리품(본 단계 0)도 방금 성장 없이 현재 단계로 기록한다.
+            if (_seenTier != _tier)
+            {
+                growthSeenSetter(_lootType, _tier);
+            }
+        }
+
+        if (GrowthDisplayState.JustGrown == growthState)
+            return;
+
+        if (0 >= growthNextLevel)
+        {
+            growthState = GrowthDisplayState.Max;
+            return;
+        }
+
+        growthState = GrowthDisplayState.Normal;
+        hasPreviewRows = FindPreviewRows(_lootType, _tier);
+    }
+
+    // 다음 성장(현재 → 다음 단계) 증가량을 찾는다. 용암처럼 꽃이 없으면 한 단계 건너뛴 전환(1 → 3)을 쓴다.
+    // 미리보기 원천이 연결돼 있지 않으면 보여 줄 수 없으므로 찾지 않는다.
+    private bool FindPreviewRows(LootType _lootType, int _tier)
+    {
+        previewRows.Clear();
+
+        if (null == growthPreviewHeldGetter || null == growthVisualData)
+            return false;
+
+        for (int _next = _tier + 1; _next <= LootGrowthVisualData.MaxTier; _next++)
+        {
+            if (0 < growthVisualData.GetChangeRows(_lootType, _tier, _next, previewRows))
+                return true;
+        }
+
+        return false;
+    }
+
+    private void ClearGrowthState()
+    {
+        KillGrowthFade();
+        StopGrowthReveals();
+        growthState = GrowthDisplayState.Hidden;
+        growthNextLevel = 0;
+        hasPreviewRows = false;
+        justGrownRows.Clear();
+        previewRows.Clear();
+
+        // 지난 열람의 글자가 남지 않게 비운다(안 보이는 쪽도 알파 0일 뿐 그려지고 있다).
+        if (null != lootGrowthText)
+        {
+            lootGrowthText.text = string.Empty;
+        }
+
+        if (null != lootGrowthChangeHeadText)
+        {
+            lootGrowthChangeHeadText.text = string.Empty;
+        }
+
+        for (int i = 0; null != lootGrowthChangeRowTexts && i < lootGrowthChangeRowTexts.Length; i++)
+        {
+            if (null != lootGrowthChangeRowTexts[i])
+            {
+                lootGrowthChangeRowTexts[i].text = string.Empty;
+            }
+        }
+    }
+
+    private void SetGrowthChangeActive(bool _bActive)
+    {
+        if (null != lootGrowthChangeRoot)
+        {
+            lootGrowthChangeRoot.gameObject.SetActive(_bActive);
+        }
+    }
+
+    // 지금 상태로 보이는 쪽의 글자를 (다시) 조립한다. 상태가 정해질 때, 장치·바인딩이 바뀔 때만 부른다(매 프레임 금지).
+    private void ComposeGrowthTexts(LocalizationManager _locManager)
+    {
+        if (null == _locManager)
+            return;
+
+        switch (growthState)
+        {
+            case GrowthDisplayState.Normal:
+                ComposeNormalText(_locManager, true);
+                break;
+            case GrowthDisplayState.Max:
+                ComposeNormalText(_locManager, false);
+                break;
+            case GrowthDisplayState.JustGrown:
+                ComposeChangeTexts(justGrownRows, false, _locManager);
+                break;
+            case GrowthDisplayState.Preview:
+                ComposeChangeTexts(previewRows, true, _locManager);
+                break;
+        }
+    }
+
+    private void RefreshGrowthTexts()
+    {
+        ComposeGrowthTexts(revealLocManager);
+    }
+
+    // "[꽃] N 에서 성장"(+ 키 안내) 또는 "[M 배지] 최대 성장". 키 안내는 미리보기가 가능한 평소 상태에서만 붙인다.
+    private void ComposeNormalText(LocalizationManager _locManager, bool _bNormal)
+    {
+        if (null == lootGrowthText)
+            return;
+
+        if (false == _bNormal)
+        {
+            growthBuilder.Clear();
+            growthBuilder.Append(GrowthMaxHeadTag);
+            growthBuilder.Append(_locManager.GetText(GrowthMaxKey));
+            lootGrowthText.text = growthBuilder.ToString();
+            lootGrowthText.ForceMeshUpdate(true);
+            return;
+        }
+
+        growthBuilder.Clear();
+        growthBuilder.Append(string.Format(_locManager.GetText(GrowthNextKey), growthNextLevel));
+
+        if (true == hasPreviewRows)
+        {
+            growthBuilder.Append(GrowthHintGapTag);
+            growthBuilder.Append(TMPKeyIconFormatter.Format(_locManager.GetText(GrowthPreviewHintKey), inputManager, keyIconDatabase, keyIconBuilder));
+        }
+
+        lootGrowthText.text = growthBuilder.ToString();
         lootGrowthText.ForceMeshUpdate(true);
+    }
+
+    // 증가량 묶음: 머리표(미리보기 = 꽃 + 초록 N / 방금 성장 = UP 배지) + 최대 2줄. 줄 글자는 머리표 칸 오른쪽에서 시작한다.
+    private void ComposeChangeTexts(List<LootGrowthVisualData.GrowthChangeRow> _rows, bool _bPreview, LocalizationManager _locManager)
+    {
+        int _rowCount = Mathf.Min(_rows.Count, null != lootGrowthChangeRowTexts ? lootGrowthChangeRowTexts.Length : 0);
+        float _headWidth = true == _bPreview ? growthHeadWidthPreview : growthHeadWidthJustGrown;
+        float _topY = 2 <= _rowCount ? growthChangeTopRowY : growthChangeSingleRowY;
+
+        if (null != lootGrowthChangeHeadText)
+        {
+            if (true == _bPreview)
+            {
+                growthBuilder.Clear();
+                growthBuilder.Append(GrowthFlowerHeadOpenTag);
+                growthBuilder.Append(growthNextLevel);
+                growthBuilder.Append(GrowthFlowerHeadCloseTag);
+                lootGrowthChangeHeadText.text = growthBuilder.ToString();
+            }
+            else
+            {
+                lootGrowthChangeHeadText.text = GrowthSparkHeadTag;
+            }
+
+            RectTransform _headRT = lootGrowthChangeHeadText.rectTransform;
+            _headRT.anchoredPosition = new Vector2(0f, _topY);
+            lootGrowthChangeHeadText.ForceMeshUpdate(true);
+
+            // 미리보기 머리표(꽃 + N)가 기본 칸보다 넓으면(두 자리 숫자, 라틴·키릴 폰트) 줄 글자가 머리표에 붙지 않게 칸을 넓힌다.
+            if (true == _bPreview)
+            {
+                _headWidth = Mathf.Max(_headWidth, lootGrowthChangeHeadText.preferredWidth + growthHeadPaddingPreview);
+            }
+        }
+
+        for (int i = 0; null != lootGrowthChangeRowTexts && i < lootGrowthChangeRowTexts.Length; i++)
+        {
+            TMP_Text _rowText = lootGrowthChangeRowTexts[i];
+
+            if (null == _rowText)
+                continue;
+
+            if (_rowCount <= i)
+            {
+                _rowText.text = string.Empty;
+                continue;
+            }
+
+            _rowText.text = BuildChangeRowText(_rows[i], _locManager);
+            _rowText.rectTransform.anchoredPosition = new Vector2(_headWidth, 0 == i ? _topY : growthChangeBottomRowY);
+            _rowText.ForceMeshUpdate(true);
+        }
+    }
+
+    // 문구의 {0} = 이전 값, {1} = 새 값. 색·화살표·▲는 문구(현지화 JSON) 쪽에 있다. 수치는 2.5처럼 최소 자릿수로 쓴다.
+    private string BuildChangeRowText(in LootGrowthVisualData.GrowthChangeRow _row, LocalizationManager _locManager)
+    {
+        string _format = _locManager.GetText(_row.locKey);
+
+        if (false == _row.hasValues)
+            return _format;
+
+        return string.Format(_format,
+            _row.fromValue.ToString("0.##", CultureInfo.InvariantCulture),
+            _row.toValue.ToString("0.##", CultureInfo.InvariantCulture));
+    }
+
+    // 평소 상태에서 인벤토리 키를 누르고 있는 동안만 미리보기. 홀드 값이 바뀐 프레임에만 교차 페이드를 시작한다.
+    private void UpdateGrowthPreview()
+    {
+        if (null == growthPreviewHeldGetter || false == hasPreviewRows || false == isShowing || true == isHiding)
+            return;
+
+        bool _bPreview = GrowthDisplayState.Preview == growthState;
+
+        if (false == _bPreview && GrowthDisplayState.Normal != growthState)
+            return;
+
+        if (growthPreviewHeldGetter() == _bPreview)
+            return;
+
+        StartGrowthFade(true == _bPreview ? GrowthDisplayState.Normal : GrowthDisplayState.Preview);
+    }
+
+    private CanvasGroup GetGrowthGroup(GrowthDisplayState _state)
+    {
+        return GrowthDisplayState.JustGrown == _state || GrowthDisplayState.Preview == _state
+            ? lootGrowthChangeCanvasGroup
+            : lootGrowthCanvasGroup;
+    }
+
+    // 지금 상태에 맞는 쪽만 알파 1, 나머지는 0
+    private void ApplyGrowthGroupAlpha()
+    {
+        bool _bChangeVisible = GrowthDisplayState.JustGrown == growthState || GrowthDisplayState.Preview == growthState;
+
+        if (null != lootGrowthCanvasGroup)
+        {
+            lootGrowthCanvasGroup.alpha = true == _bChangeVisible ? 0f : 1f;
+        }
+
+        if (null != lootGrowthChangeCanvasGroup)
+        {
+            lootGrowthChangeCanvasGroup.alpha = true == _bChangeVisible ? 1f : 0f;
+        }
+    }
+
+    // 성장 TMP 4개의 글자별 등장 연출 참조를 1회 캐싱한다(없으면 null, 그 줄은 알파만 즉시 1).
+    private void CacheGrowthAnimators()
+    {
+        growthNormalAnimator = null != lootGrowthText ? lootGrowthText.GetComponent<TMPInlineStyleAnimator>() : null;
+        growthHeadAnimator = null != lootGrowthChangeHeadText ? lootGrowthChangeHeadText.GetComponent<TMPInlineStyleAnimator>() : null;
+
+        int _rowCount = null != lootGrowthChangeRowTexts ? lootGrowthChangeRowTexts.Length : 0;
+        growthRowAnimators = new TMPInlineStyleAnimator[_rowCount];
+
+        for (int i = 0; i < _rowCount; i++)
+        {
+            growthRowAnimators[i] = null != lootGrowthChangeRowTexts[i] ? lootGrowthChangeRowTexts[i].GetComponent<TMPInlineStyleAnimator>() : null;
+        }
+    }
+
+    // 들어오는 쪽에서 글자가 있는 TMP의 왼쪽부터 번지는 등장 연출을 시작한다. 글자는 이미 ForceMeshUpdate로 조립된 뒤여야 한다.
+    private void PlayGrowthReveals(GrowthDisplayState _state)
+    {
+        if (GrowthDisplayState.Normal == _state)
+        {
+            PlayGrowthReveal(growthNormalAnimator, lootGrowthText);
+            return;
+        }
+
+        if (GrowthDisplayState.Preview != _state)
+            return;
+
+        PlayGrowthReveal(growthHeadAnimator, lootGrowthChangeHeadText);
+
+        for (int i = 0; null != growthRowAnimators && i < growthRowAnimators.Length; i++)
+        {
+            PlayGrowthReveal(growthRowAnimators[i], lootGrowthChangeRowTexts[i]);
+        }
+    }
+
+    private void PlayGrowthReveal(TMPInlineStyleAnimator _animator, TMP_Text _text)
+    {
+        if (null == _animator || null == _text || 0 >= _text.text.Length)
+            return;
+
+        _animator.PlayRevealBounce();
+    }
+
+    private void StopGrowthReveals()
+    {
+        if (null != growthNormalAnimator)
+        {
+            growthNormalAnimator.StopRevealBounce(true);
+        }
+
+        if (null != growthHeadAnimator)
+        {
+            growthHeadAnimator.StopRevealBounce(true);
+        }
+
+        for (int i = 0; null != growthRowAnimators && i < growthRowAnimators.Length; i++)
+        {
+            if (null != growthRowAnimators[i])
+            {
+                growthRowAnimators[i].StopRevealBounce(true);
+            }
+        }
+    }
+
+    // 평소 ↔ 미리보기 전환. 새 줄 글자를 먼저 채우고 알파 1 + 글자별 등장 연출을 시작한 뒤, 이전 줄 알파만 1 → 0(growthFadeOutDuration)으로 트윈한다.
+    private void StartGrowthFade(GrowthDisplayState _nextState)
+    {
+        CanvasGroup _outGroup = GetGrowthGroup(growthState);
+        CanvasGroup _inGroup = GetGrowthGroup(_nextState);
+
+        KillGrowthFade();
+        growthState = _nextState;
+        ComposeGrowthTexts(revealLocManager);
+
+        if (null != _inGroup)
+        {
+            _inGroup.alpha = 1f;
+        }
+
+        PlayGrowthReveals(_nextState);
+
+        growthFadeOutGroup = _outGroup;
+        growthFadeOutStartAlpha = null != _outGroup ? _outGroup.alpha : 0f;
+        growthFadeTime = 0f;
+
+        float _total = Mathf.Max(0f, growthFadeOutDuration);
+
+        if (0f >= _total)
+        {
+            SetGrowthFadeTime(0f);
+            return;
+        }
+
+        growthFadeTween = DOTween.To(cachedGetGrowthFadeTime, cachedSetGrowthFadeTime, _total, _total)
+            .SetEase(Ease.Linear)
+            .SetUpdate(true)
+            .SetLink(gameObject);
+    }
+
+    private void KillGrowthFade()
+    {
+        if (null != growthFadeTween && true == growthFadeTween.IsActive())
+        {
+            growthFadeTween.Kill();
+        }
+
+        growthFadeTween = null;
+    }
+
+    private float GetGrowthFadeTime()
+    {
+        return growthFadeTime;
+    }
+
+    private void SetGrowthFadeTime(float _time)
+    {
+        growthFadeTime = _time;
+
+        float _outDuration = Mathf.Max(0f, growthFadeOutDuration);
+        float _outT = 0f < _outDuration ? Mathf.Clamp01(_time / _outDuration) : 1f;
+
+        if (null != growthFadeOutGroup)
+        {
+            growthFadeOutGroup.alpha = growthFadeOutStartAlpha * (1f - _outT);
+        }
     }
 
     // _tier는 1~3 (GetRevealTier로 보정된 값)
@@ -1062,10 +1559,84 @@ public class HUD_LootReveal : MonoBehaviour
 #if UNITY_EDITOR
     // (TestGridBuild 버튼 삭제됨)
 
+    [Header("── Editor Test (플레이 중에만) ──────────────────────────────────")]
+    [SerializeField] private LootType testLootType = LootType.LostAndFoundBox;
+    [Tooltip("방금 성장 테스트의 본 단계(이전 단계)")]
+    [SerializeField, Range(1, LootGrowthVisualData.MaxTier)] private int testFromTier = 1;
+    [Tooltip("방금 성장 테스트의 현재 단계")]
+    [SerializeField, Range(1, LootGrowthVisualData.MaxTier)] private int testToTier = 2;
+    [Tooltip("다음 성장 레벨 N(0이면 최대 성장)")]
+    [SerializeField] private int testNextLevel = 7;
+    private bool testPreviewHeld;
+
     [NaughtyAttributes.Button("▶ Reset State")]
     private void TestReset()
     {
         ResetState();
+    }
+
+    // 윗단 연결 없이 방금 성장을 확인한다. 성장 정보·본 단계·미리보기 원천을 테스트 값으로 바꿔 끼우고 다시 보여 준다.
+    // (플레이 세션 동안 윗단이 넣어 준 원천을 덮어쓴다 - 에디터 확인 전용)
+    [NaughtyAttributes.Button("▶ Test JustGrown")]
+    private void TestJustGrown()
+    {
+        if (false == Application.isPlaying)
+        {
+            Debug.LogWarning("[HUD_LootReveal] 플레이 중에만 테스트할 수 있습니다.");
+            return;
+        }
+
+        LocalizationManager _locManager = null != revealLocManager ? revealLocManager : FindAnyObjectByType<LocalizationManager>();
+
+        if (null == _locManager)
+        {
+            Debug.LogWarning("[HUD_LootReveal] LocalizationManager를 찾지 못했습니다.");
+            return;
+        }
+
+        growthTierGetter = TestGetTier;
+        growthNextLevelGetter = TestGetNextLevel;
+        growthSeenGetter = TestGetSeenTier;
+        growthSeenSetter = TestSetSeenTier;
+
+        if (null == growthPreviewHeldGetter)
+        {
+            growthPreviewHeldGetter = TestGetPreviewHeld;
+        }
+
+        Show(testLootType, _locManager);
+    }
+
+    // 미리보기 키를 누른 상태를 토글한다(원천이 연결돼 있지 않으면 테스트용으로 대체한다).
+    [NaughtyAttributes.Button("▶ Toggle Preview Held")]
+    private void TestTogglePreviewHeld()
+    {
+        growthPreviewHeldGetter = TestGetPreviewHeld;
+        testPreviewHeld = false == testPreviewHeld;
+    }
+
+    private int TestGetTier(LootType _lootType)
+    {
+        return testToTier;
+    }
+
+    private int TestGetNextLevel(LootType _lootType)
+    {
+        return testNextLevel;
+    }
+
+    private int TestGetSeenTier(LootType _lootType)
+    {
+        return testFromTier;
+    }
+
+    private void TestSetSeenTier(LootType _lootType, int _tier)
+    {
+    }
+
+    private bool TestGetPreviewHeld()
+    {
+        return testPreviewHeld;
     }
 #endif
 }
