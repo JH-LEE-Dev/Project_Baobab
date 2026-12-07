@@ -68,6 +68,17 @@ public class BoomerangCreator : MonoBehaviour, IBoomerangCreator
         return boomerang;
     }
 
+    /// <summary>새 게임+ 부메랑+(나선 궤도). 스탯·과열 처리는 일반 부메랑과 같다(PrepareBoomerang).</summary>
+    public Boomerang ThrowOrbitBoomerang(Transform _center, float _startAngle, float _radius, float _turns, float _secondsPerTurn, Action<Boomerang> _onFinished, bool _bIsOverheat, IOverheatComponent _overheatSource)
+    {
+        if (null == _center) return null;
+        Boomerang boomerang = PrepareBoomerang(_bIsOverheat, true, _overheatSource);
+        if (boomerang == null) return null;
+
+        boomerang.LaunchOrbit(_center, _startAngle, _radius, _turns, _secondsPerTurn, _onFinished);
+        return boomerang;
+    }
+
     // 풀에서 꺼내 스탯/상태를 세팅한다(발사 직전 공통 처리).
     private Boomerang PrepareBoomerang(bool _bIsOverheat, bool _bPlayHaptic, IOverheatComponent _overheatSource)
     {

@@ -22,6 +22,8 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
     // TreeGrade.Fascinating 이상인 나무는 종류(TreeType)와 무관하게 이 범위로 드랍 개수가 고정된다.
     [SerializeField] private int highGradeDropCntMin = 4;
     [SerializeField] private int highGradeDropCntMax = 7;
+    // 새 게임+ 전용 드랍 수(TreeBalanceData_NGPlus). 새 게임+일 때만 Initialize에서 위 세 값을 이것으로 바꾼다. 비우면 일반 값.
+    [SerializeField] private TreeBalanceData ngPlusTreeBalanceData;
 
     // 내부 의존성
     private IObjectPool<LogItem> logPool;
@@ -93,6 +95,14 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
         tilemapDataProvider = _environmentProvider != null ? _environmentProvider.tilemapDataProvider : null;
         densityProvider = _environmentProvider != null ? _environmentProvider.densityProvider : null;
         tileWorldSizeMeasured = false;
+
+        // 새 게임+ 전용 원목 드랍 수. 일반 모드는 프리팹 값 그대로다(에셋을 바꾸지 않도록 목록은 복사해 둔다).
+        if (true == NewGamePlusMode.IsActive && null != ngPlusTreeBalanceData)
+        {
+            if (null != ngPlusTreeBalanceData.logDropCntDatas) logDropCntDatas = new List<LogDropCntData>(ngPlusTreeBalanceData.logDropCntDatas);
+            highGradeDropCntMin = ngPlusTreeBalanceData.highGradeDropCntMin;
+            highGradeDropCntMax = ngPlusTreeBalanceData.highGradeDropCntMax;
+        }
 
         vfxComponent = GetComponent<VFXComponent>();
         vfxComponent.Initialize();

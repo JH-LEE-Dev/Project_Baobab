@@ -147,6 +147,25 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public float lumiDamageRatio { get; private set; } = 0f;
     private PercentAccumulator lumiDamageRatioAccum;
 
+    // ── 새 게임+ 전용 무기 (SkillCommandType 135~141) ──
+    // NG+ 특성 데이터에만 연결되는 명령으로만 바뀐다. 일반 모드에서는 늘 기본값(0/false/1)이라 아무 경로도 열리지 않는다.
+    // 쓰는 쪽은 여기에 더해 NewGamePlusMode.IsActive도 확인한다(NGPlusWeapons). 고정 규칙 값은 NGPlusTuning.
+    // 충격파+: 공격할 때마다 확정 발동(허공 포함).
+    public bool bShockWavePlus { get; private set; } = false;
+    // 충격파+ 소형 폭발: 충격파가 지나온 자리에 소형 폭발을 남긴다.
+    public bool bShockWavePlusExplosion { get; private set; } = false;
+    // 충격파+ 소형 폭발 증가: 폭발 밀도 배율(% 누적, 100 = 2배).
+    public float shockWavePlusExplosionDensity { get; private set; } = 1.0f;
+    private PercentAccumulator shockWavePlusExplosionDensityAccum;
+    // 부메랑+: 캐릭터 둘레를 나선으로 도는 부메랑 개수(0이면 없음).
+    public int boomerangPlusCount { get; private set; } = 0;
+    // 벌목 로봇+: 관통 투사체를 쏘는 드론 개수(0이면 없음). 일반 드론(droneCount)과 따로 센다.
+    public int dronePlusCount { get; private set; } = 0;
+    // 벌목 로봇+ 감전 파동과 그 범위 배율(% 누적).
+    public bool bDronePlusShockPulse { get; private set; } = false;
+    public float dronePlusShockPulseRange { get; private set; } = 1.0f;
+    private PercentAccumulator dronePlusShockPulseRangeAccum;
+
     [Header("Axe - Drone")]
     public int droneCount = 0; // "드론" 스킬 레벨 = 던전 입장 시 캐릭터를 따라다니는 드론 개수 (0이면 미해금 상태로 소환되지 않음)
     public float droneDamage = 10f;
@@ -862,6 +881,24 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public void IncreaseLumiDamageRatio(float _amount)
     {
         lumiDamageRatio = lumiDamageRatioAccum.Add(lumiDamageRatio, _amount);
+    }
+
+    // ── 새 게임+ 전용 무기 ──
+    public void ActivateShockWavePlus(bool _boolean) { bShockWavePlus = _boolean; }
+    public void ActivateShockWavePlusExplosion(bool _boolean) { bShockWavePlusExplosion = _boolean; }
+
+    public void IncreaseShockWavePlusExplosionDensity(float _amount)
+    {
+        shockWavePlusExplosionDensity = shockWavePlusExplosionDensityAccum.Add(shockWavePlusExplosionDensity, _amount);
+    }
+
+    public void IncreaseBoomerangPlusCount(int _amount) { boomerangPlusCount = Mathf.Max(0, boomerangPlusCount + _amount); }
+    public void IncreaseDronePlusCount(int _amount) { dronePlusCount = Mathf.Max(0, dronePlusCount + _amount); }
+    public void ActivateDronePlusShockPulse(bool _boolean) { bDronePlusShockPulse = _boolean; }
+
+    public void IncreaseDronePlusShockPulseRange(float _amount)
+    {
+        dronePlusShockPulseRange = dronePlusShockPulseRangeAccum.Add(dronePlusShockPulseRange, _amount);
     }
 
     public void IncreaseDroneRange(float _amount)

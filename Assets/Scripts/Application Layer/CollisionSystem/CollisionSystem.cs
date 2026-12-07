@@ -375,6 +375,70 @@ public class CollisionSystem : MonoBehaviour
         return false;
     }
 
+    /// <summary>
+    /// 선분(_start → _end)까지 거리가 (_radius + 물체 반지름) 이하인 물체를 모은다(새 게임+ 벌목 로봇+ 관통 투사체용).
+    /// 선분을 감싸는 사각형의 칸 가운데 선분에서 먼 칸은 건너뛴다(화면을 가로지르는 긴 선분도 지나가는 칸만 훑는다).
+    /// _maxEntityRadius는 칸을 건너뛸 때 쓰는 물체 반지름 상한이다. 물체는 한 칸에만 들어 있어 결과에 중복이 없다.
+    /// </summary>
+    public void GetCollidablesNearSegment(Vector2 _start, Vector2 _end, float _radius, float _maxEntityRadius, int _layerMask, List<IStaticCollidable> _results)
+    {
+        _results.Clear();
+
+        Vector2 _ab = _end - _start;
+        float _ab2 = _ab.x * _ab.x + _ab.y * _ab.y;
+        float _invAb2 = _ab2 > 0f ? 1f / _ab2 : 0f;
+        float _reach = _radius + _maxEntityRadius;
+
+        int _minX = Mathf.Clamp(Mathf.FloorToInt((Mathf.Min(_start.x, _end.x) - _reach - gridOrigin.x) * invCellSize), 0, gridCount.x - 1);
+        int _maxX = Mathf.Clamp(Mathf.FloorToInt((Mathf.Max(_start.x, _end.x) + _reach - gridOrigin.x) * invCellSize), 0, gridCount.x - 1);
+        int _minY = Mathf.Clamp(Mathf.FloorToInt((Mathf.Min(_start.y, _end.y) - _reach - gridOrigin.y) * invCellSize), 0, gridCount.y - 1);
+        int _maxY = Mathf.Clamp(Mathf.FloorToInt((Mathf.Max(_start.y, _end.y) + _reach - gridOrigin.y) * invCellSize), 0, gridCount.y - 1);
+
+        // 칸 안의 어떤 점도 칸 중심에서 반 대각선 이상 떨어지지 않으므로, 중심이 (반 대각선 + _reach)보다 멀면 그 칸엔 맞는 물체가 없다.
+        float _cellHalfDiag = cellSize * 0.7072f;
+        float _cellReach = _cellHalfDiag + _reach;
+        float _cellReachSq = _cellReach * _cellReach;
+
+        for (int x = _minX; x <= _maxX; x++)
+        {
+            float _cx = gridOrigin.x + (x + 0.5f) * cellSize;
+            for (int y = _minY; y <= _maxY; y++)
+            {
+                float _cy = gridOrigin.y + (y + 0.5f) * cellSize;
+                if (SqrDistancePointToSegmentOptimized(_start, _ab, _invAb2, new Vector2(_cx, _cy)) > _cellReachSq) continue;
+
+                int _index = x + y * gridCount.x;
+                InternalCollectNearSegment(staticHeads[_index], _start, _ab, _invAb2, _radius, _layerMask, _results);
+                InternalCollectNearSegment(dynamicHeads[_index], _start, _ab, _invAb2, _radius, _layerMask, _results);
+            }
+        }
+    }
+
+    private void InternalCollectNearSegment(int _headIdx, Vector2 _start, Vector2 _ab, float _invAb2, float _radius, int _mask, List<IStaticCollidable> _results)
+    {
+        int _curr = _headIdx;
+        int _visited = 0;
+        while (_curr != -1)
+        {
+            if (++_visited > maxEntities)
+            {
+                LogChainCycleDetected(nameof(InternalCollectNearSegment), _headIdx, _curr);
+                break;
+            }
+
+            ref var _ent = ref entities[_curr];
+            if ((_ent.layerBit & _mask) != 0)
+            {
+                float _combinedRadius = _radius + _ent.radius;
+                if (SqrDistancePointToSegmentOptimized(_start, _ab, _invAb2, _ent.center) <= _combinedRadius * _combinedRadius)
+                {
+                    _results.Add(_ent.owner);
+                }
+            }
+            _curr = nextPointers[_curr];
+        }
+    }
+
     public void GetCollidablesInRadius(Vector2 _center, float _radius, int _layerMask, List<IStaticCollidable> _results)
     {
         _results.Clear();

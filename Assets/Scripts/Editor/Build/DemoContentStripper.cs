@@ -845,6 +845,7 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         if (false == _s.overheat) lockedPathKeywords.Add("Overheat");
         if (false == _s.spore) lockedPathKeywords.Add("Spore");
         if (false == _s.heat) lockedPathKeywords.Add("TreeHeat");
+        lockedPathKeywords.Add("NGPlus"); // 새 게임+ 전용 에셋(재질·셰이더·연출 묶음·나무 스펙) - 체험판에는 늘 없다
 
         // 미공개 지역: 맵 이름과 스테이지 번호(WideGreenForest = Stage01)
         foreach (MapType _map in Enum.GetValues(typeof(MapType)))
@@ -995,6 +996,15 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         _n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearUnreachableMapEntries(_so, "mapTypeTreeGenerationDatas", "strategy", _s));
         _n += EditComponents(_root, "EnvironmentParticleSystem", INSTALLER_PREFAB_PATH, _so => ClearUnreachableMapEntries(_so, "mapParticleMappings", "particlePrefab", _s));
 
+        // 새 게임+ 나무 스펙 데이터. 체험판에는 새 게임+가 없어 항상 끊는다(비면 일반 데이터를 쓴다).
+        _n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeStatDataBase"));
+        // 새 게임+ 원목 가치·가공량 표도 같은 이유로 끊는다.
+        _n += EditComponents(_root, "LogProcessingManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusLogItemValueDataBase") + ClearRef(_so, "ngPlusLogDurabilityDataBase"));
+        _n += EditComponents(_root, "InventoryManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusLogItemValueDataBase"));
+        // 새 게임+ 나무 등급 확률·등급 배율·원목 드랍 수.
+        _n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeBalanceData"));
+        _n += EditComponents(_root, "LogItemController", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeBalanceData"));
+
         _n += EditComponents(_root, "SkillDispatcher", INSTALLER_PREFAB_PATH, _so =>
         {
             SerializedProperty _list = _so.FindProperty("skillCommands");
@@ -1034,6 +1044,10 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         {
             _n += EditComponents(_root, "AxeExtraAttackCreator", CHARACTER_PREFAB_PATH, _so => ClearRef(_so, "overheatShockWavePrefab"));
         }
+
+        // 새 게임+ 전용 연출(충격파+ 소형 폭발·벌목 로봇+). 체험판에는 새 게임+가 없어(NewGamePlusMode.IsActive가 늘 false) 항상 끊는다.
+        _n += EditComponents(_root, "AxeExtraAttackCreator", CHARACTER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusVfx"));
+        _n += EditComponents(_root, "Character", CHARACTER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusVfx"));
 
         // 캐릭터 과열 오라는 불씨로 과열 수치가 오를 때만 나온다(4스테이지 또는 "산불 조심" 특성).
         if (false == _s.ember)

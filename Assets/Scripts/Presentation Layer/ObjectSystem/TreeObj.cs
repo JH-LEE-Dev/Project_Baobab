@@ -808,6 +808,15 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
         TakeDamageInternal(_damage, false, false, false);
     }
 
+    /// <summary>
+    /// 새 게임+ 광역 부가 타격(충격파+ 소형 폭발·벌목 로봇+ 관통/감전 파동). 한 번에 여러 그루를 치므로
+    /// 타격음·진동 없이 피해만 주고(소리는 호출부가 한 번만 낸다), 치명타면 피격 플래시를 빨간색으로 번쩍인다.
+    /// </summary>
+    public void TakeNGPlusSplashDamage(float _damage, bool _bCritical)
+    {
+        TakeDamageInternal(_damage, false, _bCritical, false);
+    }
+
     /// <summary>타격음 없이 피해를 주되, 치명타면(_bCritical) 피격 플래시를 빨간색으로 번쩍인다(드론 치명타 적용 특성).</summary>
     public void TakeDamageWithoutHitSound(float _damage, bool _bCritical)
     {

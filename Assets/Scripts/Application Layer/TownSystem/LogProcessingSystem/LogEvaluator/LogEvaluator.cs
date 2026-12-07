@@ -49,6 +49,15 @@ public class LogEvaluator : MonoBehaviour, ILogEvaluatorCH
     }
 
     /// <summary>
+    /// 새 게임+ 전용 원목 가치 표(기본 가치 + 등급 배율)로 바꾼다. LogProcessingManager가 새 게임+일 때만 부른다.
+    /// null이면 프리팹에 연결된 일반 표를 그대로 쓴다.
+    /// </summary>
+    public void UseNewGamePlusValueDataBase(LogItemValueDataBase _dataBase)
+    {
+        if (null != _dataBase) logItemValueDataBase = _dataBase;
+    }
+
+    /// <summary>
     /// 커터에서 막 나온 원목의 특등품 평가를 미리 굴려 원목에 적어 둔다. 확률은 평가 순간과 같은
     /// topgradeAssessmentChance 하나이고, 굴리는 시점만 커터 배출로 앞당겨진다(쌍둥이 원목 연출용).
     /// 동시 가공 묶음이면 묶인 원목마다 따로 굴려 당첨 수를 적는다(묶음 1개면 예전처럼 한 번만 굴린다).

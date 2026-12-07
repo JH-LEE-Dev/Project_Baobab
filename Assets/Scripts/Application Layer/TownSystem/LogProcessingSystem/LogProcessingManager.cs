@@ -28,6 +28,12 @@ public class LogProcessingManager : MonoBehaviour, ILogProcessingSystemCH, ICutt
     [SerializeField] GameObject shopPrefab;
     [SerializeField] GameObject shopSpawnPoint;
 
+    [Header("새 게임+ 전용 밸런스 (일반 모드는 읽지 않는다, 비우면 일반 값)")]
+    // 원목 판매가(수종별 기본 가치 + 등급 배율). 순서 매기기용 LogValue는 InventoryManager가 같은 표로 바꾼다.
+    [SerializeField] LogItemValueDataBase ngPlusLogItemValueDataBase;
+    // 원목 가공량(수종별 내구도 + 등급 배율). 가공 시간 = 가공량 / 절단 속도.
+    [SerializeField] LogDurabilityDataBase ngPlusLogDurabilityDataBase;
+
     private GameObject shopObj;
 
     private IInventory inventory;
@@ -135,6 +141,12 @@ public class LogProcessingManager : MonoBehaviour, ILogProcessingSystemCH, ICutt
         allLines.Clear();
         allLines.AddRange(shopObj.GetComponentsInChildren<LogProcessLine>(true));
         allLines.Sort((a, b) => a.LineIndex.CompareTo(b.LineIndex));
+
+        // 새 게임+ 전용 원목 가치·가공량 표(꺼진 라인 포함). 일반 모드는 프리팹 값 그대로다.
+        if (true == NewGamePlusMode.IsActive)
+        {
+            for (int i = 0; i < allLines.Count; i++) allLines[i].ApplyNewGamePlusBalance(ngPlusLogItemValueDataBase, ngPlusLogDurabilityDataBase);
+        }
 
         // 특등품 평가 연출 준비(꺼진 라인 포함). 쌍둥이 원목은 벨트 원목과 같은 풀에서 빌린다.
         for (int i = 0; i < allLines.Count; i++) allLines[i].SetupTopgradePresentation(logItemPoolingManager);

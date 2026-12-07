@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc483983b4013b44ca809a967c77ceee, type: 3}
+  m_Name: LogDurabilityDataBase_NGPlus
+  m_EditorClassIdentifier: Assembly-CSharp::LogDurabilityDataBase
+  datas:
+  - treeType: 1
+    durability: 3
+  - treeType: 2
+    durability: 6
+  - treeType: 3
+    durability: 18
+  - treeType: 4
+    durability: 40
+  - treeType: 5
+    durability: 80
+  - treeType: 6
+    durability: 120
+  - treeType: 7
+    durability: 200
+  - treeType: 8
+    durability: 300
+  - treeType: 9
+    durability: 600
+  - treeType: 10
+    durability: 800
+  - treeType: 11
+    durability: 2500
+  - treeType: 12
+    durability: 5000
+  stateDurabilityDatas:
+  - logState: 2
+    durabilityMultiplier: 1
+  - logState: 3
+    durabilityMultiplier: 2
+  - logState: 4
+    durabilityMultiplier: 3
+  - logState: 5
+    durabilityMultiplier: 5
