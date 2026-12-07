@@ -51,6 +51,30 @@ public class UIView_ScreenModal : UIView
         }
     }
 
+    /// <summary>
+    /// 전리품별 "본 단계" 원천을 연결한다. _seenGetter는 마지막으로 열람한 성장 단계(처음이면 0), _seenSetter는 열람한 단계를 기록한다.
+    /// 성장 후 첫 열람에 방금 성장 증가량을 보여 주는 데 쓴다. 연결하지 않으면 방금 성장은 나오지 않는다.
+    /// </summary>
+    public void SetGrowthSeenSource(Func<LootType, int> _seenGetter, Action<LootType, int> _seenSetter)
+    {
+        if (null != hudLootReveal)
+        {
+            hudLootReveal.SetGrowthSeenSource(_seenGetter, _seenSetter);
+        }
+    }
+
+    /// <summary>
+    /// 이 화면이 떠 있는 동안 인벤토리 키를 누르고 있는지 읽는 원천을 연결한다. 누르고 있는 동안 다음 성장 증가량을 미리 보여 준다.
+    /// 연결하지 않으면 키 안내와 미리보기는 나오지 않는다.
+    /// </summary>
+    public void SetGrowthPreviewSource(Func<bool> _isPreviewHeld)
+    {
+        if (null != hudLootReveal)
+        {
+            hudLootReveal.SetGrowthPreviewSource(_isPreviewHeld);
+        }
+    }
+
     protected override void Awake()
     {
         base.Awake();

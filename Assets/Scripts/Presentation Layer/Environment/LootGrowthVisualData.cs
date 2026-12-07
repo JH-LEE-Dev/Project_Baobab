@@ -49,12 +49,128 @@ public class LootGrowthVisualData : ScriptableObject
         public bool HasDisplayFrames => null != displayFrames && 0 < displayFrames.Length;
     }
 
+    /// <summary>
+    /// 성장 한 칸 전환(예: 씨앗 → 꽃)에서 늘어나는 것 한 줄. 수치 행(hasValues)은 locKey 문구의 {0}=이전 값, {1}=새 값을 채우고,
+    /// 문구 행(!hasValues)은 locKey 문구를 그대로 쓴다. 용암처럼 꽃이 없는 전리품은 씨앗 → 나무(1 → 3)를 한 칸으로 입력한다.
+    /// 기획 수치(쿨타임·증폭 수치 등)를 바꾸면 이 표도 함께 고친다.
+    /// </summary>
+    [Serializable]
+    public struct GrowthChangeRow
+    {
+        public LootType lootType;
+        [Range(1, MaxTier)] public int fromTier;
+        [Range(1, MaxTier)] public int toTier;
+        [Tooltip("LootTooltipUI.json의 문자열 키 (growth_change_*)")]
+        public string locKey;
+        [Tooltip("true면 fromValue/toValue를 문구의 {0}/{1}에 채운다. false면 문구 행(▲)이다.")]
+        public bool hasValues;
+        public float fromValue;
+        public float toValue;
+    }
+
+    // 화면에 한꺼번에 보여 줄 수 있는 증가량 줄 수(띠 높이 때문에 2줄이 한계)
+    public const int MaxChangeRows = 2;
+
     [Header("Aura (단계별 - 같은 단계는 전리품이 달라도 같은 색)")]
     [Tooltip("인덱스 0 = 1단계(씨앗), 1 = 2단계(꽃), 2 = 3단계(나무). HDR 색.")]
     [ColorUsage(true, true)] [SerializeField] private Color[] tierAuraColors = new Color[MaxTier];
 
     [Header("Sprites ((전리품, 단계)별)")]
     [SerializeField] private List<TierSprite> tierSprites = new List<TierSprite>(12);
+
+    [Header("Growth Changes (한 칸 전환 증가량 - 1 → 2, 2 → 3, 용암 1 → 3)")]
+    [SerializeField] private List<GrowthChangeRow> growthChangeRows = new List<GrowthChangeRow>(16);
+
+    /// <summary>
+    /// _fromTier → _toTier 사이에 늘어나는 것을 _result에 채우고 줄 수를 돌려준다(_result는 먼저 비운다, 최대 MaxChangeRows줄).
+    /// 한 칸 전환이 이어진 경우(1 → 3 = 1 → 2 + 2 → 3)는 합친다. 같은 문구는 한 번만 넣고, 수치 행은 처음 값 → 마지막 값으로 잇는다.
+    /// 나중 단계의 줄을 먼저 넣으므로 줄 순서는 마지막 전환의 입력 순서를 따른다.
+    /// 이어지는 전환이 없으면 0을 돌려준다.
+    /// </summary>
+    public int GetChangeRows(LootType _lootType, int _fromTier, int _toTier, List<GrowthChangeRow> _result)
+    {
+        if (null == _result)
+        {
+            return 0;
+        }
+
+        _result.Clear();
+
+        if (null == growthChangeRows || _toTier <= _fromTier)
+        {
+            return 0;
+        }
+
+        int _cursor = _toTier;
+
+        while (_fromTier < _cursor)
+        {
+            // _cursor로 끝나는 전환 중 시작 단계가 _fromTier 이상이면서 가장 낮은 것(한 칸 전환이 없으면 용암 같은 건너뛴 전환)
+            int _stepFrom = -1;
+
+            for (int i = 0; i < growthChangeRows.Count; i++)
+            {
+                GrowthChangeRow _row = growthChangeRows[i];
+
+                if (_row.lootType != _lootType || _row.toTier != _cursor || _row.fromTier < _fromTier)
+                {
+                    continue;
+                }
+
+                if (0 > _stepFrom || _row.fromTier < _stepFrom)
+                {
+                    _stepFrom = _row.fromTier;
+                }
+            }
+
+            if (0 > _stepFrom)
+            {
+                break;
+            }
+
+            for (int i = 0; i < growthChangeRows.Count; i++)
+            {
+                GrowthChangeRow _row = growthChangeRows[i];
+
+                if (_row.lootType != _lootType || _row.toTier != _cursor || _row.fromTier != _stepFrom)
+                {
+                    continue;
+                }
+
+                MergeChangeRow(_row, _result);
+            }
+
+            _cursor = _stepFrom;
+        }
+
+        return _result.Count;
+    }
+
+    // 같은 문구가 이미 있으면 수치 행의 이전 값만 앞 단계 값으로 늘리고(문구 행은 건너뛴다), 없으면 줄 수 한도 안에서 덧붙인다.
+    private static void MergeChangeRow(in GrowthChangeRow _row, List<GrowthChangeRow> _result)
+    {
+        for (int i = 0; i < _result.Count; i++)
+        {
+            if (false == string.Equals(_result[i].locKey, _row.locKey, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (true == _row.hasValues && true == _result[i].hasValues)
+            {
+                GrowthChangeRow _merged = _result[i];
+                _merged.fromValue = _row.fromValue;
+                _result[i] = _merged;
+            }
+
+            return;
+        }
+
+        if (MaxChangeRows > _result.Count)
+        {
+            _result.Add(_row);
+        }
+    }
 
     public bool TryGetAuraColor(int _tier, out Color _color)
     {
@@ -190,6 +306,11 @@ public class LootGrowthVisualData : ScriptableObject
     {
         tierAuraColors = _auraColors;
         tierSprites = _sprites;
+    }
+
+    public void SetEditorChangeRows(List<GrowthChangeRow> _rows)
+    {
+        growthChangeRows = _rows;
     }
 #endif
 }

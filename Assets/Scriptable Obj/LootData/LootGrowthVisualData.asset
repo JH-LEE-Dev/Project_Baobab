@@ -200,3 +200,88 @@ MonoBehaviour:
     displayBase: {x: -0.015625, y: -0.359375}
     spriteBase: {x: -0.015625, y: -0.71875}
     displayShadowWidth: 18
+  growthChangeRows:
+  - lootType: 2
+    fromTier: 1
+    toTier: 2
+    locKey: growth_change_dash_cooldown
+    hasValues: 1
+    fromValue: 4
+    toValue: 3
+  - lootType: 2
+    fromTier: 2
+    toTier: 3
+    locKey: growth_change_dash_charges
+    hasValues: 0
+    fromValue: 0
+    toValue: 0
+  - lootType: 2
+    fromTier: 2
+    toTier: 3
+    locKey: growth_change_dash_cooldown
+    hasValues: 1
+    fromValue: 3
+    toValue: 2.5
+  - lootType: 3
+    fromTier: 1
+    toTier: 2
+    locKey: growth_change_spore_amplify
+    hasValues: 1
+    fromValue: 20
+    toValue: 30
+  - lootType: 3
+    fromTier: 1
+    toTier: 2
+    locKey: growth_change_damage_up
+    hasValues: 0
+    fromValue: 0
+    toValue: 0
+  - lootType: 3
+    fromTier: 2
+    toTier: 3
+    locKey: growth_change_spore_amplify
+    hasValues: 1
+    fromValue: 30
+    toValue: 50
+  - lootType: 3
+    fromTier: 2
+    toTier: 3
+    locKey: growth_change_damage_up
+    hasValues: 0
+    fromValue: 0
+    toValue: 0
+  - lootType: 4
+    fromTier: 1
+    toTier: 2
+    locKey: growth_change_meteor_count
+    hasValues: 1
+    fromValue: 15
+    toValue: 20
+  - lootType: 4
+    fromTier: 1
+    toTier: 2
+    locKey: growth_change_meteor_duration
+    hasValues: 1
+    fromValue: 3
+    toValue: 4
+  - lootType: 4
+    fromTier: 2
+    toTier: 3
+    locKey: growth_change_meteor_count
+    hasValues: 1
+    fromValue: 20
+    toValue: 25
+  - lootType: 4
+    fromTier: 2
+    toTier: 3
+    locKey: growth_change_meteor_duration
+    hasValues: 1
+    fromValue: 4
+    toValue: 5
+  - lootType: 5
+    fromTier: 1
+    toTier: 3
+    locKey: growth_change_quake_up
+    hasValues: 0
+    fromValue: 0
+    toValue: 0

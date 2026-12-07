@@ -1,10 +1,10 @@
 # 전리품 성장 UI 가이드 (다음 성장 시점 문구 / 단계별 아우라)
 
 전리품(원목 보험 증서, 포자 포션, 별빛 나침반)의 성장 단계(씨앗 → 꽃 → 나무)를 UI에 보여 주는 작업의 구성과,
-**Application Layer 담당에게 요청할 연결 3건**을 정리한 문서입니다.
+**Application Layer 담당에게 요청할 연결**을 정리한 문서입니다.
 
-- UI(Presentation Layer) 쪽은 구현되어 있고, 아래 3장의 연결이 들어와야 실제 게임에서 문구와 단계별 색이 나옵니다.
-- 연결 전에는 **성장 줄이 숨겨지고, 아우라 색은 기존(종류별) 그대로**입니다. 기존 동작은 깨지지 않습니다.
+- UI(Presentation Layer) 쪽은 구현되어 있습니다. 3장의 R1~R3은 **반영 완료**, **R4~R7은 요청 대기**입니다.
+- R4~R7 연결 전에는 **"방금 성장" 증가량과 키 홀드 미리보기가 나오지 않고**(평소 줄의 키 안내도 없음), 기존 성장 줄(`N 에서 성장` / `최대 성장`)과 아우라 색만 나옵니다. 기존 동작은 깨지지 않습니다.
 
 ---
 
@@ -14,14 +14,18 @@
 |---|---|
 | 전리품 기둥 상호작용 화면 (`HUD_LootReveal`) | 설명 아래 한 줄 추가: `🌸 N 에서 성장` / 3단계면 `최대 성장`(하늘색 `58D7F2`) |
 | 마을 전리품 기둥 (`LootDisplayObject`) | 뒤 아우라 색을 **단계별**로(같은 단계면 전리품이 달라도 같은 색) |
+| 전리품 기둥 상호작용 화면 (증가량 표시, v4) | 평소 줄 뒤에 키 안내(`[인벤토리 키] 미리보기`)가 붙고, 인벤토리 키를 **누르고 있는 동안** 다음 성장 증가량(최대 2줄)을 교차 페이드로 보여 줌. 성장 후 **첫 열람**에는 방금 성장 증가량을 한 번 보여 줌 |
 | 텍스트 효과 | `<sprite>` 태그 사용 시 글자 색/Wave가 밀리지 않도록 `TMPInlineStyleAnimator` 보정 |
 
 ### 레이아웃 (`HUD_LootReveal`)
 
 - 띠(`DimBG`/`DissolveBG`) 높이 120 → **132**(중심 0, 66 ~ -66).
 - 이름/설명(`TextField`)은 기존 크기/줄바꿈 그대로이고 성장 줄은 별도 `GrowthMask`(RectMask2D) 안의 `TMP_Growth`입니다.
-- 이름·설명·성장 줄 묶음을 **위로 10** 올려 위 여백 약 12 / 아래 여백 약 11을 둡니다. 기둥과 `pillarStartY`/`pillarTargetY`는 원래 값입니다.
-- 값 변경은 `LootGrowthUiBuilder`의 `BandHeight`/`TextShiftUp` 상수를 고친 뒤 메뉴 `LumberBoy/UI/Build Loot Growth UI`를 다시 실행합니다.
+- 이름·설명(`TextField`)을 **위로 16**(`TextShiftUp`) 올립니다. 기둥과 `pillarStartY`/`pillarTargetY`는 원래 값입니다.
+- 성장 줄과 증가량 묶음은 `GrowthMask`(360x34, 중심 y -47) 안에 있습니다. 평소/최대 줄 = `TMP_Growth`, 증가량 = `GrowthChange`(머리표 `TMP_GrowthHead` + 행 `TMP_GrowthRow0/1`). 증가량 2줄 기준선은 화면 y 223 / 237, 1줄은 230입니다.
+- 머리표 칸은 미리보기 36px(꽃 + N), 방금 성장 20px(반짝)이며 행 글자는 그 오른쪽에서 시작합니다.
+- 값 변경은 `LootGrowthUiBuilder`의 `BandHeight`/`TextShiftUp`/`Growth*` 상수를 고친 뒤 메뉴 `LumberBoy/UI/Build Loot Growth UI`(증가량만 다시 만들 때는 `LumberBoy/UI/Build Loot Growth Change Only`)를 실행합니다.
+  `HUD_LootReveal`의 `growthChange*RowY`·`growthHeadWidth*` 직렬화 값도 같은 숫자로 맞춰집니다.
 
 ### 문구 서식
 
@@ -46,6 +50,21 @@
 값은 `LootGrowthVisualData` 에셋(`Assets/Scriptable Obj/LootData/`)에서 바꿉니다.
 흑요 부적(성장 없음)은 단계 0이라 기존 색을 유지합니다.
 
+### 증가량 표시 (v4)
+
+| 상태 | 언제 | 표시 |
+|---|---|---|
+| 평소 | 열자마자(이미 본 단계) | `N 에서 성장` + `[키] 미리보기`(다음 성장 증가량이 있을 때만) |
+| 미리보기 | 평소 상태에서 인벤토리 키를 누르고 있는 동안 | 머리표(꽃 + 초록 N) + 다음 성장 증가량 1~2줄. 평소 줄과 교차 페이드(0.08 + 0.1초) |
+| 방금 성장 | 성장 후 첫 열람(본 단계 < 현재 단계) | 머리표(반짝) + 방금 성장한 증가량 1~2줄. 첫 열람에는 미리보기가 나오지 않음 |
+| 최대 | 3단계 | `최대 성장` 한 줄(키 안내 없음) |
+
+- 증가량 데이터는 `LootGrowthVisualData`의 `growthChangeRows`(한 칸 전환 1→2, 2→3과 용암 1→3)에 있고, 1→3은 코드가 합쳐 계산합니다(`GetChangeRows`).
+  **기획 수치를 바꾸면 이 표와 `LootTooltipUI.json`의 `growth_change_*` 문구를 함께 고쳐야 합니다.** (표 생성 코드: `LootGrowthUiBuilder.BuildChangeRows`)
+- 서식은 문구(JSON) 쪽 태그입니다. 수치 행 = 항목명 흰색 / 이전 값 회색 / `→` / 새 값 초록 `54D86A`, 문구 행 = `▲` + 초록 문구. `{0}` = 이전 값, `{1}` = 새 값.
+- 키 안내는 `growth_preview_hint`(`{key:Inventory} 미리보기`)를 `TMPKeyIconFormatter`로 치환해 외곽선 키 아이콘(`KeyIcons_*`)을 씁니다. 장치 전환·리바인딩은 기존 `RefreshDescText` 경로로 다시 채웁니다.
+- 반짝 아이콘은 `LootGrowthIcons` TMP 스프라이트 에셋의 `spark`입니다(원본 `Icon_Spark.png`, 꽃과 함께 `LootGrowthIcons_Atlas.png`로 묶여 구워짐).
+
 ---
 
 ## 2. 임시 스프라이트 → 정식 스프라이트 교체
@@ -69,9 +88,9 @@
 
 ## 3. Application Layer에 요청할 연결 (UI는 준비 완료)
 
-UI 담당은 Application Layer를 수정하지 않으므로, 아래 세 가지를 요청합니다. 모두 **한두 줄**입니다.
+UI 담당은 Application Layer를 수정하지 않으므로, 아래를 요청합니다. R1~R3은 **반영 완료**, R4~R7은 **요청 대기**입니다.
 
-### R1. 다음 단계가 되는 프레스티지 레벨 조회
+### R1. 다음 단계가 되는 프레스티지 레벨 조회 (반영 완료)
 
 `InDungeonObjectManager`의 단계 기준 레벨은 비공개 직렬화 필드라 UI가 읽을 방법이 없습니다.
 (`lostAndFoundBoxTier2PrestigeLevel`/`Tier3`, `sporePotionTier2`/`Tier3`, `starCompassTier2`/`Tier3`)
@@ -97,7 +116,7 @@ public int GetNextGrowthPrestigeLevel(LootType _lootType)
 }
 ```
 
-### R2. 전리품 화면에 성장 정보 원천 연결
+### R2. 전리품 화면에 성장 정보 원천 연결 (반영 완료)
 
 `HUD`에 `ILootDataProvider`를 넘기는 곳(`GameplayUIManager`의 `hudUI.DependencyInjection(...)` 근처)에서 한 번만 호출합니다.
 
@@ -108,7 +127,7 @@ screenModalUI.SetGrowthInfoSource(provider.GetLootGrowthTier, provider.GetNextGr
 - `screenModalUI`는 `UIView_ScreenModal`입니다. `Func<LootType,int>` 두 개를 받는 메서드를 UI 쪽에 미리 만들어 두었습니다.
 - 이 호출이 없으면 성장 줄은 숨겨집니다.
 
-### R3. 마을 기둥 생성 때 단계 전달
+### R3. 마을 기둥 생성 때 단계 전달 (반영 완료)
 
 `LootPillarManager.SpawnAcquiredPillars`에서 `SetLootDisplay` 바로 뒤에 한 줄 추가합니다.
 
@@ -119,36 +138,84 @@ pillar.SetGrowthTier(_inDungeonObjectManager.GetLootGrowthTier(DisplayOrder[i]))
 
 - 단계 0(성장하지 않음/모름)이면 UI가 기존 종류별 아우라 색을 그대로 씁니다.
 
+### R4. 전리품별 "본 단계" 저장 (요청)
+
+성장 후 첫 열람에 "방금 성장" 증가량을 한 번만 보여 주려면, 전리품마다 **마지막으로 열람한 단계**를 저장해야 합니다.
+
+- `SaveData`에 전리품별 본 단계(`LootType` 3종, 정수 0~3)를 추가하고 `SaveManager`가 저장/로드합니다.
+- **필드가 없는 기존 세이브는 본 단계 = 현재 단계**로 읽어 주세요(업데이트 직후 모든 전리품에서 "방금 성장"이 한꺼번에 나오지 않게).
+- 처음 얻은 전리품(본 단계 0)은 UI가 "방금 성장" 없이 현재 단계로 기록합니다.
+
+### R5. `ILootDataProvider`에 본 단계 조회/기록 (요청)
+
+```csharp
+// ILootDataProvider
+/// <summary>마지막으로 열람한 성장 단계(1~3). 처음이면 0. 필드가 없는 기존 세이브는 현재 단계.</summary>
+int GetSeenLootGrowthTier(LootType _lootType);
+/// <summary>열람한 성장 단계를 기록한다(저장 대상).</summary>
+void MarkLootGrowthTierSeen(LootType _lootType, int _tier);
+```
+
+### R6. 전리품 화면에 본 단계 원천 연결 (요청)
+
+R2와 같은 자리(`GameplayUIManager.cs` 55행 근처)에 한 줄을 더합니다. UI 쪽 `UIView_ScreenModal.SetGrowthSeenSource(Func<LootType,int>, Action<LootType,int>)`는 이미 있습니다.
+
+```csharp
+screenModalUI.SetGrowthSeenSource(lootDataProvider.GetSeenLootGrowthTier, lootDataProvider.MarkLootGrowthTierSeen);
+```
+
+- 이 호출이 없으면 "방금 성장"은 나오지 않습니다.
+
+### R7. 인벤토리 키 홀드 상태 전달 (요청)
+
+미리보기는 전리품 화면이 떠 있는 동안 인벤토리 키를 **누르고 있는지**를 읽어야 합니다. 현재 `InputReader`는 인벤토리 키 `performed`만 구독하고(뗌 없음),
+전리품 화면이 떠 있는 동안에는 `INVENTORY_LOCK_OWNER_SCREENMODAL` 잠금으로 키가 막혀 있어 UI가 읽을 방법이 없습니다.
+
+- 잠금과 무관하게 읽을 수 있는 **원시 홀드 상태**(예: `bool IsInventoryKeyHeld`, `actions.Normal.Inventory.IsPressed()` 기반)를 `InputReader`/`InputManager`에 추가합니다.
+- `GameplayUIManager`에서 한 줄 연결합니다. UI 쪽 `UIView_ScreenModal.SetGrowthPreviewSource(Func<bool>)`는 이미 있습니다.
+
+```csharp
+screenModalUI.SetGrowthPreviewSource(() => inputManager.IsInventoryKeyHeld);   // 실제 이름은 구현에 맞춰
+```
+
+- **가방이 같이 열리면 안 됩니다.** 기존 `INVENTORY_LOCK_OWNER_SCREENMODAL` 잠금은 그대로 두고, 홀드 상태 조회만 잠금을 우회해 주세요.
+- 이 호출이 없으면 평소 줄의 키 안내와 미리보기는 나오지 않습니다.
+
 ---
 
 ## 4. 구성 파일 요약
 
 | 파일 | 역할 |
 |---|---|
-| `Assets/Scripts/Presentation Layer/Environment/LootGrowthVisualData.cs` | 단계별 아우라 색 + (전리품, 단계)별 스프라이트(임시 표시 포함) |
+| `Assets/Scripts/Presentation Layer/Environment/LootGrowthVisualData.cs` | 단계별 아우라 색 + (전리품, 단계)별 스프라이트(임시 표시 포함) + 증가량 표(`growthChangeRows`, `GetChangeRows`) |
 | `Assets/Scripts/Presentation Layer/Environment/LootDisplayObject.cs` | `SetGrowthTier(int)`: 단계별 아우라 색/스프라이트 적용 |
-| `Assets/Scripts/Presentation Layer/UISystem/UIView/HUD/HUD_LootReveal.cs` | 성장 줄 조립(`SetGrowthInfoSource`), 단계별 스프라이트 |
-| `Assets/Scripts/Presentation Layer/UISystem/UIView/ScreenModal/UIView_ScreenModal.cs` | `SetGrowthInfoSource` 전달 |
+| `Assets/Scripts/Presentation Layer/UISystem/UIView/HUD/HUD_LootReveal.cs` | 성장 줄·증가량 조립(`SetGrowthInfoSource`/`SetGrowthSeenSource`/`SetGrowthPreviewSource`), 교차 페이드, 단계별 스프라이트, 에디터 테스트 버튼 |
+| `Assets/Scripts/Presentation Layer/UISystem/UIView/ScreenModal/UIView_ScreenModal.cs` | 위 세 원천 전달 |
 | `Assets/Scripts/Presentation Layer/UISystem/TextMeshPro/TMPInlineStyleAnimator.cs` | `<sprite>` 태그 보정 |
-| `Assets/Scripts/Presentation Layer/UISystem/TextMeshPro/Editor/TMPSpriteAssetBuilder.cs` | 꽃 아이콘 TMP 스프라이트 에셋 생성(`LumberBoy/UI/Build LootGrowthIcons Sprite Asset`) |
-| `Assets/Scripts/Presentation Layer/Environment/Editor/LootGrowthUiBuilder.cs` | 데이터 에셋/프리팹 구성(`LumberBoy/UI/Build Loot Growth UI`) |
-| `Assets/Resources/Localization/LootTooltipUI.json` | `growth_next`, `growth_max` |
+| `Assets/Scripts/Presentation Layer/UISystem/TextMeshPro/Editor/TMPSpriteAssetBuilder.cs` | 꽃·반짝 아이콘 TMP 스프라이트 에셋 생성(`LumberBoy/UI/Build LootGrowthIcons Sprite Asset`) |
+| `Assets/Scripts/Presentation Layer/Environment/Editor/LootGrowthUiBuilder.cs` | 데이터 에셋/프리팹 구성(`LumberBoy/UI/Build Loot Growth UI`, 증가량만: `LumberBoy/UI/Build Loot Growth Change Only`) |
+| `Assets/Resources/Localization/LootTooltipUI.json` | `growth_next`, `growth_max`, `growth_preview_hint`, `growth_change_*` 7종 |
 
 스프라이트 에셋 사용법은 [TMPSpriteAsset_Guide.md](TMPSpriteAsset_Guide.md)를 참고하세요.
 
 ---
 
-## 5. 임시 연결기 (인 게임 확인용)
+## 5. 에디터 테스트 (HUD_LootReveal 인스펙터)
 
-`Assets/Scripts/Presentation Layer/UISystem/UIView/ScreenModal/Temp/LootGrowthDebugConnector.cs`
-- 에디터/개발 빌드에서만 동작하며 R1~R3 없이 성장 줄/아우라를 확인하게 해 줍니다. F6으로 디버그 단계 1→2→3 순환.
-- R1~R3가 연결되면 `Temp` 폴더째 삭제하세요.
+R4~R7 없이도 에디터에서 확인할 수 있게 `HUD_LootReveal` 인스펙터(플레이 모드)에 테스트 버튼이 있습니다(`#if UNITY_EDITOR`).
+
+- `▶ Test JustGrown`: `testLootType`, `testFromTier`, `testToTier`, `testNextLevel`로 "방금 성장" 줄을 바로 보여 줍니다.
+- `▶ Toggle Preview Held`: 미리보기 원천을 테스트용 bool로 대체해 키 홀드를 흉내 냅니다.
+- (이전 문서의 `LootGrowthDebugConnector`/F6 단계 순환 임시 연결기는 R1~R3 반영으로 제거되었습니다.)
 
 ---
 
 ## 6. 확인하지 못한 것
 
-- 실제 게임(마을 기둥 상호작용)에서 성장 줄이 나오는 것은 R1~R3 연결 후에야 확인할 수 있습니다.
-  지금은 같은 프리팹을 별도 화면에 올려 문구/색/Wave/배치만 확인했습니다.
+- 실제 게임(마을 기둥 상호작용)에서 "방금 성장"과 키 홀드 미리보기는 R4~R7 연결 후에야 확인할 수 있습니다.
+  지금은 같은 프리팹을 별도 화면에 올려 문구/색/Wave/배치/18개 언어 폭을 확인했습니다.
 - 마을 기둥의 아우라 색은 `useAuraOrbit` 경로의 `SetCenterGlowColor`를 쓰므로, 실제 렌더 색(HDR/블룸)은 마을에서 직접 보셔야 합니다.
 - 번역(영어 외 17개 언어)은 초안입니다.
+- **설명이 3줄인 12개 언어(독·불·포·서·러·폴·튀·중남미 서·이·우·체·인니)에서 증가량 2줄(미리보기·방금 성장)이 설명 마지막 줄에 닿습니다.**
+  실측(1x 화면 y): 설명 마지막 줄 잉크 아래 끝 212~213, 증가량 첫 줄 잉크 위 끝 211~212 → 간격 -2~+1(기준 2 이상). 평소·최대·증가량 1줄은 간격 2 이상으로 통과합니다.
+  레이아웃을 키우지 않고 두었습니다. 해결안: (1) `TextShiftUp` 16 → 20 (이름 위 여백 8 → 4, 설명 3줄 언어 간격 최소 2 확보, 한국어는 시안보다 4px 위로), (2) 3줄 설명 전리품만 증가량을 1줄로 합치는 문구 축약. 결정이 필요합니다.
