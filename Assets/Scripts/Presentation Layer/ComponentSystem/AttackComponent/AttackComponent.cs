@@ -469,8 +469,11 @@ public class AttackComponent : PComponent
 
         // 마스터리 충격파는 나무를 맞추지 않아도 스윙당 1회 굴린다. 실제 생성은 도끼 타격 여부가
         // 정해진 뒤(FireMasteryShockWave)에 한다 - 도끼가 헛쳤을 때만 "충격파가 나무를 맞추면 내구도 감소"를 걸어야 하기 때문.
-        bool bShockWaveTriggered = ctx.characterStat.bShockWaveMastery && axeExtraAttackCreator != null
-            && UnityEngine.Random.Range(0f, 100f) < ctx.characterStat.shockWaveChance;
+        // 충격파+(새 게임+ 특성)는 확률 없이 스윙마다 확정으로, 마스터리와 같은 경로(허공 포함)로 나간다.
+        // 일반 모드에서는 false라 아래 굴림 식이 예전과 똑같이(난수 소비 순서까지) 계산된다.
+        bool bShockWavePlus = NewGamePlusMode.IsActive && ctx.characterStat.bShockWavePlus && axeExtraAttackCreator != null;
+        bool bShockWaveTriggered = bShockWavePlus || (ctx.characterStat.bShockWaveMastery && axeExtraAttackCreator != null
+            && UnityEngine.Random.Range(0f, 100f) < ctx.characterStat.shockWaveChance);
 
         float effectiveEllipseRadius = ellipseAttackRadius * ctx.characterStat.axeAttackRangeMultiplier;
 
@@ -646,7 +649,7 @@ public class AttackComponent : PComponent
         // N배로 들어갔다. 판정을 여기로 올려 원래 의도대로 되돌린다.
         //
         // 마스터리 쪽(FireMasteryShockWave)은 "스윙당 1회"라 원래부터 중복이 없었고, 그대로 둔다.
-        if (false == ctx.characterStat.bShockWaveMastery && shockWaveSourceTree != null && axeExtraAttackCreator != null)
+        if (false == bShockWavePlus && false == ctx.characterStat.bShockWaveMastery && shockWaveSourceTree != null && axeExtraAttackCreator != null)
         {
             if (UnityEngine.Random.Range(0f, 100f) < ctx.characterStat.shockWaveChance)
             {

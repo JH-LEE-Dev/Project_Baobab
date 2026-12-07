@@ -1376,6 +1376,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AxeExtraAttackCreator
   shockWavePrefab: {fileID: 1065524423041008248, guid: c2e7f28940e13bc4ea336ffed68402b6, type: 3}
   overheatShockWavePrefab: {fileID: 0}
+  ngPlusVfx: {fileID: 0}
 --- !u!114 &845993863184817069
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3860,6 +3861,13 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d7f397349770fea4eb7120c0b1b70942, type: 2}
   - {fileID: 11400000, guid: 455a235cfff1f50499511bdd083cfd10, type: 2}
   - {fileID: 11400000, guid: a1c416ecb1730214692b22ded6ff31e2, type: 2}
+  - {fileID: 11400000, guid: ece449844c8e50044baa8f33059def6a, type: 2}
+  - {fileID: 11400000, guid: 822fe3137b3a07f4f99c7e6b94b14478, type: 2}
+  - {fileID: 11400000, guid: 735be49627ed04e4ea84bd5090293c02, type: 2}
+  - {fileID: 11400000, guid: aff0f8308f377b742bd4a0f714c28b41, type: 2}
+  - {fileID: 11400000, guid: 5ba6145a412f982438ad5e076b0f083d, type: 2}
+  - {fileID: 11400000, guid: f5aceb8f880e1ea43b02101450555fc2, type: 2}
+  - {fileID: 11400000, guid: 8cd2d8a896e313b46bc89b504d5051f4, type: 2}
 --- !u!1 &8536741958456108890
 GameObject:
   m_ObjectHideFlags: 0
@@ -4093,6 +4101,7 @@ MonoBehaviour:
   offroadVehicle: {fileID: 0}
   treeVisualDataBase: {fileID: 11400000, guid: e604acc135e058a4ba2931ab54f2d0ec, type: 2}
   treeStatDataBase: {fileID: 11400000, guid: df999572525acc846a7dac39f0434b4c, type: 2}
+  ngPlusTreeStatDataBase: {fileID: 11400000, guid: 89e7a946785b27b4c999490f5c641f9d, type: 2}
   treeGradeStatMultiplierDatas:
   - treeGrade: 1
     hpMultiplier: 1

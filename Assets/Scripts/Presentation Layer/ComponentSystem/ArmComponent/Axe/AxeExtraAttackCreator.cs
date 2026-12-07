@@ -9,6 +9,8 @@ public class AxeExtraAttackCreator : MonoBehaviour, IShockWaveCreator
     // "과열 충격파" 특성이 있을 때 나가는 충격파 전용 프리팹(OverheatShockWaveVisualComponent 이펙트).
     // 비어 있으면 일반 프리팹으로 대체한다.
     [SerializeField] private ShockWave overheatShockWavePrefab;
+    // 새 게임+ 전용 연출 묶음(충격파+ 소형 폭발 그림·재질). 일반 모드는 읽지 않는다. 체험판 빌드에서는 비워진다.
+    [SerializeField] private NGPlusVfxSet ngPlusVfx;
 
     // 내부 의존성
     private IObjectPool<ShockWave> shockWavePool;
@@ -23,10 +25,13 @@ public class AxeExtraAttackCreator : MonoBehaviour, IShockWaveCreator
     // 이 인터페이스만 만족하면 동일하게 동작한다.
     private ICharacterStatForNPC stat;
     private OverheatComponent overheatComponent;
+    // 새 게임+ 특성 값(충격파+ 소형 폭발)을 읽으려고 캐릭터일 때만 들고 있는다. NPC 경로(Initialize(ICharacterStatForNPC))는 null.
+    private StatComponent ngPlusStat;
 
     public void Initialize(ComponentCtx _ctx)
     {
         overheatComponent = _ctx.overheatComponent;
+        ngPlusStat = _ctx.characterStat;
         Initialize((ICharacterStatForNPC)_ctx.characterStat);
     }
 
@@ -151,6 +156,13 @@ public class AxeExtraAttackCreator : MonoBehaviour, IShockWaveCreator
         _shockWave.SetOverheat(_bIsOverheat, burnRatio, stat.overheatBurnTickCount, stat.overheatBurnTickInterval);
         _shockWave.SetCritical(bCritical);
         _shockWave.SetFinalAttack(stat.finalAttackHealthPercent, bCritical ? stat.ciriticalDamageMul : 1f);
+
+        // 새 게임+ 충격파+ 소형 폭발. 일반 모드·특성 없음이면 아무것도 하지 않는다(Reset이 이미 꺼 두었다).
+        if (NewGamePlusMode.IsActive && null != ngPlusStat && ngPlusStat.bShockWavePlus && ngPlusStat.bShockWavePlusExplosion)
+        {
+            ShockWavePlusExplosionSystem system = ShockWavePlusExplosionSystem.GetOrCreate(ngPlusVfx);
+            if (null != system) _shockWave.SetPlusExplosion(system, ngPlusStat.shockWavePlusExplosionDensity);
+        }
     }
 
     private void OnReleaseShockWave(ShockWave _shockWave)

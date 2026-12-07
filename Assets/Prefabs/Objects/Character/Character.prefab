@@ -1030,6 +1030,7 @@ MonoBehaviour:
   treeDetectionInterval: 0.5
   boomerangEdgePadding: 0.5
   droneCreator: {fileID: 8468477139537547128}
+  ngPlusVfx: {fileID: 11400000, guid: 5b0e1edb24d6fc44382a4551aa212066, type: 2}
   droneFollowRadius: 0.8
   droneWingAngleStep: 28
   droneRowDistanceStep: 0.32
@@ -1467,6 +1468,32 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  scorchFlashDuration: 0.3
+  scorchFlashCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.75
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  scorchFlashColor: {r: 0.32, g: 0.1, b: 0.04, a: 1}
 --- !u!114 &5389695045737335736
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2078,11 +2105,11 @@ MonoBehaviour:
   droneChainRange: 1.5
   bDroneOverheatBoost: 0
   bDroneCritical: 0
-  overheatEfficiencyBonus: 0
   overheatConsumptionReductionAlpha: 0
-  overheatGainBonusAlpha: 0
   heatRecoveryAmount: 0
   bOverheatPermanent: 0
+  preheatAmount: 0
+  bEmberEverywhere: 0
   overheatMaxValue: 100
   overheatDamagePerLevel: 0.02
   overheatAxeAttackSpeedPerLevel: 0.002
@@ -2577,15 +2604,6 @@ MonoBehaviour:
   gamepadAimRadius: 1.25
   gamepadAimTurnSpeed: 900
   ellipseRadiusIndicator: {fileID: 1626089898589853428}
-  whirlwindFrames:
-  - {fileID: -5408193984500294317, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-  - {fileID: -7408280920834179055, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-  - {fileID: 1757503365097481093, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-  - {fileID: 8909519306989496007, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-  - {fileID: -6337279227023466627, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-  - {fileID: -629048883709668978, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-  - {fileID: 7538441034235752720, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
-  - {fileID: -5038717723868688837, guid: e0e7bc20a5743aa4287a64278579a07a, type: 3}
 --- !u!114 &5688827743639564748
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2600,6 +2618,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AxeExtraAttackCreator
   shockWavePrefab: {fileID: 1065524423041008248, guid: c2e7f28940e13bc4ea336ffed68402b6, type: 3}
   overheatShockWavePrefab: {fileID: 1065524423041008248, guid: 00c08a3c5db847be8741e6d11ec1b270, type: 3}
+  ngPlusVfx: {fileID: 11400000, guid: 5b0e1edb24d6fc44382a4551aa212066, type: 2}
 --- !u!1 &9085878736383911498
 GameObject:
   m_ObjectHideFlags: 0

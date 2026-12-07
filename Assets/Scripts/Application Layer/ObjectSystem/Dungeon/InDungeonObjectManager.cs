@@ -526,6 +526,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     [SerializeField] private TreeVisualDataBase treeVisualDataBase;
     [SerializeField] private TreeStatDataBase treeStatDataBase;
+    // 새 게임+ 전용 나무 스탯(TreeStatDataBase_NGPlus.asset). NG+로 플레이할 때만 이걸 쓰고, 비어 있으면 위의 기본 값을 쓴다.
+    // 기획자가 이 에셋만 고쳐 NG+ 밸런스를 맞춘다(처음에는 기본 값과 완전히 같다). 데모 빌드에서는 참조를 끊는다(DemoContentStripper).
+    [SerializeField] private TreeStatDataBase ngPlusTreeStatDataBase;
     [SerializeField] private List<TreeGradeStatMultiplierData> treeGradeStatMultiplierDatas;
     // 모든 스테이지 공용 TreeGrade 확률 (스테이지별 독립 테이블이 아님).
     // Normal보다 높은 등급의 당첨 확률만 퍼센트(0~100)로 넣는다. Normal은 나머지 확률을 자동으로
@@ -2182,7 +2185,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
 
         // 2. 스탯 계산 (배율 적용)
-        TreeStatData statData = treeStatDataBase.Get(type);
+        // 새 게임+에서만 NG+ 전용 나무 스탯을 고른다. 일반 모드는 항상 기본 값 그대로다.
+        TreeStatDataBase statDataBase = (NewGamePlusMode.IsActive && null != ngPlusTreeStatDataBase) ? ngPlusTreeStatDataBase : treeStatDataBase;
+        TreeStatData statData = statDataBase.Get(type);
         float multiplier = 1f;
 
         if (treeGradeStatMultiplierDatas != null)

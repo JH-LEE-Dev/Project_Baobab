@@ -285,6 +285,8 @@ public class Drone : MonoBehaviour
         characterAimDir = Vector2.down;
         dirIndex = 6;
         isOverheat = false;
+        bPierceMode = false; // 새 게임+ 벌목 로봇+ 표시는 소환할 때마다 Character가 다시 정한다
+        pierceAttack = null;
         SetLaserTint(PresentationLayer.VFX.EDroneLaserTint.Default); // 풀로 돌아왔다 다시 소환될 때 이전 조합 색이 남지 않게 한다
 
         isActive = false;
@@ -323,6 +325,18 @@ public class Drone : MonoBehaviour
     public void SetChainAttackCallback(System.Action<Drone, ITreeObj> _callback)
     {
         requestChainAttack = _callback;
+    }
+
+    // 새 게임+ 벌목 로봇+: 레이저 대신 관통 투사체를 쏘는 드론. 켜져 있으면 발사 순간(발사음·치명타 판정 뒤) 주 타겟을 직접 때리지 않고
+    // pierceAttack에 넘긴다(관통·피해·감전 파동은 Character/RobotPierceSystem이 맡는다). 연쇄 콜백은 부르지 않는다.
+    // 일반 드론은 늘 꺼져 있다(Spawn에서 끈다).
+    private bool bPierceMode;
+    private System.Action<Drone, ITreeObj> pierceAttack;
+
+    public void SetPierceMode(bool _bEnabled, System.Action<Drone, ITreeObj> _pierceAttack)
+    {
+        bPierceMode = _bEnabled && null != _pierceAttack;
+        pierceAttack = bPierceMode ? _pierceAttack : null;
     }
 
     /// <summary>
@@ -1147,6 +1161,13 @@ public class Drone : MonoBehaviour
 
         // 치명타는 이 발사에 대해 한 번만 굴린다. 이어지는 연쇄도 이 결과를 쓴다.
         bLastShotCritical = bCriticalEnabled && UnityEngine.Random.value < criticalChance;
+
+        // 새 게임+ 벌목 로봇+: 관통 투사체로 넘긴다(일반 드론은 bPierceMode가 늘 false라 아래 원래 처리 그대로).
+        if (bPierceMode)
+        {
+            pierceAttack.Invoke(this, currentTarget);
+            return;
+        }
 
         float shotDamage = damage * LastShotDamageMul;
 

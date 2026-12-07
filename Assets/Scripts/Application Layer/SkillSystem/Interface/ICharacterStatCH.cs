@@ -54,6 +54,14 @@ public interface ICharacterStatCH
     public void IncreaseDroneDamage(float _amount);
     public void IncreaseBaseAttack(float _amount);
     public void IncreaseLumiDamageRatio(float _amount);
+    // 새 게임+ 전용 무기(SkillCommandType 135~141)
+    public void ActivateShockWavePlus(bool _boolean);
+    public void ActivateShockWavePlusExplosion(bool _boolean);
+    public void IncreaseShockWavePlusExplosionDensity(float _amount);
+    public void IncreaseBoomerangPlusCount(int _amount);
+    public void IncreaseDronePlusCount(int _amount);
+    public void ActivateDronePlusShockPulse(bool _boolean);
+    public void IncreaseDronePlusShockPulseRange(float _amount);
     public void IncreaseDroneRange(float _amount);
     public void IncreaseDroneAttackSpeed(float _amount);
     public void IncreaseDroneChainCount(int _amount);

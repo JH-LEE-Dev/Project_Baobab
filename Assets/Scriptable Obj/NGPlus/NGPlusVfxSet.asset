@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 496b38e0ab08b6347948cbd5f984bb23, type: 3}
+  m_Name: NGPlusVfxSet
+  m_EditorClassIdentifier: Assembly-CSharp::NGPlusVfxSet
+  explosionFrames:
+  - {fileID: -4195040088335819499, guid: 514a8b3bdead8b34d9a1dac7837234f3, type: 3}
+  - {fileID: 2539155591272241792, guid: 514a8b3bdead8b34d9a1dac7837234f3, type: 3}
+  - {fileID: 6454359720026839143, guid: 514a8b3bdead8b34d9a1dac7837234f3, type: 3}
+  - {fileID: -4941867322642569824, guid: 514a8b3bdead8b34d9a1dac7837234f3, type: 3}
+  - {fileID: 5671954076437842382, guid: 514a8b3bdead8b34d9a1dac7837234f3, type: 3}
+  - {fileID: -3994043301365174203, guid: 514a8b3bdead8b34d9a1dac7837234f3, type: 3}
+  - {fileID: -6753322668152371742, guid: 514a8b3bdead8b34d9a1dac7837234f3, type: 3}
+  - {fileID: 7049051594436451500, guid: 514a8b3bdead8b34d9a1dac7837234f3, type: 3}
+  - {fileID: -1831891293941830238, guid: 514a8b3bdead8b34d9a1dac7837234f3, type: 3}
+  - {fileID: -6721800066405007440, guid: 514a8b3bdead8b34d9a1dac7837234f3, type: 3}
+  - {fileID: -5376624246732955341, guid: 514a8b3bdead8b34d9a1dac7837234f3, type: 3}
+  explosionMaterial: {fileID: 2100000, guid: 2fa9788592a3ce145b5d4254cc177a84, type: 2}
+  explosionOverheatMaterial: {fileID: 2100000, guid: 011e61feb9c632c4fa9d525d51569751, type: 2}
+  debrisMaterial: {fileID: 2100000, guid: c9b48dcbc8d1b544a8db7d95aa394a0a, type: 2}
+  debrisOverheatMaterial: {fileID: 2100000, guid: 4f532b5b21d0fca4083fb899d1d6f4b2, type: 2}
+  quadSprite: {fileID: 21300000, guid: 3b4f4e3ad70ae334185294084eb66b40, type: 3}
+  boltMaterial: {fileID: 2100000, guid: 1e66d2a096da0394b944ff035270bc53, type: 2}
+  boltOverheatMaterial: {fileID: 2100000, guid: dbd83cd7bfb0a22408f44f23fb9bf9da, type: 2}
+  pulseMaterial: {fileID: 2100000, guid: 2d2613db313cf6d4ca67f90261955113, type: 2}
+  pulseOverheatMaterial: {fileID: 2100000, guid: 8d8e19eac67a7e8488ff3bc8742edccb, type: 2}
+  lumiTracerMaterial: {fileID: 2100000, guid: d5e47c2ff4d62704582d93f013eb0f8c, type: 2}
+  lumiSparkMaterial: {fileID: 2100000, guid: 0d5eaca436dece645a2df32b86b0b827, type: 2}
+  lumiFireflyMaterial: {fileID: 2100000, guid: 2c4266988163194479e05b427698a77a, type: 2}

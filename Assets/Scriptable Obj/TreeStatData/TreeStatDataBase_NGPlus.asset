@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 806de081e14d07b42828ae2b85a97f8d, type: 3}
+  m_Name: TreeStatDataBase_NGPlus
+  m_EditorClassIdentifier: Assembly-CSharp::TreeStatDataBase
+  treeStatDatas:
+  - treeType: 1
+    hp: 8
+    sp: 0
+    spRegen: 0
+    regenStrategy: {fileID: 0}
+  - treeType: 2
+    hp: 20
+    sp: 0
+    spRegen: 0
+    regenStrategy: {fileID: 0}
+  - treeType: 3
+    hp: 50
+    sp: 0
+    spRegen: 0
+    regenStrategy: {fileID: 0}
+  - treeType: 4
+    hp: 80
+    sp: 80
+    spRegen: 5
+    regenStrategy: {fileID: 11400000, guid: 7b249828b7ce57f419bb06c7ae2b983e, type: 2}
+  - treeType: 5
+    hp: 250
+    sp: 250
+    spRegen: 30
+    regenStrategy: {fileID: 11400000, guid: 9e46b28f810a621459f0a36efd75105e, type: 2}
+  - treeType: 6
+    hp: 750
+    sp: 750
+    spRegen: 100
+    regenStrategy: {fileID: 11400000, guid: 9e46b28f810a621459f0a36efd75105e, type: 2}
+  - treeType: 7
+    hp: 1800
+    sp: 0
+    spRegen: 0
+    regenStrategy: {fileID: 0}
+  - treeType: 8
+    hp: 5500
+    sp: 0
+    spRegen: 0
+    regenStrategy: {fileID: 0}
+  - treeType: 9
+    hp: 20000
+    sp: 0
+    spRegen: 0
+    regenStrategy: {fileID: 0}
+  - treeType: 10
+    hp: 24000
+    sp: 0
+    spRegen: 0
+    regenStrategy: {fileID: 0}
+  - treeType: 11
+    hp: 80000
+    sp: 0
+    spRegen: 0
+    regenStrategy: {fileID: 0}
+  - treeType: 12
+    hp: 500000
+    sp: 0
+    spRegen: 0
+    regenStrategy: {fileID: 0}
+  demoHpOverrides:
+  - treeType: 3
+    hp: 40

@@ -1,0 +1,32 @@
+using UnityEngine;
+
+/// <summary>
+/// 새 게임+ 전용 연출(충격파+ 소형 폭발, 벌목 로봇+ 관통 투사체·감전 파동, 루미 타격)이 쓰는 그림·재질 묶음.
+/// 캐릭터 프리팹(Character, AxeExtraAttackCreator)이 이 에셋 하나만 참조한다(루미는 Character가 넘겨준다). 체험판 빌드에서는 DemoContentStripper가 참조를 비운다.
+/// 일반 모드는 이 에셋을 읽지 않는다.
+/// </summary>
+[CreateAssetMenu(fileName = "NGPlusVfxSet", menuName = "Scriptable Objects/NGPlus/Vfx Set")]
+public class NGPlusVfxSet : ScriptableObject
+{
+    [Header("충격파+ 소형 폭발 (ShockWaveExplosion 시트, 셰이더가 충격파 색으로 칠함)")]
+    public Sprite[] explosionFrames;
+    public Material explosionMaterial;
+    public Material explosionOverheatMaterial;
+    // 폭발 그림 둘레에 겹치는 바닥 고리·흙덩이·불티 층(NGPlusBlastDebris, 바탕은 quadSprite)
+    public Material debrisMaterial;
+    public Material debrisOverheatMaterial;
+
+    [Header("벌목 로봇+ (quadSprite는 모든 절차적 연출이 같이 쓴다)")]
+    // 셰이더가 그림을 읽지 않는 절차적 쿼드용 바탕(1유닛 정사각, FullRect). 본편 VFX의 Dot 스프라이트를 쓴다.
+    public Sprite quadSprite;
+    public Material boltMaterial;
+    public Material boltOverheatMaterial;
+    public Material pulseMaterial;
+    public Material pulseOverheatMaterial;
+
+    [Header("루미 타격 (요정 화살 + 별빛 섬광, 바탕은 quadSprite)")]
+    public Material lumiTracerMaterial;
+    public Material lumiSparkMaterial;
+    // 루미 본체(반딧불이: 1 ~ 2픽셀 도트 + 블룸 + 1픽셀 꼬리). 없으면 예전 Dot 스프라이트로 그린다.
+    public Material lumiFireflyMaterial;
+}

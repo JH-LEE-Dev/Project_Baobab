@@ -23,7 +23,8 @@ public class Boomerang : MonoBehaviour
     // BoomerangCreator가 구독해서 풀로 되돌리는 용도로만 사용한다 (ShockWave.ReturnToPoolEvent와 동일한 역할).
     public event Action<Boomerang> ReturnToPoolEvent;
 
-    private enum Phase { Outbound, Holding, Returning }
+    // Orbit: 새 게임+ 부메랑+ 나선 궤도(LaunchOrbit). 일반 부메랑은 이 단계를 쓰지 않는다.
+    private enum Phase { Outbound, Holding, Returning, Orbit }
 
     [Header("Movement Settings")]
     [SerializeField] private float throwSpeed = 7f; // 던지는 순간의 최고 속도이자, 복귀 시 도달하는 최고 속도(대칭)
@@ -94,6 +95,14 @@ public class Boomerang : MonoBehaviour
     private Transform returnTarget;
     private Action onFinished;
     private Action<Boomerang> onFinishedWithSelf;
+
+    // 새 게임+ 부메랑+ 나선 궤도 값(LaunchOrbit에서만 쓴다).
+    private Transform orbitCenter;
+    private float orbitStartAngle;
+    private float orbitRadius;
+    private float orbitTurns;
+    private float orbitSecondsPerTurn;
+    private float orbitTimer;
 
     // 발사자(Character)가 기록해 두는 추적 문맥. 완료 콜백(Action<Boomerang>)에서 클로저 없이 읽는다.
     public ITreeObj TargetTree { get; set; }
@@ -330,6 +339,65 @@ public class Boomerang : MonoBehaviour
         spinLoopHandle = Sound.PlayTracked(SoundID.SpinLoop, _origin);
     }
 
+    /// <summary>
+    /// 새 게임+ 부메랑+. 캐릭터(_center) 몸에서 나와 나선으로 반지름까지 퍼진 뒤 둘레를 돌고, 다시 몸으로 들어온다.
+    /// 감지 없이 늘 돈다. 중심은 매 프레임 다시 읽어 캐릭터에 지연 없이 붙어 다닌다.
+    /// 기존 Launch를 그대로 거쳐 발사 처리(소리·그림·판정 초기화)를 같게 한 뒤 단계만 Orbit으로 바꾼다.
+    /// </summary>
+    public void LaunchOrbit(Transform _center, float _startAngle, float _radius, float _turns, float _secondsPerTurn, Action<Boomerang> _onFinished)
+    {
+        Launch(_center.position, Vector3.right, 0.1f, _center, (Action)null);
+        onFinishedWithSelf = _onFinished;
+
+        orbitCenter = _center;
+        orbitStartAngle = _startAngle;
+        orbitRadius = Mathf.Max(0f, _radius);
+        orbitTurns = Mathf.Max(0.01f, _turns);
+        orbitSecondsPerTurn = Mathf.Max(0.05f, _secondsPerTurn);
+        orbitTimer = 0f;
+        phase = Phase.Orbit;
+    }
+
+    // 나선 궤도: 바퀴 진행 0 → orbitTurns. 처음 OutTurns 동안 반지름 0 → R(작은 고리를 그리며 퍼짐), 마지막 InTurns 동안 R → 0(몸으로 들어옴).
+    // 등각이라 세로는 가로의 0.5배 타원.
+    private void UpdateOrbit()
+    {
+        if (null == orbitCenter)
+        {
+            Finish();
+            return;
+        }
+
+        orbitTimer += Time.deltaTime;
+        float turnPos = orbitTimer / orbitSecondsPerTurn;
+        if (turnPos >= orbitTurns)
+        {
+            Finish();
+            return;
+        }
+
+        transform.position = orbitCenter.position + GetOrbitOffset(turnPos);
+    }
+
+    private Vector3 GetOrbitOffset(float _turnPos)
+    {
+        float outTurns = Mathf.Min(NGPlusTuning.BoomerangOrbitOutTurns, orbitTurns * 0.5f);
+        float inTurns = Mathf.Min(NGPlusTuning.BoomerangOrbitInTurns, orbitTurns * 0.5f);
+        float f = 1f;
+        if (_turnPos < outTurns) f = SmoothStep01(_turnPos / outTurns);
+        else if (_turnPos > orbitTurns - inTurns) f = SmoothStep01((orbitTurns - _turnPos) / inTurns);
+
+        float a = orbitStartAngle + _turnPos * (Mathf.PI * 2f);
+        float r = orbitRadius * f;
+        return new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r * 0.5f, 0f);
+    }
+
+    private static float SmoothStep01(float _t)
+    {
+        _t = Mathf.Clamp01(_t);
+        return _t * _t * (3f - 2f * _t);
+    }
+
     private void StopSpinLoop()
     {
         if (!spinLoopHandle.IsValid) return;
@@ -386,6 +454,15 @@ public class Boomerang : MonoBehaviour
             if (remainingTime < catchJuiceDuration)
             {
                 mul *= EvaluateCatchCurve(1f - remainingTime / catchJuiceDuration);
+            }
+        }
+        else if (phase == Phase.Orbit)
+        {
+            // 부메랑+: 궤도가 끝나 몸에 닿기까지 남은 시간으로 같은 회수 연출을 건다.
+            float remainingTime = orbitTurns * orbitSecondsPerTurn - orbitTimer;
+            if (remainingTime < catchJuiceDuration)
+            {
+                mul *= EvaluateCatchCurve(1f - Mathf.Max(remainingTime, 0f) / catchJuiceDuration);
             }
         }
 
@@ -545,6 +622,7 @@ public class Boomerang : MonoBehaviour
             case Phase.Outbound: UpdateOutbound(); break;
             case Phase.Holding: UpdateHolding(); break;
             case Phase.Returning: UpdateReturning(); break;
+            case Phase.Orbit: UpdateOrbit(); break;
         }
 
         // Finish()로 이번 프레임에 회수됐으면 잔상을 찍지 않는다.
@@ -902,6 +980,7 @@ public class Boomerang : MonoBehaviour
         IsActive = false;
         if (null != heatTrail) heatTrail.End(); // 방출만 멈춘다. 남은 꼬리는 스스로 소멸한다
         returnTarget = null;
+        orbitCenter = null;
 
         Action callback = onFinished;
         Action<Boomerang> callbackWithSelf = onFinishedWithSelf;

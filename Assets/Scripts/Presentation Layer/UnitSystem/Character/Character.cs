@@ -340,6 +340,8 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
 
     [Header("Drone Settings")]
     [SerializeField] private DroneCreator droneCreator;
+    // 새 게임+ 전용 연출 묶음(벌목 로봇+ 투사체·감전 파동, 루미 타격 재질). 일반 모드는 읽지 않는다. 체험판 빌드에서는 비워진다.
+    [SerializeField] private NGPlusVfxSet ngPlusVfx;
     [SerializeField] private float droneFollowRadius = 0.8f; // 타원 궤도의 장축 반지름(드론이 배치되는 타원의 크기)
     [SerializeField] private float droneWingAngleStep = 30f; // 양옆 드론이 중심(0번) 드론으로부터 벌어지는 각도(도). 캐릭터가 아래를 볼 때 0번=0°, 1번=-30°, 2번=+30°
     [SerializeField] private float droneRowDistanceStep = 0.32f; // 첫 3대(row 0~1)는 같은 타원, 4대째(row 2)부터 타원 반지름이 이 값씩 늘어난다
@@ -650,7 +652,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             UnityEngine.Rendering.SortingGroup bodyGroup = GetComponentInChildren<UnityEngine.Rendering.SortingGroup>(true);
             int sortingLayerID = null != bodyGroup ? bodyGroup.sortingLayerID : SortingLayer.NameToID("Objects");
             Transform follow = centerTransform != null ? centerTransform : transform;
-            lumi = LumiCompanion.Create(transform, follow, statComponent, dotSprite, sortingLayerID);
+            lumi = LumiCompanion.Create(transform, follow, statComponent, dotSprite, sortingLayerID, ngPlusVfx); // 타격 연출 재질은 NG+ 연출 묶음에서
         }
 
         lumi.SetRunning(true);
@@ -1535,6 +1537,67 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
 
         activeBoomerangs.Clear();
         activeBoomerangTargets.Clear();
+        // 새 게임+ 부메랑+ 상태도 함께 처음으로(일반 모드는 늘 0이라 변화 없음). ForceStop의 완료 콜백이 넣은 쿨타임도 지운다.
+        orbitBoomerangActiveCount = 0;
+        orbitBoomerangCooldownTimer = 0f;
+    }
+
+    // ── 새 게임+ 부메랑+ ──
+    // 감지 없이 statComponent.boomerangPlusCount개를 같은 간격 각도로 한꺼번에 띄워 캐릭터 둘레를 나선으로 돌린다.
+    // 모두 돌아오면 부메랑 쿨타임(과열이면 과열 배율)을 기다렸다가 다시 띄운다. 스탯(피해·범위·공격속도·치명타·과열)은 일반 부메랑과 같다.
+    // 일시정지·회수·강제 정리는 activeBoomerangs 목록을 함께 써서 일반 부메랑과 똑같이 따른다(TargetTree는 null).
+    private int orbitBoomerangActiveCount;
+    private float orbitBoomerangCooldownTimer;
+    private float orbitBoomerangPhase;
+    private Action<Boomerang> onOrbitBoomerangFinishedHandler;
+
+    private void UpdateOrbitBoomerang()
+    {
+        if (false == NewGamePlusMode.IsActive) return;
+        if (bInDungeon == false || bDead || bWhileReset || bBoomerangSystemPaused || boomerangCreator == null) return;
+
+        int count = statComponent.boomerangPlusCount;
+        if (count <= 0 || orbitBoomerangActiveCount > 0) return;
+
+        orbitBoomerangCooldownTimer -= Time.fixedDeltaTime;
+        if (orbitBoomerangCooldownTimer > 0f) return;
+
+        LaunchOrbitBoomerangs(count);
+    }
+
+    private void LaunchOrbitBoomerangs(int _count)
+    {
+        bool bIsOverheat = statComponent.bBoomerangOverheatBoost;
+        if (onOrbitBoomerangFinishedHandler == null) onOrbitBoomerangFinishedHandler = OnOrbitBoomerangFinished;
+
+        // 매번 같은 자리에서 나오지 않게 시작 각도를 황금각만큼 돌린다.
+        orbitBoomerangPhase = Mathf.Repeat(orbitBoomerangPhase + 2.399963f, Mathf.PI * 2f);
+        float step = Mathf.PI * 2f / _count;
+
+        for (int i = 0; i < _count; i++)
+        {
+            Boomerang b = boomerangCreator.ThrowOrbitBoomerang(transform, orbitBoomerangPhase + step * i,
+                NGPlusTuning.BoomerangOrbitRadius, NGPlusTuning.BoomerangOrbitTurns, NGPlusTuning.BoomerangOrbitSecondsPerTurn,
+                onOrbitBoomerangFinishedHandler, bIsOverheat, overheatComponent);
+            if (b == null) continue;
+
+            b.TargetTree = null;
+            b.LaunchedOverheat = bIsOverheat;
+            activeBoomerangs.Add(b);
+            orbitBoomerangActiveCount++;
+        }
+    }
+
+    private void OnOrbitBoomerangFinished(Boomerang _boomerang)
+    {
+        activeBoomerangs.Remove(_boomerang);
+        orbitBoomerangActiveCount = Mathf.Max(0, orbitBoomerangActiveCount - 1);
+        if (orbitBoomerangActiveCount == 0)
+        {
+            orbitBoomerangCooldownTimer = _boomerang.LaunchedOverheat
+                ? statComponent.boomerangCooldown * statComponent.boomerangOverheatCooldownMul
+                : statComponent.boomerangCooldown;
+        }
     }
 
     // WarningUI가 뜨는 동안 NPC/FlyingItem과 동일하게 부메랑도 그 자리에서 멈춘다. 새로 발사되는 것도
@@ -1596,7 +1659,8 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         droneBehindDir = Vector2.down;
         droneBehindAngleDeg = 270f;
 
-        for (int i = 0; i < statComponent.droneCount; i++)
+        int totalDroneCount = GetTotalDroneCount();
+        for (int i = 0; i < totalDroneCount; i++)
         {
             Vector3 spawnOffset = GetDroneWedgeOffset(i, droneBehindDir);
             Transform droneCenter = centerTransform != null ? centerTransform : transform;
@@ -1609,6 +1673,12 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             drone.SetAttackPhaseOffset(i * droneAttackStaggerStep); // 꼭짓점 드론이 먼저, 양옆이 차례로 쏘는 계단식 사격 위상
             drone.SetRetargetCallback(RequestDroneRetarget);
             drone.SetChainAttackCallback(OnDroneChainAttack);
+            // 새 게임+ 벌목 로봇+: 일반 드론 뒤 번호는 관통 투사체 드론(일반 모드는 totalDroneCount == droneCount라 여기 오지 않는다).
+            if (i >= statComponent.droneCount)
+            {
+                if (onDronePierceAttackHandler == null) onDronePierceAttackHandler = OnDronePierceAttack;
+                drone.SetPierceMode(true, onDronePierceAttackHandler);
+            }
             activeDrones.Add(drone);
 
             // Town → Dungeon 진입은 캐릭터가 차량 탑승으로 비활성화된 채 SetupGameInstaller까지 오므로, 이 시점에 소환되는
@@ -2061,6 +2131,50 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         _drone.PlayChainZap(droneChainZapPoints, droneChainZapPoints.Count);
     }
 
+    // ── 새 게임+ 벌목 로봇+ ──
+    private Action<Drone, ITreeObj> onDronePierceAttackHandler;
+
+    // 일반 드론 + 벌목 로봇+ 드론. 일반 모드는 droneCount 그대로.
+    private int GetTotalDroneCount()
+    {
+        int count = statComponent.droneCount;
+        if (NewGamePlusMode.IsActive) count += statComponent.dronePlusCount;
+        return count;
+    }
+
+    // 벌목 로봇+ 드론이 발사하는 순간(Drone이 발사음·치명타 판정을 마친 뒤) 부른다. 주 타겟을 향해 화면 끝까지 관통 투사체를 쏜다.
+    // 연쇄 대신 감전 파동(특성)이 붙고, 과열이면 연쇄 보너스 대신 파동 범위가 과열 수치만큼 커진다.
+    private void OnDronePierceAttack(Drone _drone, ITreeObj _primaryTarget)
+    {
+        if (statComponent == null || _primaryTarget == null) return;
+
+        RobotPierceSystem system = RobotPierceSystem.GetOrCreate(ngPlusVfx);
+        if (null == system) return;
+
+        bool bIsOverheat = statComponent.bDroneOverheatBoost;
+        int overheatLevel = OverheatLevel;
+        float pulseRadius = NGPlusTuning.RobotPulseIsoRadius * statComponent.dronePlusShockPulseRange;
+        if (bIsOverheat) pulseRadius *= 1f + overheatLevel * NGPlusTuning.RobotPulseOverheatPerLevel;
+
+        float damageMul = _drone.LastShotDamageMul;
+        RobotPierceSystem.ShotParams shot = new RobotPierceSystem.ShotParams
+        {
+            damage = statComponent.droneDamage * damageMul,
+            damageMul = damageMul,
+            bCritical = _drone.bLastShotCritical,
+            finalAttackHealthRatio = statComponent.finalAttackHealthPercent,
+            bOverheat = bIsOverheat,
+            burnRatio = bIsOverheat ? statComponent.GetOverheatBurnRatio(overheatLevel) : 0f,
+            burnTickCount = statComponent.overheatBurnTickCount,
+            burnTickInterval = statComponent.overheatBurnTickInterval,
+            bPulse = statComponent.bDronePlusShockPulse,
+            pulseIsoRadius = pulseRadius,
+            treeLayerMask = treeLayer.value,
+        };
+
+        system.Fire(_drone, _primaryTarget, _drone.GetMuzzlePosition(), GetTreeTopPosition(_primaryTarget), shot);
+    }
+
     // 과열 드론 화상. 방금 그 나무에 들어간 피해의 비율로 건다(비율은 지금 과열 구간). 레이저라 도끼 타격음은 내지 않는다.
     private void ApplyOverheatBurn(TreeObj _tree)
     {
@@ -2175,6 +2289,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
     {
         UpdateItemDetection(); // 내부적으로 itemDetectionInterval마다만 실제 스캔을 수행함
         UpdateTreeBoomerang(); // 내부적으로 treeDetectionInterval마다만 실제 스캔을 수행함
+        UpdateOrbitBoomerang(); // 새 게임+ 부메랑+ (일반 모드는 첫 줄에서 돌아간다)
         if (null != dashCharge)
         {
             // 단계 값·보너스를 매 틱 반영한다 - 특성으로 늘어난 값과 플레이 중 튜닝이 바로 먹고, 값이 같으면 아무 일도 하지 않는다.
@@ -2350,7 +2465,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
 
         // 던전 안에서의 리셋(사망 등). 이미 떠 있는 드론을 풀로 보냈다가 다시 소환하면 한 프레임 깜빡이므로,
         // 개수가 그대로면 공격 상태만 정리하고 전원을 되살려 그 자리에 그대로 둔다. 개수가 달라졌을 때만 다시 소환한다.
-        if (activeDrones.Count > 0 && activeDrones.Count == statComponent.droneCount)
+        if (activeDrones.Count > 0 && activeDrones.Count == GetTotalDroneCount())
         {
             DeactivateDrones();
             SetDronesPoweredDown(false);

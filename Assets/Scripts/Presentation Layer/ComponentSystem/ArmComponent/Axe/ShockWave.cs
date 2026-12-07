@@ -32,6 +32,14 @@ public class ShockWave : MonoBehaviour
     // (ShockWaveMastery로 도끼는 헛치고 충격파만 나간 경우, 충격파가 실제로 나무를 맞췄을 때만 도끼 내구도를 깎기 위해 사용)
     private Action firstTreeHitCallback;
 
+    // 새 게임+ "충격파+ 소형 폭발": 지나온 자리에 작은 폭발을 남긴다. 시스템이 null이면 꺼짐(일반 모드는 항상 null - Reset에서 비운다).
+    private ShockWavePlusExplosionSystem plusExplosionSystem;
+    private ShockWavePlusExplosionSystem.HitParams plusExplosionHit;
+    private float plusExplosionDensity;      // 밀도 배율(1 = 타일당 NGPlusTuning.ExplosionsPerTile)
+    private float plusExplosionCarry;        // 소수점 이하로 남은 기대 개수(다음 판정으로 넘겨 밀도를 정확히 지킨다)
+    private float plusExplosionSweptOuter;   // 폭발을 이미 뿌린 바깥 반지름
+    private float plusExplosionAnglePhase;   // 폭 방향 자리 고르기(황금비 수열)
+
     [Header("Sector Ring Settings")]
     public float minDist = 0f;
     public float maxDist = 2f;
@@ -124,6 +132,75 @@ public class ShockWave : MonoBehaviour
         firstTreeHitCallback = _callback;
     }
 
+    /// <summary>
+    /// 새 게임+ 충격파+ 소형 폭발을 켠다. 피해·치명타·과열 값을 모두 넣은 뒤(AxeExtraAttackCreator.ApplyShockWaveValues 끝) 부른다.
+    /// 폭발 피해는 이 충격파의 기본 피해(치명타 포함, 파동 강화 제외)다.
+    /// </summary>
+    public void SetPlusExplosion(ShockWavePlusExplosionSystem _system, float _density)
+    {
+        plusExplosionSystem = _system;
+        if (null == _system) return;
+
+        plusExplosionDensity = Mathf.Max(0f, _density);
+        plusExplosionCarry = 0f;
+        plusExplosionSweptOuter = initialMinDist;
+        plusExplosionAnglePhase = _system.NextRandom01();
+        plusExplosionHit = new ShockWavePlusExplosionSystem.HitParams
+        {
+            damage = damage,
+            bCritical = bIsCritical,
+            finalAttackHealthRatio = finalAttackHealthRatio,
+            finalAttackDamageMul = finalAttackDamageMul,
+            bOverheat = bIsOverheat,
+            burnRatio = overheatBurnRatio,
+            burnTickCount = overheatBurnTickCount,
+            burnTickInterval = overheatBurnTickInterval,
+            treeLayerMask = targetLayer.value,
+        };
+    }
+
+    // 이번 판정 사이 충격파 바깥 반지름이 _r1 → _r2로 늘며 새로 쓸고 간 부채꼴 띠에 폭발을 뿌린다.
+    // 개수 = 띠 넓이(등각 공간) / 타일 넓이 x 타일당 개수 x 밀도. 범위 특성으로 충격파가 커지면 면적만큼 개수도 는다.
+    // 반지름은 띠 안을 고르게 나눠(층화), 폭 방향은 황금비 수열로 흩어 한쪽으로 몰리지 않게 한다.
+    private void EmitPlusExplosions(float _r1, float _r2)
+    {
+        if (_r2 <= _r1) return;
+
+        float r1Sq = _r1 * _r1;
+        float r2Sq = _r2 * _r2;
+        float halfAngleRad = angle * Mathf.Deg2Rad;
+        float area = halfAngleRad * (r2Sq - r1Sq); // 부채꼴 넓이 = (전체각/2) x (r2² - r1²), 전체각 = 반각 x 2
+        float expected = area / NGPlusTuning.TileIsoArea * NGPlusTuning.ExplosionsPerTile * plusExplosionDensity + plusExplosionCarry;
+        int count = (int)expected;
+        plusExplosionCarry = expected - count;
+        if (count <= 0) return;
+
+        Vector3 center = transform.position;
+        Vector2 forward = Vector2.right;
+        if (moveDirection.sqrMagnitude > 0.0001f)
+        {
+            forward = new Vector2(moveDirection.x, moveDirection.y * 2f).normalized;
+        }
+        Vector2 side = new Vector2(-forward.y, forward.x);
+        float spread = halfAngleRad * 0.92f; // 가장자리에 딱 붙지 않게 살짝 안쪽
+
+        ShockWavePlusExplosionSystem system = plusExplosionSystem;
+        for (int k = 0; k < count; k++)
+        {
+            float u = (k + system.NextRandom01()) / count;
+            float r = Mathf.Sqrt(Mathf.Lerp(r1Sq, r2Sq, u));
+
+            plusExplosionAnglePhase += 0.6180340f;
+            plusExplosionAnglePhase -= Mathf.Floor(plusExplosionAnglePhase);
+            float a = (plusExplosionAnglePhase * 2f - 1f) * spread;
+
+            Vector2 iso = (forward * Mathf.Cos(a) + side * Mathf.Sin(a)) * r;
+            Vector2 world = new Vector2(center.x + iso.x, center.y + iso.y * 0.5f);
+            float delay = NGPlusTuning.ExplosionDelayMin + system.NextRandom01() * NGPlusTuning.ExplosionDelayJitter;
+            system.Enqueue(world, delay, plusExplosionHit);
+        }
+    }
+
     public void Reset()
     {
         angle = 45f; // 각도 고정 유지
@@ -139,6 +216,8 @@ public class ShockWave : MonoBehaviour
         finalAttackHealthRatio = 0f;
         finalAttackDamageMul = 1f;
         firstTreeHitCallback = null;
+        plusExplosionSystem = null;
+        plusExplosionCarry = 0f;
 
         // 리셋 시 스케일과 범위를 초기 상태로 복구
         transform.localScale = initialScale;
@@ -301,6 +380,13 @@ public class ShockWave : MonoBehaviour
             lastDamageCheckTime = timer;
             ApplyShockWaveDamage();
             lastMinDist = minDist; // 스윕 시작점 갱신
+
+            // 새 게임+ 충격파+ 소형 폭발(일반 모드는 항상 null이라 건너뛴다).
+            if (null != plusExplosionSystem)
+            {
+                EmitPlusExplosions(plusExplosionSweptOuter, maxDist);
+                plusExplosionSweptOuter = maxDist;
+            }
         }
 
         if (bIsFinished)
