@@ -5440,7 +5440,7 @@
             "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
             "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow0",
             "contextDepth": 1,
-            "entryId": "LootTooltipUI/growth_change_quake_up",
+            "entryId": "LootTooltipUI/growth_change_quake_range",
             "source": "코드분석",
             "template": "",
             "samples": ""
@@ -5477,6 +5477,17 @@
             "source": "코드분석",
             "template": "",
             "samples": "4|5"
+        },
+        {
+            "slotGuid": "f9cf806ea42d58849800b366300ef44c",
+            "slotPath": "DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextGuid": "8431aa96e2f19cdc871c0bcab1e09e9e",
+            "contextPath": "HUD_LootReveal/DimBG/GrowthMask/GrowthChange/TMP_GrowthRow1",
+            "contextDepth": 1,
+            "entryId": "LootTooltipUI/growth_change_quake_damage",
+            "source": "코드분석",
+            "template": "",
+            "samples": "10|15"
         }
     ],
     "slots": [

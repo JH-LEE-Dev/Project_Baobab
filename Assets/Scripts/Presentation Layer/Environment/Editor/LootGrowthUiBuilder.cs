@@ -117,8 +117,9 @@ public static class LootGrowthUiBuilder
         _rows.Add(NumberRow(LootType.StarCompass, 2, 3, "growth_change_meteor_count", 20f, 25f));
         _rows.Add(NumberRow(LootType.StarCompass, 2, 3, "growth_change_meteor_duration", 4f, 5f));
 
-        // 용암: 씨앗 → 나무 한 번에 지진 범위·데미지 증가
-        _rows.Add(PhraseRow(LootType.ObsidianCharm, 1, 3, "growth_change_quake_up"));
+        // 용암: 씨앗 → 나무 한 번에 범위(주변 → 화면 전체)·데미지(나무 최대 체력 10% → 15%, InDungeonObjectManager quakeTier1/3MaxHpRatio 임시값과 맞춰야 함)
+        _rows.Add(PhraseRow(LootType.ObsidianCharm, 1, 3, "growth_change_quake_range"));
+        _rows.Add(NumberRow(LootType.ObsidianCharm, 1, 3, "growth_change_quake_damage", 10f, 15f));
 
         return _rows;
     }

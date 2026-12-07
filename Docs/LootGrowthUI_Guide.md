@@ -12,7 +12,7 @@
 
 | 화면 | 변경 |
 |---|---|
-| 전리품 기둥 상호작용 화면 (`HUD_LootReveal`) | 설명 아래 한 줄 추가: `🌸 N 에서 성장` / 3단계면 `최대 성장`(하늘색 `58D7F2`) |
+| 전리품 기둥 상호작용 화면 (`HUD_LootReveal`) | 설명 아래 한 줄 추가: `🌸 N 에서 성장` / 3단계면 `[M 배지] 최대 성장`(문구 하늘색 `58D7F2`) |
 | 마을 전리품 기둥 (`LootDisplayObject`) | 뒤 아우라 색을 **단계별**로(같은 단계면 전리품이 달라도 같은 색) |
 | 전리품 기둥 상호작용 화면 (증가량 표시, v4) | 평소 줄 뒤에 키 안내(`[인벤토리 키] 미리보기`)가 붙고, 인벤토리 키를 **누르고 있는 동안** 다음 성장 증가량(최대 2줄)을 교차 페이드로 보여 줌. 성장 후 **첫 열람**에는 방금 성장 증가량을 한 번 보여 줌 |
 | 텍스트 효과 | `<sprite>` 태그 사용 시 글자 색/Wave가 밀리지 않도록 `TMPInlineStyleAnimator` 보정 |
@@ -57,13 +57,15 @@
 | 평소 | 열자마자(이미 본 단계) | `N 에서 성장` + `[키] 미리보기`(다음 성장 증가량이 있을 때만) |
 | 미리보기 | 평소 상태에서 인벤토리 키를 누르고 있는 동안 | 머리표(꽃 + 초록 N) + 다음 성장 증가량 1~2줄. 평소 줄과 교차 페이드(0.08 + 0.1초) |
 | 방금 성장 | 성장 후 첫 열람(본 단계 < 현재 단계) | 머리표(UP 배지) + 방금 성장한 증가량 1~2줄. 첫 열람에는 미리보기가 나오지 않음 |
-| 최대 | 3단계 | `최대 성장` 한 줄(키 안내 없음) |
+| 최대 | 3단계 | M 배지 + `최대 성장` 한 줄(키 안내 없음) |
 
 - 증가량 데이터는 `LootGrowthVisualData`의 `growthChangeRows`(한 칸 전환 1→2, 2→3과 용암 1→3)에 있고, 1→3은 코드가 합쳐 계산합니다(`GetChangeRows`).
+  용암(1→3)은 두 줄입니다: 문구 행 `범위 주변 → 화면 전체`(`growth_change_quake_range`) + 수치 행 `데미지 10% → 15%`(`growth_change_quake_damage`, 나무 최대 체력 비율, `InDungeonObjectManager` `quakeTier1/3MaxHpRatio` 임시값과 맞출 것).
   **기획 수치를 바꾸면 이 표와 `LootTooltipUI.json`의 `growth_change_*` 문구를 함께 고쳐야 합니다.** (표 생성 코드: `LootGrowthUiBuilder.BuildChangeRows`)
 - 서식은 문구(JSON) 쪽 태그입니다. 수치 행 = 항목명 흰색 / 이전 값 회색 / `→` / 새 값 초록 `54D86A`, 문구 행 = `▲` + 초록 문구. `{0}` = 이전 값, `{1}` = 새 값.
 - 키 안내는 `growth_preview_hint`(`{key:Inventory} 미리보기`)를 `TMPKeyIconFormatter`로 치환해 외곽선 키 아이콘(`KeyIcons_*`)을 씁니다. 장치 전환·리바인딩은 기존 `RefreshDescText` 경로로 다시 채웁니다.
 - UP 배지 아이콘은 `LootGrowthIcons` TMP 스프라이트 에셋의 `up`입니다(원본 `Icon_GrowthUp.png`, 꽃과 함께 `LootGrowthIcons_Atlas.png`로 묶여 구워짐).
+- 최대 성장 줄의 M 배지(금색)는 같은 에셋의 `master`입니다(원본 `Icon_GrowthMaster.png`, 아틀라스 세 번째 칸). `HUD_LootReveal.GrowthMaxHeadTag`가 문구 앞에 붙입니다.
 
 ---
 
@@ -192,9 +194,9 @@ if (null != viewCtx.inputManager) screenModalUI.SetGrowthPreviewSource(viewCtx.i
 | `Assets/Scripts/Presentation Layer/UISystem/UIView/HUD/HUD_LootReveal.cs` | 성장 줄·증가량 조립(`SetGrowthInfoSource`/`SetGrowthSeenSource`/`SetGrowthPreviewSource`), 교차 페이드, 단계별 스프라이트, 에디터 테스트 버튼 |
 | `Assets/Scripts/Presentation Layer/UISystem/UIView/ScreenModal/UIView_ScreenModal.cs` | 위 세 원천 전달 |
 | `Assets/Scripts/Presentation Layer/UISystem/TextMeshPro/TMPInlineStyleAnimator.cs` | `<sprite>` 태그 보정 |
-| `Assets/Scripts/Presentation Layer/UISystem/TextMeshPro/Editor/TMPSpriteAssetBuilder.cs` | 꽃·UP 배지 아이콘 TMP 스프라이트 에셋 생성(`LumberBoy/UI/Build LootGrowthIcons Sprite Asset`) |
+| `Assets/Scripts/Presentation Layer/UISystem/TextMeshPro/Editor/TMPSpriteAssetBuilder.cs` | 꽃·UP 배지·M 배지 아이콘 TMP 스프라이트 에셋 생성(`LumberBoy/UI/Build LootGrowthIcons Sprite Asset`) |
 | `Assets/Scripts/Presentation Layer/Environment/Editor/LootGrowthUiBuilder.cs` | 데이터 에셋/프리팹 구성(`LumberBoy/UI/Build Loot Growth UI`, 증가량만: `LumberBoy/UI/Build Loot Growth Change Only`) |
-| `Assets/Resources/Localization/LootTooltipUI.json` | `growth_next`, `growth_max`, `growth_preview_hint`, `growth_change_*` 7종 |
+| `Assets/Resources/Localization/LootTooltipUI.json` | `growth_next`, `growth_max`, `growth_preview_hint`, `growth_change_*` 8종 |
 
 스프라이트 에셋 사용법은 [TMPSpriteAsset_Guide.md](TMPSpriteAsset_Guide.md)를 참고하세요.
 

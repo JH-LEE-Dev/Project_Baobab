@@ -97,6 +97,7 @@ public class HUD_LootReveal : MonoBehaviour
     private const string GrowthHintGapTag = "<space=10>";
     private const string GrowthFlowerHeadOpenTag = "<sprite=\"LootGrowthIcons\" name=\"flower\"> <COLOR=54D86A>";
     private const string GrowthFlowerHeadCloseTag = "</COLOR>";
+    private const string GrowthMaxHeadTag = "<sprite=\"LootGrowthIcons\" name=\"master\"> ";
     private const string GrowthSparkHeadTag = "<sprite=\"LootGrowthIcons\" name=\"up\">";
     [SerializeField] private Ease lootPopEase = Ease.OutBack;
 
@@ -1234,7 +1235,7 @@ public class HUD_LootReveal : MonoBehaviour
         ComposeGrowthTexts(revealLocManager);
     }
 
-    // "[꽃] N 에서 성장"(+ 키 안내) 또는 "최대 성장". 키 안내는 미리보기가 가능한 평소 상태에서만 붙인다.
+    // "[꽃] N 에서 성장"(+ 키 안내) 또는 "[M 배지] 최대 성장". 키 안내는 미리보기가 가능한 평소 상태에서만 붙인다.
     private void ComposeNormalText(LocalizationManager _locManager, bool _bNormal)
     {
         if (null == lootGrowthText)
@@ -1242,7 +1243,10 @@ public class HUD_LootReveal : MonoBehaviour
 
         if (false == _bNormal)
         {
-            lootGrowthText.text = _locManager.GetText(GrowthMaxKey);
+            growthBuilder.Clear();
+            growthBuilder.Append(GrowthMaxHeadTag);
+            growthBuilder.Append(_locManager.GetText(GrowthMaxKey));
+            lootGrowthText.text = growthBuilder.ToString();
             lootGrowthText.ForceMeshUpdate(true);
             return;
         }

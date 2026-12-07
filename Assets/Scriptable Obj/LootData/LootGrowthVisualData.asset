@@ -281,7 +281,14 @@ MonoBehaviour:
   - lootType: 5
     fromTier: 1
     toTier: 3
-    locKey: growth_change_quake_up
+    locKey: growth_change_quake_range
     hasValues: 0
     fromValue: 0
     toValue: 0
+  - lootType: 5
+    fromTier: 1
+    toTier: 3
+    locKey: growth_change_quake_damage
+    hasValues: 1
+    fromValue: 10
+    toValue: 15

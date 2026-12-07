@@ -8,7 +8,7 @@ using UnityEngine.TextCore;
 
 /// <summary>
 /// 스프라이트 PNG에서 TMP Sprite Asset을 만드는 도구. 사용법은 Docs/TMPSpriteAsset_Guide.md 참고.
-///  - LootGrowthIcons: 전리품 성장 문구용 "꽃"(flower) · "UP 배지"(up) 아이콘. 두 개별 PNG를 이어 붙인 시트(LootGrowthIcons_Atlas.png)를 쓴다.
+///  - LootGrowthIcons: 전리품 성장 문구용 "꽃"(flower) · "UP 배지"(up) · "M 배지"(master) 아이콘. 세 개별 PNG를 이어 붙인 시트(LootGrowthIcons_Atlas.png)를 쓴다.
 ///  - KeyIcons_*: 문구 속 키 아이콘. 키 아이콘 시트(슬라이스된 PNG) 한 장당 에셋 하나. 스프라이트 이름은 원본 그대로라
 ///    KeyIconDatabase가 돌려준 Sprite의 이름으로 바로 찾을 수 있다(TMPKeyIconFormatter 참고).
 /// 같은 이름의 에셋이 이미 있으면 내용을 다시 채워 덮어쓴다(참조를 유지한다).
@@ -21,10 +21,12 @@ public static class TMPSpriteAssetBuilder
     private const string FlowerSpriteName = "flower";
     private const string GrowthUpTexturePath = "Assets/Graphics/Icons/Currency/Icon_GrowthUp.png";
     private const string GrowthUpSpriteName = "up";
-    // LootGrowthIcons는 꽃(0,0)과 UP 배지(16,0)를 한 장으로 묶은 시트를 쓴다(TMP 스프라이트 에셋은 시트가 한 장이다). 빌더가 두 PNG에서 만든다.
+    private const string GrowthMasterTexturePath = "Assets/Graphics/Icons/Currency/Icon_GrowthMaster.png";
+    private const string GrowthMasterSpriteName = "master";
+    // LootGrowthIcons는 꽃(0,0) · UP 배지(16,0) · M 배지(32,0)를 한 장으로 묶은 시트를 쓴다(TMP 스프라이트 에셋은 시트가 한 장이다). 빌더가 세 PNG에서 만든다.
     private const string LootGrowthAtlasPath = "Assets/Graphics/Icons/Currency/LootGrowthIcons_Atlas.png";
     private const int IconSize = 16;
-    // UP 배지 아이콘은 글자 크기 12에서 원본 16px 1:1로 보이게 키운다(키 아이콘과 같은 규칙). 아래쪽 3px이 기준선 아래로 내려간다.
+    // UP · M 배지 아이콘은 글자 크기 12에서 원본 16px 1:1로 보이게 키운다(키 아이콘과 같은 규칙). 아래쪽 3px이 기준선 아래로 내려간다.
     private const float SparkDisplayScale = 16f / 12f;
     private const float SparkDescent = 3f;
 
@@ -63,23 +65,25 @@ public static class TMPSpriteAssetBuilder
 
         AddGlyph(_asset, 0, new Rect(0f, 0f, IconSize, IconSize), FlowerSpriteName);
         AddGlyph(_asset, 1, new Rect(IconSize, 0f, IconSize, IconSize), GrowthUpSpriteName, SparkDescent, SparkDisplayScale);
+        AddGlyph(_asset, 2, new Rect(IconSize * 2, 0f, IconSize, IconSize), GrowthMasterSpriteName, SparkDescent, SparkDisplayScale);
 
         SaveSpriteAsset(_asset);
 
         Debug.Log("[TMPSpriteAssetBuilder] " + (_bNew ? "생성" : "갱신") + ": " + _path
-            + " (sprite name=\"" + FlowerSpriteName + "\", \"" + GrowthUpSpriteName + "\")");
+            + " (sprite name=\"" + FlowerSpriteName + "\", \"" + GrowthUpSpriteName + "\", \"" + GrowthMasterSpriteName + "\")");
     }
 
-    // 꽃(Icon_Flower.png)과 UP 배지(Icon_GrowthUp.png)를 가로로 이어 붙인 시트 PNG를 만들어 불러온다. 원본 PNG는 건드리지 않는다.
+    // 꽃(Icon_Flower.png) · UP 배지(Icon_GrowthUp.png) · M 배지(Icon_GrowthMaster.png)를 가로로 이어 붙인 시트 PNG를 만들어 불러온다. 원본 PNG는 건드리지 않는다.
     private static Texture2D BuildLootGrowthAtlas()
     {
         Color32[] _flower = ReadIconPixels(FlowerTexturePath);
         Color32[] _spark = ReadIconPixels(GrowthUpTexturePath);
+        Color32[] _master = ReadIconPixels(GrowthMasterTexturePath);
 
-        if (null == _flower || null == _spark)
+        if (null == _flower || null == _spark || null == _master)
             return null;
 
-        int _sheetWidth = IconSize * 2;
+        int _sheetWidth = IconSize * 3;
         Color32[] _pixels = new Color32[_sheetWidth * IconSize];
 
         for (int y = 0; y < IconSize; y++)
@@ -88,6 +92,7 @@ public static class TMPSpriteAssetBuilder
             {
                 _pixels[y * _sheetWidth + x] = _flower[y * IconSize + x];
                 _pixels[y * _sheetWidth + IconSize + x] = _spark[y * IconSize + x];
+                _pixels[y * _sheetWidth + IconSize * 2 + x] = _master[y * IconSize + x];
             }
         }
 
