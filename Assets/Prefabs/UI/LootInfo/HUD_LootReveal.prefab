@@ -864,7 +864,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 36, y: -5}
+  m_AnchoredPosition: {x: 36, y: -11}
   m_SizeDelta: {x: 324, y: 16}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!222 &3517191744597660699
@@ -930,7 +930,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 512
+  m_VerticalAlignment: 2048
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -988,9 +988,9 @@ MonoBehaviour:
   waveAmplitude: 2
   waveFrequency: 5
   waveCharacterOffset: 0.45
-  revealTotalDuration: 0.3
+  revealTotalDuration: 0.24
   revealCharacterDuration: 0.1
-  revealStartScale: {x: 1.08, y: 0.68}
+  revealStartScale: {x: 1, y: 1}
   revealScaleCurve:
     serializedVersion: 2
     m_Curve:
@@ -1472,11 +1472,10 @@ MonoBehaviour:
   growthHeadWidthPreview: 36
   growthHeadWidthJustGrown: 20
   growthHeadPaddingPreview: 5
-  growthChangeTopRowY: 9
-  growthChangeBottomRowY: -5
+  growthChangeTopRowY: 3
+  growthChangeBottomRowY: -11
   growthChangeSingleRowY: 3
-  growthFadeOutDuration: 0.08
-  growthFadeInDuration: 0.1
+  growthFadeOutDuration: 0.1
   keyIconDatabase: {fileID: 11400000, guid: 5ad5b4a60909f49448135e101a5170f8, type: 2}
   pillarStartDelay: 0
   lootStartDelay: 0.1
@@ -2335,7 +2334,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 2}
+  m_AnchoredPosition: {x: 0, y: 3}
   m_SizeDelta: {x: 360, y: 16}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!222 &5798102811333476156
@@ -2401,7 +2400,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 512
+  m_VerticalAlignment: 2048
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -2459,9 +2458,9 @@ MonoBehaviour:
   waveAmplitude: 2
   waveFrequency: 5
   waveCharacterOffset: 0.45
-  revealTotalDuration: 0.3
+  revealTotalDuration: 0.24
   revealCharacterDuration: 0.1
-  revealStartScale: {x: 1.08, y: 0.68}
+  revealStartScale: {x: 1, y: 1}
   revealScaleCurve:
     serializedVersion: 2
     m_Curve:
@@ -2574,7 +2573,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 9}
+  m_AnchoredPosition: {x: 0, y: 3}
   m_SizeDelta: {x: 36, y: 16}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!222 &4695065248339838043
@@ -2640,7 +2639,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 512
+  m_VerticalAlignment: 2048
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -2698,9 +2697,9 @@ MonoBehaviour:
   waveAmplitude: 2
   waveFrequency: 5
   waveCharacterOffset: 0.45
-  revealTotalDuration: 0.3
+  revealTotalDuration: 0.05
   revealCharacterDuration: 0.1
-  revealStartScale: {x: 1.08, y: 0.68}
+  revealStartScale: {x: 1, y: 1}
   revealScaleCurve:
     serializedVersion: 2
     m_Curve:
@@ -3812,7 +3811,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 36, y: 9}
+  m_AnchoredPosition: {x: 36, y: 3}
   m_SizeDelta: {x: 324, y: 16}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!222 &619237678296651719
@@ -3878,7 +3877,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 512
+  m_VerticalAlignment: 2048
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -3936,9 +3935,9 @@ MonoBehaviour:
   waveAmplitude: 2
   waveFrequency: 5
   waveCharacterOffset: 0.45
-  revealTotalDuration: 0.3
+  revealTotalDuration: 0.24
   revealCharacterDuration: 0.1
-  revealStartScale: {x: 1.08, y: 0.68}
+  revealStartScale: {x: 1, y: 1}
   revealScaleCurve:
     serializedVersion: 2
     m_Curve:

@@ -508,6 +508,10 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
             if (null == cachedSaveData.pendingLootPillarReveals) cachedSaveData.pendingLootPillarReveals = new List<LootType>(4);
             cachedSaveData.pendingLootPillarReveals.Clear();
             cachedSaveData.pendingLootPillarReveals.AddRange(inDungeonObjectManager.PendingPillarReveals);
+
+            if (null == cachedSaveData.lootGrowthSeenTiers) cachedSaveData.lootGrowthSeenTiers = new List<LootGrowthSeenEntry>(4);
+            cachedSaveData.lootGrowthSeenTiers.Clear();
+            cachedSaveData.lootGrowthSeenTiers.AddRange(inDungeonObjectManager.LootGrowthSeenTiers);
         }
 
         // 8-3. 2·3·4 대지역 기믹 안내(Quest UI) 클리어 여부
@@ -1126,6 +1130,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
 
             inDungeonObjectManager.RestoreOwnedLoots(_data.currentOwnedLoots);
             inDungeonObjectManager.RestorePendingPillarReveals(_data.pendingLootPillarReveals);
+            inDungeonObjectManager.RestoreLootGrowthSeenTiers(_data.lootGrowthSeenTiers);
         }
 
         // 8-3. 2·3·4 대지역 기믹 안내 클리어 여부 복구. 키가 없는 예전 세이브는 false로 읽혀 1회 안내된다.

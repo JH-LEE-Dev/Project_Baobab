@@ -8,6 +8,7 @@ using DG.Tweening;
 using DG.Tweening.Core;
 using UnityEngine;
 using UnityEngine.UI;
+using PresentationLayer.UISystem;
 using PresentationLayer.VFX;
 
 /// <summary>
@@ -92,11 +93,11 @@ public class HUD_LootReveal : MonoBehaviour
     private const string GrowthNextKey = "growth_next";
     private const string GrowthMaxKey = "growth_max";
     private const string GrowthPreviewHintKey = "growth_preview_hint";
-    // 평소 줄에서 "N 에서 성장"과 키 안내 사이 간격, 미리보기/방금 성장 머리표(꽃 + 초록 N / 반짝 아이콘)
+    // 평소 줄에서 "N 에서 성장"과 키 안내 사이 간격, 미리보기/방금 성장 머리표(꽃 + 초록 N / UP 배지)
     private const string GrowthHintGapTag = "<space=10>";
     private const string GrowthFlowerHeadOpenTag = "<sprite=\"LootGrowthIcons\" name=\"flower\"> <COLOR=54D86A>";
     private const string GrowthFlowerHeadCloseTag = "</COLOR>";
-    private const string GrowthSparkHeadTag = "<sprite=\"LootGrowthIcons\" name=\"spark\">";
+    private const string GrowthSparkHeadTag = "<sprite=\"LootGrowthIcons\" name=\"up\">";
     [SerializeField] private Ease lootPopEase = Ease.OutBack;
 
     // ─── VFX ──────────────────────────────────────────────────────────────────
@@ -136,7 +137,7 @@ public class HUD_LootReveal : MonoBehaviour
     [Tooltip("증가량 묶음(머리표 + 최대 2줄)의 루트. 열림 슬라이드를 이 단위로 한다.")]
     [SerializeField] private RectTransform lootGrowthChangeRoot;
     [SerializeField] private CanvasGroup lootGrowthChangeCanvasGroup;
-    [Tooltip("증가량 첫 줄 앞 머리표. 미리보기 = 꽃 아이콘 + 다음 성장 레벨, 방금 성장 = 반짝 아이콘.")]
+    [Tooltip("증가량 첫 줄 앞 머리표. 미리보기 = 꽃 아이콘 + 다음 성장 레벨, 방금 성장 = UP 배지.")]
     [SerializeField] private TMP_Text lootGrowthChangeHeadText;
     [Tooltip("증가량 줄 글자(최대 2칸). 머리표 칸 오른쪽에 왼쪽 정렬한다.")]
     [SerializeField] private TMP_Text[] lootGrowthChangeRowTexts;
@@ -146,12 +147,11 @@ public class HUD_LootReveal : MonoBehaviour
     [Tooltip("미리보기 머리표 글자 폭이 기본 칸 폭보다 넓을 때(두 자리 숫자·넓은 폰트) 머리표 글자 폭에 더하는 여백. 잉크 끝이 preferredWidth보다 약 1px 넓어 실제 간격은 약 4px.")]
     [SerializeField] private float growthHeadPaddingPreview = 5f;
     [Tooltip("증가량 줄의 기준선 위치(성장 마스크 중심 기준 Y). 글자 칸은 기준선 정렬이라 칸 중심이 곧 기준선이다.")]
-    [SerializeField] private float growthChangeTopRowY = 9f;
-    [SerializeField] private float growthChangeBottomRowY = -5f;
+    [SerializeField] private float growthChangeTopRowY = 3f;
+    [SerializeField] private float growthChangeBottomRowY = -11f;
     [SerializeField] private float growthChangeSingleRowY = 3f;
-    [Tooltip("평소 ↔ 미리보기 교차 페이드: 이전 줄이 사라지는 시간, 이어서 새 줄이 나타나는 시간(초).")]
-    [SerializeField] private float growthFadeOutDuration = 0.08f;
-    [SerializeField] private float growthFadeInDuration = 0.1f;
+    [Tooltip("평소 ↔ 미리보기 전환: 이전 줄이 사라지는 시간(초). 새 줄은 알파 1로 바로 두고 글자 등장 연출(PlayRevealBounce)로 나타난다.")]
+    [SerializeField] private float growthFadeOutDuration = 0.1f;
 
     // ─── Key Icon (설명 문구 속 {key:액션명} → 키 아이콘) ─────────────────────
     [Header("── Key Icon ─────────────────────────────────────────────────────")]
@@ -232,13 +232,14 @@ public class HUD_LootReveal : MonoBehaviour
     private readonly List<LootGrowthVisualData.GrowthChangeRow> previewRows = new List<LootGrowthVisualData.GrowthChangeRow>(LootGrowthVisualData.MaxChangeRows);
     private readonly StringBuilder growthBuilder = new StringBuilder(256);
 
-    // 평소 ↔ 미리보기 교차 페이드(이전 줄 알파 1 → 0, 이어서 새 줄 0 → 1)
+    // 평소 ↔ 미리보기 전환(이전 줄 알파 1 → 0, 새 줄은 알파 1 + 글자별 등장)
     private Tween growthFadeTween;
     private float growthFadeTime;
     private CanvasGroup growthFadeOutGroup;
-    private CanvasGroup growthFadeInGroup;
     private float growthFadeOutStartAlpha;
-    private float growthFadeInStartAlpha;
+    private TMPInlineStyleAnimator growthNormalAnimator;
+    private TMPInlineStyleAnimator growthHeadAnimator;
+    private TMPInlineStyleAnimator[] growthRowAnimators;
     private DOGetter<float> cachedGetGrowthFadeTime;
     private DOSetter<float> cachedSetGrowthFadeTime;
 
@@ -283,6 +284,7 @@ public class HUD_LootReveal : MonoBehaviour
         cachedOnHideFadeComplete = OnHideFadeComplete;
         cachedGetGrowthFadeTime = GetGrowthFadeTime;
         cachedSetGrowthFadeTime = SetGrowthFadeTime;
+        CacheGrowthAnimators();
 
         if (0f < totalBgProductionDuration)
         {
@@ -525,6 +527,7 @@ public class HUD_LootReveal : MonoBehaviour
 
         isHiding = true;
         KillGrowthFade();
+        StopGrowthReveals();
         Sound.PlayUI(SoundID.ResultUIClose);
 
         if (null != revealCoroutine)
@@ -1168,6 +1171,7 @@ public class HUD_LootReveal : MonoBehaviour
     private void ClearGrowthState()
     {
         KillGrowthFade();
+        StopGrowthReveals();
         growthState = GrowthDisplayState.Hidden;
         growthNextLevel = 0;
         hasPreviewRows = false;
@@ -1256,7 +1260,7 @@ public class HUD_LootReveal : MonoBehaviour
         lootGrowthText.ForceMeshUpdate(true);
     }
 
-    // 증가량 묶음: 머리표(미리보기 = 꽃 + 초록 N / 방금 성장 = 반짝) + 최대 2줄. 줄 글자는 머리표 칸 오른쪽에서 시작한다.
+    // 증가량 묶음: 머리표(미리보기 = 꽃 + 초록 N / 방금 성장 = UP 배지) + 최대 2줄. 줄 글자는 머리표 칸 오른쪽에서 시작한다.
     private void ComposeChangeTexts(List<LootGrowthVisualData.GrowthChangeRow> _rows, bool _bPreview, LocalizationManager _locManager)
     {
         int _rowCount = Mathf.Min(_rows.Count, null != lootGrowthChangeRowTexts ? lootGrowthChangeRowTexts.Length : 0);
@@ -1361,7 +1365,71 @@ public class HUD_LootReveal : MonoBehaviour
         }
     }
 
-    // 평소 ↔ 미리보기 교차 페이드. 새 줄 글자를 먼저 채운 뒤 이전 줄 알파 1 → 0(growthFadeOutDuration), 이어서 새 줄 0 → 1(growthFadeInDuration).
+    // 성장 TMP 4개의 글자별 등장 연출 참조를 1회 캐싱한다(없으면 null, 그 줄은 알파만 즉시 1).
+    private void CacheGrowthAnimators()
+    {
+        growthNormalAnimator = null != lootGrowthText ? lootGrowthText.GetComponent<TMPInlineStyleAnimator>() : null;
+        growthHeadAnimator = null != lootGrowthChangeHeadText ? lootGrowthChangeHeadText.GetComponent<TMPInlineStyleAnimator>() : null;
+
+        int _rowCount = null != lootGrowthChangeRowTexts ? lootGrowthChangeRowTexts.Length : 0;
+        growthRowAnimators = new TMPInlineStyleAnimator[_rowCount];
+
+        for (int i = 0; i < _rowCount; i++)
+        {
+            growthRowAnimators[i] = null != lootGrowthChangeRowTexts[i] ? lootGrowthChangeRowTexts[i].GetComponent<TMPInlineStyleAnimator>() : null;
+        }
+    }
+
+    // 들어오는 쪽에서 글자가 있는 TMP의 왼쪽부터 번지는 등장 연출을 시작한다. 글자는 이미 ForceMeshUpdate로 조립된 뒤여야 한다.
+    private void PlayGrowthReveals(GrowthDisplayState _state)
+    {
+        if (GrowthDisplayState.Normal == _state)
+        {
+            PlayGrowthReveal(growthNormalAnimator, lootGrowthText);
+            return;
+        }
+
+        if (GrowthDisplayState.Preview != _state)
+            return;
+
+        PlayGrowthReveal(growthHeadAnimator, lootGrowthChangeHeadText);
+
+        for (int i = 0; null != growthRowAnimators && i < growthRowAnimators.Length; i++)
+        {
+            PlayGrowthReveal(growthRowAnimators[i], lootGrowthChangeRowTexts[i]);
+        }
+    }
+
+    private void PlayGrowthReveal(TMPInlineStyleAnimator _animator, TMP_Text _text)
+    {
+        if (null == _animator || null == _text || 0 >= _text.text.Length)
+            return;
+
+        _animator.PlayRevealBounce();
+    }
+
+    private void StopGrowthReveals()
+    {
+        if (null != growthNormalAnimator)
+        {
+            growthNormalAnimator.StopRevealBounce(true);
+        }
+
+        if (null != growthHeadAnimator)
+        {
+            growthHeadAnimator.StopRevealBounce(true);
+        }
+
+        for (int i = 0; null != growthRowAnimators && i < growthRowAnimators.Length; i++)
+        {
+            if (null != growthRowAnimators[i])
+            {
+                growthRowAnimators[i].StopRevealBounce(true);
+            }
+        }
+    }
+
+    // 평소 ↔ 미리보기 전환. 새 줄 글자를 먼저 채우고 알파 1 + 글자별 등장 연출을 시작한 뒤, 이전 줄 알파만 1 → 0(growthFadeOutDuration)으로 트윈한다.
     private void StartGrowthFade(GrowthDisplayState _nextState)
     {
         CanvasGroup _outGroup = GetGrowthGroup(growthState);
@@ -1371,13 +1439,18 @@ public class HUD_LootReveal : MonoBehaviour
         growthState = _nextState;
         ComposeGrowthTexts(revealLocManager);
 
+        if (null != _inGroup)
+        {
+            _inGroup.alpha = 1f;
+        }
+
+        PlayGrowthReveals(_nextState);
+
         growthFadeOutGroup = _outGroup;
-        growthFadeInGroup = _inGroup;
         growthFadeOutStartAlpha = null != _outGroup ? _outGroup.alpha : 0f;
-        growthFadeInStartAlpha = null != _inGroup ? _inGroup.alpha : 0f;
         growthFadeTime = 0f;
 
-        float _total = Mathf.Max(0f, growthFadeOutDuration) + Mathf.Max(0f, growthFadeInDuration);
+        float _total = Mathf.Max(0f, growthFadeOutDuration);
 
         if (0f >= _total)
         {
@@ -1411,18 +1484,11 @@ public class HUD_LootReveal : MonoBehaviour
         growthFadeTime = _time;
 
         float _outDuration = Mathf.Max(0f, growthFadeOutDuration);
-        float _inDuration = Mathf.Max(0f, growthFadeInDuration);
         float _outT = 0f < _outDuration ? Mathf.Clamp01(_time / _outDuration) : 1f;
-        float _inT = 0f < _inDuration ? Mathf.Clamp01((_time - _outDuration) / _inDuration) : 1f;
 
         if (null != growthFadeOutGroup)
         {
             growthFadeOutGroup.alpha = growthFadeOutStartAlpha * (1f - _outT);
-        }
-
-        if (null != growthFadeInGroup)
-        {
-            growthFadeInGroup.alpha = Mathf.Lerp(growthFadeInStartAlpha, 1f, _inT);
         }
     }
 

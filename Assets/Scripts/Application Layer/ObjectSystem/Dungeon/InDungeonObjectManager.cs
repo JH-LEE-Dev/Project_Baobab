@@ -412,6 +412,57 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
     }
 
+    // 전리품 화면에서 마지막으로 본 성장 단계. 이 키가 없는 예전 세이브는 빈 목록이며, 기록이 없는 전리품은
+    // GetSeenLootGrowthTier에서 처음 조회할 때 현재 단계를 기록한다.
+    private readonly List<LootGrowthSeenEntry> lootGrowthSeenTiers = new List<LootGrowthSeenEntry>(4);
+
+    public IReadOnlyList<LootGrowthSeenEntry> LootGrowthSeenTiers => lootGrowthSeenTiers;
+
+    public void RestoreLootGrowthSeenTiers(List<LootGrowthSeenEntry> _entries)
+    {
+        lootGrowthSeenTiers.Clear();
+        if (null == _entries) return;
+
+        // 같은 전리품이 중복되면 뒤 값이 우선한다.
+        for (int i = 0; i < _entries.Count; i++)
+        {
+            SetSeenLootGrowthTier(_entries[i].lootType, _entries[i].tier);
+        }
+    }
+
+    public int GetSeenLootGrowthTier(LootType _lootType)
+    {
+        int index = FindSeenLootGrowthIndex(_lootType);
+        if (0 <= index) return lootGrowthSeenTiers[index].tier;
+
+        // 기록이 없으면 지금 단계를 본 것으로 친다. 아직 얻지 않았으면(0) 기록하지 않는다.
+        int currentTier = GetLootGrowthTier(_lootType);
+        if (0 < currentTier) SetSeenLootGrowthTier(_lootType, currentTier);
+        return currentTier;
+    }
+
+    public void MarkLootGrowthTierSeen(LootType _lootType, int _tier)
+    {
+        SetSeenLootGrowthTier(_lootType, _tier);
+    }
+
+    private int FindSeenLootGrowthIndex(LootType _lootType)
+    {
+        for (int i = 0; i < lootGrowthSeenTiers.Count; i++)
+        {
+            if (_lootType == lootGrowthSeenTiers[i].lootType) return i;
+        }
+        return -1;
+    }
+
+    private void SetSeenLootGrowthTier(LootType _lootType, int _tier)
+    {
+        LootGrowthSeenEntry entry = new LootGrowthSeenEntry { lootType = _lootType, tier = _tier };
+        int index = FindSeenLootGrowthIndex(_lootType);
+        if (0 <= index) lootGrowthSeenTiers[index] = entry;
+        else lootGrowthSeenTiers.Add(entry);
+    }
+
     // 영구 획득 플래그가 이번에 처음 켜졌을 때만 기둥 등장 연출을 예약한다.
     private void QueuePillarRevealIfFirst(bool _bWasAcquired, LootType _lootType)
     {
@@ -960,6 +1011,12 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
             int tierAfter = GetLootGrowthTier(GrowthLootTypes[i]);
             if (tiersBefore[i] != tierAfter)
             {
+                // 본 단계 기록이 아직 없으면 바뀌기 전 단계를 먼저 기록한다(전리품 화면을 안 연 채 성장해도 "방금 성장"이 뜨게).
+                if (0 > FindSeenLootGrowthIndex(GrowthLootTypes[i]) && 0 < tiersBefore[i])
+                {
+                    SetSeenLootGrowthTier(GrowthLootTypes[i], tiersBefore[i]);
+                }
+
                 LootGrowthTierChangedEvent?.Invoke(GrowthLootTypes[i], tierAfter);
             }
         }

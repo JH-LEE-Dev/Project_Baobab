@@ -163,16 +163,26 @@ public static class LootGrowthUiBuilder
     private const float TextShiftUp = 20f;
     private const float GrowthLineHeight = 16f;
 
-    // 성장 줄 마스크: 높이 34, 중심은 화면 y 230(띠 중심 180 기준 -50). 증가량 2줄(기준선 226 / 240)과 1줄(233)이 이 안에 들어간다.
-    // 글자 칸은 기준선 정렬이라 칸 중심이 곧 기준선이다. 중심 기준 Y: 위 줄 +4, 아래 줄 -10, 1줄 / 평소·최대 줄 -3.
+    // 성장 줄 마스크: 높이 34, 중심은 화면 y 230(띠 중심 180 기준 -50). 증가량 2줄(기준선 227 / 241)과 1줄·평소 줄(위 줄과 같은 기준선)이 이 안에 들어간다.
+    // 글자 칸 4개는 세로 정렬을 Baseline으로 고정해 칸 세로 중심이 곧 글자 기준선이다(언어·줄 내용에 따라 기준선이 흔들리지 않는다).
+    // 마스크 중심 기준 기준선 Y: 위 줄 +3, 아래 줄 -11(Lorem 폰트 12개 언어의 종전 Middle 정렬 화면 위치 유지, 종전 Y 9 / -5에 Lorem 기준선 오프셋 -6을 더한 값).
+    // 평소 줄·1줄 미리보기·2줄 미리보기 첫 줄을 같은 높이 3으로 맞춰 교차 페이드 때 꽃+숫자 머리표가 위아래로 움직이지 않게 한다.
     private const float GrowthMaskHeight = 34f;
     private const float GrowthMaskY = -50f;
-    private const float GrowthNormalLineY = 2f;
-    private const float GrowthChangeTopRowY = 9f;
-    private const float GrowthChangeBottomRowY = -5f;
+    private const float GrowthNormalLineY = 3f;
+    private const float GrowthChangeTopRowY = 3f;
+    private const float GrowthChangeBottomRowY = -11f;
     private const float GrowthChangeSingleRowY = 3f;
     private const float GrowthHeadWidthPreview = 36f;
     private const float GrowthHeadWidthJustGrown = 20f;
+
+    // 평소 ↔ 미리보기 전환(F7 안 B): 새 줄은 알파 1 + 글자별 등장(TMPInlineStyleAnimator.PlayRevealBounce), 이전 줄만 0.1초에 사라진다.
+    // 등장 속도(애니메이터 직렬화 값): 평소 줄·증가량 줄은 0.24 / 0.1(마지막 글자까지 약 0.34초), 머리표(꽃+숫자)는 0.05 / 0.1(거의 바로). 크기 변화 없이 알파만(시작 배율 1,1).
+    private const float GrowthFadeOutDuration = 0.1f;
+    private const float GrowthRevealTotalLine = 0.24f;
+    private const float GrowthRevealTotalHead = 0.05f;
+    private const float GrowthRevealCharacter = 0.1f;
+    private static readonly Vector2 GrowthRevealStartScale = new Vector2(1f, 1f);
     private const float PillarRestY = -14f;
     private const float PillarStartY = -110f;
     private const float PillarTargetY = -14f;
@@ -317,8 +327,9 @@ public static class LootGrowthUiBuilder
 
             TMP_Text _text = _growth.GetComponent<TMP_Text>();
             _text.text = string.Empty;
+            _text.verticalAlignment = VerticalAlignmentOptions.Baseline;
             _text.spriteAsset = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(SpriteAssetPath);
-            RebindInlineAnimator(_growth, _text);
+            RebindInlineAnimator(_growth, _text, GrowthRevealTotalLine);
 
             // 평소/최대 줄과 증가량 묶음이 교차 페이드하므로 각자 알파 그룹을 둔다.
             CanvasGroup _growthGroup = GetOrAddCanvasGroup(_growth.gameObject);
@@ -343,10 +354,10 @@ public static class LootGrowthUiBuilder
             _changeRt.sizeDelta = new Vector2(TextFieldSize.x, GrowthMaskHeight);
             CanvasGroup _changeGroup = GetOrAddCanvasGroup(_changeTf.gameObject);
 
-            TMP_Text _head = EnsureChangeText(_changeTf, "TMP_GrowthHead", _growth.gameObject, GrowthHeadWidthPreview, new Vector2(0f, GrowthChangeTopRowY));
+            TMP_Text _head = EnsureChangeText(_changeTf, "TMP_GrowthHead", _growth.gameObject, GrowthHeadWidthPreview, new Vector2(0f, GrowthChangeTopRowY), GrowthRevealTotalHead);
             float _rowWidth = TextFieldSize.x - GrowthHeadWidthPreview;
-            TMP_Text _row0 = EnsureChangeText(_changeTf, "TMP_GrowthRow0", _growth.gameObject, _rowWidth, new Vector2(GrowthHeadWidthPreview, GrowthChangeTopRowY));
-            TMP_Text _row1 = EnsureChangeText(_changeTf, "TMP_GrowthRow1", _growth.gameObject, _rowWidth, new Vector2(GrowthHeadWidthPreview, GrowthChangeBottomRowY));
+            TMP_Text _row0 = EnsureChangeText(_changeTf, "TMP_GrowthRow0", _growth.gameObject, _rowWidth, new Vector2(GrowthHeadWidthPreview, GrowthChangeTopRowY), GrowthRevealTotalLine);
+            TMP_Text _row1 = EnsureChangeText(_changeTf, "TMP_GrowthRow1", _growth.gameObject, _rowWidth, new Vector2(GrowthHeadWidthPreview, GrowthChangeBottomRowY), GrowthRevealTotalLine);
 
             _head.transform.SetSiblingIndex(0);
             _row0.transform.SetSiblingIndex(1);
@@ -369,6 +380,7 @@ public static class LootGrowthUiBuilder
             _so.FindProperty("growthChangeTopRowY").floatValue = GrowthChangeTopRowY;
             _so.FindProperty("growthChangeBottomRowY").floatValue = GrowthChangeBottomRowY;
             _so.FindProperty("growthChangeSingleRowY").floatValue = GrowthChangeSingleRowY;
+            _so.FindProperty("growthFadeOutDuration").floatValue = GrowthFadeOutDuration;
             _so.FindProperty("pillarStartY").floatValue = PillarStartY;
             _so.FindProperty("pillarTargetY").floatValue = PillarTargetY;
             _so.ApplyModifiedPropertiesWithoutUndo();
@@ -382,7 +394,7 @@ public static class LootGrowthUiBuilder
     }
 
     // 복제된 애니메이터의 tmpText 참조가 원본을 가리키지 않게 자기 자신으로 다시 건다.
-    private static void RebindInlineAnimator(Transform _target, TMP_Text _text)
+    private static void RebindInlineAnimator(Transform _target, TMP_Text _text, float _revealTotalDuration)
     {
         TMPInlineStyleAnimator _anim = _target.GetComponent<TMPInlineStyleAnimator>();
 
@@ -393,6 +405,9 @@ public static class LootGrowthUiBuilder
 
         SerializedObject _aso = new SerializedObject(_anim);
         _aso.FindProperty("tmpText").objectReferenceValue = _text;
+        _aso.FindProperty("revealTotalDuration").floatValue = _revealTotalDuration;
+        _aso.FindProperty("revealCharacterDuration").floatValue = GrowthRevealCharacter;
+        _aso.FindProperty("revealStartScale").vector2Value = GrowthRevealStartScale;
         _aso.ApplyModifiedPropertiesWithoutUndo();
     }
 
@@ -409,7 +424,7 @@ public static class LootGrowthUiBuilder
     }
 
     // 증가량 묶음 안의 글자 칸(머리표/줄)을 이름으로 찾고, 없으면 평소 줄(_template)을 복제해 만든다. 왼쪽 정렬 한 줄(줄바꿈 없음).
-    private static TMP_Text EnsureChangeText(Transform _parent, string _name, GameObject _template, float _width, Vector2 _pos)
+    private static TMP_Text EnsureChangeText(Transform _parent, string _name, GameObject _template, float _width, Vector2 _pos, float _revealTotalDuration)
     {
         Transform _tf = _parent.Find(_name);
 
@@ -438,8 +453,9 @@ public static class LootGrowthUiBuilder
         TMP_Text _text = _tf.GetComponent<TMP_Text>();
         _text.text = string.Empty;
         _text.textWrappingMode = TextWrappingModes.NoWrap;
+        _text.verticalAlignment = VerticalAlignmentOptions.Baseline;
         _text.spriteAsset = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(SpriteAssetPath);
-        RebindInlineAnimator(_tf, _text);
+        RebindInlineAnimator(_tf, _text, _revealTotalDuration);
         return _text;
     }
 
