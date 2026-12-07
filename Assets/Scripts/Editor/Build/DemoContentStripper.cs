@@ -998,6 +998,12 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
 
         // 새 게임+ 나무 스펙 데이터. 체험판에는 새 게임+가 없어 항상 끊는다(비면 일반 데이터를 쓴다).
         _n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeStatDataBase"));
+        // 새 게임+ 원목 가치·가공량 표도 같은 이유로 끊는다.
+        _n += EditComponents(_root, "LogProcessingManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusLogItemValueDataBase") + ClearRef(_so, "ngPlusLogDurabilityDataBase"));
+        _n += EditComponents(_root, "InventoryManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusLogItemValueDataBase"));
+        // 새 게임+ 나무 등급 확률·등급 배율·원목 드랍 수.
+        _n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeBalanceData"));
+        _n += EditComponents(_root, "LogItemController", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeBalanceData"));
 
         _n += EditComponents(_root, "SkillDispatcher", INSTALLER_PREFAB_PATH, _so =>
         {

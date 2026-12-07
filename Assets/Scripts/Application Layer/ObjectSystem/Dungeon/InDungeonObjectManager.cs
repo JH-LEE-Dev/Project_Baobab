@@ -534,6 +534,10 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // Normal보다 높은 등급의 당첨 확률만 퍼센트(0~100)로 넣는다. Normal은 나머지 확률을 자동으로
     // 가져가므로 항목을 두지 않는다. 스킬(IncreaseTreeGradeProb)이 여기에 값을 더한다.
     [SerializeField] private List<TreeGradeProb> treeGradeProbs;
+    // 새 게임+ 전용 나무 등급 확률·등급 배율(TreeBalanceData_NGPlus). 새 게임+일 때만 위 두 목록을 이것의 사본으로 바꾼다. 비우면 일반 값.
+    [SerializeField] private TreeBalanceData ngPlusTreeBalanceData;
+    // 사본으로 바꾸는 일은 한 번만 한다(특성이 확률을 더한 뒤 다시 바꾸면 특성 몫이 사라진다).
+    private bool bNewGamePlusBalanceApplied;
 
     [System.Serializable]
     public struct MapTypeTreeGenerationData
@@ -767,6 +771,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     public void Initialize(IEnvironmentProvider _environmentProvider, IInventoryChecker _inventoryChecker, InputManager _inputManager,
     IInventory _characterInventory, OffroadContainer _offroadContainer, InDungeonResultManager _inDungeonResultManager)
     {
+        ApplyNewGamePlusBalance();
         offroadContainer = _offroadContainer;
         characterInventory = _characterInventory;
         inputManager = _inputManager;
@@ -4303,10 +4308,26 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     /// 등급끼리 서로 경쟁하지 않고 각자 Normal의 몫에서 자기 지분을 떼어오므로,
     /// 어떤 순서로 어떤 등급을 찍든 항상 그만큼 확률이 오른다.
     /// </summary>
+    /// <summary>
+    /// 새 게임+일 때 나무 등급 시작 확률·등급 배율을 전용 데이터의 사본으로 바꾼다(한 번만). 일반 모드는 아무것도 하지 않는다.
+    /// </summary>
+    private void ApplyNewGamePlusBalance()
+    {
+        if (true == bNewGamePlusBalanceApplied) return;
+        bNewGamePlusBalanceApplied = true;
+        if (false == NewGamePlusMode.IsActive || null == ngPlusTreeBalanceData) return;
+
+        if (null != ngPlusTreeBalanceData.treeGradeProbs) treeGradeProbs = new List<TreeGradeProb>(ngPlusTreeBalanceData.treeGradeProbs);
+        if (null != ngPlusTreeBalanceData.treeGradeStatMultiplierDatas) treeGradeStatMultiplierDatas = new List<TreeGradeStatMultiplierData>(ngPlusTreeBalanceData.treeGradeStatMultiplierDatas);
+    }
+
     public void IncreaseTreeGradeProb(TreeGrade _grade, float _amount)
     {
         // Normal 이하는 나머지 확률로 자동 계산되는 몫이라 직접 올릴 대상이 아니다.
         if (_grade <= TreeGrade.Normal) return;
+
+        // 새 게임+ 시작 확률로 먼저 바꿔 둔다(Initialize보다 특성이 먼저 와도 특성 몫이 사라지지 않게).
+        ApplyNewGamePlusBalance();
 
         // 데모에서는 이 호출이 곧 "황금 나무 확률" 특성을 찍었다는 신호다(데모 어빌리티 트리에서
         // Fascinating 확률을 올리는 노드는 GoldTreeChance 하나뿐이다).

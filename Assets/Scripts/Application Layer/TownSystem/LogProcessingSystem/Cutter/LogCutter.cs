@@ -50,6 +50,9 @@ public class LogCutter : MonoBehaviour, ILogCutter, ICutterCH
 
     private ParticleSystem.MinMaxGradient effectColor;
 
+    // 새 게임+ 전용 가공량 표(LogProcessingManager가 새 게임+일 때만 넣는다). null이면 일반 모드 값 그대로.
+    private LogDurabilityDataBase ngPlusDurabilityDataBase;
+
     // 이 커터에 원목을 넣어 주는 입고벨트(레일). 다음에 켤 원목을 UI에 미리 보여 주는 데만 쓴다(읽기 전용).
     private LogInBelt feedBelt;
     // pendingLog가 돌려줄 데이터. 벨트의 LogOutEvent 데이터(가공 중 logToCut이 그대로 들고 있다)와 섞이지 않게 따로 둔다.
@@ -235,6 +238,43 @@ public class LogCutter : MonoBehaviour, ILogCutter, ICutterCH
         CuttingDoneEvent?.Invoke();
     }
 
+    /// <summary>
+    /// 새 게임+ 전용 가공량 표를 쓴다(LogProcessingManager가 새 게임+일 때만 부른다). null이면 일반 값 그대로.
+    /// </summary>
+    public void UseNewGamePlusDurability(LogDurabilityDataBase _dataBase)
+    {
+        ngPlusDurabilityDataBase = _dataBase;
+    }
+
+    // 새 게임+ 가공량 = 전용 표의 수종 내구도 x 전용 표의 등급 배율. 표에 없으면 일반 값(원목 기본 내구도·이 커터의 등급 배율)을 쓴다.
+    private float GetNewGamePlusDurability(LogItem _item)
+    {
+        float baseDurability;
+        if (false == ngPlusDurabilityDataBase.TryGetDurability(_item.treeType, out baseDurability))
+        {
+            baseDurability = _item.durability;
+        }
+
+        float multiplier;
+        if (false == ngPlusDurabilityDataBase.TryGetStateMultiplier(_item.logState, out multiplier))
+        {
+            multiplier = 1f;
+            if (logItemDurabilityDatas != null)
+            {
+                for (int i = 0; i < logItemDurabilityDatas.Count; i++)
+                {
+                    if (logItemDurabilityDatas[i].logState == _item.logState)
+                    {
+                        multiplier = logItemDurabilityDatas[i].durabilityMultiplier;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return baseDurability * multiplier;
+    }
+
     public void StartCutting(LogItem _item, ILogItemData _itemData)
     {
         if (bIsCutting) return;
@@ -246,7 +286,12 @@ public class LogCutter : MonoBehaviour, ILogCutter, ICutterCH
         isReversing = false; // 되돌아가는 도중에 나무가 들어오면 즉시 정방향으로 전환
 
         // 내구도 멀티플라이어 적용
-        if (logItemDurabilityDatas != null)
+        if (ngPlusDurabilityDataBase != null)
+        {
+            // 새 게임+: 가공량을 전용 표에서 다시 정한다(일반 모드는 이 분기를 타지 않는다).
+            cuttingItem.durability = GetNewGamePlusDurability(cuttingItem);
+        }
+        else if (logItemDurabilityDatas != null)
         {
             for (int i = 0; i < logItemDurabilityDatas.Count; i++)
             {
@@ -329,7 +374,11 @@ public class LogCutter : MonoBehaviour, ILogCutter, ICutterCH
             if (cuttingItem != null)
             {
                 float baseDurability = cuttingItem.durability;
-                if (logItemDurabilityDatas != null)
+                if (ngPlusDurabilityDataBase != null)
+                {
+                    baseDurability = GetNewGamePlusDurability(cuttingItem);
+                }
+                else if (logItemDurabilityDatas != null)
                 {
                     for (int i = 0; i < logItemDurabilityDatas.Count; i++)
                     {

@@ -136,6 +136,8 @@ public class InventoryManager : MonoBehaviour, IInventory, IInventoryForSkill, I
     // 원목의 실제 가치(기본 가치 × 등급 배율)의 단일 출처. 흡입 정렬·교체 판정·전송 순서가 전부
     // LogValue(정적 창구)를 통해 이 표를 읽는다. Initialize에서 한 번 등록한다.
     [SerializeField] private LogItemValueDataBase logItemValueDataBase;
+    // 새 게임+ 전용 가치 표(제재소 LogProcessingManager.ngPlusLogItemValueDataBase와 같은 에셋). 일반 모드는 읽지 않는다.
+    [SerializeField] private LogItemValueDataBase ngPlusLogItemValueDataBase;
 
     private LogItemPoolingManager logItemPoolingManager;
     private List<LogItem> activeDroppedItems = new List<LogItem>(64);
@@ -205,7 +207,7 @@ public class InventoryManager : MonoBehaviour, IInventory, IInventoryForSkill, I
             Debug.LogError("[InventoryManager] logItemValueDataBase가 비어 있습니다. GameInstaller 프리팹에서 LogItemValueDataBase를 연결하세요. 교체·흡입 우선순위가 실제 가치 대신 수종 순서로 동작합니다.");
         }
 
-        LogValue.SetDataBase(logItemValueDataBase);
+        LogValue.SetDataBase(true == NewGamePlusMode.IsActive && null != ngPlusLogItemValueDataBase ? ngPlusLogItemValueDataBase : logItemValueDataBase);
         LogValue.SetSlotCapacity(maxItemsPerSlot);
 
         ClearLogSwapRequest();

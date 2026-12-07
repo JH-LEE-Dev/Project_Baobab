@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80a1428307ba6a94397f2fea7f1c0d33, type: 3}
+  m_Name: LogItemValueDataBase_NGPlus
+  m_EditorClassIdentifier: Assembly-CSharp::LogItemValueDataBase
+  datas:
+  - treeType: 1
+    value: 4
+  - treeType: 2
+    value: 12
+  - treeType: 3
+    value: 40
+  - treeType: 4
+    value: 180
+  - treeType: 5
+    value: 360
+  - treeType: 6
+    value: 1000
+  - treeType: 7
+    value: 4200
+  - treeType: 8
+    value: 16000
+  - treeType: 9
+    value: 75000
+  - treeType: 10
+    value: 1000000
+  - treeType: 11
+    value: 10000000
+  - treeType: 12
+    value: 100000000
+  stateValueDatas:
+  - logState: 2
+    valueMultiplier: 1
+  - logState: 3
+    valueMultiplier: 3
+  - logState: 4
+    valueMultiplier: 6
+  - logState: 5
+    valueMultiplier: 12

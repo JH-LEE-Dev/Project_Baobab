@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 337190665847deb4fa63ba072dbe9aab, type: 3}
+  m_Name: TreeBalanceData_NGPlus
+  m_EditorClassIdentifier: Assembly-CSharp::TreeBalanceData
+  treeGradeProbs:
+  - grade: 2
+    probability: 0
+  - grade: 3
+    probability: 0
+  - grade: 4
+    probability: 0
+  treeGradeStatMultiplierDatas:
+  - treeGrade: 1
+    hpMultiplier: 1
+    dropMultiplier: 1
+  - treeGrade: 2
+    hpMultiplier: 1
+    dropMultiplier: 1
+  - treeGrade: 3
+    hpMultiplier: 1
+    dropMultiplier: 1
+  - treeGrade: 4
+    hpMultiplier: 1
+    dropMultiplier: 1
+  logDropCntDatas:
+  - treeType: 1
+    minCnt: 2
+    maxCnt: 3
+  - treeType: 2
+    minCnt: 2
+    maxCnt: 3
+  - treeType: 3
+    minCnt: 2
+    maxCnt: 3
+  - treeType: 4
+    minCnt: 2
+    maxCnt: 3
+  - treeType: 5
+    minCnt: 2
+    maxCnt: 3
+  - treeType: 6
+    minCnt: 2
+    maxCnt: 3
+  - treeType: 7
+    minCnt: 2
+    maxCnt: 3
+  - treeType: 8
+    minCnt: 2
+    maxCnt: 3
+  - treeType: 9
+    minCnt: 2
+    maxCnt: 3
+  - treeType: 10
+    minCnt: 2
+    maxCnt: 3
+  - treeType: 11
+    minCnt: 2
+    maxCnt: 3
+  - treeType: 12
+    minCnt: 2
+    maxCnt: 3
+  highGradeDropCntMin: 4
+  highGradeDropCntMax: 7

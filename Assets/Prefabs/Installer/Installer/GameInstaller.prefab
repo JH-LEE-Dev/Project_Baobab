@@ -645,6 +645,7 @@ MonoBehaviour:
   auraPoolMaxSize: 64
   highGradeDropCntMin: 4
   highGradeDropCntMax: 7
+  ngPlusTreeBalanceData: {fileID: 11400000, guid: bf9f83e7b0645744b904200bd0f6e0a9, type: 2}
   enableCulling: 0
   cullingUpdateInterval: 0.05
 --- !u!114 &597610330652353424
@@ -1023,6 +1024,7 @@ MonoBehaviour:
   lightningEssence: 0
   logItemTypeDataBase: {fileID: 11400000, guid: 061243096a233554f96518b0d65c5dc3, type: 2}
   logItemValueDataBase: {fileID: 11400000, guid: 96c8bda64fb8fc74cb463aa0998e679b, type: 2}
+  ngPlusLogItemValueDataBase: {fileID: 11400000, guid: 7c819f373a36af94ebcb9b7dca78e466, type: 2}
   dropVisualInterval: 0.08
 --- !u!114 &28769940137761721
 MonoBehaviour:
@@ -2718,6 +2720,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LogProcessingManager
   shopPrefab: {fileID: 8736457687174352817, guid: 854ff5fba47cb73419c619d834b57d40, type: 3}
   shopSpawnPoint: {fileID: 6476569763629907492, guid: 1d08261079c2ad54f89d56a7dca19fac, type: 3}
+  ngPlusLogItemValueDataBase: {fileID: 11400000, guid: 7c819f373a36af94ebcb9b7dca78e466, type: 2}
+  ngPlusLogDurabilityDataBase: {fileID: 11400000, guid: 1271f8ba2c27a634da3fab22cbb0fa2b, type: 2}
 --- !u!1 &6889874334428439381
 GameObject:
   m_ObjectHideFlags: 0
@@ -4122,6 +4126,7 @@ MonoBehaviour:
     probability: 0
   - grade: 4
     probability: 0
+  ngPlusTreeBalanceData: {fileID: 11400000, guid: bf9f83e7b0645744b904200bd0f6e0a9, type: 2}
   currentTreeGenerationStrategy: {fileID: 0}
   mapTypeTreeGenerationDatas:
   - mapType: 2

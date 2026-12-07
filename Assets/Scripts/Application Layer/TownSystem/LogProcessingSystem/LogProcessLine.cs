@@ -53,6 +53,13 @@ public class LogProcessLine : MonoBehaviour
         ReleaseEvents();
     }
 
+    /// <summary>새 게임+ 전용 원목 가치·가공량 표를 이 라인의 평가기·커터에 넣는다(LogProcessingManager가 새 게임+일 때만 부른다).</summary>
+    public void ApplyNewGamePlusBalance(LogItemValueDataBase _valueDataBase, LogDurabilityDataBase _durabilityDataBase)
+    {
+        evaluator.UseNewGamePlusValueDataBase(_valueDataBase);
+        cutter.UseNewGamePlusDurability(_durabilityDataBase);
+    }
+
     private void BindEvents()
     {
         inBelt.LogOutEvent -= LogToCutter;
