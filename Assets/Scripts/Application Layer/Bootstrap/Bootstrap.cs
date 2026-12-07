@@ -280,6 +280,17 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
     }
 
     /// <summary>
+    /// 엔딩 씬이 마지막 화면(감사 문구·플레이 기록)에 도착했을 때 EndingDirector가 부른다. 이때부터 엔딩을 본 것으로 세이브에 남는다.
+    /// 그 전에 게임을 끄면 이어하기 후 다시 엔딩으로 출발할 수 있다.
+    /// </summary>
+    public void MarkEndingSeen()
+    {
+        if (isTempScene) return;
+
+        saveManager?.MarkEndingSeen();
+    }
+
+    /// <summary>
     /// 엔딩 → 메인메뉴 시작. 마을 → 메인메뉴(TownProductionManager.StartGoToMainMenu)처럼 카메라 상승 시작과 같은 타이밍에
     /// 메인메뉴 패널을 들여온다(OnGoToMainMenuCurtainReveal). 상승이 끝나면 엔딩이 GoToMainMenuScene()으로 씬을 바꾸고,
     /// 이후는 평소 메인메뉴 복귀(SetupMainMenuScene)와 같다.

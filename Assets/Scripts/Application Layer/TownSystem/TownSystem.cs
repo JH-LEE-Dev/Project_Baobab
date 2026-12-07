@@ -7,8 +7,6 @@ public class TownSystem : MonoBehaviour
     public event Action ActivatePortalEvent;
     public event Action MainMenuCurtainRollbackEvent;
     public event Action GoToMainMenuCurtainRevealEvent;
-    /// <summary>엔딩 시작(소풍 바구니를 가진 채 오프로드에 탄 순간). GameInstaller가 엔딩 시청을 기록하고 저장한다.</summary>
-    public event Action EndingStartedEvent;
     /// <summary>엔딩 출발 하늘 연출이 끝난 순간. GameInstaller가 엔딩 씬으로 넘긴다.</summary>
     public event Action EndingDepartedEvent;
     //외부 의존성
@@ -634,10 +632,10 @@ public class TownSystem : MonoBehaviour
         townUnitSpawner?.CancelActiveTasksForTeleport();
         townUnitSpawner?.PauseAllNPCs();
 
-        // 저장 뒤에 원목을 더 보내지 않도록 원격 운반을 먼저 멈춘 다음, 엔딩 시청을 기록하고 저장한다.
+        // 떠나기 직전 자동저장(EndingAscendComplete) 뒤에 원목을 더 보내지 않도록 원격 운반을 먼저 멈춘다.
+        // 엔딩 시청 기록은 여기서가 아니라 엔딩 씬 마지막 화면에서 남긴다(도중에 끄면 이어하기 후 다시 볼 수 있다).
         offroadContainer.StopRemoteTransportForDeparture();
         logProcessingManager.StopRemoteDepositForDeparture();
-        EndingStartedEvent?.Invoke();
         return true;
     }
 

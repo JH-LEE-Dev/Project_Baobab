@@ -139,9 +139,10 @@ public class GameInstaller : MonoBehaviour
         saveManager.LoadGameData();
         townSystem.SetEndingSeen(saveManager.bEndingSeen);
 
-        // 엔딩 도전과제는 엔딩 출발 순간 한 번만 시도되고, 그 뒤로는 CanStartEnding이 막혀 다시 기회가 없다.
-        // 엔딩 시청 기록은 출발 순간 세이브에 남으므로, 그때 해금이 실패했으면(스팀 미실행·통계 미수신·서버 저장 실패)
+        // 엔딩 도전과제는 엔딩 출발 순간 시도되고, 엔딩을 끝까지 본 뒤로는 CanStartEnding이 막혀 다시 기회가 없다.
+        // 엔딩 시청 기록은 엔딩 마지막 화면에서 세이브에 남으므로, 출발 때 해금이 실패했으면(스팀 미실행·통계 미수신·서버 저장 실패)
         // 이어하기로 이 세이브를 불러올 때 다시 시도한다. 이미 해금됐으면 아무 일도 없다.
+        // (엔딩 도중 꺼서 기록이 없으면 다음 출발 때 다시 시도된다.)
         if (true == saveManager.bEndingSeen)
         {
             SteamAchievementService.Unlock(AchievementID.EndingStarted);
@@ -320,21 +321,12 @@ public class GameInstaller : MonoBehaviour
         inDungeonSystem.inDungeonObjectManager.LootGrowthTierChangedEvent -= LootGrowthTierChanged;
         inDungeonSystem.inDungeonObjectManager.LootGrowthTierChangedEvent += LootGrowthTierChanged;
 
-        townSystem.EndingStartedEvent -= EndingStarted;
-        townSystem.EndingStartedEvent += EndingStarted;
-
         townSystem.EndingDepartedEvent -= EndingDeparted;
         townSystem.EndingDepartedEvent += EndingDeparted;
     }
 
-    // 엔딩 시작(탑승 순간). 엔딩을 본 것으로 기록한 뒤 저장한다.
-    // 엔딩 도중 게임을 꺼도 본 것으로 남는다.
-    private void EndingStarted()
-    {
-        saveManager.MarkEndingSeen();
-        townSystem.SetEndingSeen(true);
-    }
-
+    // 엔딩 시청 기록은 탑승 순간이 아니라 엔딩 씬 마지막 화면에서 남긴다(EndingDirector → BootStrap.MarkEndingSeen).
+    // 엔딩 도중 게임을 끄면 보지 않은 것으로 남아, 이어하기 후 다시 차에 타면 엔딩을 볼 수 있다.
     private void EndingDeparted()
     {
         // 엔딩 마지막 기록 화면에 띄울 누적 기록(떠나기 직전 자동저장과 같은 값).
@@ -349,7 +341,6 @@ public class GameInstaller : MonoBehaviour
         townSystem.GoToMainMenuCurtainRevealEvent -= GoToMainMenuCurtainReveal;
         inDungeonSystem.GoToMainMenuCurtainRevealEvent -= GoToMainMenuCurtainReveal;
         inDungeonSystem.inDungeonObjectManager.LootGrowthTierChangedEvent -= LootGrowthTierChanged;
-        townSystem.EndingStartedEvent -= EndingStarted;
         townSystem.EndingDepartedEvent -= EndingDeparted;
     }
 

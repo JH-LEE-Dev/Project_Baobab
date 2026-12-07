@@ -228,6 +228,10 @@ public class EndingDirector : MonoBehaviour
         if (null != cover) yield return WaitTween(cover.FadeBlack(0f, picnicFadeInSeconds));
         yield return new WaitForSeconds(picnicBeforeMessageSeconds);
 
+        // 마지막 화면(감사 문구·플레이 기록)에 왔으면 엔딩을 본 것으로 세이브에 남긴다.
+        // 그 전에 게임을 끄면 이어하기 후 소풍 바구니를 가진 채 차에 타서 엔딩을 다시 볼 수 있다.
+        MarkEndingSeen();
+
         if (null != resultPanel)
         {
             string title = GetThanksMessage();
@@ -376,6 +380,12 @@ public class EndingDirector : MonoBehaviour
     private static IEnumerator WaitTween(Tween _tween)
     {
         if (null != _tween && _tween.IsActive()) yield return _tween.WaitForCompletion();
+    }
+
+    private static void MarkEndingSeen()
+    {
+        BootStrap bootStrap = FindAnyObjectByType<BootStrap>();
+        if (null != bootStrap) bootStrap.MarkEndingSeen();
     }
 
     // 본편 마을 → 메인메뉴와 같은 순서. 문구는 본편 HUD가 내려가듯(PopupUIDown) 상승과 함께 걷는다.

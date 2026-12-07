@@ -1043,8 +1043,8 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     }
 
     /// <summary>
-    /// 엔딩이 시작된(하늘로 올라간) 순간 호출한다. 엔딩을 본 것으로 기록한 뒤 바로 저장한다.
-    /// 엔딩 도중 게임을 꺼도 본 것으로 남는다.
+    /// 엔딩 씬이 마지막 화면(감사 문구·플레이 기록)에 도착했을 때 부른다(EndingDirector → BootStrap.MarkEndingSeen).
+    /// 그 전에 게임을 끄면 엔딩을 보지 않은 것으로 남아, 이어하기 후 소풍 바구니를 가진 채 차에 타면 엔딩을 다시 시작한다.
     /// </summary>
     public void MarkEndingSeen()
     {
@@ -1053,7 +1053,41 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         // 새 게임+ 해금(세이브 밖 표식). 자동저장 설정과 무관하게 남긴다.
         WriteNewGamePlusUnlockFile();
 
-        if (IsAutoSaveEnabled()) SaveGameData();
+        if (IsAutoSaveEnabled()) WriteEndingSeenToDisk();
+    }
+
+    // 엔딩 씬에는 GameInstaller가 없어 SaveGameData가 진행도를 모을 수 없다(character == null 가드).
+    // 마을을 떠날 때의 자동저장(DepartToEnding)이 디스크에 남긴 세이브를 그대로 읽어 엔딩 시청 표시만 더해 다시 쓴다.
+    private void WriteEndingSeenToDisk()
+    {
+        // SaveGameData와 같은 저장 차단(읽지 못한 세이브 보호·새 게임+ 회차 불일치). 이 경우 DepartToEnding 저장도 건너뛰었다.
+        if (bSaveBlockedByUnreadableSave || bSaveBlockedByModeMismatch) return;
+
+        ESaveSlotState state = ReadSaveSlot(GetSaveFilePath(), out GameSaveData data, out _);
+        if (ESaveSlotState.Usable != state)
+        {
+            Debug.LogWarning($"[SaveManager] Could not record the ending as seen: the save file is not usable ({state}).");
+            return;
+        }
+
+        if (true == data.bEndingSeen) return;
+
+        data.bEndingSeen = true;
+        byte[] encryptedData = Encrypt(JsonUtility.ToJson(data));
+
+        if (WriteSaveFileWithBackup(encryptedData, "MarkEndingSeen"))
+        {
+            if (SteamCloudSaveService.Upload(encryptedData))
+            {
+                ClearCloudTombstone();
+            }
+
+            Debug.Log("[SaveManager] Ending recorded as seen in the save file.");
+        }
+        else
+        {
+            Debug.LogError("[SaveManager] Local save failed while recording the ending as seen; skipping cloud upload.");
+        }
     }
 
     private void ApplyLoadedData(GameSaveData _data)
