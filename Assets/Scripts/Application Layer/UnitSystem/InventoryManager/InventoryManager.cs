@@ -336,9 +336,11 @@ public class InventoryManager : MonoBehaviour, IInventory, IInventoryForSkill, I
         {
             InventorySlot slot = inventorySlots[i];
             InventorySlotSaveData slotData = new InventorySlotSaveData();
-            slotData.totalCount = slot.totalCount;
+            slotData.totalCount = slot.totalCount > 0 ? slot.totalCount : 0;
 
-            if (slot.itemData != null)
+            // 마지막 하나를 보낸 뒤 칸을 비우기 전(한 간격)에 저장되면 종류만 있고 개수 0인 칸이 된다.
+            // 그대로 기록하면 불러온 뒤 빈 칸처럼 보이는데 다른 종류가 안 들어간다. 빈 칸으로 기록한다.
+            if (slot.itemData != null && slot.totalCount > 0)
             {
                 ItemSaveData itemSaveData = new ItemSaveData();
                 itemSaveData.itemType = slot.itemData.itemType;

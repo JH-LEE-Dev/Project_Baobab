@@ -88,18 +88,6 @@ public class ShockWave : MonoBehaviour
         maxEffectiveDistance = initialMaxDist + (effectiveExpandSpeed * lifeTime);
     }
 
-    /// <summary>[로그라이크 전용] SetValue로 정한 피해에 배율을 곱한다(충격파 MAX 2중 발생의 두 번째 60%). 본편은 부르지 않는다.</summary>
-    public void MultiplyDamage(float _multiplier)
-    {
-        damage *= _multiplier;
-    }
-
-    /// <summary>[로그라이크 전용] SetValue로 정한 피해를 다른 값으로 바꾼다(회전베기 + 충격파 360도 충격파의 고정 피해). 본편은 부르지 않는다.</summary>
-    public void OverrideDamage(float _damage)
-    {
-        damage = _damage;
-    }
-
     public void SetEnforced(bool _isEnforced)
     {
         bIsEnforced = _isEnforced;
@@ -211,18 +199,7 @@ public class ShockWave : MonoBehaviour
             if (hitTargets.Contains(target)) continue;
             
             // 2. 타입 체크 (레이어 필터링이 잘 되어 있다면 무시 가능하지만 안전을 위해 유지)
-            if (!(target is TreeObj treeObj))
-            {
-                // [로그라이크] 스텔라 III에서는 충격파도 별을 친다. 본편은 bSkillsHitRunTargets가 false라 예전처럼 건너뛴다.
-                if (RunCombatOverrides.bSkillsHitRunTargets && target is IRunSkillHitTarget runTarget && runTarget.bCanBeHitBySkill
-                    && IsInShockWaveArc(target.Position + target.Offset, centerPos, isoForward, cosThreshold, sweepMinDistSqr, maxDistSqr))
-                {
-                    hitTargets.Add(target);
-                    runTarget.NotifySkillHit();
-                }
-
-                continue;
-            }
+            if (!(target is TreeObj treeObj)) continue;
 
             // 묘목은 어떤 상호작용도 받지 않는다(피해, 화상, 첫 타격 콜백 모두).
             if (!treeObj.bCanApplyDamage) continue;
@@ -263,14 +240,14 @@ public class ShockWave : MonoBehaviour
                         finalDamage *= damageMultiplier;
                     }
 
-                    // [로그라이크] 포자 충격파(포자 수류탄 + 충격파): 맞은 나무 자리를 알린다(이 타격으로 풀에 돌아가기 전에). 본편은 구독자가 없어 지나간다.
-                    if (RunCombatHooks.HasShockWaveHitTreeListener) RunCombatHooks.NotifyShockWaveHitTree(treeObj.Position);
-
                     // 마무리 벌목: 체력이 기준 이하인 나무는 남은 체력 전부(치명타 배율 포함)를 받는다.
                     finalDamage = FinalAttackRule.ApplyToSkillDamage(treeObj, finalDamage, finalAttackHealthRatio, finalAttackDamageMul);
 
                     treeObj.TakeDamage(finalDamage, true, bIsCritical);
                     hitTargets.Add(target);
+
+                    // 루미(새 게임+ 특성): 충격파가 나무에 준 피해의 일정 비율로 추가 타격한다. 루미가 없으면 아무 일도 없다.
+                    LumiCompanion.ReportHit(treeObj, finalDamage);
 
                     // 과열 충격파에 맞은 나무에는 방금 들어간 피해의 비율로 화상을 건다(부메랑·드론과 같은 화상 하나를 공유).
                     // 이 타격으로 죽어 풀로 반환됐으면 ApplyOverheatBurn이 IsPooled/활성 여부 가드로 알아서 무시한다.
@@ -288,22 +265,6 @@ public class ShockWave : MonoBehaviour
                 }
             }
         }
-    }
-
-    /// <summary>나무 판정(ApplyShockWaveDamageToTargets)과 같은 거리 고리·각도 판정. 로그라이크 별 판정에만 쓴다.</summary>
-    private bool IsInShockWaveArc(Vector3 _targetPos, Vector3 _centerPos, Vector3 _isoForward, float _cosThreshold, float _sweepMinDistSqr, float _maxDistSqr)
-    {
-        float isoDistSq = GetIsometricDistSq(_targetPos, _centerPos);
-        if (isoDistSq < _sweepMinDistSqr || isoDistSq > _maxDistSqr) return false;
-
-        Vector3 targetOffset = _targetPos - _centerPos;
-        Vector3 targetDir = Vector3.right;
-        if (targetOffset.sqrMagnitude > 0.0001f)
-        {
-            targetDir = new Vector3(targetOffset.x, targetOffset.y * 2f, 0f).normalized;
-        }
-
-        return Vector3.Dot(_isoForward, targetDir) >= _cosThreshold;
     }
 
     private float GetIsometricDistSq(Vector3 _p1, Vector3 _p2)

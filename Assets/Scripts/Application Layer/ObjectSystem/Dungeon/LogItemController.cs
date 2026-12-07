@@ -303,6 +303,8 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
             // 이 루프 안에서 원목이 한꺼번에 습득되면 인벤토리 UI가 개수만큼 같은 갱신을 되풀이한다. 루프를 구간으로
             // 표시해 두면 UI가 결과가 같은 갱신을 구간 끝에서 한 번에 처리한다(ItemPickupBatch 참고).
             ItemPickupBatch.Begin();
+            // 본편 숲: 이 루프 안에서만 날아가는 원목의 정렬 순서 갱신을 몇 프레임에 한 번으로 늦춘다(LogItem.FlyingSortInterval).
+            LogItem.bFlyingSortLagScope = true;
 
             try
             {
@@ -314,6 +316,7 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
             }
             finally
             {
+                LogItem.bFlyingSortLagScope = false;
                 ItemPickupBatch.End();
             }
         }

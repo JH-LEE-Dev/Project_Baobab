@@ -136,8 +136,6 @@ public enum SoundID
     ResultUIClose = -2002228350,
     ResultUIHover = -1516908900,
     ResultUIOpen = -1959115002,
-    SFXCardSelectNormal = 2034326690,
-    SFXInCardSleeve = -1496185187,
     AxeBreakingEx = 1393049894,
     AxeBreaking = -197311369,
     AxeBreakingFinal = -43994528,
@@ -146,10 +144,6 @@ public enum SoundID
     Swing = 1971635652,
     GrassFootstep = -398605290,
     GroundFootstep = 872570553,
-    RareRevealBeat = -995468209,
-    RareRevealChime = -1694971305,
-    RareRevealTick = 1524996226,
-    RoguelikePressurePulse = -154550249,
 }
 
 public enum MixerID

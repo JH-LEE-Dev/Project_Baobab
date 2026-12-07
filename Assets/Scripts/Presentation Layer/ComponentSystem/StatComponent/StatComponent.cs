@@ -32,8 +32,8 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
 
     [Header("Movement")]
     public float originalSpeed = 1f;
-    // [로그라이크] 공격 중 감속을 적용하지 않는다(기획서 v2.2 3-1). 본편은 행동 중 speedDecreaseWhileAction배로 줄어든다.
-    public float speed => (activeActionCount > 0 && false == GameModeContext.IsRoguelike) ? originalSpeed * speedDecreaseWhileAction : originalSpeed;
+    // 행동 중에는 speedDecreaseWhileAction배로 줄어든다.
+    public float speed => (activeActionCount > 0) ? originalSpeed * speedDecreaseWhileAction : originalSpeed;
 
     private int activeActionCount = 0;
 
@@ -135,6 +135,17 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public float baseBoomerangDamageInterval { get; private set; }
     public float boomerangAttackSpeedMultiplier { get; private set; } = 1.0f;
     private PercentAccumulator boomerangAttackSpeedAccum;
+
+    // ── 기본 공격력 증가 (새 게임+) ──
+    // 도끼·충격파·부메랑·드론의 기본 공격력 상수에 곱하는 배율. 특성 수치는 다른 데미지 특성처럼 % 단위로 누적된다
+    // (100 = 2배). 각 무기의 데미지 특성 배율과는 곱해진다. 특성이 없으면 1이라 결과가 예전과 같다.
+    public float baseAttackMultiplier { get; private set; } = 1.0f;
+    private PercentAccumulator baseAttackAccum;
+
+    // ── 루미 (새 게임+) ──
+    // 루미 추가 타격 비율. 도끼 평타·충격파가 나무에 준 피해의 이 비율만큼 루미가 한 번 더 때린다(20 = 20%). 0이면 루미 없음.
+    public float lumiDamageRatio { get; private set; } = 0f;
+    private PercentAccumulator lumiDamageRatioAccum;
 
     [Header("Axe - Drone")]
     public int droneCount = 0; // "드론" 스킬 레벨 = 던전 입장 시 캐릭터를 따라다니는 드론 개수 (0이면 미해금 상태로 소환되지 않음)
@@ -320,71 +331,7 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public void IncreaseAxeDamage(float _amount)
     {
         axeDamageMultiplier = axeDamageAccum.Add(axeDamageMultiplier, _amount);
-        axeDamage = baseAxeDamage * axeDamageMultiplier;
-    }
-
-    /// <summary>도끼·충격파·부메랑·드론의 기준값(증가 배율을 곱하기 전 값). 로그라이크가 런 동안 바꿔 끼운다.</summary>
-    public struct CombatBaseStats
-    {
-        public float axeDamage;
-        public float axeAttackCoolTime;
-        public float shockWaveDamage;
-        public float boomerangDamage;
-        public float boomerangDamageInterval;
-        public float boomerangCooldown;
-        public float boomerangMajorAxisRatio;
-        public float droneDamage;
-        public float droneDamageInterval;
-    }
-
-    public CombatBaseStats GetCombatBaseStats()
-    {
-        return new CombatBaseStats
-        {
-            axeDamage = baseAxeDamage,
-            axeAttackCoolTime = baseAxeAttackCoolTime,
-            shockWaveDamage = baseShockWaveDamage,
-            boomerangDamage = baseBoomerangDamage,
-            boomerangDamageInterval = baseBoomerangDamageInterval,
-            boomerangCooldown = baseBoomerangCooldown,
-            boomerangMajorAxisRatio = baseBoomerangMajorAxisRatio,
-            droneDamage = baseDroneDamage,
-            droneDamageInterval = baseDroneDamageInterval,
-        };
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] 기준값을 바꾸고, 이미 쌓인 증가 배율을 그대로 다시 곱해 현재 값을 맞춘다.
-    /// 본편은 부르지 않는다. 로그라이크는 런이 끝나면 GetCombatBaseStats로 받아 둔 원래 값으로 되돌린다.
-    /// </summary>
-    public void SetCombatBaseStats(in CombatBaseStats _stats)
-    {
-        baseAxeDamage = _stats.axeDamage;
-        axeDamage = baseAxeDamage * axeDamageMultiplier;
-
-        baseAxeAttackCoolTime = _stats.axeAttackCoolTime;
-        RecalculateAxeAttackCoolTime();
-
-        baseShockWaveDamage = _stats.shockWaveDamage;
-        shockWaveDamage = baseShockWaveDamage * shockWaveDamageMultiplier;
-
-        baseBoomerangDamage = _stats.boomerangDamage;
-        boomerangDamage = baseBoomerangDamage * boomerangDamageMultiplier;
-
-        baseBoomerangDamageInterval = _stats.boomerangDamageInterval;
-        boomerangDamageInterval = baseBoomerangDamageInterval / boomerangAttackSpeedMultiplier;
-
-        baseBoomerangCooldown = _stats.boomerangCooldown;
-        boomerangCooldown = baseBoomerangCooldown * Mathf.Max(0f, 1f - (boomerangCooldownReductionAlpha / 100.0f));
-
-        baseBoomerangMajorAxisRatio = _stats.boomerangMajorAxisRatio;
-        boomerangMajorAxisRatio = baseBoomerangMajorAxisRatio * boomerangDistanceMultiplier;
-
-        baseDroneDamage = _stats.droneDamage;
-        droneDamage = baseDroneDamage * droneDamageMultiplier;
-
-        baseDroneDamageInterval = _stats.droneDamageInterval;
-        droneDamageInterval = baseDroneDamageInterval / droneAttackSpeedMultiplier;
+        axeDamage = baseAxeDamage * baseAttackMultiplier * axeDamageMultiplier;
     }
 
     public void CanHunting()
@@ -459,7 +406,7 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public void IncreaseShockWaveDamage(float _amount)
     {
         shockWaveDamageMultiplier = shockWaveDamageAccum.Add(shockWaveDamageMultiplier, _amount);
-        shockWaveDamage = baseShockWaveDamage * shockWaveDamageMultiplier;
+        shockWaveDamage = baseShockWaveDamage * baseAttackMultiplier * shockWaveDamageMultiplier;
     }
 
     public void IncreaseShockWaveSpeed(float _amount)
@@ -525,7 +472,7 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
 
     /// <summary>
     /// 과열 수치로 오르는 도끼 공격속도 배율. 특성 배율(axeAttackSpeedMultiplier)과 따로 들고 있다가 마지막에 곱한다.
-    /// OverheatComponent만 넣는다. 과열이 0이면 1이라 본편 다른 스테이지와 로그라이크는 값이 그대로다.
+    /// OverheatComponent만 넣는다. 과열이 0이면 1이라 다른 스테이지는 값이 그대로다.
     /// </summary>
     public float overheatAxeAttackSpeedMultiplier { get; private set; } = 1.0f;
 
@@ -850,7 +797,7 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public void IncreaseBoomerangDamage(float _amount)
     {
         boomerangDamageMultiplier = boomerangDamageAccum.Add(boomerangDamageMultiplier, _amount);
-        boomerangDamage = baseBoomerangDamage * boomerangDamageMultiplier;
+        boomerangDamage = baseBoomerangDamage * baseAttackMultiplier * boomerangDamageMultiplier;
     }
 
     public void IncreaseBoomerangRange(float _amount)
@@ -895,7 +842,26 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public void IncreaseDroneDamage(float _amount)
     {
         droneDamageMultiplier = droneDamageAccum.Add(droneDamageMultiplier, _amount);
-        droneDamage = baseDroneDamage * droneDamageMultiplier;
+        droneDamage = baseDroneDamage * baseAttackMultiplier * droneDamageMultiplier;
+    }
+
+    /// <summary>
+    /// 기본 공격력 증가(새 게임+). 도끼·충격파·부메랑·드론의 기본 공격력 상수를 함께 키운다(% 누적, 100 = 2배).
+    /// 각 무기의 데미지 특성 배율은 그대로 두고 그 위에 곱한다.
+    /// </summary>
+    public void IncreaseBaseAttack(float _amount)
+    {
+        baseAttackMultiplier = baseAttackAccum.Add(baseAttackMultiplier, _amount);
+        axeDamage = baseAxeDamage * baseAttackMultiplier * axeDamageMultiplier;
+        shockWaveDamage = baseShockWaveDamage * baseAttackMultiplier * shockWaveDamageMultiplier;
+        boomerangDamage = baseBoomerangDamage * baseAttackMultiplier * boomerangDamageMultiplier;
+        droneDamage = baseDroneDamage * baseAttackMultiplier * droneDamageMultiplier;
+    }
+
+    /// <summary>루미(새 게임+). 루미 추가 타격 비율을 % 단위로 누적한다(20 = 나무에 준 피해의 20%).</summary>
+    public void IncreaseLumiDamageRatio(float _amount)
+    {
+        lumiDamageRatio = lumiDamageRatioAccum.Add(lumiDamageRatio, _amount);
     }
 
     public void IncreaseDroneRange(float _amount)

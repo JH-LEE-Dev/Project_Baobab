@@ -2,12 +2,15 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// 엔딩 크레딧 동안 오솔길을 달리는 오프로드 차량. 본편 차량의 차체·내부·바퀴·그림자 그림과 바퀴 애니메이터를 쓴다
-/// (RoguelikeOffroadVisual과 같은 구성에 소풍 바구니를 실은 짐칸 그림을 더했다).
+/// 엔딩 크레딧 동안 오솔길을 달리는 오프로드 차량. 본편 차량의 차체·내부·바퀴·그림자 그림과 바퀴 애니메이터를 쓰고,
+/// 소풍 바구니를 실은 짐칸 그림을 더했다.
 ///
 /// 위치와 속도는 EndingDirector가 정하고, 이 컴포넌트는 차체의 손맛만 맡는다.
-///   주행: 본편 TravelSequence처럼 차체에 매 프레임 잔떨림(shakeIntensity)만 주고, 바퀴가 속도에 맞춰 돈다.
-///         (위아래 출렁임·턱 밟기 스쿼시는 차가 떠 보이고 시동 임팩트처럼 보여 넣지 않는다.)
+///   주행: 본편 TravelSequence처럼 차체에 매 프레임 잔떨림(shakeIntensity)을 주고, 바퀴가 속도에 맞춰 돈다.
+///         (늘 있는 위아래 출렁임·스쿼시는 차가 떠 보이고 시동 임팩트처럼 보여 넣지 않는다.)
+///   덜컹: 불규칙한 간격으로 가끔 길의 턱을 밟는다. 바퀴째 1픽셀 튀었다 내려앉고(덜컹), 그 뒤 차체만 바퀴 위에서
+///         눌렸다 되튀며 잦아든다(쇼바). 짐칸 바구니는 차체보다 조금 늦게 따라 출렁인다. 가끔 앞뒤 바퀴가 차례로 밟는다.
+///         움직임은 픽셀 단위로 끊어 그림이 번지지 않게 한다. 그림자는 그대로라 차가 떠 보이지 않는다.
 ///         뒷바퀴 쪽에서 작은 흙먼지(본편 발걸음 먼지 Dust)가 퐁퐁 나온다.
 ///   출발(Launch): 크레딧이 끝나고 화면 밖으로 가속할 때. 앞으로 늘어났다 돌아오며 본편 시동 이펙트(StartUp)가 터지고,
 ///         그 뒤로는 본편 주행처럼 출발 이펙트(Go)가 일정 간격으로 계속 난다.
@@ -36,6 +39,28 @@ public class EndingOffroadVisual : MonoBehaviour
     [Header("주행 떨림")]
     [Tooltip("달리는 동안 매 프레임 잔떨림(월드). 본편 OffRoadVehicle.prefab의 shakeIntensity와 같은 값.")]
     [SerializeField] private float driveShake = 0.008f;
+
+    [Header("덜컹·쇼바 (불규칙, 가끔)")]
+    [Tooltip("바퀴 위에서 출렁이는 차체 그림(차체·내부). 바퀴는 넣지 않는다.")]
+    [SerializeField] private Transform[] suspensionBodyParts;
+    [Tooltip("차체보다 조금 늦게 출렁이는 짐(바구니).")]
+    [SerializeField] private Transform suspensionCargo;
+    [SerializeField] private float bumpIntervalMin = 1.4f;
+    [SerializeField] private float bumpIntervalMax = 4.2f;
+    [Tooltip("한 번 밟을 때 뒷바퀴도 이어서 밟을 확률과 간격(초).")]
+    [SerializeField, Range(0f, 1f)] private float doubleBumpChance = 0.4f;
+    [SerializeField] private float doubleBumpGap = 0.17f;
+    [Tooltip("바퀴째 튀는 높이(픽셀)와 시간.")]
+    [SerializeField] private float bumpHopPixels = 1f;
+    [SerializeField] private float bumpHopSeconds = 0.08f;
+    [Tooltip("차체가 눌리는 깊이(픽셀) 범위. 밟을 때마다 이 안에서 고른다.")]
+    [SerializeField] private Vector2 bumpSquashPixels = new Vector2(1.5f, 2.6f);
+    [Tooltip("쇼바 출렁임 한 번(눌림→되튐)의 길이(초)와 잦아드는 시간(초).")]
+    [SerializeField] private float suspensionPeriod = 0.26f;
+    [SerializeField] private float suspensionDecay = 0.2f;
+    [SerializeField] private float suspensionSeconds = 0.6f;
+    [SerializeField] private float cargoLagSeconds = 0.05f;
+    [SerializeField] private float cargoAmplitudeScale = 1.35f;
 
     [Header("흙먼지 (본편 발걸음 먼지)")]
     [SerializeField] private string dustTag = "Dust";
@@ -74,6 +99,14 @@ public class EndingOffroadVisual : MonoBehaviour
     private ParticleSystem.MinMaxGradient effectColor = new ParticleSystem.MinMaxGradient(Color.white);
     private SpriteRenderer[] bodyRenderers;
 
+    private const float PixelUnit = 1f / 32f;
+    private const int MaxBumps = 2;
+    private readonly float[] bumpStartTimes = { -100f, -100f };
+    private readonly float[] bumpAmplitudes = new float[MaxBumps];
+    private float nextBumpTime;
+    private Vector3[] suspensionBaseLocals;
+    private Vector3 cargoBaseLocal;
+
     /// <summary>차체 그림(그림자 제외)이 차지하는 월드 영역. 앞쪽 나무가 차를 가리는지 볼 때 쓴다.</summary>
     public Bounds BodyBounds
     {
@@ -108,6 +141,17 @@ public class EndingOffroadVisual : MonoBehaviour
 
         basePosition = transform.position;
         nextDustTime = Time.time + Random.Range(dustIntervalMin, dustIntervalMax);
+        nextBumpTime = Time.time + Random.Range(bumpIntervalMin, bumpIntervalMax);
+
+        if (null != suspensionBodyParts)
+        {
+            suspensionBaseLocals = new Vector3[suspensionBodyParts.Length];
+            for (int i = 0; i < suspensionBodyParts.Length; i++)
+            {
+                if (null != suspensionBodyParts[i]) suspensionBaseLocals[i] = suspensionBodyParts[i].localPosition;
+            }
+        }
+        if (null != suspensionCargo) cargoBaseLocal = suspensionCargo.localPosition;
     }
 
     /// <summary>EndingDirector가 정한 이번 프레임의 위치(차체 기준점)와 속도. 손맛 오프셋은 이 위치 위에 얹는다.</summary>
@@ -174,6 +218,13 @@ public class EndingOffroadVisual : MonoBehaviour
             SpawnDust();
         }
 
+        if (now >= nextBumpTime)
+        {
+            nextBumpTime = now + Random.Range(bumpIntervalMin, bumpIntervalMax);
+            StartBump(0, now);
+            if (Random.value < doubleBumpChance) StartBump(1, now + doubleBumpGap);
+        }
+
         // 본편 TravelSequence처럼 달리는 동안 Go 이펙트를 일정 간격으로 낸다.
         if (bLaunched && now >= nextGoEffectTime)
         {
@@ -192,6 +243,8 @@ public class EndingOffroadVisual : MonoBehaviour
         float now = Time.time;
         Vector2 scale = Vector2.one;
         Vector3 bodyOffset = Vector3.zero;
+        float suspension = 0f;
+        float cargo = 0f;
 
         if (EState.Drive == state)
         {
@@ -199,6 +252,14 @@ public class EndingOffroadVisual : MonoBehaviour
             if (speed > 0.01f)
             {
                 bodyOffset += new Vector3(Random.Range(-driveShake, driveShake), Random.Range(-driveShake, driveShake), 0f);
+            }
+
+            // 덜컹: 바퀴째 짧게 튀고, 차체·짐은 바퀴 위에서 눌렸다 되튄다.
+            if (speed > 0.01f)
+            {
+                bodyOffset.y += SnapPixel(GetBumpHop(now));
+                suspension = SnapPixel(GetSuspension(now, 0f, 1f));
+                cargo = SnapPixel(GetSuspension(now, cargoLagSeconds, cargoAmplitudeScale));
             }
 
             // 출발: 앞으로 늘어났다가 스프링처럼 돌아온다.
@@ -224,7 +285,66 @@ public class EndingOffroadVisual : MonoBehaviour
             flipRoot.localPosition = bodyOffset;
         }
 
+        ApplySuspension(suspension, cargo);
+
         if (null != sortingGroup) sortingGroup.sortingOrder = -Mathf.RoundToInt(basePosition.y * 100f);
+    }
+
+    private void StartBump(int _index, float _startTime)
+    {
+        bumpStartTimes[_index] = _startTime;
+        float squash = Random.Range(bumpSquashPixels.x, bumpSquashPixels.y);
+        // 뒷바퀴는 앞바퀴보다 조금 약하게 밟는다.
+        bumpAmplitudes[_index] = (0 == _index ? squash : squash * 0.7f) * PixelUnit;
+    }
+
+    // 바퀴째 튀는 높이: 짧은 삼각 펄스(위로 bumpHopPixels까지 올라갔다 내려온다).
+    private float GetBumpHop(float _now)
+    {
+        float hop = 0f;
+        for (int i = 0; i < MaxBumps; i++)
+        {
+            float t = _now - bumpStartTimes[i];
+            if (t < 0f || t >= bumpHopSeconds) continue;
+
+            float k = 1f - Mathf.Abs(t / Mathf.Max(0.001f, bumpHopSeconds) * 2f - 1f);
+            hop = Mathf.Max(hop, k * bumpHopPixels * PixelUnit * (0 == i ? 1f : 0.7f));
+        }
+        return hop;
+    }
+
+    // 쇼바: 바퀴가 튄 직후부터 차체가 아래로 눌렸다가 위로 되튀며 잦아든다(감쇠 사인, 처음은 아래로).
+    private float GetSuspension(float _now, float _lag, float _scale)
+    {
+        float y = 0f;
+        float omega = Mathf.PI * 2f / Mathf.Max(0.01f, suspensionPeriod);
+        for (int i = 0; i < MaxBumps; i++)
+        {
+            float t = _now - bumpStartTimes[i] - bumpHopSeconds * 0.5f - _lag;
+            if (t < 0f || t >= suspensionSeconds) continue;
+
+            y += -Mathf.Sin(omega * t) * Mathf.Exp(-t / Mathf.Max(0.01f, suspensionDecay)) * bumpAmplitudes[i] * _scale;
+        }
+        return y;
+    }
+
+    private static float SnapPixel(float _value)
+    {
+        return Mathf.Round(_value / PixelUnit) * PixelUnit;
+    }
+
+    private void ApplySuspension(float _body, float _cargo)
+    {
+        if (null != suspensionBodyParts && null != suspensionBaseLocals)
+        {
+            for (int i = 0; i < suspensionBodyParts.Length; i++)
+            {
+                if (null == suspensionBodyParts[i]) continue;
+                suspensionBodyParts[i].localPosition = suspensionBaseLocals[i] + new Vector3(0f, _body, 0f);
+            }
+        }
+
+        if (null != suspensionCargo) suspensionCargo.localPosition = cargoBaseLocal + new Vector3(0f, _cargo, 0f);
     }
 
     private void SpawnDust()

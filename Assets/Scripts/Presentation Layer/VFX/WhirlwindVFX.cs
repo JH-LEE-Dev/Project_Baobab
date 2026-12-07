@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 /// <summary>
 /// 회전베기 1회성 VFX. 스프라이트 대신 32 PPU 픽셀 격자에 맞춘 절차적 쿼드 메쉬로 매 프레임 다시 그린다
-/// (VFX_StellaBurst, VFX_LaserHit와 같은 방식, 정점 알파 = HDR 발광 세기인 BrandWrapGlow 셰이더).
+/// (VFX_LaserHit와 같은 방식, 정점 알파 = HDR 발광 세기인 BrandWrapGlow 셰이더).
 /// 면적이 큰 칼날만은 픽셀 판정을 WhirlwindBlade 셰이더(GPU)에서 해, 공격 범위가 커져도 CPU 비용이 늘지 않는다.
 ///
 /// 구성(약 0.7초, 나무 불꽃은 마지막 타격 뒤 0.4초까지)
@@ -306,7 +306,7 @@ public class WhirlwindVFX : MonoBehaviour
     }
 
     /// <summary>
-    /// _target을 따라다니며 판정 반지름 _attackRadius의 회전베기를 멈추지 않고 반복 재생한다(로그라이크 회전베기 + 부메랑).
+    /// _target을 따라다니며 판정 반지름 _attackRadius의 회전베기를 멈추지 않고 반복 재생한다(현재 부르는 곳 없음).
     /// Stop(PlayId)으로 끝내고, 대상이 파괴되거나 비활성되면 스스로 풀로 돌아간다. 셰이더를 찾지 못하면 null을 돌려준다.
     /// </summary>
     public static WhirlwindVFX SpawnAttached(Transform _target, float _attackRadius)

@@ -302,6 +302,14 @@ public static class UploadPreflightCheck
                           "Tools > 빌드 > \"벤치마크 하네스 빌드에 포함\"을 끄고 다시 빌드하십시오.");
         }
 
+        // 지인 플레이 테스트 기록(Assets/Scripts/Playtest)은 플레이 테스트 빌드에만 들어가야 한다.
+        // 문자열을 직접 쓰는 이유: Playtest 폴더를 통째로 지워도 이 검사는 남아 계속 막아야 한다.
+        if (0 <= Get(_r.Stamp, "DEFINES").IndexOf("BAOBAB_PLAYTEST", StringComparison.Ordinal))
+        {
+            _r.Errors.Add("BAOBAB_PLAYTEST 가 켜진 채 빌드됐습니다. 플레이 테스트 기록이 들어 있어 배포할 수 없습니다. " +
+                          "Tools > 빌드 > \"플레이 테스트 기록 빌드에 포함\"을 끄고 다시 빌드하십시오.");
+        }
+
         if (BuildStampWriter.TryGetGitInfo(out string _head, out bool _dirtyNow))
         {
             string _built = Get(_r.Stamp, "GIT");

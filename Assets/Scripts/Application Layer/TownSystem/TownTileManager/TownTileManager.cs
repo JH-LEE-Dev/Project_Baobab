@@ -44,6 +44,13 @@ public class TownTileManager : MonoBehaviour
     private readonly List<Vector3Int> lootPillarColliderCells = new List<Vector3Int>(4);
     private readonly List<TileBase> lootPillarColliderTiles = new List<TileBase>(4);
 
+    // 제재소 증설로 치워지는 마을 나무(TownTreeRemovedByLineExpansion)의 나무 충돌 칸(ColliderTilemap).
+    // 나무만 끄고 이 칸을 그대로 두면 나무가 없는 자리에 보이지 않는 벽이 남는다. CreateGrid()마다 원래 타일을 기억해 두고,
+    // 증설 단계에 맞춰 비우거나(나무를 치울 때) 되살린다(라인 수가 줄 때).
+    private readonly List<TownTreeRemovedByLineExpansion> expansionTreeMarkers = new List<TownTreeRemovedByLineExpansion>(2);
+    private readonly List<Vector3Int> expansionTreeCells = new List<Vector3Int>(2);
+    private readonly List<TileBase> expansionTreeTiles = new List<TileBase>(2);
+
     public Tilemap GroundTilemap { get; private set; }
     public Tilemap WaterTilemap { get; private set; }
     public Tilemap WaterCornerTilemap { get; private set; }
@@ -105,6 +112,7 @@ public class TownTileManager : MonoBehaviour
         buildingColliderExpansions.Clear();
         lootPillarColliderCells.Clear();
         lootPillarColliderTiles.Clear();
+        ClearExpansionTreeCells();
     }
 
     public void CreateGrid()
@@ -153,6 +161,7 @@ public class TownTileManager : MonoBehaviour
         // "_1", "_2" 접미사 순서를 하이라키 배치 순서에 의존하지 않도록 이름으로 정렬한다.
         buildingColliderExpansions.Sort((a, b) => string.CompareOrdinal(a.gameObject.name, b.gameObject.name));
 
+        CaptureExpansionTreeCells();
         ApplyBuildingExpansion();
         ApplyAmbience();
         // 물 머티리얼을 바꿔 끼운(ApplyAmbience) 뒤에 켠다. 켜짐 사본은 그 머티리얼을 복사해 만든다.
@@ -164,15 +173,9 @@ public class TownTileManager : MonoBehaviour
         ClearLootPillarColliderTiles();
     }
 
-    // 마을 돌풍·물 반짝임·색보정·돌풍 꽃잎·구름 그림자를 켠다. 로그라이크이거나 꺼진 연출은 원래 머티리얼 그대로 둔다.
+    // 마을 돌풍·물 반짝임·색보정·돌풍 꽃잎·구름 그림자를 켠다. 꺼진 연출은 원래 머티리얼 그대로 둔다.
     private void ApplyAmbience()
     {
-        if (GameModeContext.IsRoguelike)
-        {
-            StageAmbienceShaderGlobals.ClearTown();
-            return;
-        }
-
         Material groundMaterial = StageAmbienceShaderGlobals.GetTownGroundMaterialOverride(windGust);
         bool useWind = null != groundMaterial && null != GroundTilemap;
         if (useWind && GroundTilemap.TryGetComponent(out TilemapRenderer groundRenderer))
@@ -190,7 +193,7 @@ public class TownTileManager : MonoBehaviour
     }
 
     // 프리팹에 깔려 있던 애니메이션 타일을 첫 프레임 그림 하나짜리 타일로 바꿔 다시 깐다. 조건(같은 프레임 순서·속도, 셰이더 지원 머티리얼 등)에
-    // 하나라도 안 맞으면 StageTileFrameAnimation이 아무것도 바꾸지 않는다(로그라이크도 그대로).
+    // 하나라도 안 맞으면 StageTileFrameAnimation이 아무것도 바꾸지 않는다.
     // 애니메이션 타일이 속도를 뽑으며 쓰는 난수(Random.Range)는 Instantiate 때 이미 다 쓰였고, 바꾼 타일은 난수를 쓰지 않으므로 난수 흐름도 같다.
     private void ApplyTileFrameAnimation()
     {
@@ -322,6 +325,57 @@ public class TownTileManager : MonoBehaviour
             bool bActive = i < buildingExpansionCount;
             if (expansion.gameObject.activeSelf != bActive)
                 expansion.gameObject.SetActive(bActive);
+        }
+
+        ApplyExpansionTreeCells(buildingExpansionCount + 1);
+    }
+
+    private void ClearExpansionTreeCells()
+    {
+        expansionTreeMarkers.Clear();
+        expansionTreeCells.Clear();
+        expansionTreeTiles.Clear();
+    }
+
+    // 새 Grid의 나무 충돌 칸 중 증설로 치워지는 나무 자리를 기억한다(나무는 마을 씬에 있고 Grid보다 오래 산다).
+    private void CaptureExpansionTreeCells()
+    {
+        ClearExpansionTreeCells();
+        if (ColliderTilemap == null) return;
+
+        TownTreeRemovedByLineExpansion[] markers = FindObjectsByType<TownTreeRemovedByLineExpansion>(FindObjectsInactive.Include);
+        for (int i = 0; i < markers.Length; i++)
+        {
+            TownTreeRemovedByLineExpansion marker = markers[i];
+            if (marker == null) continue;
+
+            // 나무 위치(밑동)는 칸 중심보다 반 칸 위라 그대로 넣으면 칸 경계에 걸려 위 칸이 나온다.
+            // 마을 길찾기(TownTilemapDataProvider.WorldToCell)와 같이 반 칸 내려 그 나무가 선 칸을 찾는다.
+            Vector3 foot = marker.transform.position;
+            foot.y -= ColliderTilemap.cellSize.y * 0.5f;
+            Vector3Int cell = ColliderTilemap.WorldToCell(foot);
+            TileBase tile = ColliderTilemap.GetTile(cell);
+            if (tile == null) continue;
+
+            expansionTreeMarkers.Add(marker);
+            expansionTreeCells.Add(cell);
+            expansionTreeTiles.Add(tile);
+        }
+    }
+
+    // 가공 라인 수에 맞춰 치운 나무 자리의 충돌 칸을 비우거나 되살린다(TownObjectManager.SetProcessLineCount의 나무 끄기와 같은 조건).
+    private void ApplyExpansionTreeCells(int _activeLineCount)
+    {
+        if (ColliderTilemap == null) return;
+
+        for (int i = 0; i < expansionTreeMarkers.Count; i++)
+        {
+            TownTreeRemovedByLineExpansion marker = expansionTreeMarkers[i];
+            if (marker == null) continue;
+
+            TileBase wanted = marker.ShouldBeRemoved(_activeLineCount) ? null : expansionTreeTiles[i];
+            if (ColliderTilemap.GetTile(expansionTreeCells[i]) != wanted)
+                ColliderTilemap.SetTile(expansionTreeCells[i], wanted);
         }
     }
 }

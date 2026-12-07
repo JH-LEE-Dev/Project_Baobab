@@ -23,7 +23,6 @@ namespace Diagnostics.VfxGolden
                 new PooledParticleCase("Pool_TreeDeadEffect_Bottom", "TreeDeadEffect_Bottom", 90),
                 new CriticalImpactCase(),
                 new SporeBigExplosionCase(1),
-                new StellaRangeCase(),
             };
 
             // 묶음별 파일(VfxGoldenCases_*.cs). 기준(base)을 기록한 뒤에는 이 순서를 바꾸지 말고 맨 끝에만 덧붙인다.
@@ -93,30 +92,6 @@ namespace Diagnostics.VfxGolden
             VFX_SporeBigExplosion explosion = effect.GetComponentInChildren<VFX_SporeBigExplosion>(true);
             explosion.SetRange(4.0f);
             explosion.SetTier(tier);
-        }
-    }
-
-    /// <summary>InDungeonVFXManager의 StellaRange 재생: 풀 재생("ShockWave", 0) → SetRadius.</summary>
-    public class StellaRangeCase : VfxGoldenCase
-    {
-        public override string Name => "StellaRange";
-        public override int Frames => 150;
-        public override Vector2 ViewSize => new Vector2(14.0f, 10.0f);
-
-        private VFX_StellaRange range;
-
-        public override void Setup(VfxGoldenContext _context)
-        {
-            ParticleSystem effect = _context.PlayPooled(new VFXPlaySettings("StellaRangeEffect", Vector3.zero, Quaternion.identity, "ShockWave", 0, null));
-            range = effect.GetComponentInChildren<VFX_StellaRange>(true);
-            range.SetRadius(3.0f);
-        }
-
-        public override void OnFrame(VfxGoldenContext _context, int _frame)
-        {
-            // 유지 → 폭발 직전 강조(RoguelikeSkillVfxPlayer가 폭발 전에 Activate) → 퇴장(End)
-            if (70 == _frame) range.Activate();
-            if (100 == _frame) range.End();
         }
     }
 }

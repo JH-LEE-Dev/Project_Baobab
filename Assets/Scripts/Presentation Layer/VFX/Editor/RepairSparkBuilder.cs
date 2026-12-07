@@ -5,15 +5,14 @@ using UnityEngine;
 
 /// <summary>
 /// 수리 스파크 이펙트 에셋 구성기. 여러 번 실행해도 같은 결과로 맞춘다.
-///  1) M_RepairSpark.mat: 정점 색(RGB) + 정점 알파(발광 세기)를 그리는 BrandWrapGlow 머티리얼(GlowMin 1.2 / GlowMax 6, 스텔라 폭발과 같은 기준)
-///  2) VFX_RepairSpark.prefab: 스텔라 범위 프리팹의 풀 규약 구조(루트 ParticleSystem + 메쉬 자식)를 복제해 VFX_RepairSpark 컴포넌트로 교체
+///  1) M_RepairSpark.mat: 정점 색(RGB) + 정점 알파(발광 세기)를 그리는 BrandWrapGlow 머티리얼(GlowMin 1.2 / GlowMax 6)
+///  2) VFX_RepairSpark.prefab: 풀 규약 구조(루트 ParticleSystem + 메쉬 자식)의 기존 프리팹에서 VFX_RepairSpark 값을 맞춘다
 ///  3) OffRoadVehicle.prefab: 수리함(RepairBox)의 VFXComponent 풀 목록에 RepairSpark 태그를 등록하고, 스파크 위치(RepairSparkPoint)를 모루 윗면으로 맞춘다
 /// </summary>
 public static class RepairSparkBuilder
 {
     private const string MaterialPath = "Assets/Graphics/VFX/Materials/M_RepairSpark.mat";
     private const string ShaderName = "Custom/VFX/BrandWrapGlow";
-    private const string SourcePrefabPath = "Assets/Prefabs/VFX/Roguelike/VFX_StellaRange.prefab";
     private const string PrefabPath = "Assets/Prefabs/VFX/Repair/VFX_RepairSpark.prefab";
     private const string VehiclePrefabPath = "Assets/Prefabs/Objects/OffRoadVehicle/OffRoadVehicle.prefab";
 
@@ -68,19 +67,11 @@ public static class RepairSparkBuilder
 
     private static ParticleSystem BuildPrefab(Material _material)
     {
+        // 처음 만들 때 복제하던 원본 프리팹은 지워졌으므로, 이미 있는 프리팹의 값만 다시 맞춘다.
         if (null == AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath))
         {
-            string folder = System.IO.Path.GetDirectoryName(PrefabPath).Replace('\\', '/');
-            if (false == AssetDatabase.IsValidFolder(folder))
-            {
-                AssetDatabase.CreateFolder("Assets/Prefabs/VFX", "Repair");
-            }
-
-            if (false == AssetDatabase.CopyAsset(SourcePrefabPath, PrefabPath))
-            {
-                Debug.LogError("[RepairSparkBuilder] 프리팹 복제 실패: " + SourcePrefabPath);
-                return null;
-            }
+            Debug.LogError("[RepairSparkBuilder] 프리팹이 없습니다(복제 원본이 지워져 새로 만들 수 없음): " + PrefabPath);
+            return null;
         }
 
         GameObject root = PrefabUtility.LoadPrefabContents(PrefabPath);
@@ -89,18 +80,15 @@ public static class RepairSparkBuilder
         {
             root.name = "VFX_RepairSpark";
 
-            // 메쉬 자식(원래 RangeMesh): 스텔라 범위 컴포넌트를 제거하고 수리 스파크 컴포넌트를 붙인다
-            VFX_StellaRange range = root.GetComponentInChildren<VFX_StellaRange>(true);
+            // 메쉬 자식: 수리 스파크 컴포넌트가 붙어 있는 오브젝트
             VFX_RepairSpark effect = root.GetComponentInChildren<VFX_RepairSpark>(true);
-            Transform meshTransform = null != effect ? effect.transform : (null != range ? range.transform : null);
+            Transform meshTransform = null != effect ? effect.transform : null;
 
             if (null == meshTransform)
             {
                 Debug.LogError("[RepairSparkBuilder] 메쉬 자식을 찾지 못했습니다.");
                 return null;
             }
-
-            if (null != range) Object.DestroyImmediate(range, true);
 
             meshTransform.name = "SparkMesh";
             if (null == effect) effect = meshTransform.gameObject.AddComponent<VFX_RepairSpark>();

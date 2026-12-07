@@ -612,7 +612,7 @@ namespace Diagnostics.VfxGolden
     }
 
     /// <summary>
-    /// InDungeonVFXManager.BeginBrandStarWrap: 프리팹 인스턴스 → Begin(나무 비주얼, "Objects"). 끝은 RoguelikeSkillVfxPlayer.EndMarkWrap의 End()
+    /// InDungeonVFXManager.BeginBrandStarWrap: 프리팹 인스턴스 → Begin(나무 비주얼, "Objects"). 끝은 End()
     /// (퇴장 연출 뒤 ReturnToPoolEvent → 풀이 SetActive(false)).
     /// </summary>
     public class DungeonBrandStarWrapCase : DungeonGoldenCase

@@ -72,13 +72,6 @@ public class UIView_HUD : UIView
     private int quakeCurrent = 0;
     private int quakeMax = 1;
 
-    // 로그라이크 런: 본편 스태미너 바 · 대쉬 게이지는 화면에서만 숨기고(CanvasGroup alpha 0) 같은 호출을 로그라이크 HUD의 새 컴포넌트에도 전달한다(RoguelikeHUDLink).
-    private GameObject hudStaminaRoot;
-    private CanvasGroup staminaCanvasGroup;
-    private float staminaOriginalAlpha = 1f;
-    private bool bRunStaminaHidden = false;
-    private UI_RoguelikeDashCells syncedRunDashCells;
-
     [Header("Indicator Settings")]
     [SerializeField] private float dirIndicatorShowDelay = 1f;
 
@@ -177,10 +170,6 @@ public class UIView_HUD : UIView
     private void OnStaminaRecoverWasted()
     {
         hudStaminaBar?.PlayRecoverWasted();
-
-        UI_RoguelikeStaminaBar _runBar = RunStaminaBar;
-        if (null != _runBar)
-            _runBar.PlayRecoverWasted();
     }
 
     /// <summary>캐릭터가 맞은 순간(나무 열기): 붉은 화면을 한 번 띄우고 피로도 바를 가볍게 흔든다. 피로도 감소량과 무관하다.</summary>
@@ -195,25 +184,15 @@ public class UIView_HUD : UIView
     private void OnStaminaDamaged(float _lossRatio)
     {
         hudStaminaBar?.PlayDamaged(_lossRatio);
-
-        UI_RoguelikeStaminaBar _runBar = RunStaminaBar;
-        if (null != _runBar)
-            _runBar.PlayDamaged(_lossRatio);
     }
 
     private void OnStaminaRecovered(float _gainRatio)
     {
         hudStaminaBar?.PlayRecovered(_gainRatio);
-
-        UI_RoguelikeStaminaBar _runBar = RunStaminaBar;
-        if (null != _runBar)
-            _runBar.PlayRecovered(_gainRatio);
     }
 
     public override void Update()
     {
-        SyncRunHud();
-
         if (null != character && null != character.pHealthComponent)
         {
             UsedSteminaEvent(character.pHealthComponent.GetCurrentStamina(), character.pHealthComponent.GetMaxStamina());
@@ -260,18 +239,13 @@ public class UIView_HUD : UIView
 
     /// <summary>
     /// [UI 작업용] 대시 해금 여부·찬 횟수·최대 횟수가 바뀔 때 불린다(최초 바인딩 때도 한 번).
-    /// _bUnlocked가 false면 대시를 쓸 수 없는 상태(전리품 미보유, 마을, 로그라이크)라 숨기면 된다.
+    /// _bUnlocked가 false면 대시를 쓸 수 없는 상태(전리품 미보유, 마을)라 숨기면 된다.
     /// </summary>
     private void UpdateDashCharges(bool _bUnlocked, int _currentCharges, int _maxCharges)
     {
         bDashShownUnlocked = _bUnlocked;
         dashShownCharges = _currentCharges;
         dashShownMax = _maxCharges;
-
-        // 로그라이크 런이면 새 대쉬 칸에도 같은 상태를 전달한다(본편 게이지가 없어도 전달한다)
-        UI_RoguelikeDashCells _runCells = RunDashCells;
-        if (null != _runCells)
-            ApplyRunDashState(_runCells);
 
         if (null == hudDashGauge)
             return;
@@ -290,10 +264,6 @@ public class UIView_HUD : UIView
     private void UpdateDashRecharge(float _rechargeProgress)
     {
         dashLastProgress = _rechargeProgress;
-
-        UI_RoguelikeDashCells _runCells = RunDashCells;
-        if (null != _runCells && dashShownCharges < dashShownMax)
-            _runCells.SetCharge(dashShownCharges, _rechargeProgress);
 
         if (null == hudDashGauge)
             return;
@@ -319,30 +289,6 @@ public class UIView_HUD : UIView
                 hudDashGauge.SetChargeSilently(i, _ratio);
             else
                 hudDashGauge.SetCharge(i, _ratio);
-        }
-    }
-
-    // 로그라이크 대쉬 칸으로 해금 · 칸 수 · 충전 상태를 한꺼번에 전달한다. 처음 보이게 되는 순간의 칸 상태는 연출 없이 맞춘다.
-    private void ApplyRunDashState(UI_RoguelikeDashCells _cells)
-    {
-        bool _bBecameVisible = true == bDashShownUnlocked && false == _cells.IsUnlocked;
-
-        _cells.SetMaxCharges(dashShownMax);
-        _cells.SetUnlocked(bDashShownUnlocked);
-
-        for (int i = 0; i < UI_RoguelikeDashCells.MaxCells; i++)
-        {
-            float _ratio = 0f;
-
-            if (i < dashShownCharges)
-                _ratio = 1f;
-            else if (i == dashShownCharges)
-                _ratio = dashLastProgress;
-
-            if (true == _bBecameVisible)
-                _cells.SetChargeSilently(i, _ratio);
-            else
-                _cells.SetCharge(i, _ratio);
         }
     }
 
@@ -396,8 +342,8 @@ public class UIView_HUD : UIView
         switch (_s.op)
         {
             case EBuffHudOp.Add:
-                // 버프 줄이 숨겨진 동안(마을, 로그라이크)에는 새로 띄우지 않는다
-                if (MapType.Town == currentMapType || true == bBuffHiddenForRun)
+                // 버프 줄이 숨겨진 동안(마을)에는 새로 띄우지 않는다
+                if (MapType.Town == currentMapType)
                     return;
 
                 // 스택형은 이미 떠 있으면 값만 바꾼다(AddOrUpdate 재호출은 지속형 갱신용)
@@ -463,8 +409,6 @@ public class UIView_HUD : UIView
 
     public void ApplyRelicSkillHud(in RelicSkillHudSignal _signal)
     {
-        bool _bCanDisplay = false == bEquipmentHiddenForRun;
-
         if (ERelicSkillHudId.MeteorShower == _signal.id)
         {
             bMeteorUnlocked = _signal.bUnlocked;
@@ -479,7 +423,7 @@ public class UIView_HUD : UIView
                 meteorCurrent = 0;
             }
 
-            ApplyRelicSignalToGauge(hudMeteorShowerGauge, _bCanDisplay, bMeteorUnlocked, meteorCurrent, meteorMax, in _signal);
+            ApplyRelicSignalToGauge(hudMeteorShowerGauge, bMeteorUnlocked, meteorCurrent, meteorMax, in _signal);
             return;
         }
 
@@ -497,17 +441,17 @@ public class UIView_HUD : UIView
                 quakeCurrent = 0;
             }
 
-            ApplyRelicSignalToGauge(hudEarthquakeGauge, _bCanDisplay, bQuakeUnlocked, quakeCurrent, quakeMax, in _signal);
+            ApplyRelicSignalToGauge(hudEarthquakeGauge, bQuakeUnlocked, quakeCurrent, quakeMax, in _signal);
         }
     }
 
-    private static void ApplyRelicSignalToGauge(HUD_RelicSkillGauge _gauge, bool _bCanDisplay, bool _bUnlocked,
+    private static void ApplyRelicSignalToGauge(HUD_RelicSkillGauge _gauge, bool _bUnlocked,
         int _current, int _max, in RelicSkillHudSignal _signal)
     {
         if (null == _gauge)
             return;
 
-        bool _bVisible = true == _bCanDisplay && true == _bUnlocked;
+        bool _bVisible = true == _bUnlocked;
         bool _bBecameVisible = true == _bVisible && false == _gauge.IsUnlocked;
 
         // 쿨타임 음영은 숨겨져 있어도 시각 기준으로 맞춰 둔다(다시 보일 때 남은 만큼 그려진다)
@@ -532,9 +476,8 @@ public class UIView_HUD : UIView
 
     private void RefreshRelicSkillHudVisibility()
     {
-        bool _bCanDisplay = false == bEquipmentHiddenForRun;
-        SyncSingleRelicGauge(hudMeteorShowerGauge, true == _bCanDisplay && true == bMeteorUnlocked, meteorCurrent, meteorMax);
-        SyncSingleRelicGauge(hudEarthquakeGauge, true == _bCanDisplay && true == bQuakeUnlocked, quakeCurrent, quakeMax);
+        SyncSingleRelicGauge(hudMeteorShowerGauge, true == bMeteorUnlocked, meteorCurrent, meteorMax);
+        SyncSingleRelicGauge(hudEarthquakeGauge, true == bQuakeUnlocked, quakeCurrent, quakeMax);
     }
 
     private static void SyncSingleRelicGauge(HUD_RelicSkillGauge _gauge, bool _bVisible, int _current, int _max)
@@ -569,7 +512,6 @@ public class UIView_HUD : UIView
     private void Init_HUDStaminaBar()
     {
         GameObject _staminaObject = Instantiate(hudSteminaBarPrefab, moveHUD.transform);
-        hudStaminaRoot = _staminaObject;
         HUD_StaminaGroup _group = _staminaObject.GetComponent<HUD_StaminaGroup>();
 
         // 스태미나 + 버프 조합 프리팹이면 그룹이 둘을 함께 초기화한다. 단독 스태미나 프리팹이면 기존 방식 그대로.
@@ -636,28 +578,6 @@ public class UIView_HUD : UIView
     {
         float newRatio = _currentStemina / _maxStemina;
         hudStaminaBar?.UpdateValue(Mathf.Clamp01(newRatio));
-
-        UI_RoguelikeStaminaBar _runBar = RunStaminaBar;
-        if (null != _runBar)
-        {
-            _runBar.UpdateValue(Mathf.Clamp01(newRatio));
-            _runBar.SetValues(_currentStemina, _maxStemina);
-        }
-    }
-
-    /// <summary>
-    /// 로그라이크 임계점 경고(기획서 v2.5 10-1). 스태미너 바 경고 모션(흔들림 + 색 핑퐁)과 붉은 화면(BloodScreen)을 따로 켠다.
-    /// 임계점을 넘으면 둘 다, 한 번 맞으면 죽는 상태(아직 넘기 전)에서는 바만 켠다. 로그라이크 코디네이터가 부른다.
-    /// </summary>
-    public void SetRoguelikePressureWarning(bool _bBarWarning, bool _bScreenBlood)
-    {
-        if (null != hudStaminaBar)
-            hudStaminaBar.SetForcedWarning(_bBarWarning, _bScreenBlood);
-
-        // 로그라이크 스태미너 바에는 바 경고만 전달한다(붉은 화면은 본편 쪽에서 계속 나온다)
-        UI_RoguelikeStaminaBar _runBar = RunStaminaBar;
-        if (null != _runBar)
-            _runBar.SetForcedWarning(_bBarWarning);
     }
 
     /// <summary>
@@ -669,10 +589,6 @@ public class UIView_HUD : UIView
         // 그때 게이지가 먼저 파괴됐으면 ?.는 걸러내지 못한다(파괴된 오브젝트는 C# 참조로는 null이 아니다).
         if (null != hudStaminaBar)
             hudStaminaBar.SetInvincible(_source, _bInvincible);
-
-        UI_RoguelikeStaminaBar _runBar = RunStaminaBar;
-        if (null != _runBar)
-            _runBar.SetInvincible(_source, _bInvincible);
     }
 
     #endregion
@@ -733,10 +649,10 @@ public class UIView_HUD : UIView
     }
 
     // 4스테이지(MagmaForest)는 맵 규칙으로 과열이 쌓이고, 다른 스테이지는 "예열" 특성이 있을 때만 과열이 있다.
-    // 마을과 로그라이크(장비 HUD 숨김)에서는 보이지 않는다.
+    // 마을에서는 보이지 않는다.
     private bool IsHeatGaugeRequired()
     {
-        if (true == bEquipmentHiddenForRun || MapType.Town == currentMapType)
+        if (MapType.Town == currentMapType)
             return false;
 
         return MapType.MagmaForest == currentMapType || true == bPreheatActive;
@@ -750,107 +666,10 @@ public class UIView_HUD : UIView
 
     #endregion
 
-    /// <summary>
-    /// [로그라이크 전용] 도끼 내구도 HUD(장비 HUD)를 숨긴다. 로그라이크는 도끼 내구도가 무제한이라 표시하지 않는다(기획서 v2.2 10-1).
-    /// 숨긴 동안은 맵이 바뀌어도 다시 켜지지 않는다. 본편에서는 호출되지 않는다.
-    /// </summary>
-    public void SetEquipmentHiddenForRun(bool _bHidden)
-    {
-        bEquipmentHiddenForRun = _bHidden;
-        ChangedActiveStateEquipment(MapType.Town == currentMapType);
-        RefreshRelicSkillHudVisibility();
-
-        if (true == _bHidden)
-            hudEquipment?.SetHeatGaugeVisible(false, false);
-
-        SyncRunHud();
-    }
-
-    private bool bEquipmentHiddenForRun;
-
-    // 로그라이크 런 상태(SetEquipmentHiddenForRun)일 때만 로그라이크 HUD의 스태미너 바 · 대쉬 칸으로 전달한다. 링크 대상이 런 도중에 생겨도 호출할 때마다 확인한다.
-    private UI_RoguelikeStaminaBar RunStaminaBar => true == bEquipmentHiddenForRun ? RoguelikeHUDLink.StaminaBar : null;
-    private UI_RoguelikeDashCells RunDashCells => true == bEquipmentHiddenForRun ? RoguelikeHUDLink.DashCells : null;
-
-    /// <summary>
-    /// 로그라이크 런이고 로그라이크 스태미너 바가 있으면 본편 스태미너 바 · 대쉬 게이지를 화면에서만 숨기고(루트 CanvasGroup alpha 0, 동작은 그대로),
-    /// 아니면 되돌린다. 로그라이크 HUD가 런 도중에 늦게 생기면 대쉬 칸에 지금까지의 대쉬 상태를 한 번 전달한다. 매 프레임 불러도 값이 같으면 아무 일도 하지 않는다.
-    /// </summary>
-    private void SyncRunHud()
-    {
-        bool _bHide = null != RunStaminaBar;
-
-        if (_bHide != bRunStaminaHidden)
-        {
-            bRunStaminaHidden = _bHide;
-            ApplyRunStaminaAlpha();
-        }
-
-        UI_RoguelikeDashCells _runCells = RunDashCells;
-
-        if (_runCells != syncedRunDashCells)
-        {
-            syncedRunDashCells = _runCells;
-
-            if (null != _runCells && null != dashState)
-                ApplyRunDashState(_runCells);
-        }
-    }
-
-    private void ApplyRunStaminaAlpha()
-    {
-        if (null == hudStaminaRoot)
-            return;
-
-        if (null == staminaCanvasGroup)
-        {
-            staminaCanvasGroup = hudStaminaRoot.GetComponent<CanvasGroup>();
-
-            if (null == staminaCanvasGroup)
-                staminaCanvasGroup = hudStaminaRoot.AddComponent<CanvasGroup>();
-
-            staminaOriginalAlpha = staminaCanvasGroup.alpha;
-        }
-
-        staminaCanvasGroup.alpha = true == bRunStaminaHidden ? 0f : staminaOriginalAlpha;
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] 버프 줄을 숨기고 비운다(로그라이크에는 버프 HUD가 동작할 일이 없다. 스태미너 바 바로 위에 임계 바가 놓인다).
-    /// 숨긴 동안은 맵이 바뀌어도 다시 켜지지 않는다. 본편에서는 호출되지 않는다.
-    /// </summary>
-    public void SetBuffHiddenForRun(bool _bHidden)
-    {
-        bBuffHiddenForRun = _bHidden;
-
-        if (null == hudBuffBar)
-            return;
-
-        if (true == _bHidden)
-        {
-            hudBuffBar.Clear();
-            hudBuffBar.gameObject.SetActive(false);
-            return;
-        }
-
-        hudBuffBar.gameObject.SetActive(MapType.Town != currentMapType);
-    }
-
-    private bool bBuffHiddenForRun;
-
-    /// <summary>[로그라이크 전용] 맵 전환용 HUD 내림·올림 모션이 재생 중인지. 진입 암전이 이 모션이 끝난 뒤 걷히게 한다. 본편에서는 호출되지 않는다.</summary>
-    public bool IsMapTransitionMotionPlayingForRun => null != omp && omp.IsPlaying(mapTransitionMotionTag);
-
     private void ChangedActiveStateEquipment(bool _isTwon)
     {
         if (null == hudEquipment)
             return;
-
-        if (bEquipmentHiddenForRun)
-        {
-            hudEquipment.gameObject.SetActive(false);
-            return;
-        }
 
         //WeaponModeChanged(WeaponMode.Axe, !_isTwon);
         hudEquipment.gameObject.SetActive(!_isTwon);
@@ -867,7 +686,7 @@ public class UIView_HUD : UIView
             if (true == _isTwon)
                 hudBuffBar.Clear();
 
-            hudBuffBar.gameObject.SetActive(!_isTwon && false == bBuffHiddenForRun);
+            hudBuffBar.gameObject.SetActive(!_isTwon);
         }
 
         if (null == hudStaminaBar)

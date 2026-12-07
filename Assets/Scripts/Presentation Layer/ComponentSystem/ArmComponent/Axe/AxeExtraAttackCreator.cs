@@ -127,8 +127,7 @@ public class AxeExtraAttackCreator : MonoBehaviour, IShockWaveCreator
 
     private void ApplyShockWaveValues(ShockWave _shockWave, bool _bIsOverheat)
     {
-        // [로그라이크] 충격파 카드의 "범위가 넓어진 만큼 그루당 피해 감소" 배율. 본편은 1이라 그대로다.
-        float finalDamage = stat.shockWaveDamage * RunCombatOverrides.ShockWaveDamageScale;
+        float finalDamage = stat.shockWaveDamage;
         float finalDuration = stat.shockWaveDuration;
 
         // 과열 충격파: 퍼지는 속도는 그대로 두고 유지시간만 늘려 더 멀리 나가게 한다. 피해 배율은 없다

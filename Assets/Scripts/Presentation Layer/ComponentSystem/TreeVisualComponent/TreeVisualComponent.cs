@@ -120,10 +120,6 @@ public class TreeVisualComponent : MonoBehaviour
     [SerializeField] private float shieldHDRIntensity = 1.05f;
     [SerializeField] private float highlightHDRIntensity = 1.05f;
 
-    // 별 표식 링의 HDR 덮어쓰기. 0 이하이면 highlightHDRIntensity를 쓴다(본편 별자리 나무의 기존 동작).
-    // 로그라이크 표식이 SetConstellationMarkActive로 값을 넘기고, 표식이 꺼지면 0으로 돌아간다.
-    private float constellationHDROverride;
-
     [Header("Editor Custom Settings")]
     public TreeType customTreeType = TreeType.OakTree;
     public TreeVisualDataBase treeVisualDataBase;
@@ -350,19 +346,14 @@ public class TreeVisualComponent : MonoBehaviour
     /// <summary>
     /// StarrootForest 별 표식 마커(Constellation)의 표시 여부를 전환한다.
     /// </summary>
-    public void SetConstellationMarkActive(bool _active, float _hdrOverride = 0f)
+    public void SetConstellationMarkActive(bool _active)
     {
         if (constellationRenderer != null)
         {
-            // 꺼질 때는 덮어쓰기를 항상 지운다(풀에서 재사용되는 나무에 남지 않게).
-            float hdrOverride = _active ? Mathf.Max(0f, _hdrOverride) : 0f;
-
             // ResetTree가 스폰/반환마다 false로 호출한다. 이미 같은 상태면 HDR 재적용(렌더러 7개 MPB 갱신)까지 전부 생략한다.
             // HDR 입력값(스프라이트/실드/물 위 상태)이 바뀌는 경로는 각자 UpdateHDRStates를 호출하므로 결과는 동일하다.
-            // 켜진 채로 덮어쓰기 값만 바뀌는 경우(본편 표식 위에 로그라이크 표식)는 HDR만 다시 적용한다.
-            if (constellationRenderer.gameObject.activeSelf == _active && constellationHDROverride == hdrOverride) return;
+            if (constellationRenderer.gameObject.activeSelf == _active) return;
 
-            constellationHDROverride = hdrOverride;
             constellationRenderer.gameObject.SetActive(_active);
             UpdateHDRStates();
         }
@@ -518,15 +509,6 @@ public class TreeVisualComponent : MonoBehaviour
         currentTopVfxColor = _treeData.treeVisualData.topVfxColor;
         currentBottomVfxColor = _treeData.treeVisualData.bottomVfxColor;
         UpdateHDRStates();
-    }
-
-    /// <summary>[로그라이크 전용] ApplySaplingVisual 직후 묘목 위쪽 그림을 바꿔 끼운다(공용 데이터의 잘못된 묘목 그림 보정). 본편은 부르지 않는다.</summary>
-    public void SetSaplingTopSpriteForRun(Sprite _sprite)
-    {
-        if (null == topRenderer || null == _sprite) return;
-
-        topRenderer.sprite = _sprite;
-        defaultTopSprite = _sprite;
     }
 
     // 묘목(Sapling) 비주얼을 적용한다.
@@ -1090,7 +1072,7 @@ public class TreeVisualComponent : MonoBehaviour
 
     /// <summary>
     /// 열기 차오름 진행도(0~1)를 나무 그림에 넣는다(TreeHeatIndicator가 카운트다운 동안 매 프레임 부른다, 끝나면 0).
-    /// 셰이더가 스테이지 설정(꺼진 스테이지·로그라이크는 끔)에 따라 뜨거운 줄기를 밝힌다. 렌더링 전용이다.
+    /// 셰이더가 스테이지 설정(꺼진 스테이지는 끔)에 따라 뜨거운 줄기를 밝힌다. 렌더링 전용이다.
     /// </summary>
     public void SetHeatCharge(float _charge)
     {
@@ -1117,9 +1099,13 @@ public class TreeVisualComponent : MonoBehaviour
         WriteHeatCharge(_charge);
     }
 
+    // 렌더러에 0이 아닌 열기 값을 넣어 둔 상태인지(ResetVisualState가 되돌릴지 고른다).
+    private bool bHeatChargeWritten;
+
     private void WriteHeatCharge(float _charge)
     {
         if (_flashMPB == null) _flashMPB = new MaterialPropertyBlock();
+        bHeatChargeWritten = 0f != _charge;
 
         // 빛나는 줄기·불씨는 하이라이트 그림에 들어 있어 하이라이트에도 넣는다.
         SetHeatChargeToRenderer(topRenderer, _charge);
@@ -1161,7 +1147,7 @@ public class TreeVisualComponent : MonoBehaviour
 
     /// <summary>
     /// 깎인 정도(0~1)를 나무 그림에 넣는다. 나무 셰이더가 4스테이지에서만 금(돌처럼 생긴 나무) 또는
-    /// 숯불(_bEmber, 잿불 나무)을 그린다(다른 스테이지·로그라이크는 값이 들어와도 그대로다). 렌더링 전용이다.
+    /// 숯불(_bEmber, 잿불 나무)을 그린다(다른 스테이지는 값이 들어와도 그대로다). 렌더링 전용이다.
     /// 숯불은 수관 그림의 명암에 맞춘 표현이라 수관에만 넣고 밑동에는 넣지 않는다.
     /// 같은 값이면 아무것도 하지 않으므로, 호출부가 값을 단계로 끊어 넘기면 재질 값 쓰기가 그만큼 줄어든다.
     /// </summary>
@@ -1947,6 +1933,11 @@ public class TreeVisualComponent : MonoBehaviour
 
         // 7. 포자막 상태 표현 초기화
         SetSporeShieldFx(Vector4.zero);
+
+        // 8. 열기 차오름 초기화. 카운트다운 도중 쓰러진 나무는 ResetTree가 HeatSequence를 먼저 바꿔 표시기 정지(TreeHeatIndicator.Stop)가
+        //    0을 넣지 않고 건너뛰므로, 풀에서 다시 나온 새 나무에 열기 빛이 조금 남았다. 미뤄 둔 값은 버리고, 넣은 적이 있으면 0으로 되돌린다.
+        bHeatChargeDeferred = false;
+        if (true == bHeatChargeWritten) WriteHeatCharge(0f);
     }
 
 
@@ -2471,7 +2462,7 @@ public class TreeVisualComponent : MonoBehaviour
         if (topShieldOnWaterSR != null) ApplyHDRToRenderer(topShieldOnWaterSR, isOnWaterActive && isShieldActive && topShieldOnWaterSR.sprite != null, shieldHDRIntensity + 0.25f);
         if (topHighlightOnWaterSR != null) ApplyHDRToRenderer(topHighlightOnWaterSR, isOnWaterActive && topHighlightOnWaterSR.sprite != null, highlightHDRIntensity + 0.25f);
 
-        if (constellationRenderer != null) ApplyHDRToRenderer(constellationRenderer, constellationRenderer.gameObject.activeSelf && constellationRenderer.sprite != null, 0f < constellationHDROverride ? constellationHDROverride : highlightHDRIntensity);
+        if (constellationRenderer != null) ApplyHDRToRenderer(constellationRenderer, constellationRenderer.gameObject.activeSelf && constellationRenderer.sprite != null, highlightHDRIntensity);
     }
 
     #endregion

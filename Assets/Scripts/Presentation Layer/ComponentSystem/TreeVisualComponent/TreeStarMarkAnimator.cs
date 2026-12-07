@@ -21,6 +21,11 @@ public class TreeStarMarkAnimator : MonoBehaviour
     internal bool bDriverPending;
     internal TreeStarMarkAnimatorDriver.Bucket driverBucket;
 
+    // 프레임 번호(currentFrame)는 넘어갔는데 렌더러의 그림은 아직 예전 것인지. 드라이버가 그리기 직전에 카메라 시야 안의 표식만 맞춘다.
+    internal bool bSpriteStale;
+    // 드라이버가 시야 판정에 쓰는 표식의 월드 위치. 나무는 켜져 있는 동안 자리를 옮기지 않으므로 드라이버 목록에 들어갈 때 한 번만 읽는다.
+    internal Vector2 cachedPosition;
+
     internal float FrameRate => frameRate;
 
     private void Awake()
@@ -48,14 +53,23 @@ public class TreeStarMarkAnimator : MonoBehaviour
     }
 
     // 원래 Update 본문의 프레임 넘김. _count는 이번 프레임에 넘길 프레임 수(드라이버가 묶음 타이머로 정한다, 1 이상).
-    internal void Advance(int _count)
+    // 프레임 번호만 넘기고 그림은 바꾸지 않는다. 표식이 수백 개인데 화면에 걸리는 것은 일부라, 그림은 드라이버가 그리기 직전에
+    // 카메라 시야 안의 표식만 ApplySprite로 맞춘다(화면에 보이는 그림은 매번 바로 바꿀 때와 같다). 넘겼으면 true.
+    internal bool Advance(int _count)
     {
-        if (frames == null || frames.Length == 0) return;
+        if (frames == null || frames.Length == 0) return false;
 
         for (int i = 0; i < _count; i++)
         {
             currentFrame = (currentFrame + 1) % frames.Length; // 별 표식이 유지되는 동안 계속 루프
-            spriteRenderer.sprite = frames[currentFrame];
         }
+
+        return true;
+    }
+
+    // 렌더러의 그림을 지금 프레임 번호에 맞춘다(드라이버가 bSpriteStale인 표식에만 부른다).
+    internal void ApplySprite()
+    {
+        spriteRenderer.sprite = frames[currentFrame];
     }
 }

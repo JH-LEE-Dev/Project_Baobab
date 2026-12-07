@@ -61,7 +61,6 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
     private static readonly string mainMenuSceneName = "MainMenuScene";
     private static readonly string townSceneName = "TownScene";
     private static readonly string dungeonSceneName = "DungeonScene";
-    private static readonly string roguelikeSceneName = "RoguelikeScene";
     private static readonly string endingSceneName = "EndingScene";
 
     private SceneType currentSceneType = SceneType.None;
@@ -70,6 +69,8 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
     public SceneType CurrentSceneType => currentSceneType;
 
     private bool bNewGame = false;
+    // 새 게임+로 출발해 아직 시작 혜택(바람개비 씨앗 등)을 주지 않은 상태. 마을 GameInstaller를 새로 만들 때 한 번 쓰고 끈다.
+    private bool bPendingNewGamePlusStart = false;
     private MapType currentMapType = MapType.Town;
     private ForestType currentForestType = ForestType.InTown;
 
@@ -182,6 +183,10 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
 
                 if (bNewGame == false)
                     gameInstaller.LoadGame();
+                else if (true == bPendingNewGamePlusStart && true == NewGamePlusMode.IsActive)
+                    gameInstaller.ApplyNewGamePlusStart();
+
+                bPendingNewGamePlusStart = false;
             }
         }
         else if (_sceneName == dungeonSceneName)
@@ -206,25 +211,6 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
             // 엔딩 씬은 GameInstaller 없이 씬 안의 EndingDirector가 혼자 돈다(마을에서 넘어올 때 이미 해제됐다).
             currentSceneType = SceneType.Ending;
         }
-        else if (_sceneName == roguelikeSceneName)
-        {
-            currentSceneType = SceneType.Roguelike;
-
-            // 로그라이크는 항상 메인메뉴에서만 들어오므로 여기서 새로 만든다. 본편 세이브는 불러오지 않는다
-            // (LoadGame 없음) - 매 판 같은 출발선에서 시작해야 하고, 본편 능력 트리가 섞이면 안 된다.
-            // 이 세션의 저장은 SaveManager가 GameModeContext를 보고 전부 막는다.
-            if (gameInstaller == null)
-            {
-                gameInstaller = Instantiate(gameInstallerPrefab);
-                gameInstaller.Initialize(this, inputManager, localizationManager, saveManager);
-
-                gameInstaller.TownIntroCurtainRollbackEvent -= OnTownIntroCurtainRollback;
-                gameInstaller.TownIntroCurtainRollbackEvent += OnTownIntroCurtainRollback;
-
-                gameInstaller.GoToMainMenuCurtainRevealEvent -= OnGoToMainMenuCurtainReveal;
-                gameInstaller.GoToMainMenuCurtainRevealEvent += OnGoToMainMenuCurtainReveal;
-            }
-        }
 
         if (gameInstaller != null)
         {
@@ -243,15 +229,6 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
         // SetupScene()과 같은 이유. 위 로그가 timeScale을 이미 찍고 있으므로 반드시 그 뒤에 호출한다.
         ResetTimeScale();
 
-        // 메인메뉴는 로그라이크 세션의 끝이다. 위쪽 인스톨러 해제 경로에서 이미 껐더라도, 로그라이크 전환이
-        // 인스톨러 생성 전에 실패한 경우처럼 그 경로를 타지 않고 돌아와도 플래그가 남지 않게 여기서도 끈다.
-        // 남아 있으면 그다음 본편 플레이의 저장이 전부 막힌다.
-        GameModeContext.ExitRoguelike();
-
-        // 같은 이유로, 로그라이크 진입 암전(메인메뉴 → 로그라이크 씬 로드 동안 화면을 덮는다)이 남아 있으면 걷는다.
-        // 로그라이크에 들어간 적이 없으면 아무 일도 없다.
-        RoguelikeScreenTransition.ClearIfCovering();
-
         currentSceneType = SceneType.MainMenu;
 
         if (mainMenuInstaller == null)
@@ -269,10 +246,6 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
             inputManager.PauseMove(false);
             inputManager.PauseESCKey(false);
             mainMenuInstaller.MainMenuReturned();
-
-            // 로그라이크 결과 화면에서 메인메뉴를 골라 돌아왔으면 로그라이크 하위 메뉴를 연 상태로 보여 준다(한 번만).
-            // 본편 복귀에서는 요청이 없어 평소처럼 메인 버튼이 나온다.
-            if (RoguelikeMainMenuReturn.ConsumeOpenRoguelikeMenu()) mainMenuInstaller.OpenRoguelikeMenuOnShow();
 
             mainMenuInstaller.PlayButtonsRevealAnimation();
 
@@ -335,7 +308,32 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
         {
             HUD_PopupNav_Main.ResetRuntimeSessionState();
         }
+        else
+        {
+            // 이어하기: 특성 데이터 세트(본편/새 게임+)는 GameInstaller가 만들어질 때 골라지고 세이브는 그 뒤에 읽히므로,
+            // 출발 전에 디스크 세이브의 새 게임+ 표시로 모드를 먼저 맞춘다.
+            NewGamePlusMode.SetActive(null != saveManager && saveManager.ReadNewGamePlusFromDisk());
+            bPendingNewGamePlusStart = false;
+        }
         TryBeginTransition(SceneType.Town);
+    }
+
+    /// <summary>
+    /// 메인메뉴 → 새 게임+. "새로하기"처럼 기존 세이브를 지우지만, 튜토리얼(MainMenu → Dungeon)을 거치지 않고
+    /// 튜토리얼이 꺼졌을 때의 새 게임 경로(MainMenu → Town)로 바로 마을에서 시작한다.
+    /// 모드는 GameInstaller가 만들어지기 전에 켜야 특성 데이터가 NGPlus 세트로 골라진다.
+    /// 시작 혜택(바람개비 씨앗)은 마을 GameInstaller를 만든 직후 SetupScene에서 준다(ApplyNewGamePlusStart).
+    /// </summary>
+    public void GoToNewGamePlusFromMainMenu()
+    {
+        // 중복 요청이면 세이브 삭제까지 가지 않도록 시작 여부를 먼저 확인한다(GoToDungeonFromMainMenu와 같은 이유).
+        if (IsTransitionBlocked(SceneType.Town)) return;
+
+        saveManager?.DeleteSaveData();
+
+        NewGamePlusMode.SetActive(true);
+        bPendingNewGamePlusStart = true;
+        GoToTownScene(true);
     }
 
     /// <summary>
@@ -368,6 +366,10 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
         // 이어하기 버튼만 없어지는 최악의 결과가 된다.
         if (IsTransitionBlocked(_targetScene)) return;
 
+        // 새로하기는 본편 회차다(새 게임+는 GoToNewGamePlusFromMainMenu).
+        NewGamePlusMode.SetActive(false);
+        bPendingNewGamePlusStart = false;
+
         // "새로하기"의 유일한 진입점이므로, 전환 시작이 확정된 이 시점에 기존 세이브를 삭제한다.
         // (UI에서 이미 HasSaveData()를 확인해 확인 팝업을 띄운 뒤에만 이 경로를 타므로 안전하다.)
         saveManager?.DeleteSaveData();
@@ -386,18 +388,6 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
         currentMapType = MapType.WideGreenForest;
         currentForestType = ForestType.WideGreenForest_1;
         TryBeginTransition(SceneType.DungeonScene);
-    }
-
-    /// <summary>
-    /// 메인메뉴 → 로그라이크 모드. 본편의 "새로하기"와 달리 세이브를 지우지 않고, "이어하기"와 달리
-    /// 세이브를 읽지도 않는다. 모드 플래그는 전환을 시작하기 직전에 켠다 - 켜진 순간부터 본편 저장이 막힌다.
-    /// </summary>
-    public void GoToRoguelikeFromMainMenu()
-    {
-        if (IsTransitionBlocked(SceneType.Roguelike)) return;
-
-        GameModeContext.EnterRoguelike();
-        TryBeginTransition(SceneType.Roguelike);
     }
 
     /// <summary>
@@ -468,10 +458,6 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
                     Debug.Log($"[BootStrap] gameInstaller.Release() 완료 ({_swRelease.ElapsedMilliseconds}ms)");
 
                     gameInstaller = null;
-
-                    // 로그라이크 세션의 인스톨러가 방금 해제됐다. 메인메뉴부터는 다시 본편 규칙(저장 허용)이다.
-                    // 본편 세션에서는 이미 false라 아무 일도 없다.
-                    GameModeContext.ExitRoguelike();
 
                     // Release()의 Destroy(gameObject)는 프레임 끝에 처리된다. 그 대량 파괴와 아래
                     // ChangeSceneAsync의 비동기 씬 로드를 같은 프레임에 걸치게 하면 엔진 내부에서

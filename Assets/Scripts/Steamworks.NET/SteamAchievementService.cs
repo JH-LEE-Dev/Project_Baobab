@@ -17,6 +17,12 @@ public enum AchievementID
     EnterStage3,
     EnterStage4,
     EndingStarted,
+    PuppyFirstInteract,
+    SawmillLine3,
+    AcquireSeed1,
+    AcquireSeed2,
+    AcquireSeed3,
+    AcquireSeed4,
 }
 
 /// <summary>
@@ -48,9 +54,30 @@ public static class SteamAchievementService
             case AchievementID.EnterStage3: return "ENTER_STAGE_3";
             case AchievementID.EnterStage4: return "ENTER_STAGE_4";
             case AchievementID.EndingStarted: return "ENDING_STARTED";
+            case AchievementID.PuppyFirstInteract: return "PUPPY_FIRST_INTERACT";
+            case AchievementID.SawmillLine3: return "SAWMILL_LINE_3";
+            case AchievementID.AcquireSeed1: return "ACQUIRE_SEED_1";
+            case AchievementID.AcquireSeed2: return "ACQUIRE_SEED_2";
+            case AchievementID.AcquireSeed3: return "ACQUIRE_SEED_3";
+            case AchievementID.AcquireSeed4: return "ACQUIRE_SEED_4";
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// 스테이지 전리품(씨앗) 획득 도전과제를 해금합니다. 씨앗이 아닌 전리품이면 아무 일도 없습니다.
+    /// 바람개비(1스테이지)·몽글(2)·별비(3)·용암(4) 씨앗 = LostAndFoundBox·SporePotion·StarCompass·ObsidianCharm.
+    /// </summary>
+    public static void UnlockSeed(LootType _lootType)
+    {
+        switch (_lootType)
+        {
+            case LootType.LostAndFoundBox: Unlock(AchievementID.AcquireSeed1); break;
+            case LootType.SporePotion: Unlock(AchievementID.AcquireSeed2); break;
+            case LootType.StarCompass: Unlock(AchievementID.AcquireSeed3); break;
+            case LootType.ObsidianCharm: Unlock(AchievementID.AcquireSeed4); break;
+        }
     }
 
     /// <summary>

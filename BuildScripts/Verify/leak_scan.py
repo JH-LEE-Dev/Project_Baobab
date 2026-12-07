@@ -82,6 +82,8 @@ DEBUG_NAMES = [
     "debugIncreaseAmount", "debugEffectExperience", "showScreenTestButton", "testNodes", "skipIntroInEditor",
     "bForceShowInitialSetupPopup", "TryApplySkillWithoutCost", "TestFire", "DebugPlayPrestigeLevelUpWave",
     "TestFillMotion", "showFPS", "showDebug", "BenchmarkHarness", "showDebugOverlay", "DebugQuakeTick",
+    # 지인 플레이 테스트 기록(BAOBAB_PLAYTEST). 진입점 PlaytestLog 껍데기는 빈 함수라 배포 빌드에도 남을 수 있어 넣지 않는다.
+    "PlaytestRecorder", "playtest_log",
 ]
 TRAILER_ONLY = {"debugForceUnlockAll", "ForceUnlockAllMapsForDebug"}
 # 검사가 제대로 도는지 보는 대조군: 배포 빌드에도 반드시 있는 이름

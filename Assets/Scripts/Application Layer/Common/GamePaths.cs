@@ -93,11 +93,13 @@ public static class GamePaths
     private const string GAME_SAVE_BACKUP_FILE_NAME = "SaveData_Full.dat.bak";
     private const string GAME_SAVE_TEMP_FILE_NAME = "SaveData_Full.dat.tmp";
     private const string GAME_SAVE_CLOUD_TOMBSTONE_FILE_NAME = "SaveData_Full.cloud-deleted";
+    private const string NEW_GAME_PLUS_UNLOCK_FILE_NAME = "NewGamePlusUnlocked_Full.flag";
 #else
     private const string GAME_SAVE_FILE_NAME = "SaveData.dat";
     private const string GAME_SAVE_BACKUP_FILE_NAME = "SaveData.dat.bak";
     private const string GAME_SAVE_TEMP_FILE_NAME = "SaveData.dat.tmp";
     private const string GAME_SAVE_CLOUD_TOMBSTONE_FILE_NAME = "SaveData.cloud-deleted";
+    private const string NEW_GAME_PLUS_UNLOCK_FILE_NAME = "NewGamePlusUnlocked.flag";
 #endif
 
     /// <summary>
@@ -209,6 +211,12 @@ public static class GamePaths
     /// 잔존 클라우드 세이브를 복원하는 대신 지운다. 클라우드 정리나 새 저장이 성공하면 제거된다.
     /// </summary>
     public static string GameSaveCloudTombstoneFile => Path.Combine(SaveFolder, GAME_SAVE_CLOUD_TOMBSTONE_FILE_NAME);
+
+    /// <summary>
+    /// 새 게임+ 해금 표식. 엔딩을 한 번 보면 새로하기·새 게임+로 세이브를 지워도 계속 열려 있어야 해서
+    /// 본편 세이브 밖에 따로 남긴다(SaveManager가 쓰고 읽는다). 내용은 의미 없고 있기만 하면 해금이다.
+    /// </summary>
+    public static string NewGamePlusUnlockFile => Path.Combine(SaveFolder, NEW_GAME_PLUS_UNLOCK_FILE_NAME);
 
     /// <summary>환경설정 (평문 JSON)</summary>
     public static string SettingsFile => Path.Combine(SaveFolder, SETTINGS_FILE_NAME);

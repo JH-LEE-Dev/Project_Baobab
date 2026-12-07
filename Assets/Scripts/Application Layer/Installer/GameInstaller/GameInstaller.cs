@@ -40,11 +40,6 @@ public class GameInstaller : MonoBehaviour
     private TutorialSystem tutorialSystem;
     private RegionGuideSystem regionGuideSystem;
 
-    [Header("Roguelike")]
-    [Tooltip("로그라이크 세션에서만 생성된다. 본편 세션에서는 쓰이지 않는다.")]
-    [SerializeField] private RoguelikeSystem roguelikeSystemPrefab;
-    private RoguelikeSystem roguelikeSystem;
-
     // 지금 씬이 마을인지. 마을에서 프레스티지로 대시 단계가 바뀌면 바로 반영한다(LootGrowthTierChanged).
     private bool bTownScene = false;
 
@@ -130,12 +125,6 @@ public class GameInstaller : MonoBehaviour
         environmentSystem.densityManager, inDungeonSystem.inDungeonObjectManager, townSystem.townObjectManager, offroadContainer,
         townSystem.townUnitSpawner, townSystem.blastFurnaceManager);
 
-        // 로그라이크 세션이면 캐릭터 생성(CharacterSpawnedSignal) 전에 만들어 둔다. 본편 세션은 이 분기를 타지 않는다.
-        if (GameModeContext.IsRoguelike)
-        {
-            CreateRoguelikeSystem();
-        }
-
         unitSystem.CreateCharacter();
         environmentSystem.DI(environmentSystem, townSystem.townObjectManager, inDungeonSystem.inDungeonObjectManager,
         inDungeonSystem.inDungeonUnitSpawner, townSystem.townUnitSpawner);
@@ -158,9 +147,30 @@ public class GameInstaller : MonoBehaviour
             SteamAchievementService.Unlock(AchievementID.EndingStarted);
         }
 
+        // 씨앗 획득 도전과제도 획득 순간에 해금이 실패했거나(스팀 미실행 등) 도전과제 도입 전에 얻은 세이브라면
+        // 이어하기 때 다시 시도한다. 제재소 3개 도전과제는 로드가 부르는 ActiveLineCountChangedEvent(TownSystem)에서 처리된다.
+        InDungeonObjectManager _dungeonObjects = inDungeonSystem.inDungeonObjectManager;
+        if (true == _dungeonObjects.bHasAcquiredLostAndFoundBox) SteamAchievementService.UnlockSeed(LootType.LostAndFoundBox);
+        if (true == _dungeonObjects.bHasAcquiredSporePotion) SteamAchievementService.UnlockSeed(LootType.SporePotion);
+        if (true == _dungeonObjects.bHasAcquiredStarCompass) SteamAchievementService.UnlockSeed(LootType.StarCompass);
+        if (true == _dungeonObjects.bHasAcquiredObsidianCharm) SteamAchievementService.UnlockSeed(LootType.ObsidianCharm);
+
         // 세이브 로드가 소지금을 덮어쓰므로, 캐릭터 프리팹의 디버그 소지금은 로드 후 한 번 더 적용해야 한다.
         unitSystem.ApplyDebugStartMoney();
-        PublishRelicSkillHudState(false, false);
+        PublishRelicSkillHudState(false);
+        gameplayUIInstaller.Refresh();
+    }
+
+    /// <summary>
+    /// 새 게임+로 막 시작한 판(세이브 없음)에 시작 혜택을 준다. BootStrap이 마을 GameInstaller를 만든 직후,
+    /// SetupGameInstaller(대시 단계·전리품 기둥을 이 상태로 정함)보다 먼저 부른다.
+    ///   - 바람개비 씨앗(LostAndFoundBox, 대시)을 들고 시작한다.
+    /// 나머지 추가 능력은 새 게임+ 특성 데이터(SkillDataBase_NGPlus)로 해결한다.
+    /// </summary>
+    public void ApplyNewGamePlusStart()
+    {
+        inDungeonSystem.inDungeonObjectManager.GrantStartingLostAndFoundBox();
+        PublishRelicSkillHudState(false);
         gameplayUIInstaller.Refresh();
     }
 
@@ -175,20 +185,9 @@ public class GameInstaller : MonoBehaviour
         // 성장형 전리품 단계가 지금 프레스티지 레벨을 보도록 맞춘다(세이브 로드 직후 포함).
         inDungeonSystem.inDungeonObjectManager.SyncPrestigeLevel(skillManager.GetCurrentPrestigeLevel());
 
-        bTownScene = _sceneChangeData.currentScene != SceneType.Roguelike && _sceneChangeData.currentScene != SceneType.DungeonScene;
+        bTownScene = _sceneChangeData.currentScene != SceneType.DungeonScene;
 
-        if (_sceneChangeData.currentScene == SceneType.Roguelike)
-        {
-            // 로그라이크: 던전 원정 흐름(InDungeonSystem)과 마을 흐름(TownSystem)을 모두 타지 않고
-            // RoguelikeSystem이 필드·웨이브를 직접 돌린다. 마을 도착 자동저장도 없다.
-            gameplayUIInstaller.SetupCanvas();
-            unitSystem.SetWhereIsCharacter(true);
-            // 대시는 본편 전리품("원목 보험 증서") 효과라 로그라이크에서는 쓰지 않는다.
-            unitSystem.SetDashTier(0);
-            PublishRelicSkillHudState(true, false);
-            roguelikeSystem?.StartSession();
-        }
-        else if (_sceneChangeData.currentScene == SceneType.DungeonScene)
+        if (_sceneChangeData.currentScene == SceneType.DungeonScene)
         {
             environmentSystem.SetupForMapType(_sceneChangeData.forestType, _sceneChangeData.mapType);
             inDungeonSystem.StartDungeonSystem(_sceneChangeData);
@@ -198,7 +197,7 @@ public class GameInstaller : MonoBehaviour
             // 대시는 "원목 보험 증서" 전리품 효과다. 영구 획득 여부와 프레스티지 성장 단계로 켠다(0이면 미보유).
             // 원정 도중 얻거나 단계가 오르면 여기서, 즉 다음 숲 방문(재도전 포함)부터 적용된다.
             unitSystem.SetDashTier(inDungeonSystem.inDungeonObjectManager.GetLootGrowthTier(LootType.LostAndFoundBox));
-            PublishRelicSkillHudState(false, true);
+            PublishRelicSkillHudState(true);
         }
         else
         {
@@ -212,7 +211,7 @@ public class GameInstaller : MonoBehaviour
             unitSystem.SetWhereIsCharacter(false);
             // 마을에서도 던전과 같은 기준(영구 획득 여부·프레스티지 성장 단계)으로 대시를 켠다.
             unitSystem.SetDashTier(inDungeonSystem.inDungeonObjectManager.GetLootGrowthTier(LootType.LostAndFoundBox));
-            PublishRelicSkillHudState(false, false);
+            PublishRelicSkillHudState(false);
 
             // 마을 도착(최초 진입/이어하기 포함) 시점 자동저장.
             signalHub.Publish(new AutoSaveRequestedSignal(AutoSaveReason.ArriveTown));
@@ -224,12 +223,6 @@ public class GameInstaller : MonoBehaviour
     // 좀비로 남고, 호출자(BootStrap.TransitionToScene)의 씬 로드까지 도달하지 못했다.
     public void Release()
     {
-        // 로그라이크 세션에서만 존재한다. 나무 매니저·캐릭터를 쓰므로 그것들보다 먼저 정리한다.
-        if (null != roguelikeSystem)
-        {
-            SafeRelease("roguelikeSystem", ReleaseRoguelikeSystem);
-        }
-
         SafeRelease("unitSystem", () => unitSystem.Release());
         SafeRelease("cameraManager", () => cameraManager.Release());
         SafeRelease("teleportManager", () => teleportManager.Release());
@@ -293,18 +286,18 @@ public class GameInstaller : MonoBehaviour
         saveManager.SaveGameData();
     }
 
-    private void PublishRelicSkillHudState(bool _bForceHide, bool _bDungeonRun)
+    private void PublishRelicSkillHudState(bool _bDungeonRun)
     {
         if (null == signalHub || null == inDungeonSystem || null == inDungeonSystem.inDungeonObjectManager)
             return;
 
         InDungeonObjectManager _objMgr = inDungeonSystem.inDungeonObjectManager;
-        bool _bMeteor = false == _bForceHide && (true == _bDungeonRun ? _objMgr.IsMeteorShowerActiveThisRun : _objMgr.bHasAcquiredStarCompass);
-        bool _bQuake = false == _bForceHide && (true == _bDungeonRun ? _objMgr.IsQuakeActiveThisRun : _objMgr.bHasAcquiredObsidianCharm);
+        bool _bMeteor = true == _bDungeonRun ? _objMgr.IsMeteorShowerActiveThisRun : _objMgr.bHasAcquiredStarCompass;
+        bool _bQuake = true == _bDungeonRun ? _objMgr.IsQuakeActiveThisRun : _objMgr.bHasAcquiredObsidianCharm;
 
-        // 스택은 원정이 끝나도 유지되므로 마을·던전에서는 지금 스택을 보낸다(로그라이크는 숨기므로 지금처럼 0).
-        int _meteorStack = true == _bForceHide ? 0 : _objMgr.MeteorShowerStack;
-        int _quakeStack = true == _bForceHide ? 0 : _objMgr.QuakeStack;
+        // 스택은 원정이 끝나도 유지되므로 마을·던전에서는 지금 스택을 보낸다.
+        int _meteorStack = _objMgr.MeteorShowerStack;
+        int _quakeStack = _objMgr.QuakeStack;
 
         signalHub.Publish(RelicSkillHudSignal.SetCharge(ERelicSkillHudId.MeteorShower, _bMeteor, _meteorStack, _objMgr.MeteorShowerMaxStack));
         signalHub.Publish(RelicSkillHudSignal.SetCharge(ERelicSkillHudId.Earthquake, _bQuake, _quakeStack, _objMgr.QuakeMaxStack));
@@ -334,16 +327,18 @@ public class GameInstaller : MonoBehaviour
         townSystem.EndingDepartedEvent += EndingDeparted;
     }
 
-    // 엔딩 시작(탑승 순간). 엔딩을 본 것으로 기록하고, 모든 특성이 최대 레벨이면 로그라이크를 해금한 뒤 저장한다.
+    // 엔딩 시작(탑승 순간). 엔딩을 본 것으로 기록한 뒤 저장한다.
     // 엔딩 도중 게임을 꺼도 본 것으로 남는다.
     private void EndingStarted()
     {
-        EndingContext.bShowRoguelikeUnlockMessage = saveManager.MarkEndingSeen(skillManager.AreAllSkillsMaxed());
+        saveManager.MarkEndingSeen();
         townSystem.SetEndingSeen(true);
     }
 
     private void EndingDeparted()
     {
+        // 엔딩 마지막 기록 화면에 띄울 누적 기록(떠나기 직전 자동저장과 같은 값).
+        EndingContext.playStats = PlayStatsTracker.Snapshot();
         bootStrapProvider.GoToEndingScene();
     }
 
@@ -365,29 +360,6 @@ public class GameInstaller : MonoBehaviour
         if (LootType.LostAndFoundBox != _lootType || false == bTownScene) return;
 
         unitSystem.SetDashTier(_tier);
-    }
-
-    private void CreateRoguelikeSystem()
-    {
-        if (null == roguelikeSystemPrefab)
-        {
-            Debug.LogError("[GameInstaller] roguelikeSystemPrefab이 비어 있어 로그라이크 모드를 시작할 수 없습니다.");
-            return;
-        }
-
-        roguelikeSystem = Instantiate(roguelikeSystemPrefab, transform);
-        roguelikeSystem.Initialize(signalHub, inputManager, environmentSystem, inDungeonSystem.inDungeonObjectManager,
-            unitLogicManager, townSystem, gameplayUIInstaller, skyCameraProductionManager);
-
-        roguelikeSystem.GoToMainMenuCurtainRevealEvent -= GoToMainMenuCurtainReveal;
-        roguelikeSystem.GoToMainMenuCurtainRevealEvent += GoToMainMenuCurtainReveal;
-    }
-
-    private void ReleaseRoguelikeSystem()
-    {
-        roguelikeSystem.GoToMainMenuCurtainRevealEvent -= GoToMainMenuCurtainReveal;
-        roguelikeSystem.Release();
-        roguelikeSystem = null;
     }
 
     private void TownIntroCurtainRollback()

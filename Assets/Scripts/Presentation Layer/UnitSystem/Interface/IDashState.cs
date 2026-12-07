@@ -9,7 +9,7 @@ using System;
 ///    전부 찼으면 1입니다.
 ///  - DashStateChangedEvent는 해금 여부·찬 칸 수·최대 칸 수가 바뀔 때만 옵니다(진행도 변화로는 오지 않음).
 ///    칸이 차거나 쓰였을 때의 연출 계기로 쓰면 됩니다.
-///  - bUnlocked가 false면(전리품 미보유, 마을, 로그라이크) 대시를 쓸 수 없으니 숨기면 됩니다.
+///  - bUnlocked가 false면(전리품 미보유, 마을) 대시를 쓸 수 없으니 숨기면 됩니다.
 /// </summary>
 public interface IDashState
 {

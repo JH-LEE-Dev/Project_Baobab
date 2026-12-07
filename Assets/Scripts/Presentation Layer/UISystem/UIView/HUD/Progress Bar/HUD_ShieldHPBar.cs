@@ -89,6 +89,10 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
     private Tween shieldFadeTween;
 
     private bool isSpecialRecovering = false;
+    // 부활 차오름 도중 받은 실제 체력 · 실드 비율(없으면 음수). 실제 값이 차오르는 바보다 높아 바로 반영하지 않은 것을
+    // 바가 그 값에 닿는 순간 멈춰 맞춘다(HandleSpecialRecoveryUpdate). 예전엔 버려져 바가 끝까지 차 실제보다 높게 남았다.
+    private float pendingRecoveryHp = -1.0f;
+    private float pendingRecoveryShield;
     private Tween specialRecoveryTween;
     private Tween specialShakeTween;
     private Vector3 shakeOffset = Vector3.zero;
@@ -198,6 +202,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
 
         shakeOffset = Vector3.zero;
         isSpecialRecovering = false;
+        pendingRecoveryHp = -1.0f;
 
         if (null != progressSlider)
             progressSlider.value = _initialHpRatio;
@@ -211,7 +216,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
             shieldFadeTween = null;
         }
 
-        if (null != shieldRecoveryTween && true == shieldRecoveryTween.IsActive())
+        if (true == IsOwnTween(shieldRecoveryTween, shieldSlider))
         {
             shieldRecoveryTween.Kill();
             shieldRecoveryTween = null;
@@ -299,7 +304,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
             specialRecoveryTween = null;
         }
 
-        if (null != hpGhostTween && true == hpGhostTween.IsActive())
+        if (true == IsOwnTween(hpGhostTween, ghostSlider))
         {
             hpGhostTween.Kill();
             hpGhostTween = null;
@@ -313,6 +318,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
             ghostSlider.value = 0.0f;
 
         isSpecialRecovering = true;
+        pendingRecoveryHp = -1.0f;
 
         if (null != rootCanvasGroup)
             rootCanvasGroup.alpha = 1.0f;
@@ -355,6 +361,16 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
 
     private void HandleSpecialRecoveryUpdate(float _val)
     {
+        // 차오르는 도중 맞아 실제 체력이 기억돼 있으면, 바가 그 값에 닿는 순간 거기서 멈추고 실제 값으로 맞춘다.
+        if (0.0f <= pendingRecoveryHp && _val >= pendingRecoveryHp)
+        {
+            if (null != specialRecoveryTween && true == specialRecoveryTween.IsActive())
+                specialRecoveryTween.Kill();
+            specialRecoveryTween = null;
+            ApplyPendingRecoveryValues();
+            return;
+        }
+
         currentHpValue = _val;
         if (null != progressSlider)
             progressSlider.value = _val;
@@ -366,6 +382,25 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
     {
         isSpecialRecovering = false;
         specialRecoveryTween = null;
+
+        if (0.0f <= pendingRecoveryHp) ApplyPendingRecoveryValues();
+    }
+
+    // 차오름을 끝내고, 그 도중 받은 실제 체력 · 실드를 평소 경로(UpdateValues)로 넣는다. 바를 먼저 그 체력 값에 두므로
+    // 체력 쪽은 고스트 감소 연출 없이 그 자리에 서고, 실드는 평소처럼 반영된다.
+    private void ApplyPendingRecoveryValues()
+    {
+        float _hp = pendingRecoveryHp;
+        pendingRecoveryHp = -1.0f;
+        isSpecialRecovering = false;
+
+        currentHpValue = _hp;
+        if (null != progressSlider)
+            progressSlider.value = _hp;
+        if (null != ghostSlider)
+            ghostSlider.value = _hp;
+
+        UpdateValues(_hp, pendingRecoveryShield);
     }
 
     private void HandleSpecialShakeUpdate(float _t)
@@ -405,6 +440,14 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
         }
     }
 
+    // 슬라이더 값 트윈(hpGhostTween·shieldGhostTween·shieldRecoveryTween)은 재활용(SetRecyclable)한다. 재활용 트윈은 죽은 뒤
+    // 다른 곳의 트윈으로 다시 쓰이므로, 들고 있던 참조가 아직 이 바의 것인지 대상(슬라이더)으로 확인하고 나서만 건드린다
+    // (TreeVisualComponent의 피격 트윈과 같은 방식). 슬라이더가 없으면 이 바가 만든 트윈도 없다.
+    private static bool IsOwnTween(Tween _tween, Slider _slider)
+    {
+        return null != _tween && null != _slider && true == _tween.IsActive() && true == ReferenceEquals(_tween.target, _slider);
+    }
+
     public void UpdateValues(float _hpRatio, float _shieldRatio)
     {
         if (Time.frameCount == lastRevivalFrame)
@@ -420,9 +463,13 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
                     specialRecoveryTween = null;
                 }
                 isSpecialRecovering = false;
+                pendingRecoveryHp = -1.0f;
             }
             else
             {
+                // 실제 값이 아직 차오르는 바보다 높으면 차오름을 끊지 않고 기억만 해 둔다(바가 닿을 때 맞춘다).
+                pendingRecoveryHp = _hpRatio;
+                pendingRecoveryShield = _shieldRatio;
                 return;
             }
         }
@@ -440,7 +487,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
         {
             if (_hpRatio > _prevHp)
             {
-                if (null != hpGhostTween && true == hpGhostTween.IsActive())
+                if (true == IsOwnTween(hpGhostTween, ghostSlider))
                 {
                     hpGhostTween.Kill();
                     hpGhostTween = null;
@@ -450,7 +497,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
             else if (_hpRatio < _prevHp)
             {
                 float _nextHpDelay = ghostDelay;
-                if (null != hpGhostTween && true == hpGhostTween.IsActive())
+                if (true == IsOwnTween(hpGhostTween, ghostSlider))
                 {
                     if (true == useAccumulatedGhost && false == resetDelayOnHit)
                     {
@@ -464,7 +511,8 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
                 hpGhostTween = SliderValueTweener.DOValue(ref ghostValueTweener, ghostSlider, _hpRatio, ghostFollowDuration)
                     .SetDelay(_nextHpDelay)
                     .SetEase(Ease.OutQuad)
-                    .SetLink(gameObject);
+                    .SetLink(gameObject)
+                    .SetRecyclable(true);
             }
         }
 
@@ -475,7 +523,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
                 // 실제 쉴드 바는 즉시 깎임
                 if (null != shieldSlider)
                 {
-                    if (null != shieldRecoveryTween && true == shieldRecoveryTween.IsActive())
+                    if (true == IsOwnTween(shieldRecoveryTween, shieldSlider))
                     {
                         shieldRecoveryTween.Kill();
                         shieldRecoveryTween = null;
@@ -487,7 +535,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
                 if (null != shieldGhostSlider)
                 {
                     float _nextShieldDelay = ghostDelay;
-                    if (null != shieldGhostTween && true == shieldGhostTween.IsActive())
+                    if (true == IsOwnTween(shieldGhostTween, shieldGhostSlider))
                     {
                         if (true == useAccumulatedGhost && false == resetDelayOnHit)
                         {
@@ -501,7 +549,8 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
                     shieldGhostTween = SliderValueTweener.DOValue(ref shieldGhostValueTweener, shieldGhostSlider, _shieldRatio, ghostFollowDuration)
                         .SetDelay(_nextShieldDelay)
                         .SetEase(Ease.OutQuad)
-                        .SetLink(gameObject);
+                        .SetLink(gameObject)
+                        .SetRecyclable(true);
                 }
             }
             else if (_shieldRatio > _prevShield) // 쉴드 회복
@@ -509,7 +558,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
                 // 고스트 바는 즉시 목표치로 증가 (회복 예정량 시각화)
                 if (null != shieldGhostSlider)
                 {
-                    if (null != shieldGhostTween && true == shieldGhostTween.IsActive())
+                    if (true == IsOwnTween(shieldGhostTween, shieldGhostSlider))
                     {
                         shieldGhostTween.Kill();
                         shieldGhostTween = null;
@@ -521,7 +570,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
                 if (null != shieldSlider)
                 {
                     float _nextShieldDelay = ghostDelay;
-                    if (null != shieldRecoveryTween && true == shieldRecoveryTween.IsActive())
+                    if (true == IsOwnTween(shieldRecoveryTween, shieldSlider))
                     {
                         if (true == useAccumulatedGhost && false == resetDelayOnHit)
                         {
@@ -535,7 +584,8 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
                     shieldRecoveryTween = SliderValueTweener.DOValue(ref shieldValueTweener, shieldSlider, _shieldRatio, ghostFollowDuration)
                         .SetDelay(_nextShieldDelay)
                         .SetEase(Ease.OutQuad)
-                        .SetLink(gameObject);
+                        .SetLink(gameObject)
+                        .SetRecyclable(true);
                 }
             }
             else // 변화 없음
@@ -608,7 +658,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
         isHiding = true;
 
         // 페이드아웃(은닉) 시작 시 고스트 바가 천천히 줄어드는 연출을 강제로 멈추고 고스트 바 오브젝트를 즉시 숨김
-        if (null != hpGhostTween && true == hpGhostTween.IsActive())
+        if (true == IsOwnTween(hpGhostTween, ghostSlider))
         {
             hpGhostTween.Kill();
             hpGhostTween = null;
@@ -620,7 +670,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
             SetGraphicsEnabled(ghostGraphics, false);
         }
 
-        if (null != shieldGhostTween && true == shieldGhostTween.IsActive())
+        if (true == IsOwnTween(shieldGhostTween, shieldGhostSlider))
         {
             shieldGhostTween.Kill();
             shieldGhostTween = null;
@@ -695,6 +745,7 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
 
         shakeOffset = Vector3.zero;
         isSpecialRecovering = false;
+        pendingRecoveryHp = -1.0f;
         currentGemStage = 0;
 
         if (null != hpFillImage && null != normalHpBarSprite)
@@ -703,13 +754,13 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
         if (null != hpGhostFillImage && null != normalGhostBarSprite)
             hpGhostFillImage.sprite = normalGhostBarSprite;
 
-        if (null != hpGhostTween && true == hpGhostTween.IsActive())
+        if (true == IsOwnTween(hpGhostTween, ghostSlider))
         {
             hpGhostTween.Kill();
             hpGhostTween = null;
         }
 
-        if (null != shieldGhostTween && true == shieldGhostTween.IsActive())
+        if (true == IsOwnTween(shieldGhostTween, shieldGhostSlider))
         {
             shieldGhostTween.Kill();
             shieldGhostTween = null;

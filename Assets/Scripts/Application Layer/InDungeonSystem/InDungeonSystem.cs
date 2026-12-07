@@ -151,6 +151,9 @@ public class InDungeonSystem : MonoBehaviour
 
         currentMapType = _sceneChangeData.mapType;
         currentForestType = _sceneChangeData.forestType;
+        // 엔딩 기록 화면의 가장 많이 방문한 숲(원정 시작마다 1, 다시 하기 포함, 게임 동작과 무관).
+        // 튜토리얼 원정(메인 메뉴 → 숲, 새로하기 첫 원정)은 원정 횟수에 넣지 않는다.
+        if (false == bIsFromMainMenu) PlayStatsTracker.AddForestVisit(currentForestType);
 
         inDungeonObjectManager.SetDungeonData(dungeonDataBase.GetDungeonData(currentMapType));
         inDungeonObjectManager.SetupForMapType(currentMapType);
@@ -354,8 +357,8 @@ public class InDungeonSystem : MonoBehaviour
     {
         // 화면이 아직 가려져 있는 지금, 전투 중 처음 켜질 때 준비가 몰리는 이펙트를 미리 준비한다.
         inDungeonObjectManager.PrewarmSporeDebuffVfx();
-        // 지진(흑요 부적)의 바닥 물결 첫 준비도 같은 이유로 지금 해 둔다. 로그라이크는 건드리지 않는다.
-        if (false == GameModeContext.IsRoguelike) inDungeonObjectManager.PrewarmQuakeRipple();
+        // 지진(흑요 부적)의 바닥 물결 첫 준비도 같은 이유로 지금 해 둔다.
+        inDungeonObjectManager.PrewarmQuakeRipple();
 
         inDungeonObjectManager.ReadyPortal();
         inDungeonProductionManager.Offroad_DI(inDungeonObjectManager.offroadVehicle);
@@ -382,7 +385,7 @@ public class InDungeonSystem : MonoBehaviour
 
         // 스테이지 첫 입장 도전과제. MainMenu → Dungeon은 튜토리얼 원정이라 세지 않는다.
         // 이미 해금됐으면 아무 일도 없으므로 입장(재도전 포함)마다 불러도 된다.
-        if (false == bIsFromMainMenu && false == GameModeContext.IsRoguelike)
+        if (false == bIsFromMainMenu)
         {
             SteamAchievementService.UnlockStageEnter(currentMapType);
         }
@@ -1039,6 +1042,9 @@ public class InDungeonSystem : MonoBehaviour
             return;
 
         bGoingToMainMenu = true;
+
+        // 카메라가 올라가는 동안 남은 공격(부메랑 · 지진 물결 · 별자리 폭발 등)으로 나무가 쓰러지지 않게 한다.
+        inDungeonObjectManager.FreezeTreesForMainMenuExit();
 
         // 메인메뉴로 나갈 때도 카메라 상승 연출 시간 안에 BGM이 반드시 꺼지도록 페이드아웃한다.
         Sound.FadeOutBGM(skyCameraProductionManager.MoveDuration);

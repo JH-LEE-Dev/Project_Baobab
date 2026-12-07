@@ -603,7 +603,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'EDITING : DEMO'
+  m_text: 'Press Play to edit'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 4909044e3da435245a063b33ac595034, type: 2}
   m_sharedMaterial: {fileID: -4971463764404031913, guid: 4909044e3da435245a063b33ac595034, type: 2}
@@ -1628,6 +1628,10 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 30ce959e081cd8041a174aa34f2997ab, type: 3}
   - skillType: 217
     sprite: {fileID: 21300000, guid: 70a981b4dab1fe7468aa700fcd7639d2, type: 3}
+  - skillType: 218
+    sprite: {fileID: 21300000, guid: e5298198a64592941849ea8b38428bab, type: 3}
+  - skillType: 219
+    sprite: {fileID: 21300000, guid: e5298198a64592941849ea8b38428bab, type: 3}
   levelBadgeBindings:
   - levelBadge: 1
     sprite: {fileID: 8086268826789988410, guid: 914ac703c90021144a8a7973a041eeff, type: 3}

@@ -5,7 +5,7 @@ using UnityEngine;
 /// 그림자 색을 곱해 큰 구름 그림자 덩어리가 천천히 지나가게 한다. 구름 모양은 월드 좌표로 계산하므로 판은 카메라만 따라다닌다.
 /// 렌더링만 바꾸고 게임 동작에는 영향이 없다. 해당 씬에 붙여 두므로 씬이 내려가면 같이 사라지고,
 /// 다시 켤 때는 이전 것을 지우고 새로 만든다. 꺼진 곳에서는 아무것도 만들지 않는다.
-/// 로그라이크 지형 전환 때는 그림자 진하기(StageCloudShadow.shader)와 비의 양이 연출 세기(StageAmbienceFade.Visibility)를 따른다.
+/// 지형 전환(StageAmbienceFade) 때는 그림자 진하기(StageCloudShadow.shader)와 비의 양이 연출 세기(StageAmbienceFade.Visibility)를 따른다.
 /// 비(rain)가 켜져 있으면 큰 구름 아래 비(StageCloudRain)도 같이 만들고 같이 지운다.
 /// </summary>
 public class StageCloudShadows : MonoBehaviour
@@ -61,7 +61,7 @@ public class StageCloudShadows : MonoBehaviour
         if (null != current)
         {
             current.enabled = false;
-            // 로그라이크 지형 전환으로 바뀔 때는 이미 내리는 빗줄기가 수명대로 사라지게 비만 떼어 둔다(StageAmbienceFade).
+            // 지형 전환(StageAmbienceFade)으로 바뀔 때는 이미 내리는 빗줄기가 수명대로 사라지게 비만 떼어 둔다(StageAmbienceFade).
             if (null != current.rainObject && StageAmbienceFade.TryRetire(current.rainObject.GetComponent<StageCloudRain>()))
             {
                 current.rainObject = null;

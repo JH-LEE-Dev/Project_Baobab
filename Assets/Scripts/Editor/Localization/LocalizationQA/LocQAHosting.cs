@@ -188,8 +188,7 @@ namespace LocalizationQA
                 return LocQAAbilityTooltip.Plan(_ability, _tipComponent, null != _entry ? _entry.id : null, _table);
             }
 
-            // 로그라이크 화면: 게임 코드로 문구 · 배치를 채운다. (LocQARoguelike)
-            return LocQARoguelike.Plan(_instance, _target, _entry);
+            return null;
         }
 
         // 옵션 창은 고른 탭의 패널만 켜져 있다. 프리팹에는 여러 패널이 켜진 채 저장되어 있다.
@@ -282,6 +281,9 @@ namespace LocalizationQA
             if (_value is GameObject _go && null != _go) return _go.transform;
             return null;
         }
+
+        // 리플렉션 호출(Invoke)이 감싼 예외는 안쪽 예외를 꺼내 보여 준다.
+        public static Exception Unwrap(Exception _e) => _e is TargetInvocationException && null != _e.InnerException ? _e.InnerException : _e;
     }
 
     /// <summary>한 칸을 그리는 동안 언어마다 부품 내용·위치를 게임처럼 맞추는 계획</summary>
@@ -294,7 +296,7 @@ namespace LocalizationQA
         public Func<Language, object[]> tooltipContent;   // AbilityToolTip.SetContent 인자 (언어별)
         public Color? tooltipBackground;
 
-        // 게임 코드로 화면을 채우는 계획 (로그라이크 화면)
+        // 게임 코드로 화면을 채우는 계획
         public Action<Language> onLanguage;     // 그 언어로 문구를 넣고 배치한다
         public Action onAfterLayout;            // 레이아웃 계산 뒤 다시 배치한다
         public Action onRestore;                // 이 칸을 다 그린 뒤 바꾼 화면 상태를 되돌린다
@@ -338,7 +340,7 @@ namespace LocalizationQA
             {
                 if (true == warned) return;
                 warned = true;
-                Debug.LogWarning($"[LocalizationQA] 게임 코드로 화면 채우기 실패: {LocQARoguelike.Unwrap(_e)}");
+                Debug.LogWarning($"[LocalizationQA] 게임 코드로 화면 채우기 실패: {LocQAHosting.Unwrap(_e)}");
             }
         }
 

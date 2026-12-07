@@ -20,7 +20,7 @@ namespace PresentationLayer.VFX
     /// 모든 위치는 경과 시간만으로 닫힌 식으로 계산하고(적분 없음), 픽셀 부분은 30fps 단위로 갱신한다.
     /// 마법진 픽셀 표는 반지름이 같으면 모든 인스턴스가 공유하고, 정적 버퍼와 고정 크기 배열만 써서 재생 중 힙 할당이 없다.
     ///
-    /// 모양: shape = Ellipse(던전, 위 구성 그대로) 또는 ArenaDiamond(로그라이크 아레나 사각형 노바). ArenaDiamond는 같은 팔레트/타임라인/발광 규칙으로
+    /// 모양: shape = Ellipse(던전, 위 구성 그대로) 또는 ArenaDiamond(사각형 노바, 본편 미사용 - 프리팹은 Ellipse). ArenaDiamond는 같은 팔레트/타임라인/발광 규칙으로
     /// 아레나 가장자리를 따르는 2:1 마름모(반폭 A, 반높이 A/2) 테두리 + 내접 직사각형 + 룬 10개 + 좌우 꼭짓점 별 각인을 그리고,
     /// 빛 커튼은 마름모 둘레(높이 고정 46px), 바닥 빛은 마름모 채움이다. 범위는 SetArenaExtents(보이는 가장자리 반폭/반높이, 유닛)로 정한다.
     /// ArenaDiamond의 픽셀 격자 원점은 섬 중심 "경계"(픽셀 사이)이고 좌우/상하 거울은 x -> -1 - x, y -> -1 - y다(섬 타일 마름모 계단과 네 변 간격이 같아진다).
@@ -41,7 +41,7 @@ namespace PresentationLayer.VFX
             Violet = 2,
         }
 
-        /// <summary>바닥 도형 모양. Ellipse: 던전 별자리 발현(원형 마법진), ArenaDiamond: 로그라이크 아레나 가장자리를 따르는 2:1 마름모 마법진</summary>
+        /// <summary>바닥 도형 모양. Ellipse: 던전 별자리 발현(원형 마법진), ArenaDiamond: 아레나 가장자리를 따르는 2:1 마름모 마법진(본편 미사용, 직렬화 값이라 멤버는 유지)</summary>
         public enum ENovaShape
         {
             Ellipse = 0,
@@ -49,7 +49,7 @@ namespace PresentationLayer.VFX
         }
 
         [Header("모양")]
-        [SerializeField, Tooltip("마법진 모양. Ellipse는 던전판(기본), ArenaDiamond는 로그라이크 아레나 사각형(마름모) 노바.")]
+        [SerializeField, Tooltip("마법진 모양. Ellipse는 던전판(기본), ArenaDiamond는 아레나 사각형(마름모) 노바(본편 미사용).")]
         private ENovaShape shape = ENovaShape.Ellipse;
         [SerializeField, Tooltip("ArenaDiamond 기본 반폭(월드 유닛). 아레나 보이는 가장자리 기준이며 재생 직전에 SetArenaExtents로 덮어쓸 수 있다.")]
         private float arenaHalfWidth = 9.5f;
@@ -57,7 +57,7 @@ namespace PresentationLayer.VFX
         private float arenaHalfHeight = 4.75f;
         [SerializeField, Tooltip("ArenaDiamond 빛 커튼의 최대 높이(px). 반지름 비율로 키우지 않고 고정이다(키우면 화면을 덮는다).")]
         private float arenaCurtainHeightPx = 46.0f;
-        [SerializeField, Tooltip("ArenaDiamond 전용 중심 세로 보정(월드 유닛, 기본 0). 로그라이크 섬 타일은 보이는 윗면 중심이 칸 중심보다 반 칸 높이(0.25유닛 = 8px) 위라서, 칸 중심으로 넘어온 섬 중심에 이만큼 더해 그린다. 바닥 마법진, 공중 픽셀, 소프트 빛 전체가 함께 올라간다. Ellipse에서는 무시된다.")]
+        [SerializeField, Tooltip("ArenaDiamond 전용 중심 세로 보정(월드 유닛, 기본 0). 섬 타일은 보이는 윗면 중심이 칸 중심보다 반 칸 높이(0.25유닛 = 8px) 위라서, 칸 중심으로 넘어온 섬 중심에 이만큼 더해 그린다. 바닥 마법진, 공중 픽셀, 소프트 빛 전체가 함께 올라간다. Ellipse에서는 무시된다.")]
         private float arenaCenterOffsetY = 0.0f;
 
         [Header("범위 (월드 유닛, 32 PPU 기준 1유닛 = 32px)")]

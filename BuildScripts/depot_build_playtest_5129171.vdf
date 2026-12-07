@@ -1,0 +1,19 @@
+// 플레이 테스트 빌드용 depot 스크립트. 제외 규칙은 depot_build_release_5129171.vdf 와 같고 contentroot 만 다릅니다.
+"DepotBuildConfig"
+{
+	"DepotID"	"5129171"
+	"contentroot"	"C:\Unity Build\PLAYTEST_STEAM_FULL"
+	"FileMapping"
+	{
+		"LocalPath"	"*"
+		"DepotPath"	"."
+		"recursive"	"1"
+	}
+	"FileExclusion"	"steam_appid.txt"
+	"FileExclusion"	"*_BackUpThisFolder_ButDontShipItWithYourGame*"
+	"FileExclusion"	"*_BurstDebugInformation_DoNotShip*"
+	"FileExclusion"	"*.pdb"
+	"FileExclusion"	"*.log"
+	"FileExclusion"	"Thumbs.db"
+	"FileExclusion"	"desktop.ini"
+}

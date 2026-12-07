@@ -69,14 +69,9 @@ public class TreeStarMarkGroundAnimator : MonoBehaviour
     [Min(0f)]
     [SerializeField] private float manifestEndScale = 0.1f;
     [SerializeField] private float manifestClockwiseRotation = -270f;
-    [Tooltip("[로그라이크] 켜져 있으면 로그라이크 모드에서 발현을 지연 · 대기 흔들림 · 반짝임 위상 없이 같은 프레임 · 같은 각도 · 같은 높이로 시작한다(여러 별이 한꺼번에 사라질 때 동기). 본편(던전)은 항상 기존 무작위 지연을 쓴다.")]
-    [SerializeField] private bool bSyncManifestInRoguelike = true;
 
     [Header("Rendering")]
     [SerializeField] private float hdrIntensity = 1.75f;
-    [Tooltip("[로그라이크] 도끼 범위에 들어와 강조될 때 HDR 밝기에 곱하는 값(SetHighlightedForRun). 본편은 쓰지 않는다.")]
-    [Min(1f)]
-    [SerializeField] private float runHighlightHdrMultiplier = 1.8f;
     [SerializeField] private int sparkleSortingOrderOffset = 1;
 
     public event Action<TreeStarMarkGroundAnimator> ManifestFinishedEvent;
@@ -93,7 +88,6 @@ public class TreeStarMarkGroundAnimator : MonoBehaviour
     private const float TwoPi = Mathf.PI * 2f;
 
     private MaterialPropertyBlock materialPropertyBlock;
-    private bool bRunHighlighted;
     private IObjectPool<TreeStarMarkGroundAnimator> pool;
     private AnimationState state;
     private float stateTimer;
@@ -102,8 +96,6 @@ public class TreeStarMarkGroundAnimator : MonoBehaviour
     private float sparkleFrameTimer;
     private float currentStarAngle;
     private float manifestStartAngle;
-    // [로그라이크 동기 발현] 발현을 시작한 프레임 번호. 시작 프레임에는 연출 시간을 흘리지 않아 별마다 Update 순서가 달라도 모든 별이 다음 프레임부터 같이 진행한다(-1이면 본편 방식).
-    private int manifestStartFrame = -1;
     private Vector3 manifestLocalPosition;
     private int currentSparkleFrame;
     private bool isReturned;
@@ -141,19 +133,6 @@ public class TreeStarMarkGroundAnimator : MonoBehaviour
     {
         state = AnimationState.Inactive;
         ResetVisualPose();
-        SetHighlightedForRun(false);
-    }
-
-    /// <summary>
-    /// [로그라이크 전용] 도끼 범위(인디케이터)에 들어온 별을 나무 아웃라인처럼 강조한다 - 켜져 있는 동안 HDR 밝기를 올려 더 밝게 번진다.
-    /// 풀로 돌아가면(OnDisable) 꺼진다. 본편에서는 호출되지 않는다.
-    /// </summary>
-    public void SetHighlightedForRun(bool _bHighlighted)
-    {
-        if (bRunHighlighted == _bHighlighted) return;
-
-        bRunHighlighted = _bHighlighted;
-        ApplyVisualDefaults();
     }
 
     public void SetPool(IObjectPool<TreeStarMarkGroundAnimator> _pool)
@@ -202,7 +181,6 @@ public class TreeStarMarkGroundAnimator : MonoBehaviour
         stateTimer = 0f;
         idleTimer = 0f;
         manifestDelay = 0f;
-        manifestStartFrame = -1;
         sparkleFrameTimer = 0f;
         currentSparkleFrame = 0;
         currentStarAngle = 0f;
@@ -221,23 +199,8 @@ public class TreeStarMarkGroundAnimator : MonoBehaviour
     }
 
     /// <summary>
-    /// [로그라이크 전용] 등장 연출 없이 이미 내려앉은(Idle) 모습으로 놓는다. 웨이브를 넘어 남은 별을 다시 그릴 때 쓴다 -
-    /// Play로 다시 그리면 그 자리에서 별이 새로 생기는 것처럼 튀어나온다. 본편에서는 호출되지 않는다.
-    /// </summary>
-    public void PlayLandedForRun()
-    {
-        Play();
-
-        state = AnimationState.Idle;
-        stateTimer = 0f;
-        idleTimer = 0f;
-        ApplyIdlePose();
-    }
-
-    /// <summary>
     /// Idle에서는 0~manifestRandomDelayMax초 뒤 발현하고,
     /// Spawn 중이거나 아직 정상 Idle에 진입하지 않았다면 즉시 Spawn을 취소하고 발현합니다.
-    /// [로그라이크] bSyncManifestInRoguelike가 켜져 있으면 Idle에서도 지연 없이 즉시 발현하고 시작 각도 · 높이 · 반짝임 프레임을 고정합니다.
     /// </summary>
     public void PlayManifestEffect()
     {
@@ -249,12 +212,6 @@ public class TreeStarMarkGroundAnimator : MonoBehaviour
                 return;
 
             case AnimationState.Idle:
-                if (true == IsSyncManifest)
-                {
-                    StartManifest();
-                    return;
-                }
-
                 manifestDelay = UnityEngine.Random.Range(0f, manifestRandomDelayMax);
 
                 if (manifestDelay <= 0f)
@@ -313,9 +270,7 @@ public class TreeStarMarkGroundAnimator : MonoBehaviour
                 break;
 
             case AnimationState.Manifest:
-                // 동기 발현은 시작한 프레임에는 시간을 흘리지 않는다(별마다 Update 순서가 달라 시작 프레임에 시간이 더해지는 별과 아닌 별이 갈리는 것을 막는다)
-                if (manifestStartFrame != Time.frameCount)
-                    UpdateManifest(_deltaTime);
+                UpdateManifest(_deltaTime);
                 break;
         }
     }
@@ -384,27 +339,10 @@ public class TreeStarMarkGroundAnimator : MonoBehaviour
         state = AnimationState.Manifest;
         stateTimer = 0f;
 
-        if (true == IsSyncManifest)
-        {
-            // 로그라이크 동기 발현: 대기 흔들림(회전 / 위아래)과 반짝임 위상을 버리고 모든 별이 같은 각도 · 높이 · 반짝임 프레임에서 시작한다.
-            manifestStartFrame = Time.frameCount;
-            currentStarAngle = 0f;
-            manifestStartAngle = 0f;
-            manifestLocalPosition = visualLocalOffset;
-            sparkleFrameTimer = 0f;
-            currentSparkleFrame = 0;
-
-            if (null != sparkleRenderer && true == HasSparkleFrames)
-                sparkleRenderer.sprite = sparkleFrames[0];
-        }
-        else
-        {
-            manifestStartFrame = -1;
-            manifestStartAngle = currentStarAngle;
-            manifestLocalPosition = starRenderer != null
-                ? starRenderer.transform.localPosition
-                : (Vector3)visualLocalOffset;
-        }
+        manifestStartAngle = currentStarAngle;
+        manifestLocalPosition = starRenderer != null
+            ? starRenderer.transform.localPosition
+            : (Vector3)visualLocalOffset;
 
         ApplyPosition(manifestLocalPosition);
         ApplyStarRotation(manifestStartAngle);
@@ -533,7 +471,7 @@ public class TreeStarMarkGroundAnimator : MonoBehaviour
 
     private void ApplyVisualDefaults()
     {
-        PropertyBlock.SetFloat(HDRIntensityID, bRunHighlighted ? hdrIntensity * runHighlightHdrMultiplier : hdrIntensity);
+        PropertyBlock.SetFloat(HDRIntensityID, hdrIntensity);
 
         if (starRenderer != null)
         {
@@ -560,7 +498,4 @@ public class TreeStarMarkGroundAnimator : MonoBehaviour
     }
 
     private bool HasSparkleFrames => sparkleFrames != null && sparkleFrames.Length > 0;
-
-    // [로그라이크] 발현을 모든 별이 같은 프레임 · 같은 모양으로 시작하는 동기 모드로 처리할지
-    private bool IsSyncManifest => true == GameModeContext.IsRoguelike && true == bSyncManifestInRoguelike;
 }

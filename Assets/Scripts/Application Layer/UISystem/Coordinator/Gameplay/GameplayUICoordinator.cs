@@ -54,6 +54,9 @@ public class GameplayUICoordinator
     // 연출까지 매번 기억해야 하므로 겹쳐 잠그는 이쪽에서도 원래 값을 보존한다.
     private bool bMovePausedBeforeEsc = false;
 
+    // 쓰러지는 순간 열려 있던 ESC 메뉴를 닫기 위해 구독 중인 캐릭터(CloseEscMenuOnDeathStarted 참고).
+    private Character escDeathWatchCharacter;
+
     // PopupUIDown ~ HUD가 완전히 다 올라오는 시점(HUDGoUpCompleted)까지 true.
     // 이 구간에는 HUD가 내려가 있거나 애니메이션 중이므로 인벤토리 여닫기(Space)를 막는다.
     private bool bHUDDown = false;
@@ -112,7 +115,6 @@ public class GameplayUICoordinator
         signalHub.Subscribe<TreeGetHitSignal>(TreeGetHit);
         signalHub.Subscribe<TreeGemTransformedSignal>(TreeGemTransformed);
         signalHub.Subscribe<TreeShieldRecoveringSignal>(TreeShieldRecovering);
-        signalHub.Subscribe<RoguelikeFieldTreesRevertedSignal>(RoguelikeFieldTreesReverted);
         signalHub.Subscribe<CharacterSpawnedSignal>(CharacterSpawned);
         signalHub.Subscribe<ContainerUpdatedSignal>(ContainerUpdated);
         signalHub.Subscribe<ContainerInteractStateChangedSignal>(ContainerInteractStateChanged);
@@ -184,7 +186,6 @@ public class GameplayUICoordinator
         signalHub.UnSubscribe<TreeGetHitSignal>(TreeGetHit);
         signalHub.UnSubscribe<TreeGemTransformedSignal>(TreeGemTransformed);
         signalHub.UnSubscribe<TreeShieldRecoveringSignal>(TreeShieldRecovering);
-        signalHub.UnSubscribe<RoguelikeFieldTreesRevertedSignal>(RoguelikeFieldTreesReverted);
         signalHub.UnSubscribe<CharacterSpawnedSignal>(CharacterSpawned);
         signalHub.UnSubscribe<ContainerUpdatedSignal>(ContainerUpdated);
         signalHub.UnSubscribe<ContainerInteractStateChangedSignal>(ContainerInteractStateChanged);
@@ -365,6 +366,7 @@ public class GameplayUICoordinator
         overUIPopupUI.TutorialQuestHideCompletedEvent -= TutorialQuestHideCompleted;
         overUIPopupUI.TutorialQuestTransitionCompletedEvent -= TutorialQuestTransitionCompleted;
         hudUI.DungeonMessageCompletedEvent -= DungeonMessageCompleted;
+        WatchCharacterDeathForEsc(null);
     }
 
     public void Release()
@@ -502,17 +504,40 @@ public class GameplayUICoordinator
         unitUI.TreeShieldRecovering(treeShieldRecoveringSignal.treeObj);
     }
 
-    // 로그라이크 웨이브 클리어: 묘목으로 돌아가는 나무의 HP 바를 바로 내린다. 본편에서는 발행되지 않는다.
-    private void RoguelikeFieldTreesReverted(RoguelikeFieldTreesRevertedSignal _signal)
-    {
-        unitUI.HideTreeHpBars();
-    }
-
     private void CharacterSpawned(CharacterSpawnedSignal characterSpawendSignal)
     {
         hudUI.SetCharacter(characterSpawendSignal.character);
         unitUI.SetCharacter(characterSpawendSignal.character);
         worldPopupUI.SetCharacter(characterSpawendSignal.character);
+        WatchCharacterDeathForEsc(characterSpawendSignal.character);
+    }
+
+    private void WatchCharacterDeathForEsc(Character _character)
+    {
+        if (null != escDeathWatchCharacter) escDeathWatchCharacter.DeathStartedEvent -= CloseEscMenuOnDeathStarted;
+        escDeathWatchCharacter = _character;
+        if (null != escDeathWatchCharacter) escDeathWatchCharacter.DeathStartedEvent += CloseEscMenuOnDeathStarted;
+    }
+
+    // ESC를 누른 바로 그 프레임에 탈진하면(입력 콜백이 시간을 멈춰도 이번 프레임의 피로도 감소는 이미 정해진
+    // deltaTime으로 돈다) 일시정지 메뉴가 쓰러진 캐릭터 위에 남고, 쓰러짐이 건 ESC 잠금 때문에 ESC 키로는
+    // 닫히지 않았다(버튼으로만). 쓰러지는 순간 메뉴를 닫고 시간을 되돌려 사망 흐름(결과 창)이 바로 이어지게 한다.
+    // 이동은 쓰러진 상태라 잠근 채 둔다(ESC 직전 값으로 되돌리지 않음).
+    private void CloseEscMenuOnDeathStarted()
+    {
+        if (null == escUI || false == escUI.IsVisible) return;
+
+        if (true == escUI.IsOptionOpen) escUI.HideImmediately();
+        else escUI.Hide();
+
+        bMovePausedBeforeEsc = true;
+        inputManager.PauseMove(true);
+        Time.timeScale = 1f;
+
+        if (null != overUIPopupUI)
+        {
+            overUIPopupUI.SetPauseState(false);
+        }
     }
 
     private void GoHomeButtonClicked()
@@ -647,7 +672,7 @@ public class GameplayUICoordinator
             overUIPopupUI.ResetQuest();
         }
 
-        CancelPendingRegionGuide();
+        DiscardPendingRegionGuide();
 
         GoToMainMenuEvent?.Invoke();
         Time.timeScale = 1f;
@@ -1111,7 +1136,7 @@ public class GameplayUICoordinator
     {
         bHUDDown = true;
 
-        CancelPendingRegionGuide();
+        DiscardPendingRegionGuide();
 
         hudUI.HUDGoDown();
         popUpUI.PopupGoDown();
@@ -1123,8 +1148,7 @@ public class GameplayUICoordinator
         // bWaitingIntroProductionEnd는 MainMenu → Dungeon 튜토리얼의 스튜디오 로고 연출이 끝난 뒤부터
         // 이번 HUDGoUp의 완료 콜백(HUDGoUpCompleted)에서 꺼질 때까지만 true이므로, 튜토리얼 최초 HUD
         // 노출인지 여기서 정확히 판별할 수 있다. 이 진입에서는 던전 상태 배너를 띄우지 않는다.
-        // 로그라이크에는 던전 상태 배너(숲 이름·상태 문구)가 없다. 본편에서는 IsRoguelike가 항상 false라 기존 판정 그대로다.
-        hudUI.HUDGoUp(HUDGoUpCompleted, bWaitingIntroProductionEnd || GameModeContext.IsRoguelike);
+        hudUI.HUDGoUp(HUDGoUpCompleted, bWaitingIntroProductionEnd);
         popUpUI.PopupGoUp();
         worldPopupUI.WorldPopupGoUp();
     }
@@ -1277,12 +1301,23 @@ public class GameplayUICoordinator
         }
     }
 
-    // 귀환/재도전/사망 연출로 HUD가 내려가거나 메인 메뉴로 나가면, 아직 띄우지 못한 안내는 버린다.
-    // (클리어 기록이 남지 않았으므로 다음 입장에서 다시 안내된다)
     private void CancelPendingRegionGuide()
     {
         bHasPendingRegionGuide = false;
         bPendingRegionGuideCompleted = false;
+    }
+
+    // 귀환/재도전/사망 연출로 HUD가 내려가거나 메인 메뉴로 나가면, 아직 띄우지 못한 안내는 버린다(다음 입장에서 다시 안내된다).
+    // 기다리는 사이 클리어 조건을 채웠다면 RegionGuideSystem에 이미 클리어 기록이 남았으므로 되돌리게 알린다 -
+    // 예전엔 한 번도 보지 못한 안내가 클리어로 저장돼 다시는 뜨지 않았다.
+    private void DiscardPendingRegionGuide()
+    {
+        if (true == bHasPendingRegionGuide && true == bPendingRegionGuideCompleted)
+        {
+            signalHub.Publish(new RegionGuideDiscardedSignal(pendingRegionGuideStep));
+        }
+
+        CancelPendingRegionGuide();
     }
 
     private void TutorialQuestHideCompleted(TutorialStep _step)

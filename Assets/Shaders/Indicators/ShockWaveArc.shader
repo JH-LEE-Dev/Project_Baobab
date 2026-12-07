@@ -29,6 +29,8 @@ Shader "Custom/ShockWaveArc"
         _ColorLight("Light", Vector) = (1, 0.9255, 0.698, 0.0784)
         _ColorMid("Mid", Vector) = (1, 0.7608, 0.3216, 0)
         _ColorDark("Dark", Vector) = (0.8392, 0.4706, 0.1569, 0)
+        // [로그라이크] 연사되는 원형 충격파만 러너가 낮춰 넘긴다(눈부심 완화). 1이면 원래 그대로이고 본편은 항상 1이다.
+        _FlashScale("Flash Scale (등장 번쩍임 배율, 1 = 원래)", Float) = 1
 
         // 러너가 매 프레임 넘기는 값
         _Center("Center (xy 월드), 그림 반지름(z), 픽셀/유닛(w)", Vector) = (0, 0, 1, 32)
@@ -93,6 +95,7 @@ Shader "Custom/ShockWaveArc"
                 float4 _ColorLight;
                 float4 _ColorMid;
                 float4 _ColorDark;
+                float _FlashScale;
                 float4 _Center;
                 float4 _Echo;
             CBUFFER_END
@@ -212,7 +215,8 @@ Shader "Custom/ShockWaveArc"
                 float inner = saturate(_MinRadius - _TrailOffset + jagged * _TrailNoise);
 
                 // 등장: 처음 0.07초 하얗게 번쩍이고, 앞 가장자리(판정)는 그대로 둔 채 뒤로 두꺼워졌다가 돌아온다.
-                float flash = 1.0 - smoothstep(0.0, 1.0, saturate(t / 0.07));
+                // _FlashScale(기본 1)은 번쩍임 세기만 곱한다. 두꺼워지는 정도(pop)는 그대로다.
+                float flash = (1.0 - smoothstep(0.0, 1.0, saturate(t / 0.07))) * _FlashScale;
                 float pop = t < 0.04 ? 0.5 * t / 0.04 : 0.5 * max(0.0, 1.0 - (t - 0.04) / 0.1);
                 inner = max(0.0, _MaxRadius - (_MaxRadius - inner) * (1.0 + pop));
 

@@ -68,12 +68,10 @@ namespace Diagnostics.VfxGolden
         private static readonly string[] KnownTieCases =
         {
             "Skill_ConstellationLaser_Loop5",
-            "Skill_ConstellationLaser_StellaLink",
             "Skill_OverheatAura_Heating",
             "Skill_OverheatAura_BlueFlame",
             "Skill_OverheatAura_BlueFlameMoving",
             "Skill_OverheatAura_StageSwap",
-            "Skill_StellaBurst_R2_2_Repeat",
             "TownLoot_RepairSpark_Hammering",
             "TownLoot_ItemAura_Advanced",
             "TownLoot_ItemAura_Perfect",

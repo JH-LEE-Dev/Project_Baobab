@@ -435,7 +435,7 @@ public class LavaGlowSettings
 /// <summary>
 /// 나무 열기 차오름. 열기를 내뿜기로 한 나무(카운트다운 중)의 뜨거운 줄기 픽셀이 내뿜는 순간까지 점점 밝아지며
 /// 달군 빛 색(노랑)을 띤다(나무 셰이더 Custom-Sprite-Default-Tree). 껍질 등 나머지 픽셀은 그대로다. 바닥 예고(TreeHeatIndicator)와
-/// 같은 카운트다운을 따른다. 렌더링만 바뀌고 게임 동작에는 영향이 없다. 꺼진 스테이지·로그라이크는 아무것도 칠하지 않는다.
+/// 같은 카운트다운을 따른다. 렌더링만 바뀌고 게임 동작에는 영향이 없다. 꺼진 스테이지는 아무것도 칠하지 않는다.
 /// </summary>
 [System.Serializable]
 public class TreeHeatChargeSettings

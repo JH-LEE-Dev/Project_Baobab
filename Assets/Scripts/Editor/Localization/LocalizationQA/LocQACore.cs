@@ -738,25 +738,14 @@ namespace LocalizationQA
     }
 
     /// <summary>
-    /// 검사할 프리팹 폴더들. 설정한 폴더에 더해, 그 폴더 밖에 있는 UI 폴더(로그라이크 UI)도 항상 함께 본다.
+    /// 검사할 프리팹 폴더들. 설정한 폴더(비어 있으면 기본 폴더)가 있으면 그 폴더 하나를 본다.
     /// </summary>
     internal static class LocQAFolders
     {
-        private static readonly string[] Extra = { "Assets/Prefabs/Roguelike/UI" };
-
         public static string[] Get(string _prefabFolder, string _default)
         {
             string _main = string.IsNullOrEmpty(_prefabFolder) ? _default : _prefabFolder.TrimEnd('/');
-            List<string> _result = new List<string>(1 + Extra.Length);
-            if (true == AssetDatabase.IsValidFolder(_main)) _result.Add(_main);
-            for (int i = 0; i < Extra.Length; i++)
-            {
-                if (false == AssetDatabase.IsValidFolder(Extra[i])) continue;
-                // 설정 폴더 안에 이미 들어 있으면 두 번 넣지 않는다.
-                if (true == AssetDatabase.IsValidFolder(_main) && (Extra[i] == _main || Extra[i].StartsWith(_main + "/", StringComparison.Ordinal))) continue;
-                _result.Add(Extra[i]);
-            }
-            return _result.ToArray();
+            return true == AssetDatabase.IsValidFolder(_main) ? new[] { _main } : new string[0];
         }
 
         /// <summary>설정한 폴더가 없을 때 띄울 이름</summary>

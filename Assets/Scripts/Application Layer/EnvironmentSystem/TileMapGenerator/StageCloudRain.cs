@@ -19,7 +19,6 @@ public class StageCloudRain : MonoBehaviour
     // 화면 아래 밖에서 땅 자리를 더 고르는 거리(월드)
     private const float GroundMarginBelowScreen = 2f;
     // 땅에 닿을 때 튀는 물방울 그림(픽셀)
-    // 로그라이크 타일 파도의 물가 물보라(RoguelikeTileWaveFeedback)도 같은 그림을 쓴다.
     internal const int SplashFrameWidth = 7;
     internal const int SplashArtRows = 4;
     internal const int SplashFrameCount = 3;
@@ -253,7 +252,7 @@ public class StageCloudRain : MonoBehaviour
         float top = cam.orthographicSize;
         float area = halfWidth * 2f * (top - bottom);
 
-        // 로그라이크 지형 전환 때는 비의 양이 연출 세기를 따른다(StageAmbienceFade, 본편은 늘 1).
+        // 지형 전환(StageAmbienceFade) 때는 비의 양이 연출 세기를 따른다(StageAmbienceFade, 본편은 늘 1).
         attemptAccum += Mathf.Max(0f, settings.searchesPerSecondPerArea) * area * StageAmbienceFade.Visibility * Time.deltaTime;
         int attempts = Mathf.Min((int)attemptAccum, MaxAttemptsPerFrame);
         attemptAccum -= (int)attemptAccum;
@@ -295,7 +294,7 @@ public class StageCloudRain : MonoBehaviour
                 {
                     continue;
                 }
-                // 로그라이크 지형 전환에서 새 연출이 파도를 따라 번져 켜지는 동안은 켜진 자리에만 띄운다(StageAmbienceFade, 본편은 늘 true).
+                // 지형 전환(StageAmbienceFade)에서 새 연출이 파도를 따라 번져 켜지는 동안은 켜진 자리에만 띄운다(StageAmbienceFade, 본편은 늘 true).
                 if (false == StageAmbienceFade.ShowsAt(ground))
                 {
                     continue;

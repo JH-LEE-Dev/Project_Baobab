@@ -56,7 +56,9 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
 
     // 엔딩 진행 상태. 불러오기/새로하기 때 갱신되고 저장 때마다 그대로 기록된다.
     public bool bEndingSeen { get; private set; }
-    public bool bRoguelikeUnlocked { get; private set; }
+
+    // 플레이 시간에 한 프레임으로 더하는 최대 초(절전 · 멈춤 뒤 한꺼번에 들어오는 시간을 막는다).
+    private const float MAX_PLAY_SECONDS_PER_FRAME = 0.5f;
 
     // 이어하기 가능 여부(HasSaveData) 판정 캐시. 판정에 복호화+파싱이 필요해졌고 UI가 버튼 상태를
     // 갱신할 때마다 여러 번 물어보므로, 세이브 파일이 그대로면 직전 결과를 재사용한다.
@@ -70,8 +72,18 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     // (LoadGameData의 설명 참고. "새로하기"로 세이브를 지우면 지킬 것이 없어지므로 함께 풀린다)
     private bool bSaveBlockedByUnreadableSave;
 
+    // 불러온 세이브의 새 게임+ 표시가 출발 때 정한 모드(=이미 고른 특성 데이터 세트)와 다를 때 켜진다.
+    // 그대로 저장하면 세이브의 회차 표시가 바뀌고 다른 특성 데이터 기준의 스킬 기록이 섞이므로 이 세션 동안 저장을 막는다.
+    // 다음 불러오기(이어하기)나 새로하기에서 풀린다.
+    private bool bSaveBlockedByModeMismatch;
+
     // 저장이 막힌 사실을 자동저장마다 반복해서 찍지 않기 위한 플래그.
     private bool bReportedSaveBlock;
+
+    // 위 차단을 LoadGameData가 "읽지 못해서" 건 것인지. 같은 세션에서 나중에 이어하기가 세이브를 정상으로
+    // 읽어 적용하면 지킬 파일이 이미 메모리에 올라온 것이므로 이 경우에만 차단을 푼다.
+    // (다른 곳에서 일부러 건 차단은 건드리지 않는다)
+    private bool bSaveBlockSetByUnreadableLoad;
 
     /// <summary>
     /// 포커스 상실 저장이 마지막으로 돈 시각입니다. (Time.unscaledTime)
@@ -132,11 +144,15 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         townUnitSpawner = _townUnitSpawner;
 
         SubscribeSignals();
+
+        PlaytestLog.Attach(this, _signalHub, _skillSystem, _inventoryManager, _densityManager, _inDungeonObjectManager, _tutorialSystem, _offroadContainer); // PLAYTEST
     }
 
     public void Release()
     {
         UnSubscribeSignals();
+
+        PlaytestLog.Detach(); // PLAYTEST
     }
 
     private void SubscribeSignals()
@@ -277,7 +293,17 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     /// </summary>
     private void Update()
     {
-        if (true == IsAutoSaveEnabled()) return;
+        // 본편 플레이 시간: 마을·던전에 있는 동안만 센다(일시정지 포함 실제 시간). BootStrap에 붙은 SaveManager만 센다
+        // (GameInstaller 프리팹에 남은 SaveManager가 같이 세면 두 배가 된다).
+        bool bAutoSave = IsAutoSaveEnabled();
+        if (null != bootstrap && false == bootstrap.IsSceneTransitioning
+            && (SceneType.Town == bootstrap.CurrentSceneType || SceneType.DungeonScene == bootstrap.CurrentSceneType))
+        {
+            // 한 프레임 간격에 상한을 둔다. PC 절전 · 창 멈춤 뒤 첫 프레임은 멈춰 있던 시간 전체가 한 번에 들어오기 때문.
+            PlayStatsTracker.AddPlaySeconds(Mathf.Min(Time.unscaledDeltaTime, MAX_PLAY_SECONDS_PER_FRAME));
+        }
+
+        if (true == bAutoSave) return;
 
         UnityEngine.InputSystem.Keyboard _keyboard = UnityEngine.InputSystem.Keyboard.current;
 
@@ -366,15 +392,6 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
 
     public void SaveGameData()
     {
-        // 로그라이크 세션은 본편 세이브를 절대 쓰지 않는다. 그 세션의 캐릭터는 본편 진행을 불러오지 않은
-        // 기본 상태(능력 트리 0, 빈 인벤토리)라, 여기서 저장하면 본편 진행이 통째로 덮어써진다.
-        // 자동저장·포커스 상실·종료·F4가 모두 이 메서드를 거치므로 한 곳에서 막는다. 본편에서는 항상 false다.
-        if (GameModeContext.IsRoguelike)
-        {
-            Debug.Log("[SaveManager] SaveGameData skipped because the roguelike mode is active.");
-            return;
-        }
-
         if (null == character || null == character.statComponent) return;
 
         // 읽지 못한 세이브가 디스크에 남아있다. 지금 쓰면 그 파일을 덮어써버린다. (LoadGameData 참고)
@@ -384,6 +401,18 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
             {
                 bReportedSaveBlock = true;
                 Debug.LogError("[SaveManager] Saving is disabled for this session because an existing save file could not be read. Progress in this session will not be kept.");
+            }
+
+            return;
+        }
+
+        // 세이브의 새 게임+ 표시와 이번 세션의 특성 데이터 세트가 어긋났다. 지금 쓰면 회차 표시가 뒤집힌다. (ApplyLoadedData 참고)
+        if (bSaveBlockedByModeMismatch)
+        {
+            if (false == bReportedSaveBlock)
+            {
+                bReportedSaveBlock = true;
+                Debug.LogError("[SaveManager] Saving is disabled for this session because the save's New Game+ flag does not match the loaded ability data. Return to the main menu and continue again.");
             }
 
             return;
@@ -415,9 +444,10 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         cachedSaveData.buildVariant = BuildInfo.Variant;
         cachedSaveData.saveVersion = CURRENT_SAVE_VERSION;
 
-        // 0-1. 엔딩 시청 / 로그라이크 해금
+        // 0-1. 엔딩 시청
         cachedSaveData.bEndingSeen = bEndingSeen;
-        cachedSaveData.bRoguelikeUnlocked = bRoguelikeUnlocked;
+        cachedSaveData.bNewGamePlus = NewGamePlusMode.IsActive;
+        cachedSaveData.playStats = PlayStatsTracker.ToSaveData();
 
         // 1. 스킬 데이터 추출 (리스트 재사용)
         if (null != skillSystem && null != skillSystem.skillManager)
@@ -550,26 +580,30 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         return bCachedHasUsableSave;
     }
 
-    // 메인 메뉴용: 아직 세이브를 불러오기 전이라 디스크의 세이브에서 로그라이크 해금 여부를 읽는다.
+    // ───── 새 게임+ ─────
+    // 메인 메뉴는 세이브를 불러오기 전이라 디스크의 세이브를 직접 들여다본다(엔딩 시청 여부·새 게임+ 회차 여부).
     // 슬롯 우선순위는 LoadGameData와 같다(메인을 쓸 수 있으면 메인, 메인이 "지금 못 읽힘"이면 백업으로 내려가지 않음).
     // 메인 메뉴에서 여러 번 불리므로 기다리지 않고 한 번만 읽고, 파일이 그대로면 직전 결과를 재사용한다.
-    private string cachedRoguelikeUnlockStateKey;
-    private bool bCachedRoguelikeUnlocked;
+    private string cachedSaveFlagsStateKey;
+    private bool bCachedDiskEndingSeen;
+    private bool bCachedDiskNewGamePlus;
 
-    public bool IsRoguelikeUnlockedInSave()
+    private void PeekSaveFlags(out bool _bEndingSeen, out bool _bNewGamePlus, int _maxAttempts = SafeFileIO.SINGLE_ATTEMPT)
     {
         string stateKey = BuildSaveStateKey();
-        if (null != cachedRoguelikeUnlockStateKey && stateKey == cachedRoguelikeUnlockStateKey)
+        if (null != cachedSaveFlagsStateKey && stateKey == cachedSaveFlagsStateKey)
         {
-            return bCachedRoguelikeUnlocked;
+            _bEndingSeen = bCachedDiskEndingSeen;
+            _bNewGamePlus = bCachedDiskNewGamePlus;
+            return;
         }
 
-        bool bUnlocked = false;
+        GameSaveData data = null;
         bool bResolved = true;
-        ESaveSlotState mainState = ReadSaveSlot(GetSaveFilePath(), out GameSaveData mainData, out _, SafeFileIO.SINGLE_ATTEMPT, false);
+        ESaveSlotState mainState = ReadSaveSlot(GetSaveFilePath(), out GameSaveData mainData, out _, _maxAttempts, false);
         if (ESaveSlotState.Usable == mainState)
         {
-            bUnlocked = mainData.bRoguelikeUnlocked;
+            data = mainData;
         }
         else if (ESaveSlotState.Unreadable == mainState)
         {
@@ -577,15 +611,69 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         }
         else
         {
-            ESaveSlotState backupState = ReadSaveSlot(GamePaths.GameSaveBackupFile, out GameSaveData backupData, out _, SafeFileIO.SINGLE_ATTEMPT, false);
-            if (ESaveSlotState.Usable == backupState) bUnlocked = backupData.bRoguelikeUnlocked;
+            ESaveSlotState backupState = ReadSaveSlot(GamePaths.GameSaveBackupFile, out GameSaveData backupData, out _, _maxAttempts, false);
+            if (ESaveSlotState.Usable == backupState) data = backupData;
             else if (ESaveSlotState.Unreadable == backupState) bResolved = false;
         }
 
+        _bEndingSeen = null != data && data.bEndingSeen;
+        _bNewGamePlus = null != data && data.bNewGamePlus;
+
         // 못 읽은 경우는 캐시하지 않아 다음 갱신 때 다시 읽는다.
-        cachedRoguelikeUnlockStateKey = bResolved ? stateKey : null;
-        bCachedRoguelikeUnlocked = bUnlocked;
-        return bUnlocked;
+        cachedSaveFlagsStateKey = bResolved ? stateKey : null;
+        bCachedDiskEndingSeen = _bEndingSeen;
+        bCachedDiskNewGamePlus = _bNewGamePlus;
+    }
+
+    /// <summary>
+    /// 메인 메뉴의 새 게임+ 버튼을 보일지. 엔딩을 한 번이라도 봤으면 해금이다.
+    /// 새 게임+·새로하기는 세이브를 지우므로 세이브 밖 표식(GamePaths.NewGamePlusUnlockFile)도 함께 본다.
+    /// </summary>
+    public bool IsNewGamePlusUnlocked()
+    {
+        if (true == BuildInfo.IsDemo) return false;
+        if (true == HasNewGamePlusUnlockFile()) return true;
+
+        // 새 게임+ 회차 세이브도 해금으로 본다. 표식 파일은 PC마다 따로라, 다른 PC에서 클라우드로 받은 새 게임+ 세이브에는
+        // 엔딩 시청 기록이 없을 수 있다.
+        PeekSaveFlags(out bool bEndingSeenOnDisk, out bool bNewGamePlusOnDisk);
+        return bEndingSeenOnDisk || bNewGamePlusOnDisk;
+    }
+
+    /// <summary>
+    /// 이어하기 직전, 디스크 세이브가 새 게임+ 회차인지. BootStrap이 GameInstaller를 만들기 전에 NewGamePlusMode를 맞추는 데 쓴다
+    /// (특성 데이터 세트는 GameInstaller가 만들어질 때 골라지고, 세이브는 그 뒤에 읽힌다).
+    /// </summary>
+    public bool ReadNewGamePlusFromDisk()
+    {
+        // 메인 메뉴 표시용과 달리 실제 불러오기(LoadGameData)와 같은 횟수로 재시도한다. 잠깐 잠긴 파일을 한 번에 못 읽고
+        // "본편"으로 출발하면 불러온 새 게임+ 세이브와 특성 데이터가 어긋난다.
+        PeekSaveFlags(out _, out bool bNewGamePlusOnDisk, SafeFileIO.MAX_ATTEMPTS_DEFAULT);
+        return bNewGamePlusOnDisk;
+    }
+
+    // 새 게임+ 해금 표식(GamePaths.NewGamePlusUnlockFile). 본편 세이브 밖에 있어 새로하기·새 게임+가 지우지 않는다.
+    private static bool HasNewGamePlusUnlockFile()
+    {
+        try
+        {
+            return File.Exists(GamePaths.NewGamePlusUnlockFile);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static void WriteNewGamePlusUnlockFile()
+    {
+        if (true == BuildInfo.IsDemo) return;
+        if (true == HasNewGamePlusUnlockFile()) return;
+
+        if (false == SafeFileIO.TryWriteAllText(GamePaths.NewGamePlusUnlockFile, "1", out Exception error))
+        {
+            Debug.LogError(GamePaths.Redact($"[SaveManager] Failed to write the new game plus unlock file: {error?.Message}"));
+        }
     }
 
     // 세이브 파일들의 상태를 갱신 시각/크기로 요약한다. 저장/클라우드 반영/외부 삭제가 일어나면 값이 달라져
@@ -757,6 +845,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         Debug.LogError("[SaveManager] The player chose to abandon the unreadable save and start fresh. The existing file will be overwritten by the first save.");
 
         bSaveBlockedByUnreadableSave = false;
+        bSaveBlockSetByUnreadableLoad = false;
         bReportedSaveBlock = false;
 
         CacheSaveAvailability(false);
@@ -803,6 +892,10 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         // (WriteSaveFileWithBackup 경로와 동일한 보호: PreserveForeignSaveOnce 참고)
         PreserveForeignSaveOnce();
 
+        // 새 게임+ 해금은 새로하기·새 게임+로 지우지 않는다. 표식이 생기기 전 세이브(세이브 안에만 엔딩 시청 기록)도
+        // 지우기 전에 읽어 표식으로 옮겨 둔다.
+        if (true == bEndingSeen || true == IsNewGamePlusUnlocked()) WriteNewGamePlusUnlockFile();
+
         TryDeleteFile(GetSaveFilePath());
         TryDeleteFile(GamePaths.GameSaveBackupFile);
 
@@ -825,13 +918,17 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         // 읽지 못한 세이브 때문에 저장을 막아둔 상태였더라도, 유저가 직접 새로하기를 골랐으면
         // 더 지킬 진행도가 없다. 막아두면 새 게임이 통째로 저장되지 않으므로 여기서 푼다.
         bSaveBlockedByUnreadableSave = false;
+        bSaveBlockSetByUnreadableLoad = false;
+        bSaveBlockedByModeMismatch = false;
         bReportedSaveBlock = false;
 
         // 새 게임 진입 시 내비게이션 팝업의 런타임 정적 세션 기록도 완전 초기화
         HUD_PopupNav_Main.ResetRuntimeSessionState();
 
         bEndingSeen = false;
-        bRoguelikeUnlocked = false;
+        PlayStatsTracker.Reset();
+
+        PlaytestLog.NewGame(); // PLAYTEST
 
         Debug.Log("[SaveManager] Existing save data deleted for New Game.");
     }
@@ -840,7 +937,8 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     {
         // 읽을 세이브가 없으면 엔딩 상태도 처음부터다. 읽으면 ApplyLoadedData에서 덮어쓴다.
         bEndingSeen = false;
-        bRoguelikeUnlocked = false;
+        PlayStatsTracker.Reset();
+        bSaveBlockedByModeMismatch = false;
 
         string path = GetSaveFilePath();
         string backupPath = GamePaths.GameSaveBackupFile;
@@ -850,6 +948,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         if (ESaveSlotState.Usable == mainState)
         {
             ApplyLoadedData(saveData);
+            ClearUnreadableSaveBlockAfterSuccessfulLoad();
             Debug.Log(GamePaths.Redact($"[SaveManager] Game Data Decrypted & Loaded from: {path}"));
             return;
         }
@@ -895,6 +994,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         }
 
         ApplyLoadedData(backupData);
+        ClearUnreadableSaveBlockAfterSuccessfulLoad();
         Debug.LogWarning("[SaveManager] Recovered game data from backup save file.");
 
         // 메인 파일을 백업 내용으로 치유해서 다음 실행부터 같은 손상 파일을 다시 만나지 않게 한다.
@@ -920,35 +1020,57 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     private void BlockSavingToProtectUnreadableSave(string _which)
     {
         bSaveBlockedByUnreadableSave = true;
+        bSaveBlockSetByUnreadableLoad = true;
 
         Debug.LogError($"[SaveManager] The {_which} exists but could not be read (locked, or inaccessible). Load aborted and saving is disabled for this session so the file is left intact for recovery.");
     }
 
+    // 앞서 못 읽어 저장을 막았던 세이브를 이번 로드가 정상으로 읽어 적용했다. 지키려던 진행도가 이제
+    // 메모리에 있으므로, 막아두면 이번 세션의 진행이 통째로 저장되지 않고 사라진다. 그래서 푼다.
+    private void ClearUnreadableSaveBlockAfterSuccessfulLoad()
+    {
+        if (false == bSaveBlockSetByUnreadableLoad) return;
+
+        bSaveBlockSetByUnreadableLoad = false;
+        bSaveBlockedByUnreadableSave = false;
+        bReportedSaveBlock = false;
+
+        Debug.LogWarning("[SaveManager] The save file that could not be read earlier was loaded successfully. Saving is enabled again.");
+    }
+
     /// <summary>
-    /// 엔딩이 시작된(하늘로 올라간) 순간 호출한다. 엔딩을 본 것으로 기록하고, 모든 특성이 최대 레벨이면
-    /// 로그라이크 모드를 해금한 뒤 바로 저장한다. 엔딩 도중 게임을 꺼도 본 것으로 남는다.
+    /// 엔딩이 시작된(하늘로 올라간) 순간 호출한다. 엔딩을 본 것으로 기록한 뒤 바로 저장한다.
+    /// 엔딩 도중 게임을 꺼도 본 것으로 남는다.
     /// </summary>
-    /// <returns>이번에 처음 로그라이크가 해금됐는지 (엔딩의 "로그라이크 모드 해제!" 문구 표시 여부)</returns>
-    public bool MarkEndingSeen(bool _bAllSkillsMaxed)
+    public void MarkEndingSeen()
     {
         bEndingSeen = true;
 
-        bool bFirstUnlock = false;
-        if (_bAllSkillsMaxed && !bRoguelikeUnlocked)
-        {
-            bRoguelikeUnlocked = true;
-            bFirstUnlock = true;
-        }
+        // 새 게임+ 해금(세이브 밖 표식). 자동저장 설정과 무관하게 남긴다.
+        WriteNewGamePlusUnlockFile();
 
         if (IsAutoSaveEnabled()) SaveGameData();
-        return bFirstUnlock;
     }
 
     private void ApplyLoadedData(GameSaveData _data)
     {
-        // 0. 엔딩 시청 / 로그라이크 해금
+        // 0. 엔딩 시청
         bEndingSeen = _data.bEndingSeen;
-        bRoguelikeUnlocked = _data.bRoguelikeUnlocked;
+        // 엔딩을 본 세이브면 새 게임+ 해금 표식도 남긴다(표식이 생기기 전 세이브).
+        if (true == _data.bEndingSeen) WriteNewGamePlusUnlockFile();
+
+        // 새 게임+ 회차 여부는 BootStrap이 이어하기 출발 때 디스크에서 이미 읽어 맞춰 뒀다(특성 데이터가 그 값으로 골라짐).
+        // 여기서 다르면(그 사이 세이브가 바뀐 경우 등) 이미 고른 특성 데이터와 어긋난다. 이 상태로 저장하면 세이브의
+        // 회차 표시가 뒤집혀(새 게임+ 세이브가 본편으로) 되돌릴 수 없으므로, 이 세션 동안 저장을 막는다.
+        if (_data.bNewGamePlus != NewGamePlusMode.IsActive && false == BuildInfo.IsDemo)
+        {
+            bSaveBlockedByModeMismatch = true;
+            Debug.LogError($"[SaveManager] 세이브의 새 게임+ 표시({_data.bNewGamePlus})가 출발 때 정한 모드({NewGamePlusMode.IsActive})와 다릅니다. 이 세션 동안 저장을 막습니다.");
+        }
+
+        PlayStatsTracker.Load(_data.playStats);
+
+        PlaytestLog.SaveLoaded(); // PLAYTEST
 
         // 1. 스킬 데이터 복구
         if (skillSystem != null && skillSystem.skillManager != null)

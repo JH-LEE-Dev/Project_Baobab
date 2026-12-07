@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 엔딩 디버그 창(Tools/Ending/Debug Window). 특성 트리에 소풍 바구니 노드가 아직 없어 텐트에서 살 수 없으므로,
 /// 플레이 중 마을에서 바구니만 켜 준다. 엔딩 출발은 실제 경로 그대로 차에 타서 시작한다.
-/// 바구니는 이번 실행에만 켜지고 세이브에 남지 않는다. 엔딩을 보면 세이브에 '엔딩 봄'(과 조건이 되면 로그라이크 해금)이 기록된다.
+/// 바구니는 이번 실행에만 켜지고 세이브에 남지 않는다. 엔딩을 보면 세이브에 '엔딩 봄'이 기록된다.
 /// </summary>
 public class EndingDebugWindow : EditorWindow
 {
@@ -30,7 +30,7 @@ public class EndingDebugWindow : EditorWindow
         BootStrap bootStrap = FindAnyObjectByType<BootStrap>();
         TownObjectManager townObjectManager = FindAnyObjectByType<TownObjectManager>();
         TownSystem townSystem = FindAnyObjectByType<TownSystem>();
-        bool bInTown = null != bootStrap && SceneType.Town == bootStrap.CurrentSceneType && false == GameModeContext.IsRoguelike;
+        bool bInTown = null != bootStrap && SceneType.Town == bootStrap.CurrentSceneType;
 
         EditorGUILayout.LabelField("정식판 빌드", BuildInfo.IsFullRelease ? "예" : "아니오 (엔딩 없음)");
         EditorGUILayout.LabelField("현재 씬", null != bootStrap ? bootStrap.CurrentSceneType.ToString() : "-");

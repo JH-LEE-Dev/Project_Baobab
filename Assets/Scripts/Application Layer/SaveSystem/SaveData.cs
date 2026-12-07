@@ -181,6 +181,27 @@ public struct LogProcessingSaveData
     }
 }
 
+/// <summary>숲 하나의 방문 횟수(PlayStatsSaveData.forestVisits).</summary>
+[Serializable]
+public struct ForestVisitSaveData
+{
+    public ForestType forestType;
+    public int count;
+}
+
+/// <summary>본편 누적 플레이 기록(PlayStatsTracker). 게임 동작에는 쓰지 않는다.</summary>
+[Serializable]
+public struct PlayStatsSaveData
+{
+    public double playSeconds;
+    public int exhaustCount;
+    public long treeKillCount;
+    public int goldTreeCount;
+    public int diamondTreeCount;
+    public int prismTreeCount;
+    public List<ForestVisitSaveData> forestVisits;
+}
+
 /// <summary>
 /// 용광로 한 대의 저장 상태. 넣어둔 원석과 진행 중인 가공량만 담는다.
 ///
@@ -301,11 +322,18 @@ public class GameSaveData
     // 빈 목록이 되므로, 이미 얻어 둔 전리품의 기둥은 연출 없이 서 있다.
     public List<LootType> pendingLootPillarReveals;
 
-    // 엔딩을 본 적이 있는지(도중에 게임을 꺼도 본 것으로 친다), 로그라이크 모드가 해금됐는지.
-    // 해금 조건은 "모든 특성 최대 레벨 + 엔딩 시청"이다. 이 키가 없는 예전 세이브는 둘 다 false로 읽힌다.
+    // 엔딩을 본 적이 있는지(도중에 게임을 꺼도 본 것으로 친다). 이 키가 없는 예전 세이브는 false로 읽힌다.
     // Clear()에서는 건드리지 않고, 저장 직전에 SaveManager가 항상 현재 값으로 덮어쓴다.
+    // 예전 세이브에 남아 있는, 지금은 없는 필드의 키는 JsonUtility가 대응하는 필드가 없어 무시한다.
     public bool bEndingSeen;
-    public bool bRoguelikeUnlocked;
+
+    // 이 세이브가 새 게임+(NewGamePlusMode) 회차인지. 이 키가 없는 예전 세이브는 false(본편)로 읽힌다.
+    // Clear()에서는 건드리지 않고, 저장 직전에 SaveManager가 항상 NewGamePlusMode.IsActive로 덮어쓴다.
+    public bool bNewGamePlus;
+
+    // 본편 누적 플레이 기록(엔딩 기록 화면용, PlayStatsTracker). 이 키가 없는 예전 세이브는 0(목록은 null)으로 읽혀 0부터 센다.
+    // Clear()에서는 건드리지 않고, 저장 직전에 SaveManager가 항상 현재 값으로 덮어쓴다.
+    public PlayStatsSaveData playStats;
 
     // 용광로 상태. 이 키가 없는 예전 세이브를 읽으면 JsonUtility가 null로 두므로, 읽는 쪽에서
     // null을 "용광로에 아무것도 없음"으로 처리한다(기존 세이브는 용광로 자체가 없던 시절이라 그게 맞다).

@@ -177,7 +177,7 @@ public class UI_DashCharaGauge : MonoBehaviour
             return;
         }
 
-        // 대시를 쓸 수 없는 상태(전리품 미보유, 마을, 로그라이크)에서는 보이지 않는다.
+        // 대시를 쓸 수 없는 상태(전리품 미보유, 마을)에서는 보이지 않는다.
         if (false == bUnlocked || shownMax <= 0)
         {
             ApplyFills();

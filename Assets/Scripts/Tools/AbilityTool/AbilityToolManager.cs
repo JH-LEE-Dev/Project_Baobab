@@ -6,6 +6,7 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 #if UNITY_EDITOR
 using UnityEditor;
@@ -13,6 +14,15 @@ using UnityEditor;
 
 public class AbilityToolManager : MonoBehaviour
 {
+    private enum EditingTarget
+    {
+        Demo,
+        Full,
+        NewGamePlus
+    }
+
+    private const string EditingTargetSessionKey = "LumberBoy.AbilityTool.EditingTarget";
+    private static readonly string[] EditingTargetLabels = { "Demo", "Full", "New Game+" };
     private const int AbilityLocalizationJsonId = 2;
     private const int LocalizationEntryIdMask = 0x1FFFFF;
     private const int AbilityNameLocalizationIdStart = 101;
@@ -56,6 +66,14 @@ public class AbilityToolManager : MonoBehaviour
     private AbilityToolTip toolTipInstance;
     private AbilityToolRadiusGuide radiusGuide;
     private bool allowEmptyExport;
+    private EditingTarget editingTarget;
+    private TextAsset loadedNodeDatabase;
+    private SkillDataBase loadedSkillDatabase;
+    private string savedNodeSnapshot;
+    private RectTransform editingToolbar;
+    private readonly Button[] editingTargetButtons = new Button[EditingTargetLabels.Length];
+    private Button exportButton;
+    private bool toolbarOwnsPointer;
 
     [Header("UI References")]
     [SerializeField] private RectTransform abilityBackground;
@@ -97,6 +115,7 @@ public class AbilityToolManager : MonoBehaviour
 
     private void Awake()
     {
+        editingTarget = GetInitialEditingTarget();
         rootCanvas = GetComponentInParent<Canvas>();
         CachePictureBindings();
         CacheLevelBadgeBindings();
@@ -119,14 +138,34 @@ public class AbilityToolManager : MonoBehaviour
         UpdateGridCursor();
         UpdatePivotMarker();
         UpdateGridCoordinateText();
+        CreateEditingToolbar();
+        LoadEditingTarget(editingTarget);
         UpdateEditingTargetText();
-        ImportAbilityJson();
     }
 
     private void Update()
     {
-        HandlePan();
-        HandleZoom();
+        Mouse mouse = Mouse.current;
+        bool pointerOverToolbar = IsPointerOverEditingToolbar(mouse);
+        if (pointerOverToolbar && mouse != null &&
+            (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame ||
+             mouse.middleButton.wasPressedThisFrame))
+        {
+            toolbarOwnsPointer = true;
+        }
+
+        bool blockGridInput = pointerOverToolbar || toolbarOwnsPointer;
+        if (blockGridInput)
+        {
+            isPointerHeld = false;
+            dragPerformedThisPress = false;
+            dragPerformedOnReleasedFrame = false;
+        }
+        else
+        {
+            HandlePan();
+            HandleZoom();
+        }
         UpdateZoomAnimation();
         UpdateRadiusGuideTransform();
         UpdateGridCursor();
@@ -136,7 +175,14 @@ public class AbilityToolManager : MonoBehaviour
         RefreshNodePictures();
         RefreshNodeLevelBadges();
         UpdateToolTipPosition();
-        HandleToolInput();
+        if (false == blockGridInput)
+            HandleToolInput();
+
+        if (mouse == null || (false == mouse.leftButton.isPressed &&
+            false == mouse.rightButton.isPressed && false == mouse.middleButton.isPressed))
+        {
+            toolbarOwnsPointer = false;
+        }
     }
 
     private void CachePictureBindings()
@@ -709,26 +755,105 @@ public class AbilityToolManager : MonoBehaviour
         gridCoordinateText.text = $"X : {currentHoverGrid.x}  Y : {currentHoverGrid.y}";
     }
 
+    private void CreateEditingToolbar()
+    {
+        if (editingTargetText == null)
+            return;
+
+        GameObject toolbarObject = new GameObject("Ability Editing Toolbar", typeof(RectTransform));
+        toolbarObject.layer = editingTargetText.gameObject.layer;
+        editingToolbar = (RectTransform)toolbarObject.transform;
+        editingToolbar.SetParent(editingTargetText.rectTransform, false);
+        editingToolbar.anchorMin = editingToolbar.anchorMax = Vector2.zero;
+        editingToolbar.pivot = new Vector2(0f, 1f);
+        editingToolbar.sizeDelta = new Vector2(392f, 32f);
+        editingToolbar.localScale = Vector3.one * 0.25f;
+
+        for (int i = 0; i < editingTargetButtons.Length; i++)
+        {
+            EditingTarget target = (EditingTarget)i;
+            Button button = CreateToolbarButton(EditingTargetLabels[i], i * 100f);
+            button.onClick.AddListener(() => LoadEditingTarget(target));
+            editingTargetButtons[i] = button;
+        }
+
+        exportButton = CreateToolbarButton("Export", 300f);
+        exportButton.onClick.AddListener(ExportAbilityJson);
+    }
+
+    private Button CreateToolbarButton(string _label, float _x)
+    {
+        GameObject buttonObject = new GameObject(_label, typeof(RectTransform), typeof(Image), typeof(Button));
+        buttonObject.layer = editingToolbar.gameObject.layer;
+        RectTransform rect = (RectTransform)buttonObject.transform;
+        rect.SetParent(editingToolbar, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.anchoredPosition = new Vector2(_x, 0f);
+        rect.sizeDelta = new Vector2(92f, 32f);
+
+        Image background = buttonObject.GetComponent<Image>();
+        Button button = buttonObject.GetComponent<Button>();
+        button.targetGraphic = background;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        ColorBlock colors = button.colors;
+        colors.normalColor = new Color32(45, 48, 53, 255);
+        colors.highlightedColor = new Color32(67, 73, 81, 255);
+        colors.pressedColor = new Color32(31, 34, 38, 255);
+        colors.disabledColor = new Color32(84, 97, 112, 255);
+        button.colors = colors;
+
+        GameObject labelObject = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        labelObject.layer = buttonObject.layer;
+        RectTransform labelRect = (RectTransform)labelObject.transform;
+        labelRect.SetParent(rect, false);
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = labelRect.offsetMax = Vector2.zero;
+        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.font = editingTargetText.font;
+        label.fontSize = 19f;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 12f;
+        label.fontSizeMax = 19f;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.alignment = TextAlignmentOptions.Center;
+        label.raycastTarget = false;
+        label.text = _label;
+        return button;
+    }
+
+    private bool IsPointerOverEditingToolbar(Mouse _mouse)
+    {
+        if (editingToolbar == null || _mouse == null)
+            return false;
+
+        Camera eventCamera = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+            ? rootCanvas.worldCamera : null;
+        return RectTransformUtility.RectangleContainsScreenPoint(editingToolbar, _mouse.position.ReadValue(), eventCamera);
+    }
+
     private void UpdateEditingTargetText()
     {
         if (editingTargetText == null)
             return;
 
-        if (abilityBuildVariantData == null)
+        bool hasLoadedTarget = loadedNodeDatabase != null && loadedSkillDatabase != null;
+        string color = editingTarget == EditingTarget.Demo ? "#58D7F2"
+            : editingTarget == EditingTarget.Full ? "#54D86A" : "#E2C275";
+        editingTargetText.text = hasLoadedTarget
+            ? $"EDITING : <color={color}>{CurrentEditingVariantLabel}</color>\n" +
+              $"<size=50%>{loadedNodeDatabase.name} / {loadedSkillDatabase.name}</size>"
+            : $"<color=#FF6666>{CurrentEditingVariantLabel} : DATA NOT LOADED</color>";
+
+        for (int i = 0; i < editingTargetButtons.Length; i++)
         {
-            editingTargetText.text = "<color=#FF6666>EDITING : NOT CONFIGURED</color>";
-            return;
+            if (editingTargetButtons[i] != null)
+                editingTargetButtons[i].interactable = false == hasLoadedTarget || i != (int)editingTarget;
         }
 
-        TextAsset nodeDatabase = abilityBuildVariantData.CurrentAbilityNodeDatabase;
-        SkillDataBase skillDatabase = abilityBuildVariantData.CurrentSkillDataBase;
-        string color = BuildInfo.IsDemo ? "#58D7F2" : "#54D86A";
-        string nodeName = nodeDatabase != null ? nodeDatabase.name : "(missing node database)";
-        string skillName = skillDatabase != null ? skillDatabase.name : "(missing skill database)";
-
-        editingTargetText.text =
-            $"EDITING : <color={color}>{abilityBuildVariantData.CurrentVariantLabel}</color>\n" +
-            $"{nodeName} / {skillName}";
+        if (exportButton != null)
+            exportButton.interactable = hasLoadedTarget;
     }
 
     // 커서가 노드 컨텐츠와 같은 좌표계/스케일을 따르도록 MoveTarget 아래로 정렬한다.
@@ -769,7 +894,7 @@ public class AbilityToolManager : MonoBehaviour
         _gridCenterLocalPosition = Vector2.zero;
 
         Mouse mouse = Mouse.current;
-        if (mouse == null)
+        if (mouse == null || toolbarOwnsPointer || IsPointerOverEditingToolbar(mouse))
             return false;
 
         Camera eventCamera = null;
@@ -1026,30 +1151,61 @@ public class AbilityToolManager : MonoBehaviour
     [ContextMenu("Export Ability Data")]
     public void ExportAbilityJson()
     {
+        if (TryExportAbilityJson())
+            ShowExportCompletedDialog(loadedNodeDatabase, loadedSkillDatabase);
+    }
+
+    private bool TryExportAbilityJson()
+    {
+        if (loadedNodeDatabase == null || loadedSkillDatabase == null)
+        {
+            Debug.LogError("Ability tool export failed. Load a data set first.");
+            return false;
+        }
+
         if (nodeList.Count == 0 && allowEmptyExport == false)
         {
             Debug.LogWarning("Ability tool blocked an empty export. Use Clear Ability Nodes first if you intend to erase the saved data.");
-            return;
+            return false;
         }
 
-        if (abilityBuildVariantData == null || false == abilityBuildVariantData.HasCurrentDataSet)
+        HashSet<SkillType> skillTypes = new HashSet<SkillType>();
+        for (int i = 0; i < nodeList.Count; i++)
+        {
+            AbilityToolNode node = nodeList[i];
+            if (node != null && node.SkillType != SkillType.None && skillTypes.Add(node.SkillType))
+                continue;
+
+            Debug.LogError("Ability tool export failed. Every node must have a unique SkillType.");
+            return false;
+        }
+
+        string uiExportAssetPath = AssetDatabase.GetAssetPath(loadedNodeDatabase);
+        if (string.IsNullOrWhiteSpace(uiExportAssetPath) ||
+            string.IsNullOrWhiteSpace(AssetDatabase.GetAssetPath(loadedSkillDatabase)))
         {
             Debug.LogError(
-                $"Ability tool export failed. {CurrentEditingVariantLabel} data set is not fully assigned.");
-            return;
+                $"Ability tool export failed. Could not resolve {CurrentEditingVariantLabel} database paths.");
+            return false;
         }
 
-        TextAsset nodeDatabaseAsset = abilityBuildVariantData.CurrentAbilityNodeDatabase;
-        SkillDataBase skillDatabaseAsset = abilityBuildVariantData.CurrentSkillDataBase;
-        string uiExportAssetPath = AssetDatabase.GetAssetPath(nodeDatabaseAsset);
-
-        if (string.IsNullOrWhiteSpace(uiExportAssetPath))
+        try
         {
-            Debug.LogError(
-                $"Ability tool export failed. Could not resolve {CurrentEditingVariantLabel} node database path.");
-            return;
+            ExportLoadedTarget(uiExportAssetPath);
+            allowEmptyExport = false;
+            savedNodeSnapshot = CaptureNodeSnapshot();
+            return true;
         }
+        catch (Exception _exception)
+        {
+            Debug.LogException(_exception);
+            EditorUtility.DisplayDialog("Ability Tool Export", _exception.Message, "OK");
+            return false;
+        }
+    }
 
+    private void ExportLoadedTarget(string _uiExportAssetPath)
+    {
         AbilityLocalizationExportContext localizationContext = LoadLocalizationExportContext();
         AbilityToolExportDatabaseJson databaseJson = new AbilityToolExportDatabaseJson
         {
@@ -1057,48 +1213,131 @@ public class AbilityToolManager : MonoBehaviour
         };
 
         string uiJson = JsonUtility.ToJson(databaseJson, true);
-        string uiAbsolutePath = GetAbsolutePath(uiExportAssetPath);
-        string localizationJson = JsonUtility.ToJson(BuildLocalizationDataJson(localizationContext), true);
+        string uiAbsolutePath = GetAbsolutePath(_uiExportAssetPath);
         string localizationAbsolutePath = GetAbsolutePath(localizationExportAssetPath);
 
+        if (localizationContext.HasChanges || false == File.Exists(localizationAbsolutePath))
+        {
+            string localizationJson = JsonUtility.ToJson(BuildLocalizationDataJson(localizationContext), true);
+            WriteJsonFile(localizationAbsolutePath, localizationJson);
+            Debug.Log($"Ability tool exported localization json: {localizationAbsolutePath}");
+        }
         WriteJsonFile(uiAbsolutePath, uiJson);
-        WriteJsonFile(localizationAbsolutePath, localizationJson);
+        ExportSkillDataBaseAsset(loadedSkillDatabase);
+        AssetDatabase.Refresh();
         RefreshLocalizationEntryMap();
-        ExportSkillDataBaseAsset(skillDatabaseAsset);
-        allowEmptyExport = false;
 
         Debug.Log(
             $"Ability tool exported {CurrentEditingVariantLabel} UI json: {uiAbsolutePath}");
-        Debug.Log($"Ability tool exported localization json: {localizationAbsolutePath}");
-        ShowExportCompletedDialog(nodeDatabaseAsset, skillDatabaseAsset);
     }
 
     [ContextMenu("Import Ability Json")]
     public void ImportAbilityJson()
     {
-        CachePictureBindings();
+        LoadEditingTarget(loadedNodeDatabase != null ? editingTarget : GetInitialEditingTarget());
+    }
 
-        string json = ResolveImportJsonText();
-        if (string.IsNullOrWhiteSpace(json))
+    private static EditingTarget GetInitialEditingTarget()
+    {
+        int defaultTarget = (int)(BuildInfo.IsDemo ? EditingTarget.Demo : EditingTarget.Full);
+        int lastTarget = SessionState.GetInt(EditingTargetSessionKey, defaultTarget);
+        return (EditingTarget)Mathf.Clamp(lastTarget, 0, EditingTargetLabels.Length - 1);
+    }
+
+    private void LoadEditingTarget(EditingTarget _target)
+    {
+        ResolveEditingTarget(_target, out TextAsset nodeDatabase, out SkillDataBase skillDatabase);
+        if (nodeDatabase == null || skillDatabase == null || skillDatabase.skills == null ||
+            abilityToolNodePrefab == null || moveTarget == null)
         {
-            Debug.LogWarning("Ability tool import failed. Import Json is empty.");
+            Debug.LogError($"Ability tool import failed. {EditingTargetLabels[(int)_target]} data or scene references are missing.");
             return;
         }
 
-        AbilityNodeDatabaseJson databaseJson = JsonUtility.FromJson<AbilityNodeDatabaseJson>(json);
-        if (databaseJson == null || databaseJson.nodes == null)
-        {
-            Debug.LogWarning("Ability tool import failed. Json does not contain nodes.");
+        if (false == TryReadNodeDatabase(nodeDatabase, out AbilityNodeDatabaseJson databaseJson))
             return;
+
+        if (savedNodeSnapshot != null && savedNodeSnapshot != CaptureNodeSnapshot())
+        {
+            int choice = EditorUtility.DisplayDialogComplex(
+                "Ability Tool",
+                $"{CurrentEditingVariantLabel} has unsaved changes.",
+                "Export", "Cancel", "Discard");
+            if (choice == 1 || (choice == 0 && false == TryExportAbilityJson()))
+                return;
+
+            // Import can also be called to reload the current page.
+            if (choice == 0 && _target == editingTarget && false == TryReadNodeDatabase(nodeDatabase, out databaseJson))
+                return;
         }
 
         RefreshLocalizationEntryMap();
+        HideToolTip(currentToolTipNode);
         RemoveAllNodes();
+        ResetView();
+        CachePictureBindings();
+        ImportNodes(databaseJson.nodes, skillDatabase);
+        allowEmptyExport = false;
+        loadedNodeDatabase = nodeDatabase;
+        loadedSkillDatabase = skillDatabase;
+        editingTarget = _target;
+        savedNodeSnapshot = CaptureNodeSnapshot();
+        SessionState.SetInt(EditingTargetSessionKey, (int)_target);
+        UpdateEditingTargetText();
+    }
 
-        Dictionary<SkillType, AbilityToolNode> skillNodeMap = new Dictionary<SkillType, AbilityToolNode>();
-        for (int i = 0; i < databaseJson.nodes.Length; i++)
+    private static bool TryReadNodeDatabase(TextAsset _asset, out AbilityNodeDatabaseJson _database)
+    {
+        try
         {
-            AbilityNodeDefinitionJson nodeDefinition = databaseJson.nodes[i];
+            _database = JsonUtility.FromJson<AbilityNodeDatabaseJson>(_asset.text);
+            if (_database != null && _database.nodes != null)
+                return true;
+        }
+        catch (ArgumentException _exception)
+        {
+            Debug.LogException(_exception);
+        }
+
+        _database = null;
+        Debug.LogError($"Ability tool import failed. {_asset.name} does not contain a valid node list.");
+        return false;
+    }
+
+    private void ResolveEditingTarget(EditingTarget _target, out TextAsset _nodeDatabase, out SkillDataBase _skillDatabase)
+    {
+        switch (_target)
+        {
+            case EditingTarget.Demo:
+                _nodeDatabase = abilityBuildVariantData?.DemoAbilityNodeDatabase;
+                _skillDatabase = abilityBuildVariantData?.DemoSkillDataBase;
+                break;
+            case EditingTarget.Full:
+                _nodeDatabase = abilityBuildVariantData?.FullAbilityNodeDatabase;
+                _skillDatabase = abilityBuildVariantData?.FullSkillDataBase;
+                break;
+            default:
+                _nodeDatabase = abilityBuildVariantData?.NewGamePlusAbilityNodeDatabase;
+                _skillDatabase = abilityBuildVariantData?.NewGamePlusSkillDataBase;
+                break;
+        }
+    }
+
+    private string CaptureNodeSnapshot()
+    {
+        StringBuilder snapshot = new StringBuilder();
+        snapshot.AppendLine(allowEmptyExport.ToString());
+        for (int i = 0; i < nodeList.Count; i++)
+            snapshot.AppendLine(JsonUtility.ToJson(nodeList[i]));
+        return snapshot.ToString();
+    }
+
+    private void ImportNodes(AbilityNodeDefinitionJson[] _nodeDefinitions, SkillDataBase _skillDatabase)
+    {
+        Dictionary<SkillType, AbilityToolNode> skillNodeMap = new Dictionary<SkillType, AbilityToolNode>(_nodeDefinitions.Length);
+        for (int i = 0; i < _nodeDefinitions.Length; i++)
+        {
+            AbilityNodeDefinitionJson nodeDefinition = _nodeDefinitions[i];
             if (nodeDefinition == null || string.IsNullOrWhiteSpace(nodeDefinition.skillType))
                 continue;
 
@@ -1125,11 +1364,10 @@ public class AbilityToolManager : MonoBehaviour
             skillNodeMap[parsedSkillType] = node;
         }
 
-        ApplyImportedParentLinks(databaseJson.nodes, skillNodeMap);
-        ApplyImportedSkillLogic(skillNodeMap);
+        ApplyImportedParentLinks(_nodeDefinitions, skillNodeMap);
+        ApplyImportedSkillLogic(skillNodeMap, _skillDatabase);
         RefreshNodePictures();
         RebuildLines();
-        allowEmptyExport = false;
     }
 
     [ContextMenu("Clear Ability Nodes")]
@@ -1143,7 +1381,8 @@ public class AbilityToolManager : MonoBehaviour
 
     private AbilityToolExportNodeJson[] BuildExportNodes(AbilityLocalizationExportContext _localizationContext)
     {
-        List<AbilityToolExportNodeJson> exportNodes = new List<AbilityToolExportNodeJson>();
+        List<AbilityToolExportNodeJson> exportNodes = new List<AbilityToolExportNodeJson>(nodeList.Count);
+        HashSet<int> sharedNameIds = CollectOtherPageNameIds();
 
         for (int i = 0; i < nodeList.Count; i++)
         {
@@ -1154,7 +1393,9 @@ public class AbilityToolManager : MonoBehaviour
             int nameLocId = _localizationContext.GetOrCreateName(
                 node.NameLocId,
                 BuildAbilityLocalizationKey(node.SkillType, AbilityNameKeySuffix),
-                node.DisplayName);
+                node.DisplayName,
+                sharedNameIds,
+                editingTarget.ToString());
             node.ApplyLocalizationId(nameLocId);
             EnsureCommandDescriptionEntries(_localizationContext, node.SkillCommands);
 
@@ -1173,6 +1414,29 @@ public class AbilityToolManager : MonoBehaviour
         return exportNodes.ToArray();
     }
 
+    private HashSet<int> CollectOtherPageNameIds()
+    {
+        HashSet<int> nameIds = new HashSet<int>();
+        for (int i = 0; i < EditingTargetLabels.Length; i++)
+        {
+            if (i == (int)editingTarget)
+                continue;
+
+            ResolveEditingTarget((EditingTarget)i, out TextAsset nodeDatabase, out _);
+            if (nodeDatabase == null || false == TryReadNodeDatabase(nodeDatabase, out AbilityNodeDatabaseJson database))
+                continue;
+
+            for (int j = 0; j < database.nodes.Length; j++)
+            {
+                AbilityNodeDefinitionJson node = database.nodes[j];
+                if (node != null && node.nameLocId > 0)
+                    nameIds.Add(node.nameLocId);
+            }
+        }
+
+        return nameIds;
+    }
+
     private void ExportSkillDataBaseAsset(SkillDataBase _skillDataBaseAsset)
     {
         if (_skillDataBaseAsset == null)
@@ -1189,8 +1453,7 @@ public class AbilityToolManager : MonoBehaviour
 
 #if UNITY_EDITOR
         EditorUtility.SetDirty(_skillDataBaseAsset);
-        AssetDatabase.SaveAssets();
-        AssetDatabase.Refresh();
+        AssetDatabase.SaveAssetIfDirty(_skillDataBaseAsset);
 #endif
 
         Debug.Log(
@@ -1488,18 +1751,11 @@ public class AbilityToolManager : MonoBehaviour
         }
     }
 
-    private void ApplyImportedSkillLogic(Dictionary<SkillType, AbilityToolNode> _skillNodeMap)
+    private void ApplyImportedSkillLogic(Dictionary<SkillType, AbilityToolNode> _skillNodeMap, SkillDataBase _skillDataBaseAsset)
     {
-        SkillDataBase skillDataBaseAsset = abilityBuildVariantData != null
-            ? abilityBuildVariantData.CurrentSkillDataBase
-            : null;
-
-        if (skillDataBaseAsset == null || skillDataBaseAsset.skills == null)
-            return;
-
-        for (int i = 0; i < skillDataBaseAsset.skills.Count; i++)
+        for (int i = 0; i < _skillDataBaseAsset.skills.Count; i++)
         {
-            Skill skillData = skillDataBaseAsset.skills[i];
+            Skill skillData = _skillDataBaseAsset.skills[i];
             if (_skillNodeMap.TryGetValue(skillData.skillType, out AbilityToolNode node) == false)
                 continue;
 
@@ -1539,7 +1795,10 @@ public class AbilityToolManager : MonoBehaviour
         for (int i = nodeList.Count - 1; i >= 0; i--)
         {
             if (nodeList[i] != null)
+            {
+                nodeList[i].gameObject.SetActive(false);
                 DestroyToolObject(nodeList[i].gameObject);
+            }
         }
 
         nodeMap.Clear();
@@ -1558,25 +1817,13 @@ public class AbilityToolManager : MonoBehaviour
             DestroyImmediate(_gameObject);
     }
 
-    private string ResolveImportJsonText()
-    {
-        TextAsset nodeDatabase = abilityBuildVariantData != null
-            ? abilityBuildVariantData.CurrentAbilityNodeDatabase
-            : null;
-
-        return nodeDatabase != null ? nodeDatabase.text : string.Empty;
-    }
-
     private string ResolveImportLocalizationJsonText()
     {
-        if (importLocalizationJson != null)
-            return importLocalizationJson.text;
-
         string absolutePath = GetAbsolutePath(localizationExportAssetPath);
         if (File.Exists(absolutePath))
             return File.ReadAllText(absolutePath, Encoding.UTF8);
 
-        return string.Empty;
+        return importLocalizationJson != null ? importLocalizationJson.text : string.Empty;
     }
 
     private void WriteJsonFile(string _absolutePath, string _json)
@@ -1587,10 +1834,6 @@ public class AbilityToolManager : MonoBehaviour
             Directory.CreateDirectory(directoryPath);
 
         File.WriteAllText(_absolutePath, _json, Encoding.UTF8);
-
-#if UNITY_EDITOR
-        AssetDatabase.Refresh();
-#endif
     }
 
     private void ShowExportCompletedDialog(
@@ -1609,10 +1852,7 @@ public class AbilityToolManager : MonoBehaviour
 #endif
     }
 
-    private string CurrentEditingVariantLabel =>
-        abilityBuildVariantData != null
-            ? abilityBuildVariantData.CurrentVariantLabel
-            : (BuildInfo.IsDemo ? "DEMO" : "FULL");
+    private string CurrentEditingVariantLabel => EditingTargetLabels[(int)editingTarget];
 
     private string GetAbsolutePath(string _assetPath)
     {
@@ -1649,6 +1889,8 @@ public class AbilityToolManager : MonoBehaviour
         private int nextNameId = AbilityNameLocalizationIdStart;
         private int nextCommandDescriptionId = AbilityCommandDescriptionLocalizationIdStart;
 
+        public bool HasChanges { get; private set; }
+
         public void AddOrUpdate(LocalizationEntry _entry)
         {
             if (_entry.id <= 0)
@@ -1664,6 +1906,9 @@ public class AbilityToolManager : MonoBehaviour
 
             if (indexById.TryGetValue(_entry.id, out int index))
             {
+                if (entries[index].Equals(_entry))
+                    return;
+
                 entries[index] = _entry;
             }
             else
@@ -1672,6 +1917,7 @@ public class AbilityToolManager : MonoBehaviour
                 entries.Add(_entry);
             }
 
+            HasChanges = true;
             if (string.IsNullOrEmpty(_entry.key) == false)
                 idByKey[_entry.key] = _entry.id;
 
@@ -1691,18 +1937,41 @@ public class AbilityToolManager : MonoBehaviour
                 else if (IsCommandDescriptionEntry(entry))
                     nextCommandDescriptionId = Mathf.Max(nextCommandDescriptionId, entry.id + 1);
             }
+            HasChanges = false;
         }
 
-        public int GetOrCreateName(int _preferredId, string _key, string _krText)
+        public int GetOrCreateName(int _preferredId, string _key, string _krText, HashSet<int> _sharedNameIds, string _target)
         {
+            string krText = _krText ?? string.Empty;
             int id = ResolveExistingNameId(_preferredId, _key);
+            LocalizationEntry entry = GetEntryOrDefault(id);
+            if (_sharedNameIds.Contains(id))
+            {
+                if (entry.kr == krText)
+                    return id;
+
+                string targetKey = $"{_target}_{_key}";
+                id = ResolveExistingNameId(0, targetKey);
+                entry = GetEntryOrDefault(id);
+                if (_sharedNameIds.Contains(id))
+                {
+                    if (entry.kr == krText)
+                        return id;
+
+                    id = ResolveNewNameId();
+                    targetKey = $"{_target}_{id}_{_key}";
+                    entry = default;
+                }
+
+                _key = targetKey;
+            }
+
             if (id <= 0)
                 id = ResolveNewNameId();
 
-            LocalizationEntry entry = GetEntryOrDefault(id);
             entry.id = id;
-            entry.key = _key;
-            entry.kr = _krText ?? string.Empty;
+            entry.key = string.IsNullOrEmpty(entry.key) ? _key : entry.key;
+            entry.kr = krText;
             entry.en = entry.en ?? string.Empty;
             entry.enumType = entry.enumType ?? string.Empty;
             entry.enumValue = entry.enumValue ?? string.Empty;

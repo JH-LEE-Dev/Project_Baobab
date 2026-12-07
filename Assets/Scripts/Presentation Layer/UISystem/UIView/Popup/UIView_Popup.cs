@@ -53,23 +53,6 @@ public class UIView_Popup : UIView
             uiInventory.BindData(inventory, _moneyData);
     }
 
-    /// <summary>[로그라이크 전용] 코인 HUD 표시 여부(로그라이크 런 동안 숨김, 런이 끝나면 복원).</summary>
-    public void SetCoinVisibleForRun(bool _bVisible)
-    {
-        if (null != uiInventory)
-            uiInventory.SetCoinVisibleForRun(_bVisible);
-    }
-
-    /// <summary>[로그라이크 전용] 인벤토리 HUD 표시 여부(아이템 드롭·인벤토리를 쓰지 않아 숨김 - 기획서 10-1). 코인 HUD는 SetCoinVisibleForRun이 따로 숨긴다.</summary>
-    public void SetInventoryVisibleForRun(bool _bVisible)
-    {
-        if (null != uiInventory)
-            uiInventory.SetInventoryVisibleForRun(_bVisible);
-    }
-
-    /// <summary>[로그라이크 전용] 맵 전환용 하단 팝업(코인·가방) 내림·올림 모션이 재생 중인지. 진입 암전이 이 모션이 끝난 뒤 걷히게 한다.</summary>
-    public bool IsMapTransitionMotionPlayingForRun => null != omp && omp.IsPlaying(mapTransitionMotionTag);
-
     public void InventoryShowEvent()
     {
         if (null != uiInventory)

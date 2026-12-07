@@ -54,8 +54,6 @@ public class ShockWaveVisualComponent : MonoBehaviour
         if (visualRunner == null || shockWave == null) return;
 
         Color color = sourceRenderer != null ? sourceRenderer.color : Color.white;
-        // [로그라이크] 포자 충격파는 초록 충격파다. 본편은 bShockWaveTinted가 false라 원래 색 그대로다.
-        if (RunCombatOverrides.bShockWaveTinted) color *= RunCombatOverrides.ShockWaveTint;
 
         visualRunner.SetOnStopped(cachedReturnVisualRunner);
         visualRunner.Play(new ShockWaveVisualRunner.PlayData

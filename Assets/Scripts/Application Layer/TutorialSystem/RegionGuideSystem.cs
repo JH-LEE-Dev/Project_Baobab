@@ -71,6 +71,7 @@ public class RegionGuideSystem
         signalHub.Subscribe<MagmaGuideEmbersCollectedSignal>(MagmaGuideEmbersCollected);
         signalHub.Subscribe<CharacterStaminaIsEmptySignal>(CharacterStaminaIsEmpty);
         signalHub.Subscribe<CharacterRideStartSignal>(CharacterRideStart);
+        signalHub.Subscribe<RegionGuideDiscardedSignal>(RegionGuideDiscarded);
     }
 
     private void UnSubscribeSignals()
@@ -83,6 +84,7 @@ public class RegionGuideSystem
         signalHub.UnSubscribe<MagmaGuideEmbersCollectedSignal>(MagmaGuideEmbersCollected);
         signalHub.UnSubscribe<CharacterStaminaIsEmptySignal>(CharacterStaminaIsEmpty);
         signalHub.UnSubscribe<CharacterRideStartSignal>(CharacterRideStart);
+        signalHub.UnSubscribe<RegionGuideDiscardedSignal>(RegionGuideDiscarded);
     }
 
     private void DungeonTypeDeclared(DecalreDungeonTypeSignal _signal)
@@ -94,10 +96,6 @@ public class RegionGuideSystem
     // TownStarted가 currentMapType을 None으로 돌려두므로 아래 대상 판정에서 걸러진다.
     private void CharacterActivated(ActivateCharacterSignal _signal)
     {
-        // 로그라이크는 본편 대지역 안내 대상이 아니다.
-        if (true == GameModeContext.IsRoguelike)
-            return;
-
         if (true == bGuideActive)
             return;
 
@@ -173,6 +171,22 @@ public class RegionGuideSystem
         completedGuides[_index] = true;
 
         signalHub.Publish(new RegionGuideCompletedSignal(_step));
+    }
+
+    // 입장 배너를 기다리던 안내가 화면에 한 번도 뜨지 못하고 버려졌다(GameplayUICoordinator). 기다리는 사이 클리어해 남긴 기록을
+    // 되돌려 다음 입장에서 다시 안내한다 - 예전엔 기록만 남아 이 안내를 영영 볼 수 없었다.
+    private void RegionGuideDiscarded(RegionGuideDiscardedSignal _signal)
+    {
+        int _index;
+        switch (_signal.step)
+        {
+            case TutorialStep.SporeForestGuide: _index = SporeForestIndex; break;
+            case TutorialStep.StarrootForestGuide: _index = StarrootForestIndex; break;
+            case TutorialStep.MagmaForestGuide: _index = MagmaForestIndex; break;
+            default: return;
+        }
+
+        completedGuides[_index] = false;
     }
 
     private static bool TryGetGuideIndex(MapType _mapType, out int _index, out TutorialStep _step)

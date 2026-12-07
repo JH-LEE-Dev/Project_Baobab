@@ -212,7 +212,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private UIDepthController depthController;
     private int lastHideFrame = -1;
 
-    // 등장 연출 (UIView_RoguelikeRecords.PlayEnter와 동일 규격)
+    // 등장 연출 (페이드 0.18초 · 패널이 6px 아래에서 0.2초 동안 제자리로 올라옴)
     private const float OpenFadeSeconds = 0.18f;
     private const float OpenPanelSeconds = 0.2f;
     private const float OpenPanelOffset = 6f;
@@ -413,6 +413,10 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             savedDataConsent = settings.Current.dataConsent;
             pendingDataConsent = savedDataConsent;
             savedSnapshot = new ApplyTargetSettingsSnapshot(settings.Current);
+
+            // 창이 열린 채 게임이 꺼지면 적용하지 않은 값을 되돌린 뒤 저장되게 한다(닫을 때 비운다).
+            if (null == cachedRevertApplyTargetsForQuit) cachedRevertApplyTargetsForQuit = RevertApplyTargetsForQuit;
+            settings.BeforeQuitSaveRevert = cachedRevertApplyTargetsForQuit;
         }
 
         RefreshAllUIFromSettings();
@@ -570,6 +574,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         }
 
         RestoreSnapshot(savedSnapshot);
+        ClearQuitRevert();
 
         // 창을 닫으면 원래의 덕킹 상태로 되돌린다(ESC 메뉴로 복귀하는 경우 등).
         Sound.SetAudioPreviewMode(false);
@@ -2816,6 +2821,32 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         Application.runInBackground = (EOnOff.Off == _snapshot.pauseOnUnfocus);
     }
 
+    private Action cachedRevertApplyTargetsForQuit;
+
+    // 종료 저장 직전(SettingsManager.OnApplicationQuit)에 불린다. 적용 버튼으로 반영되는 항목만 마지막 적용 값으로 되돌린다.
+    // 꺼지는 중이라 화면 적용(Screen.SetResolution 등)은 하지 않고 저장될 값만 맞춘다. 동의 항목은 적용 전까지 설정 값에 들어가지 않는다.
+    private void RevertApplyTargetsForQuit()
+    {
+        if (null == settings || false == IsDirty()) return;
+
+        settings.SetWindowMode(savedSnapshot.windowMode);
+        settings.SetResolution(savedSnapshot.resolution);
+        settings.SetPauseOnUnfocus(savedSnapshot.pauseOnUnfocus);
+        settings.SetCameraShake(savedSnapshot.cameraShake);
+        settings.SetCrosshairBrightness(savedSnapshot.crosshairBrightness);
+        settings.SetHapticStrength(savedSnapshot.hapticStrength);
+        settings.SetVirtualCursorSensitivity(savedSnapshot.virtualCursorSensitivity);
+        settings.SetGamepadIconPreference(savedSnapshot.gamepadIconPreference);
+    }
+
+    private void ClearQuitRevert()
+    {
+        if (null != settings && (object)settings.BeforeQuitSaveRevert == cachedRevertApplyTargetsForQuit)
+        {
+            settings.BeforeQuitSaveRevert = null;
+        }
+    }
+
     // 유니티 이벤트 함수
     private void OnDestroy()
     {
@@ -2844,6 +2875,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
         if (null != settings)
         {
+            ClearQuitRevert();
             settings.OnLanguageChangedEvent -= onSettingsLanguageChanged;
             settings.OnWindowModeChangedEvent -= onSettingsWindowModeChanged;
             settings = null;

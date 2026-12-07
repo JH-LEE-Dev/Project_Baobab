@@ -1,3 +1,4 @@
+// 주의: 이 셰이더의 첫 패스(Universal2D) 본문은 본편 숲의 바닥·물 줄 메쉬 전용 셰이더(TileRowStripMerged.shader)에도 그대로 들어 있다. 첫 패스를 고치면 그쪽도 똑같이 고칠 것.
 Shader "Custom/WaterTilemapShader"
 {
        Properties

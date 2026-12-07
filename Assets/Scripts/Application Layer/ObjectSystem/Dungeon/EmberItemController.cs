@@ -97,7 +97,7 @@ public class EmberItemController : MonoBehaviour
     private IEnvironmentProvider environmentProvider;
     private VFXComponent vfxComponent;
 
-    // 이번 원정에서 불씨가 나오는지(맵 + "산불 조심" 특성 + 로그라이크 기믹 끔 여부). BeginRun에서 정한다.
+    // 이번 원정에서 불씨가 나오는지(맵 + "산불 조심" 특성). BeginRun에서 정한다.
     private bool bEnabledThisRun;
     // 이번 원정의 벌목 드랍 개수 배율("불씨 드랍량 증가" 특성). BeginRun에서 정한다.
     private float dropMultiplierThisRun = 1f;
@@ -183,12 +183,12 @@ public class EmberItemController : MonoBehaviour
     /// _bEverywhere("산불 조심" 특성)면 적용 맵이 아니어도 불씨가 나온다. _dropMultiplier는 벌목 드랍 개수 배율이다.
     /// _isBlockedPosition이 true를 돌려주는 자리(차량 휴식 구역 안)에는 어떤 경로로도 불씨를 놓지 않는다.
     /// </summary>
-    public void BeginRun(MapType _mapType, bool _bStageGimmicksDisabled, Func<bool> _canSpawnMore, bool _bEverywhere, float _dropMultiplier,
+    public void BeginRun(MapType _mapType, Func<bool> _canSpawnMore, bool _bEverywhere, float _dropMultiplier,
         Func<Vector3, bool> _isBlockedPosition)
     {
         ClearAll();
 
-        bEnabledThisRun = emberItemPrefab != null && false == _bStageGimmicksDisabled && (_bEverywhere || enabledMapTypes.Contains(_mapType));
+        bEnabledThisRun = emberItemPrefab != null && (_bEverywhere || enabledMapTypes.Contains(_mapType));
         // 이번 원정에 불씨가 나오면 로딩 중인 지금 여유분을 만들어 둔다(전투 중 대량 벌목 프레임의 생성을 줄인다).
         if (true == bEnabledThisRun) PrewarmReserve();
         dropMultiplierThisRun = Mathf.Max(0f, _dropMultiplier);

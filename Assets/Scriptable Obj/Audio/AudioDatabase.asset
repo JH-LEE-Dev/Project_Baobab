@@ -1498,28 +1498,6 @@ MonoBehaviour:
     maxConcurrentVoices: 0
     polyphonyAttenuationStrength: 0
     priority: 128
-  - id: 2034326690
-    mixerId: -1090805748
-    clip: {fileID: 8300000, guid: a277d6dc068acce4dbf8088ff8fe6dc3, type: 3}
-    cueData: {fileID: 0}
-    mixerGroup: {fileID: 24300300, guid: 865ed13951834138be11bea38be7fea0, type: 2}
-    defaultVolume: 1
-    is3D: 0
-    loop: 0
-    maxConcurrentVoices: 0
-    polyphonyAttenuationStrength: 0
-    priority: 32
-  - id: -1496185187
-    mixerId: -1090805748
-    clip: {fileID: 8300000, guid: a475259d6b37eb443ae1874ab2d54c24, type: 3}
-    cueData: {fileID: 0}
-    mixerGroup: {fileID: 24300300, guid: 865ed13951834138be11bea38be7fea0, type: 2}
-    defaultVolume: 1
-    is3D: 0
-    loop: 0
-    maxConcurrentVoices: 0
-    polyphonyAttenuationStrength: 0
-    priority: 32
   - id: -1204611363
     mixerId: 0
     clip: {fileID: 8300000, guid: c3f98775a52c4dc4990cc4f8ca3732b8, type: 3}
@@ -1531,50 +1509,6 @@ MonoBehaviour:
     maxConcurrentVoices: 0
     polyphonyAttenuationStrength: 0
     priority: 64
-  - id: -995468209
-    mixerId: -1090805748
-    clip: {fileID: 0}
-    cueData: {fileID: 11400000, guid: 7e1f39e0fcaa3d24383dd21558fe8515, type: 2}
-    mixerGroup: {fileID: 24300300, guid: 865ed13951834138be11bea38be7fea0, type: 2}
-    defaultVolume: 0.4
-    is3D: 0
-    loop: 0
-    maxConcurrentVoices: 2
-    polyphonyAttenuationStrength: 0
-    priority: 32
-  - id: -1694971305
-    mixerId: -1090805748
-    clip: {fileID: 0}
-    cueData: {fileID: 11400000, guid: 2d8fd37929d372b44aee8ff08a840e2e, type: 2}
-    mixerGroup: {fileID: 24300300, guid: 865ed13951834138be11bea38be7fea0, type: 2}
-    defaultVolume: 0.5
-    is3D: 0
-    loop: 0
-    maxConcurrentVoices: 1
-    polyphonyAttenuationStrength: 0
-    priority: 32
-  - id: 1524996226
-    mixerId: -1090805748
-    clip: {fileID: 0}
-    cueData: {fileID: 11400000, guid: c38914082ce314b43b534ef1039ed80c, type: 2}
-    mixerGroup: {fileID: 24300300, guid: 865ed13951834138be11bea38be7fea0, type: 2}
-    defaultVolume: 0.3
-    is3D: 0
-    loop: 0
-    maxConcurrentVoices: 4
-    polyphonyAttenuationStrength: 0
-    priority: 32
-  - id: -154550249
-    mixerId: -1090805748
-    clip: {fileID: 0}
-    cueData: {fileID: 11400000, guid: 36eec2a9dee2852408e7fcbd504b8759, type: 2}
-    mixerGroup: {fileID: 24300300, guid: 865ed13951834138be11bea38be7fea0, type: 2}
-    defaultVolume: 0.25
-    is3D: 0
-    loop: 0
-    maxConcurrentVoices: 2
-    polyphonyAttenuationStrength: 0
-    priority: 32
   - id: 1898433613
     mixerId: 0
     clip: {fileID: 0}

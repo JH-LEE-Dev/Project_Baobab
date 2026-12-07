@@ -7,7 +7,7 @@ using UnityEngine;
 /// 씬에 파티클 시스템 하나만 두고 Emit으로 뿌린다. 꽃잎 그림(작은 텍스처)은 코드로 만든다.
 /// 렌더링만 바꾸고 게임 동작에는 영향이 없다. 해당 씬에 붙여 두므로 씬이 내려가면 같이 사라지고,
 /// 다시 켤 때는 이전 것을 지우고 새로 만든다. 꺼진 곳·돌풍이 없는 곳에서는 아무것도 만들지 않는다.
-/// 로그라이크 지형 전환 때는 새로 띄우는 양이 연출 세기(StageAmbienceFade.Visibility)를 따른다.
+/// 지형 전환(StageAmbienceFade) 때는 새로 띄우는 양이 연출 세기(StageAmbienceFade.Visibility)를 따른다.
 /// </summary>
 public class StageWindPetals : MonoBehaviour
 {
@@ -66,7 +66,7 @@ public class StageWindPetals : MonoBehaviour
         if (null != current)
         {
             current.enabled = false;
-            // 로그라이크 지형 전환으로 바뀔 때는 이미 떠 있는 꽃잎이 수명대로 사라지게 둔다(StageAmbienceFade).
+            // 지형 전환(StageAmbienceFade)으로 바뀔 때는 이미 떠 있는 꽃잎이 수명대로 사라지게 둔다(StageAmbienceFade).
             if (StageAmbienceFade.TryRetire(current))
             {
                 current = null;
@@ -234,7 +234,7 @@ public class StageWindPetals : MonoBehaviour
             {
                 continue;
             }
-            // 로그라이크 지형 전환에서 새 연출이 파도를 따라 번져 켜지는 동안은 켜진 자리에만 띄운다(StageAmbienceFade, 본편은 늘 true).
+            // 지형 전환(StageAmbienceFade)에서 새 연출이 파도를 따라 번져 켜지는 동안은 켜진 자리에만 띄운다(StageAmbienceFade, 본편은 늘 true).
             if (false == StageAmbienceFade.ShowsAt(position))
             {
                 continue;

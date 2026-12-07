@@ -22,22 +22,18 @@ namespace Diagnostics.VfxGolden
             _cases.Add(new SkillStarRainCase(2, 20));
             _cases.Add(new SkillStarRainCase(3, 25));
 
-            // 별자리 노바(원형) / 로그라이크 아레나 노바(마름모)
+            // 별자리 노바(원형)
             _cases.Add(new SkillConstellationNovaCase("R4", 4.0f, new Vector2(0.0f, 2.0f), new Vector2(14.0f, 14.0f)));
             _cases.Add(new SkillConstellationNovaCase("R2_5", 2.5f, new Vector2(0.0f, 1.5f), new Vector2(10.0f, 10.0f)));
-            _cases.Add(new SkillRoguelikeArenaNovaCase());
 
             // 별자리 레이저 / 점선
             _cases.Add(new SkillConstellationLaserLoopCase());
-            _cases.Add(new SkillConstellationLaserStellaLinkCase());
             _cases.Add(new SkillConstellationDottedLineCase());
 
-            // 회전베기(본편 단발) / 회전베기+부메랑(로그라이크 상시 반복)
+            // 회전베기(본편 단발)
             _cases.Add(new SkillWhirlwindCase("Miss", 0));
             _cases.Add(new SkillWhirlwindCase("Hits4", 4));
             _cases.Add(new SkillWhirlwindCase("Hits14", 14));
-            _cases.Add(new SkillWhirlwindBoomerangLoopCase(false));
-            _cases.Add(new SkillWhirlwindBoomerangLoopCase(true));
 
             // 과열 부메랑 꼬리
             _cases.Add(new SkillBoomerangHeatTrailCase());
@@ -64,18 +60,6 @@ namespace Diagnostics.VfxGolden
 
             // 과열 최대 열기 물결
             _cases.Add(new SkillStageOverheatBurstCase());
-
-            // 스텔라 별 폭발 / 유지시간 게이지
-            _cases.Add(new SkillStellaBurstCase("R2_2", 2.2f, false, new Vector2(12.0f, 12.0f)));
-            _cases.Add(new SkillStellaBurstCase("R4", 4.0f, false, new Vector2(16.0f, 14.0f)));
-            _cases.Add(new SkillStellaBurstCase("R2_2_Repeat", 2.2f, true, new Vector2(12.0f, 12.0f)));
-            _cases.Add(new SkillStellaGaugeCase(false));
-            _cases.Add(new SkillStellaGaugeCase(true));
-
-            // 오프로드 경로 표시
-            _cases.Add(new SkillOffroadLaneCase(SkillOffroadLaneCase.EMode.Fire));
-            _cases.Add(new SkillOffroadLaneCase(SkillOffroadLaneCase.EMode.Cancel));
-            _cases.Add(new SkillOffroadLaneCase(SkillOffroadLaneCase.EMode.TwoLanes));
         }
     }
 
@@ -93,8 +77,8 @@ namespace Diagnostics.VfxGolden
         public const string DottedLinePrefabPath = "Assets/Prefabs/VFX/Constellation/VFX_ConstellationDottedLine.prefab";
         public const string HeatTrailMaterialPath = "Assets/Graphics/VFX/Materials/M_BoomerangHeatTrail.mat";
 
-        /// <summary>RoguelikeSkillVfxPlayer.Order와 같은 계산(-y x 100).</summary>
-        public static int RoguelikeOrder(Vector3 _position)
+        /// <summary>위치로 정한 스프라이트 정렬 순서(-y x 100).</summary>
+        public static int SortOrderByY(Vector3 _position)
         {
             return -Mathf.RoundToInt(_position.y * 100.0f);
         }
@@ -356,7 +340,7 @@ namespace Diagnostics.VfxGolden
     // ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// InDungeonVFXManager.PlaySporeBigExplosionVFX (InDungeonObjectManager.TriggerSporeBigExplosion, RoguelikeSkillVfxPlayer.Play SporeBigExplosion):
+    /// InDungeonVFXManager.PlaySporeBigExplosionVFX (InDungeonObjectManager.TriggerSporeBigExplosion):
     /// 풀 재생("FlyingItem", 10) → SetRange(0보다 클 때) → SetTier.
     /// </summary>
     public class SkillSporeBigExplosionCase : VfxGoldenCase
@@ -458,28 +442,6 @@ namespace Diagnostics.VfxGolden
         }
     }
 
-    /// <summary>
-    /// InDungeonVFXManager.PlayRoguelikeArenaNovaVFX (RoguelikeSkillVfxPlayer.Play StarNova ← RoguelikeSkillController의 스텔라+드론 노바):
-    /// 풀 재생("FlyingItem", 10) → SetArenaExtents(반폭, 반높이). 반폭·반높이는 기본 섬(8, 4.5) + 반 칸(1, 0.5)의 절반.
-    /// </summary>
-    public class SkillRoguelikeArenaNovaCase : VfxGoldenCase
-    {
-        public override string Name => "Skill_RoguelikeArenaNova";
-        public override int Frames => 185;
-        public override Vector2 ViewCenter => new Vector2(0.0f, 0.75f);
-        public override Vector2 ViewSize => new Vector2(20.0f, 14.0f);
-
-        public override void Setup(VfxGoldenContext _context)
-        {
-            const float halfWidth = 8.0f + 0.5f;
-            const float halfHeight = 4.5f + 0.25f;
-
-            ParticleSystem effect = _context.PlayPooled(new VFXPlaySettings("RoguelikeArenaNovaEffect", Vector3.zero, Quaternion.identity, "FlyingItem", 10, null));
-            VFX_ConstellationNova nova = effect.GetComponentInChildren<VFX_ConstellationNova>(true);
-            nova.SetArenaExtents(halfWidth, halfHeight);
-        }
-    }
-
     // ─────────────────────────────────────────────────────────────────────────
     // 별자리 레이저 / 점선
     // ─────────────────────────────────────────────────────────────────────────
@@ -529,26 +491,6 @@ namespace Diagnostics.VfxGolden
                 new Vector3(-1.5f, -1.5f, 0.0f),
             };
             laser.PlayLaser(path, true);
-        }
-    }
-
-    /// <summary>
-    /// RoguelikeSkillVfxPlayer.FireLaser의 대체 경로(드론 레이저 에셋이 없을 때): laserCreator.Get() → ApplyStellaTint → PlayLaser(시작, 끝).
-    /// 위치는 별 그림 중심(starCenterOffset을 더한 값)으로 둔다.
-    /// </summary>
-    public class SkillConstellationLaserStellaLinkCase : VfxGoldenCase
-    {
-        public override string Name => "Skill_ConstellationLaser_StellaLink";
-        public override int Frames => 75;
-        public override Vector2 ViewCenter => new Vector2(0.0f, 0.5f);
-        public override Vector2 ViewSize => new Vector2(8.0f, 5.0f);
-
-        public override void Setup(VfxGoldenContext _context)
-        {
-            ConstellationPixelLaserCreator creator = SkillLaserCreatorUtil.Create(_context);
-            ConstellationPixelLaser laser = creator.Get();
-            laser.ApplyStellaTint();
-            laser.PlayLaser(new Vector3(-2.5f, -0.25f, 0.0f), new Vector3(2.5f, 1.25f, 0.0f));
         }
     }
 
@@ -699,71 +641,6 @@ namespace Diagnostics.VfxGolden
     }
 
     /// <summary>
-    /// RoguelikeSkillVfxPlayer.AttachSpinBoomerang / SetSpinBoomerangPaused / DetachSpinBoomerang (회전베기+부메랑):
-    /// WhirlwindVFX.SpawnAttached(부메랑, 부메랑 판정 0.5 x spinBoomerangRadiusRatio 1.5) → 날아가는 동안 반복 → 멈춤/재개 → Stop(PlayId).
-    /// bTargetOff 변형은 부메랑이 꺼지면(회수·파괴) 연출이 스스로 풀로 돌아가는 경로다. 판정 쪽(SpinStrikeAroundBoomerang)은 AddHit을 부르지 않는다.
-    /// </summary>
-    public class SkillWhirlwindBoomerangLoopCase : VfxGoldenCase
-    {
-        private const float Radius = 0.5f * 1.5f;
-
-        private readonly bool bTargetOff;
-        private Transform boomerang;
-        private WhirlwindVFX whirlwind;
-        private int playId;
-
-        public SkillWhirlwindBoomerangLoopCase(bool _bTargetOff)
-        {
-            bTargetOff = _bTargetOff;
-        }
-
-        public override string Name => "Skill_Whirlwind_BoomerangLoop" + (bTargetOff ? "_TargetOff" : string.Empty);
-        public override int Frames => bTargetOff ? 110 : 220;
-        public override Vector2 ViewCenter => new Vector2(0.5f, 0.5f);
-        public override Vector2 ViewSize => new Vector2(10.0f, 7.0f);
-
-        public override void Setup(VfxGoldenContext _context)
-        {
-            SkillGoldenUtil.SetPrivateStaticField(typeof(WhirlwindVFX), "playCounter", 0);
-
-            boomerang = _context.CreateEmpty("Boomerang", BoomerangPosition(0)).transform;
-            whirlwind = WhirlwindVFX.SpawnAttached(boomerang, Radius);
-            if (null == whirlwind)
-            {
-                throw new System.InvalidOperationException("[VfxGolden] WhirlwindVFX 셰이더를 찾지 못했습니다.");
-            }
-            _context.Track(whirlwind.gameObject);
-            playId = whirlwind.PlayId;
-        }
-
-        public override void OnFrame(VfxGoldenContext _context, int _frame)
-        {
-            if (bTargetOff)
-            {
-                if (_frame < 90) boomerang.position = BoomerangPosition(_frame);
-                else if (90 == _frame) boomerang.gameObject.SetActive(false);
-                return;
-            }
-
-            // 80~109프레임은 경고 UI로 멈춘 동안이라 부메랑도 제자리
-            if (80 == _frame) whirlwind.SetPaused(playId, true);
-            if (110 == _frame) whirlwind.SetPaused(playId, false);
-
-            int moveFrame = _frame < 80 ? _frame : (_frame < 110 ? 80 : _frame - 30);
-            if (_frame < 200) boomerang.position = BoomerangPosition(moveFrame);
-            if (200 == _frame) whirlwind.Stop(playId);
-        }
-
-        // 나갔다 돌아오는 휘어진 궤적(가로 4유닛, 세로로 부푼 곡선)
-        private static Vector3 BoomerangPosition(int _frame)
-        {
-            float t = _frame / 170.0f;
-            float angle = t * Mathf.PI * 2.0f;
-            return new Vector3(-2.0f + 2.0f * (1.0f - Mathf.Cos(angle)), 1.2f * Mathf.Sin(angle), 0.0f);
-        }
-    }
-
-    /// <summary>
     /// Boomerang의 과열 꼬리: VFX_BoomerangHeatTrail.Create(M_BoomerangHeatTrail) + DontDestroyOnLoad → 비행 시작 Begin
     /// → LateUpdate마다 Feed(위치, 스프라이트 소팅, hitRadius 0.5, 그림 반지름 0.5, 회전 바퀴 수) → 멈춤 SetPaused → 회수 시 SetPaused(false) + End(남은 꼬리 소멸).
     /// 이펙트가 GetHashCode(인스턴스 ID)로 난수를 시드해 실행마다 달라지므로, 만든 직후 randomState만 케이스 시드로 고정한다.
@@ -822,7 +699,7 @@ namespace Diagnostics.VfxGolden
             float angle = t * Mathf.PI * 2.0f;
             Vector3 position = new Vector3(-3.0f + 3.0f * (1.0f - Mathf.Cos(angle)), 1.3f * Mathf.Sin(angle), 0.0f);
             // 회전 바퀴 수는 본체 애니메이션(24fps, 4프레임에 한 바퀴)을 60fps 진행 프레임으로 환산한 값.
-            trail.Feed(position, objectsLayerId, SkillGoldenUtil.RoguelikeOrder(position), HitRadius, HitRadius, _moveFrame * (24.0f / 60.0f) / 4.0f);
+            trail.Feed(position, objectsLayerId, SkillGoldenUtil.SortOrderByY(position), HitRadius, HitRadius, _moveFrame * (24.0f / 60.0f) / 4.0f);
         }
     }
 
@@ -1304,7 +1181,7 @@ namespace Diagnostics.VfxGolden
 
     /// <summary>
     /// 나무 지진이 터지는 순간(EnvironmentSystem.PlayQuakeFeedback): StageOverheatBurst.Play(진원). 처음 쓸 때 만들어지는 "[StageOverheatBurst]" 오브젝트를
-    /// 해시·정리 대상에 올린다(정리되면 OnDestroy가 전역값을 0으로 돌린다). 로그라이크 모드(GameModeContext.IsRoguelike)면 아무것도 그리지 않는다.
+    /// 해시·정리 대상에 올린다(정리되면 OnDestroy가 전역값을 0으로 돌린다).
     /// </summary>
     public class SkillStageOverheatBurstCase : VfxGoldenCase
     {
@@ -1317,171 +1194,6 @@ namespace Diagnostics.VfxGolden
             StageOverheatBurst.Play(Vector3.zero);
             GameObject go = GameObject.Find("[StageOverheatBurst]");
             if (null != go) _context.Track(go);
-        }
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // 스텔라 / 오프로드
-    // ─────────────────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// InDungeonVFXManager.PlayStellaBurstVFX (RoguelikeSkillVfxPlayer.Play StarBlast / StarBlastRepeat): 풀 재생("FlyingItem", Order(위치) + 40) → SetRadius(반경).
-    /// 반경은 stellaBlastRadius 2.2(범위 증가 반영 시 더 큼). Repeat는 stellaBlastRepeatDelay 0.2초 뒤 같은 자리에 한 번 더 터져 겹침 축소(activeBurstCount) 경로를 탄다.
-    /// </summary>
-    public class SkillStellaBurstCase : VfxGoldenCase
-    {
-        private const int RepeatFrame = 12;
-
-        private readonly string variant;
-        private readonly float radius;
-        private readonly bool bRepeat;
-        private readonly Vector2 viewSize;
-
-        public SkillStellaBurstCase(string _variant, float _radius, bool _bRepeat, Vector2 _viewSize)
-        {
-            variant = _variant;
-            radius = _radius;
-            bRepeat = _bRepeat;
-            viewSize = _viewSize;
-        }
-
-        public override string Name => "Skill_StellaBurst_" + variant;
-        public override int Frames => bRepeat ? 200 : 185;
-        public override Vector2 ViewCenter => new Vector2(0.0f, 2.0f);
-        public override Vector2 ViewSize => viewSize;
-
-        public override void Setup(VfxGoldenContext _context)
-        {
-            PlayBurst(_context);
-        }
-
-        public override void OnFrame(VfxGoldenContext _context, int _frame)
-        {
-            if (bRepeat && RepeatFrame == _frame) PlayBurst(_context);
-        }
-
-        private void PlayBurst(VfxGoldenContext _context)
-        {
-            Vector3 position = Vector3.zero;
-            ParticleSystem effect = _context.PlayPooled(new VFXPlaySettings("StellaBurstEffect", position, Quaternion.identity, "FlyingItem", SkillGoldenUtil.RoguelikeOrder(position) + 40, null));
-            VFX_StellaBurst burst = effect.GetComponentInChildren<VFX_StellaBurst>(true);
-            burst.SetRadius(radius);
-        }
-    }
-
-    /// <summary>
-    /// InDungeonVFXManager.PlayStellaGaugeVFX (RoguelikeSkillVfxPlayer.PlayStarOverlay): 풀 재생("FlyingItem", Order + 50) → SetSortingOrder → Begin(수명).
-    /// bEndEarly면 별이 터질 때처럼 EndStarOverlay → End()(퇴장 연출), 아니면 수명이 다해 스스로 퇴장한다. 수명은 프레임 예산 때문에 2.5초로 줄였다.
-    /// </summary>
-    public class SkillStellaGaugeCase : VfxGoldenCase
-    {
-        private const int EndFrame = 90;
-
-        private readonly bool bEndEarly;
-        private VFX_StellaDurationGauge gauge;
-
-        public SkillStellaGaugeCase(bool _bEndEarly)
-        {
-            bEndEarly = _bEndEarly;
-        }
-
-        public override string Name => "Skill_StellaGauge_" + (bEndEarly ? "EndEarly" : "Expire");
-        public override int Frames => bEndEarly ? 140 : 200;
-        public override Vector2 ViewCenter => new Vector2(0.0f, 1.0f);
-        public override Vector2 ViewSize => new Vector2(4.0f, 4.0f);
-
-        public override void Setup(VfxGoldenContext _context)
-        {
-            Vector3 position = Vector3.zero;
-            int order = SkillGoldenUtil.RoguelikeOrder(position) + 50;
-            ParticleSystem effect = _context.PlayPooled(new VFXPlaySettings("StellaGaugeEffect", position, Quaternion.identity, "FlyingItem", order, null));
-            gauge = effect.GetComponentInChildren<VFX_StellaDurationGauge>(true);
-            gauge.SetSortingOrder(order);
-            gauge.Begin(bEndEarly ? 12.0f : 2.5f);
-        }
-
-        public override void OnFrame(VfxGoldenContext _context, int _frame)
-        {
-            if (bEndEarly && EndFrame == _frame && gauge.isActiveAndEnabled) gauge.End();
-        }
-    }
-
-    /// <summary>
-    /// InDungeonVFXManager.PlayOffroadLaneVFX (RoguelikeSkillController.PickPendingOffroadLanes → 발동 때 Fire(걷힘 시간), 웨이브 종료 때 Cancel):
-    /// 풀 재생("FlyingItem", 0) → Begin(출발, 도착, offroadHitRadius 0.9) → SetRemaining(발동까지 남은 시간).
-    /// TwoLanes는 두 경로가 정적 칸 창(activeLanes)을 함께 쓰며 교차하고, offroadVolleyStagger만큼 어긋나 발동한다.
-    /// </summary>
-    public class SkillOffroadLaneCase : VfxGoldenCase
-    {
-        public enum EMode
-        {
-            Fire,
-            Cancel,
-            TwoLanes,
-        }
-
-        private const float HalfWidth = 0.9f;
-
-        private readonly EMode mode;
-        private VFX_OffroadLane laneA;
-        private VFX_OffroadLane laneB;
-
-        public SkillOffroadLaneCase(EMode _mode)
-        {
-            mode = _mode;
-        }
-
-        public override string Name => "Skill_OffroadLane_" + mode;
-        public override int Frames => EMode.Cancel == mode ? 100 : (EMode.Fire == mode ? 260 : 240);
-        public override Vector2 ViewCenter => new Vector2(0.0f, 0.3f);
-        public override Vector2 ViewSize => new Vector2(14.0f, 9.0f);
-
-        public override void Setup(VfxGoldenContext _context)
-        {
-            switch (mode)
-            {
-                case EMode.Fire:
-                    laneA = BeginLane(_context, new Vector3(-5.0f, -2.5f, 0.0f), new Vector3(5.0f, 2.5f, 0.0f), 2.0f);
-                    break;
-                case EMode.Cancel:
-                    laneA = BeginLane(_context, new Vector3(-5.0f, 2.5f, 0.0f), new Vector3(5.0f, -2.5f, 0.0f), 3.0f);
-                    break;
-                case EMode.TwoLanes:
-                    laneA = BeginLane(_context, new Vector3(-5.0f, -2.5f, 0.0f), new Vector3(5.0f, 2.5f, 0.0f), 1.5f);
-                    laneB = BeginLane(_context, new Vector3(-5.0f, 2.5f, 0.0f), new Vector3(5.0f, -2.5f, 0.0f), 1.6f);
-                    break;
-            }
-        }
-
-        public override void OnFrame(VfxGoldenContext _context, int _frame)
-        {
-            switch (mode)
-            {
-                case EMode.Fire:
-                    if (120 == _frame) FireLane(laneA, 1.2f);
-                    break;
-                case EMode.Cancel:
-                    if (80 == _frame && laneA.isActiveAndEnabled) laneA.Cancel();
-                    break;
-                case EMode.TwoLanes:
-                    if (90 == _frame) FireLane(laneA, 1.0f);
-                    if (96 == _frame) FireLane(laneB, 1.0f);
-                    break;
-            }
-        }
-
-        private static VFX_OffroadLane BeginLane(VfxGoldenContext _context, Vector3 _from, Vector3 _to, float _remaining)
-        {
-            ParticleSystem effect = _context.PlayPooled(new VFXPlaySettings("OffroadLaneEffect", _from, Quaternion.identity, "FlyingItem", 0, null));
-            VFX_OffroadLane lane = effect.GetComponentInChildren<VFX_OffroadLane>(true);
-            lane.Begin(_from, _to, HalfWidth);
-            lane.SetRemaining(_remaining);
-            return lane;
-        }
-
-        private static void FireLane(VFX_OffroadLane _lane, float _clearSeconds)
-        {
-            if (null != _lane && _lane.isActiveAndEnabled) _lane.Fire(_clearSeconds);
         }
     }
 }

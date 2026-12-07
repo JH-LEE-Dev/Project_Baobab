@@ -1,3 +1,4 @@
+// 주의: 이 셰이더의 첫 패스 본문은 본편 원목 전용 합친 셰이더(LogItem/LogItemBodyRingMerged.shader)에도 그대로 들어 있다. 첫 패스를 고치면 그쪽도 똑같이 고칠 것.
 Shader "Custom/OutlineRing_LogItem"
 {
     // 원목 외곽선을 스텐실 없이 한 번에 그린다. 원목 하나에 렌더러 셋(스텐실 쓰기, 몸통, 외곽선)을 쓰던 것을 둘로 줄이려고 만들었다.

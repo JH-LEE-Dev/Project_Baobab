@@ -1468,9 +1468,11 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
         {
             InventorySlot slot = inventorySlots[i];
             InventorySlotSaveData slotData = new InventorySlotSaveData();
-            slotData.totalCount = slot.totalCount;
+            slotData.totalCount = slot.totalCount > 0 ? slot.totalCount : 0;
 
-            if (slot.itemData != null)
+            // 마지막 하나를 보낸 뒤 칸을 비우기 전(한 간격)에 저장되면 종류만 있고 개수 0인 칸이 된다.
+            // 그대로 기록하면 불러온 뒤 빈 칸처럼 보이는데 다른 종류가 안 들어간다. 빈 칸으로 기록한다.
+            if (slot.itemData != null && slot.totalCount > 0)
             {
                 ItemSaveData itemSaveData = new ItemSaveData();
                 itemSaveData.itemType = slot.itemData.itemType;
@@ -2855,7 +2857,6 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
     // ── 운반 상자 특성(자동 적재 / 원격 운반 서비스 / 원목 보험 증서) ─────────────────────
     //
     // 셋 다 특성(SkillCommand)으로만 켜지고, 특성이 없으면 이 아래 코드는 아무 일도 하지 않는다.
-    // 로그라이크 캐릭터는 능력 트리가 비어 있어 셋 다 꺼진 채로 돈다.
 
     // ── 자동 적재 ──
     //
@@ -3048,6 +3049,9 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
     /// <summary>가방과 상자 사이에 전송을 할 수 있는지. 상자 사정권이거나 자동 적재 중이면 된다.</summary>
     private bool CanTransferWithCharacter()
     {
+        // 쓰러진 순간부터는 E 전송도 멈춘다(자동 적재는 CanAutoLoadNow가 이미 막음). 안 막으면 사망 신호가 오는 0.5초 동안
+        // E를 누른 채였던 전송이 이어져 유실될 원목이 상자로 넘어갔다. 이미 날아가는 슬롯은 그대로 착지한다.
+        if (character != null && character.bDead) return false;
         return bCanInteract || IsAutoLoading();
     }
 

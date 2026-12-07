@@ -52,6 +52,8 @@ public interface ICharacterStatCH
     public void ActivateBoomerangOverheatBoost(bool _boolean);
     public void IncreaseDroneCount(int _amount);
     public void IncreaseDroneDamage(float _amount);
+    public void IncreaseBaseAttack(float _amount);
+    public void IncreaseLumiDamageRatio(float _amount);
     public void IncreaseDroneRange(float _amount);
     public void IncreaseDroneAttackSpeed(float _amount);
     public void IncreaseDroneChainCount(int _amount);
