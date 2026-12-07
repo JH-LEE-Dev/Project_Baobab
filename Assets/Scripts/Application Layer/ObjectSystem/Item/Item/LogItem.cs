@@ -269,6 +269,19 @@ public class LogItem : Item, IStaticCollidable
     private bool bOutlineParented;
     private Transform outlineOriginalParent;
 
+    /// <summary>
+    /// 몸통 반짝임(_ShinyEnabled)을 바탕 재질과 다른 값으로 줄 때 속성 블록 대신 같은 값을 담은 재질 사본으로 준다(그림 같음).
+    /// 블록이 걸린 렌더러는 SRP Batcher 밖에서 하나씩 그려진다. 끄면 예전처럼 블록으로 준다(비교·진단용, 바꾼 뒤 원목마다 RefreshShinyMode).
+    /// </summary>
+    public static bool bShinyByMaterial = true;
+    // 바탕 재질 → 반짝임 1 / 0 사본, 사본 → 바탕 재질(모든 원목이 같이 쓴다)
+    private static readonly Dictionary<Material, Material> shinyOnMaterials = new Dictionary<Material, Material>();
+    private static readonly Dictionary<Material, Material> shinyOffMaterials = new Dictionary<Material, Material>();
+    private static readonly Dictionary<Material, Material> shinyVariantBaseMaterials = new Dictionary<Material, Material>();
+    // 이 원목 몸통에 바탕 재질과 다른 반짝임 값을 주고 있는지와 그 값(예전에 속성 블록에 들어 있던 값)
+    private bool bBodyShinyOverride;
+    private float bodyShinyOverrideValue;
+
     // 이 원목의 프리팹 재질(처음 Initialize 때 한 번 잡는다)
     private Material prefabBodyMaterial;
     private Material prefabRingMaterial;
@@ -1009,6 +1022,9 @@ public class LogItem : Item, IStaticCollidable
             EnsureSortingLayerIDs();
             spriteRenderer.color = originalColor;
             spriteRenderer.SetPropertyBlock(null);
+            // 반짝임 값을 따로 주던 것도 없앤다(재질 사본이면 바탕 재질로)
+            bBodyShinyOverride = false;
+            if (true == bShinyByMaterial) ApplyBodyShiny(GetBodyBaseMaterial());
             spriteRenderer.sortingLayerID = objectsSortingLayerID;
             SetOutlineSortingLayer(objectsSortingLayerID);
         }
@@ -1989,27 +2005,20 @@ public class LogItem : Item, IStaticCollidable
     {
         // GPU 인스턴싱(SRP Batcher) 유지를 위해 MaterialPropertyBlock 사용을 제거하고 셰이더 내부 연산으로 대체함
         // outlineSR은 _OutlineColor를 인스턴스 프로퍼티 블록에 유지해야 하므로 여기서 초기화하지 않는다
-        // 샤이니 효과는 Dropped 상태이면서 logState가 Normal보다 높을 때만 노출되어야 하므로 인스턴스 프로퍼티 블록으로 제어한다
+        // 샤이니 효과는 Dropped 상태이면서 logState가 Normal보다 높을 때만 노출되어야 하므로 원목마다 따로 제어한다(아래 재질 사본)
         bool shinyEnabled = _enable && logState > LogState.Normal;
 
         if (spriteRenderer != null)
         {
             float shinyValue = shinyEnabled ? 1f : 0f;
-            // 본체 블록에 들어가는 값은 _ShinyEnabled 하나뿐이다(그 밖에는 ResetItem이 블록을 비울 뿐). 그 값이 재질 값과 같으면
-            // 블록을 비운다. 셰이더가 받는 값은 같아 그림은 그대로이고, 블록이 없는 렌더러는 SRP Batcher로 그려져 원목마다 드는
-            // 그리기 비용이 준다. 원목 렌더러는 재질을 바꾸지 않고 이 재질의 _ShinyEnabled를 고치는 코드도 없다.
-            Material bodyMaterial = spriteRenderer.sharedMaterial;
-            if (bodyMaterial != null && bodyMaterial.HasFloat(ShinyEnabledPropertyID) && bodyMaterial.GetFloat(ShinyEnabledPropertyID) == shinyValue)
-            {
-                spriteRenderer.SetPropertyBlock(null);
-            }
-            else
-            {
-                if (mpb == null) mpb = new MaterialPropertyBlock();
-                spriteRenderer.GetPropertyBlock(mpb);
-                mpb.SetFloat(ShinyEnabledPropertyID, shinyValue);
-                spriteRenderer.SetPropertyBlock(mpb);
-            }
+            // 본체에 따로 줄 값은 _ShinyEnabled 하나뿐이다. 그 값이 바탕 재질 값과 같으면 따로 줄 것이 없고, 다르면 그 값을 준다.
+            // 예전에는 다른 값을 속성 블록으로 줬는데, 블록이 걸린 렌더러는 SRP Batcher 밖에서 하나씩 그려져 마을 제재소 원목처럼
+            // 반짝이는 원목이 많은 장면에서 비쌌다. 지금은 같은 값을 담은 재질 사본(바탕 재질 하나당 값별 하나, 모든 원목이 같이 씀)으로
+            // 바꿔 끼운다. 셰이더가 받는 값이 같아 그림은 그대로다(bShinyByMaterial, ApplyBodyShiny 참고).
+            Material bodyBase = GetBodyBaseMaterial();
+            bBodyShinyOverride = false == (bodyBase != null && bodyBase.HasFloat(ShinyEnabledPropertyID) && bodyBase.GetFloat(ShinyEnabledPropertyID) == shinyValue);
+            bodyShinyOverrideValue = shinyValue;
+            ApplyBodyShiny(bodyBase);
         }
         // 고리 한 번 구성(outlineSR 없음)에서는 작성기 자리의 렌더러가 외곽선 색 블록을 들고 있으므로 비우지 않는다
         if (outlineStencilSR != null && outlineSR != null) outlineStencilSR.SetPropertyBlock(null);
@@ -2030,7 +2039,8 @@ public class LogItem : Item, IStaticCollidable
 
         if (false == bPrefabRingMaterialsCaptured)
         {
-            prefabBodyMaterial = spriteRenderer.sharedMaterial;
+            // 반짝임 사본이 끼워져 있으면 그 바탕 재질을 잡는다
+            prefabBodyMaterial = GetBodyBaseMaterial();
             prefabRingMaterial = outlineStencilSR.sharedMaterial;
             bPrefabRingMaterialsCaptured = true;
         }
@@ -2049,8 +2059,71 @@ public class LogItem : Item, IStaticCollidable
             }
         }
 
-        if (false == ReferenceEquals(spriteRenderer.sharedMaterial, body)) spriteRenderer.sharedMaterial = body;
+        // 반짝임 값을 따로 주고 있으면 새 바탕 재질의 같은 값 사본으로(예전 블록은 재질을 바꿔도 남아 있었다)
+        Material bodyWant = true == bShinyByMaterial ? GetBodyMaterialFor(body) : body;
+        if (false == ReferenceEquals(spriteRenderer.sharedMaterial, bodyWant)) spriteRenderer.sharedMaterial = bodyWant;
         if (false == ReferenceEquals(outlineStencilSR.sharedMaterial, ring)) outlineStencilSR.sharedMaterial = ring;
+    }
+
+    /// <summary>bShinyByMaterial을 바꾼 뒤 이 원목의 몸통 반짝임 표현을 다시 맞춘다(비교·진단용).</summary>
+    public void RefreshShinyMode()
+    {
+        ApplyBodyShiny(GetBodyBaseMaterial());
+    }
+
+    // 몸통의 바탕 재질(반짝임 사본이 끼워져 있으면 그 사본의 원래 재질)
+    private Material GetBodyBaseMaterial()
+    {
+        Material current = null != spriteRenderer ? spriteRenderer.sharedMaterial : null;
+        if (null != current && shinyVariantBaseMaterials.TryGetValue(current, out Material baseMaterial) && null != baseMaterial) return baseMaterial;
+        return current;
+    }
+
+    // 바탕 재질에 이 원목의 반짝임 값을 얹은 재질(따로 줄 값이 없으면 바탕 재질 그대로).
+    // 셰이더에 _ShinyEnabled가 없으면(마을 제재소 원목의 Custom-Sprite-Default-NoSnap) 어떤 값을 줘도 그림에 닿지 않으므로 바탕 재질 그대로다.
+    // 예전에는 이런 몸통에도 블록을 걸어 반짝이는 등급(황금 이상)의 제재소 원목이 모두 SRP Batcher 밖에서 하나씩 그려졌다.
+    private Material GetBodyMaterialFor(Material _base)
+    {
+        if (false == bBodyShinyOverride || null == _base || false == _base.HasFloat(ShinyEnabledPropertyID)) return _base;
+
+        Dictionary<Material, Material> map = bodyShinyOverrideValue > 0.5f ? shinyOnMaterials : shinyOffMaterials;
+        // 플레이를 다시 시작해 지워진 사본은 다시 만든다
+        if (map.TryGetValue(_base, out Material variant) && null != variant) return variant;
+
+        variant = new Material(_base);
+        variant.SetFloat(ShinyEnabledPropertyID, bodyShinyOverrideValue);
+        variant.name = _base.name + (bodyShinyOverrideValue > 0.5f ? " (Shiny)" : " (ShinyOff)");
+        map[_base] = variant;
+        shinyVariantBaseMaterials[variant] = _base;
+        return variant;
+    }
+
+    // 지금 반짝임 상태(bBodyShinyOverride · bodyShinyOverrideValue)를 몸통에 반영한다
+    private void ApplyBodyShiny(Material _base)
+    {
+        if (null == spriteRenderer) return;
+
+        if (true == bShinyByMaterial)
+        {
+            Material want = GetBodyMaterialFor(_base);
+            if (null != want && false == ReferenceEquals(spriteRenderer.sharedMaterial, want)) spriteRenderer.sharedMaterial = want;
+            if (spriteRenderer.HasPropertyBlock()) spriteRenderer.SetPropertyBlock(null);
+            return;
+        }
+
+        // 예전 방식: 바탕 재질 + 속성 블록
+        if (null != _base && false == ReferenceEquals(spriteRenderer.sharedMaterial, _base)) spriteRenderer.sharedMaterial = _base;
+        if (false == bBodyShinyOverride)
+        {
+            spriteRenderer.SetPropertyBlock(null);
+        }
+        else
+        {
+            if (mpb == null) mpb = new MaterialPropertyBlock();
+            spriteRenderer.GetPropertyBlock(mpb);
+            mpb.SetFloat(ShinyEnabledPropertyID, bodyShinyOverrideValue);
+            spriteRenderer.SetPropertyBlock(mpb);
+        }
     }
 
     // 프리팹 재질에 대응하는 합친 셰이더 재질(없으면 만든다). 합칠 수 없으면 null.

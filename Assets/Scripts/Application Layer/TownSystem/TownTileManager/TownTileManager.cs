@@ -31,6 +31,10 @@ public class TownTileManager : MonoBehaviour
     private readonly BoundsInt[] tileFrameBounds = new BoundsInt[4];
     private readonly TileBase[][] tileFrameBuffers = new TileBase[4][];
 
+    // 바닥·물 타일맵(개별 모드)을 줄마다 한 덩어리 메쉬로 대신 그린다(숲과 같은 TileRowStripRenderer, 그림은 같고 그리기만 싸다, 렌더링 전용).
+    // 마을의 바닥·물 타일은 그리드를 만든 뒤 바뀌지 않는다(플레이 중 칸을 쓰는 곳은 충돌 타일맵뿐). 조건이 안 맞으면 원래 타일맵 그대로 그린다.
+    private readonly TileRowStripRenderer rowStrips = new TileRowStripRenderer();
+
     // 이름 뒤 숫자(_1, _2) 순서로 정렬해서 담는다. 증설 단계 N이면 앞에서 N개만 활성화한다.
     private readonly List<Tilemap> buildingColliderExpansions = new List<Tilemap>(2);
 
@@ -87,6 +91,7 @@ public class TownTileManager : MonoBehaviour
     public void DestroyGrid()
     {
         StageAmbienceShaderGlobals.ClearTown();
+        rowStrips.Dispose();
         tileFrameAnimation.End();
 
         if (currentGrid != null)
@@ -166,6 +171,8 @@ public class TownTileManager : MonoBehaviour
         ApplyAmbience();
         // 물 머티리얼을 바꿔 끼운(ApplyAmbience) 뒤에 켠다. 켜짐 사본은 그 머티리얼을 복사해 만든다.
         ApplyTileFrameAnimation();
+        // 바닥·물 타일과 재질(돌풍 · 물 반짝임 · 애니메이션 켜짐 사본)이 모두 정해진 뒤에 줄 메쉬를 굽는다. 타일 데이터는 건드리지 않는다.
+        rowStrips.Rebuild(GroundTilemap, WaterTilemap);
 
         // 기본값은 4칸 모두 활성화(콜라이더 있음)된 상태로 배치되어 있으므로, 원본을 좌상단부터 기억해두고
         // 일단 전부 비활성화한다. 실제 활성화는 ApplyLootPillarColliderState()가 획득 상태에 맞춰 적용한다.
@@ -236,6 +243,7 @@ public class TownTileManager : MonoBehaviour
             StageAmbienceShaderGlobals.ClearTown();
         }
 
+        rowStrips.Dispose();
         tileFrameAnimation.End();
     }
 
