@@ -231,6 +231,10 @@ public class EndingDirector : MonoBehaviour
         // 마지막 화면(감사 문구·플레이 기록)에 왔으면 엔딩을 본 것으로 세이브에 남긴다.
         // 그 전에 게임을 끄면 이어하기 후 소풍 바구니를 가진 채 차에 타서 엔딩을 다시 볼 수 있다.
         bool bNewGamePlusJustUnlocked = MarkEndingSeen();
+#if UNITY_EDITOR
+        // 임시 연출 확인: 에디터에서 다시 본 엔딩에도 해금 안내를 표시한다.
+        bNewGamePlusJustUnlocked = true;
+#endif
         LocalizationManager localization = FindAnyObjectByType<LocalizationManager>();
         string thanks = localization?.GetText(LocKeys.EndingUI.endingThanks);
 

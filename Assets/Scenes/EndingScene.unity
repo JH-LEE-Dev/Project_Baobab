@@ -2140,19 +2140,6 @@ MonoBehaviour:
   panel: {fileID: 1536515073}
   viewport: {fileID: 140617764}
   contentRoot: {fileID: 378507819}
-  localizedHeadings:
-  - key: EndingCreditsDevelopment
-    text: {fileID: 1450224368}
-  - key: EndingCreditsMusic
-    text: {fileID: 1771573545}
-  - key: EndingCreditsAdditionalSound
-    text: {fileID: 403904377}
-  - key: EndingCreditsCapsuleArtwork
-    text: {fileID: 1910278838}
-  - key: EndingCreditsSpecialThanks
-    text: {fileID: 699583424}
-  - key: EndingCreditsThirdPartyAudio
-    text: {fileID: 1518265667}
   panelWidthRatio: 0.44
   slideDuration: 1.1
   slideInEase: 9

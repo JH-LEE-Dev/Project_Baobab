@@ -600,12 +600,6 @@ public static class LocKeys
         public const int endingVisitDetail = 37748743;
         public const int endingNewGamePlusAvailable = 37748744;
         public const int endingPressAnyKey = 37748745;
-        public const int endingCreditsDevelopment = 37748746;
-        public const int endingCreditsMusic = 37748747;
-        public const int endingCreditsAdditionalSound = 37748748;
-        public const int endingCreditsCapsuleArtwork = 37748749;
-        public const int endingCreditsSpecialThanks = 37748750;
-        public const int endingCreditsThirdPartyAudio = 37748751;
     }
 
 }
