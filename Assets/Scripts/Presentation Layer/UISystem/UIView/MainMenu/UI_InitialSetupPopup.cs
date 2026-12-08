@@ -1542,6 +1542,12 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
     private const int ConsentNarrowMaxStackSpacingCut = 6;
     private const int ConsentNarrowMaxSpacingCut = 4;
     private const int ConsentNarrowMaxExtraTopPaddingCut = 12;
+    // 위 단계를 다 써도 세로가 넘칠 때만: 화면 끝 여백과 패널 안쪽 좌우 여백을 더 줄여 글 칸을 넓힌다(줄 수를 줄이려고).
+    private const float ConsentNarrowLastEdgeMargin = 4f;
+    private const int ConsentNarrowLastSidePaddingCut = 4;
+    // 그래도 넘칠 때 본문 줄 간격을 줄이는 하한. (라틴 글꼴 12px의 원래 줄 간격)
+    private const int ConsentNarrowMinLinePitch = 16;
+    private float consentDescBaseLineSpacing = float.NaN;
     private float consentBaseSpacing = -1f;
     private float consentStackBaseSpacing = -1f;
     private float consentTitleBaseWidth = -1f;
@@ -1556,6 +1562,7 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
     ///     가운데 정렬된 패널 끝이 반 픽셀에 걸리지 않게 합니다.
     ///  3) 줄이 늘어(또는 화면 세로가 짧아) 확인 버튼까지 화면 세로를 넘으면, 넘친 만큼만 위아래 안쪽 여백을 줄입니다(최대 22씩, 러시아어처럼 본문이 9줄일 때).
     ///  4) 그래도 넘치면 확인 버튼 위 간격, 항목 사이 간격, 위 여백 순으로 조금씩 더 줄입니다. (아래 본문 참고)
+    ///  5) 800×600(보이는 400×300)처럼 그래도 넘치면 글 칸을 16 넓혀 줄 수를 줄여 보고, 6) 그래도 넘치면 본문 줄 간격을 16까지 줄입니다.
     /// 기준 화면에서는 여백·간격·칸 폭이 모두 프리팹 값 그대로이며 값이 같으면 쓰지 않습니다.
     /// </summary>
     private void FitConsentPanelToVisibleWidth()
@@ -1588,6 +1595,11 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
         SetConsentTextWidth(consentTitleText, consentTitleBaseWidth, _maxTextWidth);
         SetConsentTextWidth(consentDescText, consentDescBaseWidth, _maxTextWidth);
         SetConsentPadding(_layout, _left, _right, consentBasePadding.top, consentBasePadding.bottom);
+        if (null != consentDescText)
+        {
+            if (float.IsNaN(consentDescBaseLineSpacing)) consentDescBaseLineSpacing = consentDescText.lineSpacing;
+            SetConsentDescLineSpacing(consentDescBaseLineSpacing);
+        }
 
         RectTransform _stack = consentPanel.transform.parent as RectTransform;
         VerticalLayoutGroup _stackLayout = (null != _stack) ? _stack.GetComponent<VerticalLayoutGroup>() : null;
@@ -1600,13 +1612,87 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
         // 세로가 짧아 패널과 확인 버튼이 위아래로 넘치는 화면이 있다. 기준 화면(보이는 가로 640)에서는 여기서 끝난다.
         if (false == _bNarrowScreen || null == _stack || null == _rootRect) return;
 
+        float _over = MeasureConsentOver(_stack, _rootRect);
+        if (0f >= _over) return;
+
+        _over = FitConsentPanelVertically(_layout, _stackLayout, _left, _right, _over);
+        if (0f >= _over || false == _bNarrowed) return;
+
+        // 5) 그래도 넘치면(800×600, 보이는 400×300의 프랑스어·러시아어처럼 본문 한 줄 끝 단어가 혼자 다음 줄로 넘어간 경우)
+        //    화면 끝 여백 8 → 4, 패널 안쪽 좌우 여백 12 → 8로 줄여 글 칸을 16 넓히고, 세로 맞춤을 처음부터 다시 합니다.
+        //    넓어진 글 칸에서 줄이 줄면 그만큼 위 단계에서 덜 줄입니다.
+        _left = Mathf.Max(0, _left - ConsentNarrowLastSidePaddingCut);
+        _right = Mathf.Max(0, _right - ConsentNarrowLastSidePaddingCut);
+        _maxTextWidth = NarrowScreenLayout.FloorToEven(_visibleWidth - (ConsentNarrowLastEdgeMargin * 2f) - (_left + _right));
+        SetConsentTextWidth(consentTitleText, consentTitleBaseWidth, _maxTextWidth);
+        SetConsentTextWidth(consentDescText, consentDescBaseWidth, _maxTextWidth);
+        SetConsentPadding(_layout, _left, _right, consentBasePadding.top, consentBasePadding.bottom);
+        SetLayoutSpacing(_layout, consentBaseSpacing);
+        if (null != _stackLayout) SetLayoutSpacing(_stackLayout, consentStackBaseSpacing);
+
+        _over = MeasureConsentOver(_stack, _rootRect);
+        if (0f >= _over) return;
+
+        _over = FitConsentPanelVertically(_layout, _stackLayout, _left, _right, _over);
+        if (0f >= _over) return;
+
+        // 6) 그래도 넘치면(러시아어 800×600: 끝 단어가 넘어가는 줄이 모두 400 가까이라 넓혀도 8줄) 본문 줄 간격을 줄입니다.
+        //    러시아어처럼 줄 간격이 라틴 글꼴(16)보다 넓은 글꼴만 해당하며 16 아래로는 줄이지 않습니다.
+        //    줄어드는 총량((줄 수 - 1) × 줄인 양)이 짝수가 되게 해 가운데 정렬된 묶음이 반 픽셀에 걸리지 않게 하고, 세로 맞춤을 처음부터 다시 합니다.
+        int _pitchCut = GetConsentDescPitchCut(_over);
+        if (0 >= _pitchCut) return;
+
+        SetConsentDescLineSpacing(consentDescBaseLineSpacing - (_pitchCut * 100f / consentDescText.fontSize));
+        SetConsentPadding(_layout, _left, _right, consentBasePadding.top, consentBasePadding.bottom);
+        SetLayoutSpacing(_layout, consentBaseSpacing);
+        if (null != _stackLayout) SetLayoutSpacing(_stackLayout, consentStackBaseSpacing);
+
+        _over = MeasureConsentOver(_stack, _rootRect);
+        if (0f >= _over) return;
+
+        FitConsentPanelVertically(_layout, _stackLayout, _left, _right, _over);
+    }
+
+    // 본문 줄 간격을 줄일 양(px). 줄 간격이 최소(16)보다 넓을 때만, 넘친 양을 줄 사이 개수로 나눠 올림합니다.
+    private int GetConsentDescPitchCut(float _over)
+    {
+        if (null == consentDescText) return 0;
+
+        consentDescText.ForceMeshUpdate();
+        TMP_TextInfo _info = consentDescText.textInfo;
+        int _gaps = _info.lineCount - 1;
+        if (0 >= _gaps) return 0;
+
+        int _pitch = Mathf.RoundToInt(_info.lineInfo[0].baseline - _info.lineInfo[1].baseline);
+        int _maxCut = _pitch - ConsentNarrowMinLinePitch;
+        if (0 >= _maxCut) return 0;
+
+        int _cut = Mathf.CeilToInt((_over - 0.01f) / _gaps);
+        if (1 == (_gaps & 1) && 1 == (_cut & 1)) _cut++;
+        if (_cut > _maxCut) _cut = (1 == (_gaps & 1)) ? (_maxCut & ~1) : _maxCut;
+        return _cut;
+    }
+
+    private void SetConsentDescLineSpacing(float _lineSpacing)
+    {
+        if (null == consentDescText || consentDescText.lineSpacing == _lineSpacing) return;
+
+        consentDescText.lineSpacing = _lineSpacing;
+    }
+
+    // 묶음(패널 + 확인 버튼)이 화면 세로(위아래 여백 제외)를 넘는 양.
+    private float MeasureConsentOver(RectTransform _stack, RectTransform _rootRect)
+    {
         // 패널 크기(ContentSizeFitter)를 먼저 확정해야 바깥 묶음(패널 + 확인 버튼)이 그 높이로 쌓인다.
         LayoutRebuilder.ForceRebuildLayoutImmediate(consentPanel.transform as RectTransform);
         LayoutRebuilder.ForceRebuildLayoutImmediate(_stack);
 
-        float _over = _stack.rect.height - (_rootRect.rect.height - (ConsentNarrowEdgeMarginY * 2f));
-        if (0f >= _over) return;
+        return _stack.rect.height - (_rootRect.rect.height - (ConsentNarrowEdgeMarginY * 2f));
+    }
 
+    /// <returns>모든 단계를 다 써도 남는 넘침(0 이하면 다 들어옴)</returns>
+    private float FitConsentPanelVertically(VerticalLayoutGroup _layout, VerticalLayoutGroup _stackLayout, int _left, int _right, float _over)
+    {
         int _cut = Mathf.Min(ConsentNarrowMaxVerticalPaddingCut, Mathf.CeilToInt(_over * 0.5f));
         SetConsentPadding(_layout, _left, _right, consentBasePadding.top - _cut, consentBasePadding.bottom - _cut);
 
@@ -1618,23 +1704,24 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
         //       토글이 레이아웃 높이 0이라 아래 토글 글자가 반쯤 아래 여백 쪽으로 내려와 있어, 아래를 줄이면 테두리에 닿습니다.
         //    줄이는 총량이 모두 짝수라 가운데 정렬된 묶음이 반 픽셀에 걸리지 않습니다.
         _over -= _cut * 2;
-        if (0f >= _over) return;
+        if (0f >= _over) return _over;
 
         if (null != _stackLayout)
         {
             int _stackCut = Mathf.Min(ConsentNarrowMaxStackSpacingCut, CeilToEven(_over));
             SetLayoutSpacing(_stackLayout, consentStackBaseSpacing - _stackCut);
             _over -= _stackCut;
-            if (0f >= _over) return;
+            if (0f >= _over) return _over;
         }
 
         int _gapCut = Mathf.Min(ConsentNarrowMaxSpacingCut, CeilToEven(_over / 3f));
         SetLayoutSpacing(_layout, consentBaseSpacing - _gapCut);
         _over -= _gapCut * 3;
-        if (0f >= _over) return;
+        if (0f >= _over) return _over;
 
         int _extraCut = Mathf.Min(ConsentNarrowMaxExtraTopPaddingCut, CeilToEven(_over));
         SetConsentPadding(_layout, _left, _right, consentBasePadding.top - _cut - _extraCut, consentBasePadding.bottom - _cut);
+        return _over - _extraCut;
     }
 
     private static int CeilToEven(float _value)

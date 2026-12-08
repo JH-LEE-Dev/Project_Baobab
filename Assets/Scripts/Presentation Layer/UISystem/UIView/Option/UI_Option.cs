@@ -455,6 +455,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         }
 
         SetupOptionNavigation();
+        FitToVisibleWidth();
 
         if (null != inputManager && true == inputManager.IsGamepadMode)
         {
@@ -507,6 +508,390 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         {
             panelRootRect.anchoredPosition = panelBasePosition;
         }
+    }
+
+    // 좁은 화면 맞춤 값. 창과 화면 끝 사이 최소 여백, 폭을 줄이는 단위(탭 4개가 짝수 픽셀씩 나눠 가지도록 8),
+    // 줄이는 최대치(행 제목 칸이 너무 좁아지지 않게).
+    private const float OptionNarrowEdgeMargin = 4f;
+    private const int OptionNarrowCutStep = 8;
+    private const int OptionNarrowMaxCut = 48;
+    private const float OptionNarrowTitleGap = 4f;
+    // 탭 글과 탭 버튼 끝 사이 여백. (탭 그림 양옆 3px은 투명이라 보이는 테두리와는 3px 떨어진다. 원래 폭에서 "Jogabilidade"가 6)
+    private const float OptionNarrowTabTextPad = 6f;
+    private const string OptionNarrowWidestSliderValue = "100%";
+    private readonly Dictionary<RectTransform, Vector2> narrowBaseSizes = new Dictionary<RectTransform, Vector2>();
+    private readonly Dictionary<RectTransform, Vector2> narrowBasePositions = new Dictionary<RectTransform, Vector2>();
+    private readonly Dictionary<Image, Image.Type> narrowBaseImageTypes = new Dictionary<Image, Image.Type>();
+    private readonly Dictionary<RectTransform, float> narrowBaseHeights = new Dictionary<RectTransform, float>();
+    private RectTransform narrowRootCanvasRect;
+    private bool bNarrowWidthApplied;
+
+    // 옵션 창은 열린 채로 해상도를 바꿀 수 있다. 캔버스 크기가 바뀌면 이 창(화면 전체로 늘어남)의 크기도 바뀌므로 그때 다시 맞춘다.
+    private void OnRectTransformDimensionsChange()
+    {
+        if (false == isInitialized || false == gameObject.activeInHierarchy) return;
+
+        if (true == FitToVisibleWidth()) RefreshCurrentTabScrollbar();
+    }
+
+    /// <summary>
+    /// 보이는 가로가 400인 화면(800×600)에서 옵션 창 왼쪽 끝(탭·행·닫기 버튼)이 화면 밖으로 잘리지 않게 맞춥니다.
+    ///  1) 보이는 가로가 640인 화면(16:9·16:10·울트라와이드)에서는 아무것도 쓰지 않습니다.
+    ///  2) 좁은 화면이라도 창(탭 줄·행·스크롤바·적용 버튼·닫기 버튼)이 화면 안에 다 들어오면 그대로 둡니다. (1024×768·1280×1024 등)
+    ///  3) 잘릴 때만, 창 폭이 화면 폭 - 양쪽 여백 4보다 넓으면 넘친 만큼을 8 단위로 올려 줄입니다(800×600에서 24).
+    ///     탭 4개는 6씩, 행 배경은 24 줄이고 둘 다 9분할(Sliced)로 그려 테두리 픽셀은 그대로 둡니다. (가운데 무늬가 한결같은 그림)
+    ///     행 제목 칸은 같은 만큼 줄이되, 글이 꺾이면 오른쪽 이웃과 4px 떨어지는 데까지(원래 폭 이하) 다시 넓히고, 그래도 꺾이면 그 행만 늘어난 줄만큼 높입니다.
+    ///     오른쪽에 붙은 값·화살표는 그대로, 게이지·스크롤바·적용 버튼은 12 왼쪽, 닫기 버튼은 12 오른쪽.
+    ///     그다음 창 전체(InteractionRoot)를 정수 픽셀만큼 옮겨 화면 가운데에 둡니다. (패널 등장 연출이 움직이는 Root_OptionPanel은 건드리지 않습니다)
+    /// 바꾼 값은 처음 값을 기억해 두었다가, 화면이 다시 넓어지면 그대로 되돌립니다.
+    /// </summary>
+    /// <returns>배치를 바꿨거나 되돌렸으면 true (행 높이가 바뀌었을 수 있어 스크롤바를 다시 맞춰야 한다)</returns>
+    private bool FitToVisibleWidth()
+    {
+        bool _restored = bNarrowWidthApplied;
+        if (true == _restored) RestoreNarrowWidth();
+
+        if (null == narrowRootCanvasRect) narrowRootCanvasRect = NarrowScreenLayout.FindRootCanvasRect(transform);
+        if (null == narrowRootCanvasRect || 0f >= NarrowScreenLayout.GetShortfall(narrowRootCanvasRect)) return _restored;
+
+        RectTransform _interactionRoot = (null != closeButton) ? closeButton.transform.parent as RectTransform : null;
+        RectTransform _tabRoot = (null != tabGroup) ? tabGroup.transform as RectTransform : null;
+        if (null == _interactionRoot || null == _tabRoot || null == optionPanelRoot) return _restored;
+
+        UI_CustomScroll[] _panels = optionPanelRoot.GetComponentsInChildren<UI_CustomScroll>(true);
+
+        // 원래 배치에서 창의 가로 범위(루트 캔버스 좌표)
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_tabRoot);
+        Vector2 _extent = new Vector2(float.MaxValue, float.MinValue);
+        AddNarrowExtent(ref _extent, _tabRoot);
+        AddNarrowExtent(ref _extent, closeButton.transform as RectTransform);
+        if (null != applyButton) AddNarrowExtent(ref _extent, applyButton.transform as RectTransform);
+        if (null != resetAllBindingsButton) AddNarrowExtent(ref _extent, resetAllBindingsButton.transform as RectTransform);
+        for (int i = 0; _panels.Length > i; i++)
+        {
+            AddNarrowExtent(ref _extent, _panels[i].transform.Find("ViewRect") as RectTransform);
+            AddNarrowExtent(ref _extent, _panels[i].transform.Find("VerticalScrollBar") as RectTransform);
+        }
+        if (_extent.x > _extent.y) return _restored;
+
+        Rect _visible = NarrowScreenLayout.GetVisibleRect(narrowRootCanvasRect);
+        if (_extent.x >= _visible.xMin - 0.01f && _extent.y <= _visible.xMax + 0.01f) return _restored;
+
+        float _over = (_extent.y - _extent.x) - (_visible.width - (OptionNarrowEdgeMargin * 2f));
+        int _cut = (0f < _over) ? Mathf.Min(OptionNarrowMaxCut, Mathf.CeilToInt((_over - 0.01f) / OptionNarrowCutStep) * OptionNarrowCutStep) : 0;
+        int _halfCut = _cut / 2;
+
+        if (0 < _cut)
+        {
+            // 탭: 버튼과 그 안의 배경을 줄인다. (가로 묶음 + 크기 맞춤이라 탭 줄은 가운데 기준으로 줄어든다)
+            // 합계는 행과 같이 _cut만큼 줄이되, 글이 긴 탭("Jogabilidade" 88)은 테두리에 닿지 않게 원래 폭까지 남기고 글이 짧은 탭에서 2px씩 덜어 온다.
+            // 글 칸(92)은 그대로 둔다. 줄이면 한 줄이던 글이 단어 중간에서 꺾인다.
+            UI_OptionTabButton[] _tabs = _tabRoot.GetComponentsInChildren<UI_OptionTabButton>(true);
+            int[] _tabDeltas = GetNarrowTabDeltas(_tabs, _cut);
+            for (int i = 0; _tabs.Length > i; i++)
+            {
+                RectTransform _tabRect = _tabs[i].transform as RectTransform;
+                AddNarrowWidth(_tabRect, _tabDeltas[i]);
+                for (int k = 0; _tabRect.childCount > k; k++)
+                {
+                    RectTransform _child = _tabRect.GetChild(k) as RectTransform;
+                    Image _childImage = _child.GetComponent<Image>();
+                    if (null == _childImage) continue;
+
+                    AddNarrowWidth(_child, _tabDeltas[i]);
+                    SetNarrowSliced(_childImage);
+                }
+            }
+
+            // 패널: 보이는 칸·목록·각 행의 배경을 줄이고, 행 안 왼쪽 제목 칸과 가운데 게이지를 맞춰 옮긴다.
+            for (int i = 0; _panels.Length > i; i++)
+            {
+                Transform _panel = _panels[i].transform;
+                RectTransform _view = _panel.Find("ViewRect") as RectTransform;
+                if (null != _view)
+                {
+                    AddNarrowWidth(_view, -_cut);
+                    for (int c = 0; _view.childCount > c; c++)
+                    {
+                        RectTransform _contents = _view.GetChild(c) as RectTransform;
+                        AddNarrowWidth(_contents, -_cut);
+                        for (int r = 0; _contents.childCount > r; r++)
+                        {
+                            FitNarrowRow(_contents.GetChild(r).Find("Visuals") as RectTransform, _cut, _halfCut);
+                        }
+                    }
+                }
+
+                AddNarrowX(_panel.Find("VerticalScrollBar") as RectTransform, -_halfCut);
+            }
+
+            if (null != applyButton) AddNarrowX(applyButton.transform as RectTransform, -_halfCut);
+            if (null != resetAllBindingsButton) AddNarrowX(resetAllBindingsButton.transform as RectTransform, -_halfCut);
+            AddNarrowX(closeButton.transform as RectTransform, _halfCut);
+        }
+
+        // 줄이는 양은 양쪽이 같아서 창의 가운데는 그대로다. 그 가운데를 화면 가운데로(정수 픽셀).
+        float _shift = Mathf.Round(_visible.center.x - ((_extent.x + _extent.y) * 0.5f));
+        AddNarrowX(_interactionRoot, _shift);
+
+        bNarrowWidthApplied = true;
+        return true;
+    }
+
+    // 탭마다 폭을 바꿀 양(음수). 처음엔 똑같이 나누고, 글 + 양쪽 여백(OptionNarrowTabTextPad)이 폭보다 넓은 탭에
+    // 여유 있는 탭의 폭을 2px씩 옮긴다(원래 폭을 넘지 않게). 폭은 모두 짝수로 유지돼 가운데 기준 배치가 반 픽셀에 걸리지 않는다.
+    private static int[] GetNarrowTabDeltas(UI_OptionTabButton[] _tabs, int _cut)
+    {
+        int _count = _tabs.Length;
+        int[] _deltas = new int[_count];
+        if (0 == _count) return _deltas;
+
+        int _even = _cut / _count;
+        int[] _width = new int[_count];
+        int[] _required = new int[_count];
+        int[] _base = new int[_count];
+        for (int i = 0; _count > i; i++)
+        {
+            _base[i] = Mathf.RoundToInt(((RectTransform)_tabs[i].transform).sizeDelta.x);
+            _width[i] = _base[i] - _even;
+            TMP_Text _label = _tabs[i].GetComponentInChildren<TMP_Text>(true);
+            float _textWidth = (null != _label) ? _label.GetPreferredValues(_label.text, float.PositiveInfinity, float.PositiveInfinity).x : 0f;
+            int _req = Mathf.CeilToInt(_textWidth + (OptionNarrowTabTextPad * 2f) - 0.01f);
+            _required[i] = Mathf.Min(_base[i], _req + (_req & 1));
+        }
+
+        // 한 번에 2px씩: 가장 모자란 탭이 가장 여유 있는 탭에게서 받는다. 모자란 탭이나 줄 수 있는 탭이 없으면 멈춘다.
+        // 한 번 옮길 때마다 모자란 양의 합이 2씩 줄어 탭 수 × 줄인 양 안에 끝난다.
+        for (int _step = 0; _count * _even > _step; _step++)
+        {
+            int _taker = -1;
+            int _giver = -1;
+            for (int i = 0; _count > i; i++)
+            {
+                int _short = _required[i] - _width[i];
+                if (0 < _short && (-1 == _taker || _short > _required[_taker] - _width[_taker])) _taker = i;
+
+                int _spare = _width[i] - _required[i];
+                if (2 <= _spare && (-1 == _giver || _spare > _width[_giver] - _required[_giver])) _giver = i;
+            }
+            if (-1 == _taker || -1 == _giver) break;
+
+            _width[_taker] += 2;
+            _width[_giver] -= 2;
+        }
+
+        for (int i = 0; _count > i; i++) _deltas[i] = _width[i] - _base[i];
+        return _deltas;
+    }
+
+    private void FitNarrowRow(RectTransform _visuals, int _cut, int _halfCut)
+    {
+        if (null == _visuals) return;
+
+        AddNarrowWidth(_visuals, -_cut);
+        SetNarrowSliced(_visuals.GetComponent<Image>());
+
+        for (int i = 0; _visuals.childCount > i; i++)
+        {
+            RectTransform _child = _visuals.GetChild(i) as RectTransform;
+            switch (_child.name)
+            {
+                case "TMP_Title":
+                    // 넓혀도 줄바꿈되면 행을 늘어난 줄 수만큼 키운다. (행 배경은 위아래 테두리도 있는 9분할이라 늘려도 테두리 픽셀은 그대로)
+                    float _extra = FitNarrowTitle(_child, _visuals, _cut);
+                    if (0f < _extra)
+                    {
+                        AddNarrowHeight(_child, _extra);
+                        AddNarrowHeight(_visuals, _extra);
+                        AddNarrowHeight(_visuals.parent as RectTransform, _extra);
+                    }
+                    break;
+                case "NameGroup":
+                    AddNarrowWidth(_child, -_cut);
+                    AddNarrowWidth(_child.Find("TMP_Title") as RectTransform, -_cut);
+                    break;
+                case "SLD_Gauge":
+                    AddNarrowX(_child, -_halfCut);
+                    break;
+            }
+        }
+    }
+
+    // 행 제목 칸: 기본은 행이 줄어든 만큼 좁힌다. 그 폭에서 글이 줄바꿈되면 원래 폭을 넘지 않는 선에서,
+    // 오른쪽에 처음 보이는 것(선택 화살표·값 글자·키 아이콘)과 OptionNarrowTitleGap만큼 떨어지는 데까지 다시 넓힌다.
+    // 슬라이더 값 칸(52)은 오른쪽 정렬이라 "100%"보다 왼쪽은 비어 있으므로, 슬라이더 제목은 대개 원래 폭(160)을 그대로 쓴다.
+    // 그래도 모자라면 줄바꿈한다.
+    /// <returns>줄바꿈으로 늘어난 높이(줄 간격 × 늘어난 줄 수, 짝수로 올림). 한 줄이면 0</returns>
+    private float FitNarrowTitle(RectTransform _title, RectTransform _visuals, int _cut)
+    {
+        float _base = GetNarrowBaseSize(_title).x;
+        float _width = _base - _cut;
+
+        TMP_Text _text = _title.GetComponent<TMP_Text>();
+        if (null == _text)
+        {
+            AddNarrowWidth(_title, _width - _base);
+            return 0f;
+        }
+
+        float _need = Mathf.Ceil(_text.GetPreferredValues(_text.text, float.PositiveInfinity, float.PositiveInfinity).x - 0.01f);
+        if (_need <= _width)
+        {
+            AddNarrowWidth(_title, _width - _base);
+            return 0f;
+        }
+
+        float _limit = GetNarrowTitleLimit(_title, _visuals);
+        _width = Mathf.Max(_width, Mathf.Min(_base, Mathf.Min(_need, _limit)));
+        AddNarrowWidth(_title, _width - _base);
+        if (_need <= _width) return 0f;
+
+        // 줄 수와 줄 간격은 실제 배치로 잰다. (이 글꼴들은 preferred 높이가 줄 수와 맞지 않는다) 꺼진 탭의 행도 잴 수 있게 활성 여부는 무시한다.
+        _text.ForceMeshUpdate(true, true);
+        TMP_TextInfo _info = _text.textInfo;
+        if (2 > _info.lineCount) return 0f;
+
+        float _pitch = _info.lineInfo[0].baseline - _info.lineInfo[1].baseline;
+        int _extra = Mathf.CeilToInt((_pitch * (_info.lineCount - 1)) - 0.01f);
+        return (0 == (_extra & 1)) ? _extra : _extra + 1;
+    }
+
+    private void AddNarrowHeight(RectTransform _target, float _delta)
+    {
+        if (null == _target || 0f == _delta) return;
+
+        if (false == narrowBaseHeights.TryGetValue(_target, out float _base))
+        {
+            _base = _target.sizeDelta.y;
+            narrowBaseHeights.Add(_target, _base);
+        }
+
+        Vector2 _size = _target.sizeDelta;
+        _size.y = _base + _delta;
+        if (_target.sizeDelta != _size) _target.sizeDelta = _size;
+    }
+
+    // 제목 칸 왼쪽 끝에서 오른쪽 첫 이웃까지 쓸 수 있는 폭. (행 배경 Visuals 기준, 이미 줄인 폭으로 계산)
+    private float GetNarrowTitleLimit(RectTransform _title, RectTransform _visuals)
+    {
+        float _parentWidth = _visuals.rect.width;
+        float _titleLeft = NarrowLocalLeft(_title, _parentWidth, _title.rect.width);
+        float _nearest = float.MaxValue;
+
+        for (int i = 0; _visuals.childCount > i; i++)
+        {
+            RectTransform _sibling = _visuals.GetChild(i) as RectTransform;
+            if (null == _sibling || _sibling == _title || false == _sibling.gameObject.activeSelf) continue;
+            if (_sibling.anchorMin.x != _sibling.anchorMax.x) continue;
+
+            float _width = _sibling.rect.width;
+            float _left = NarrowLocalLeft(_sibling, _parentWidth, _width);
+
+            // 오른쪽 정렬 값 글자(슬라이더 "0%"~"100%")는 칸이 아니라 가장 넓은 글자가 차지하는 곳부터 본다.
+            TMP_Text _siblingText = _sibling.GetComponent<TMP_Text>();
+            if (null != _siblingText && HorizontalAlignmentOptions.Right == _siblingText.horizontalAlignment)
+            {
+                float _textWidth = Mathf.Max(
+                    _siblingText.GetPreferredValues(_siblingText.text, float.PositiveInfinity, float.PositiveInfinity).x,
+                    _siblingText.GetPreferredValues(OptionNarrowWidestSliderValue, float.PositiveInfinity, float.PositiveInfinity).x);
+                _left = _left + _width - Mathf.Ceil(_textWidth);
+            }
+
+            if (_left > _titleLeft && _left < _nearest) _nearest = _left;
+        }
+
+        return (float.MaxValue == _nearest) ? float.MaxValue : Mathf.Floor(_nearest - _titleLeft - OptionNarrowTitleGap);
+    }
+
+    // 부모(가운데 기준) 안에서 앵커가 한 점인 칸의 왼쪽 끝.
+    private static float NarrowLocalLeft(RectTransform _rect, float _parentWidth, float _width)
+    {
+        return ((_rect.anchorMin.x - 0.5f) * _parentWidth) + _rect.anchoredPosition.x - (_rect.pivot.x * _width);
+    }
+
+    private Vector2 GetNarrowBaseSize(RectTransform _target)
+    {
+        return narrowBaseSizes.TryGetValue(_target, out Vector2 _base) ? _base : _target.sizeDelta;
+    }
+
+    private void AddNarrowExtent(ref Vector2 _extent, RectTransform _target)
+    {
+        if (null == _target) return;
+
+        Vector2 _range = NarrowScreenLayout.GetHorizontalExtent(_target, narrowRootCanvasRect);
+        _extent.x = Mathf.Min(_extent.x, _range.x);
+        _extent.y = Mathf.Max(_extent.y, _range.y);
+    }
+
+    private void AddNarrowWidth(RectTransform _target, float _delta)
+    {
+        if (null == _target || 0f == _delta) return;
+
+        if (false == narrowBaseSizes.TryGetValue(_target, out Vector2 _base))
+        {
+            _base = _target.sizeDelta;
+            narrowBaseSizes.Add(_target, _base);
+        }
+
+        Vector2 _size = new Vector2(_base.x + _delta, _base.y);
+        if (_target.sizeDelta != _size) _target.sizeDelta = _size;
+    }
+
+    private void AddNarrowX(RectTransform _target, float _delta)
+    {
+        if (null == _target || 0f == _delta) return;
+
+        if (false == narrowBasePositions.TryGetValue(_target, out Vector2 _base))
+        {
+            _base = _target.anchoredPosition;
+            narrowBasePositions.Add(_target, _base);
+        }
+
+        Vector2 _position = new Vector2(_base.x + _delta, _base.y);
+        if (_target.anchoredPosition != _position) _target.anchoredPosition = _position;
+    }
+
+    // 좌우 테두리가 있는 그림만 9분할로 그린다. (테두리 픽셀은 원래 크기, 가운데만 줄어든다)
+    private void SetNarrowSliced(Image _image)
+    {
+        if (null == _image || null == _image.sprite || Image.Type.Simple != _image.type) return;
+
+        Vector4 _border = _image.sprite.border;
+        if (0f >= _border.x || 0f >= _border.z) return;
+
+        if (false == narrowBaseImageTypes.ContainsKey(_image)) narrowBaseImageTypes.Add(_image, _image.type);
+        _image.type = Image.Type.Sliced;
+    }
+
+    private void RestoreNarrowWidth()
+    {
+        foreach (KeyValuePair<RectTransform, Vector2> _pair in narrowBaseSizes)
+        {
+            if (null != _pair.Key && _pair.Key.sizeDelta != _pair.Value) _pair.Key.sizeDelta = _pair.Value;
+        }
+        foreach (KeyValuePair<RectTransform, Vector2> _pair in narrowBasePositions)
+        {
+            if (null != _pair.Key && _pair.Key.anchoredPosition != _pair.Value) _pair.Key.anchoredPosition = _pair.Value;
+        }
+        foreach (KeyValuePair<Image, Image.Type> _pair in narrowBaseImageTypes)
+        {
+            if (null != _pair.Key && _pair.Key.type != _pair.Value) _pair.Key.type = _pair.Value;
+        }
+        // 높이는 폭 뒤에 되돌린다. (폭을 되돌릴 때 처음 높이로 쓰지만, 행 칸은 폭을 레이아웃이 정해 높이만 기억한다)
+        foreach (KeyValuePair<RectTransform, float> _pair in narrowBaseHeights)
+        {
+            if (null == _pair.Key || _pair.Key.sizeDelta.y == _pair.Value) continue;
+
+            Vector2 _size = _pair.Key.sizeDelta;
+            _size.y = _pair.Value;
+            _pair.Key.sizeDelta = _size;
+        }
+
+        narrowBaseHeights.Clear();
+        narrowBaseSizes.Clear();
+        narrowBasePositions.Clear();
+        narrowBaseImageTypes.Clear();
+        bNarrowWidthApplied = false;
     }
 
     public void Hide()
@@ -1900,6 +2285,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         }
 
         RefreshButtonLabels();
+
+        // 좁은 화면에서는 제목 칸 폭이 문구에 따라 정해지므로, 창이 열린 채 언어를 바꾸면 다시 맞춘다.
+        if (true == gameObject.activeInHierarchy && true == FitToVisibleWidth()) RefreshCurrentTabScrollbar();
 
         if (null != OnLanguageOptionChangedEvent) OnLanguageOptionChangedEvent.Invoke(_lang);
     }

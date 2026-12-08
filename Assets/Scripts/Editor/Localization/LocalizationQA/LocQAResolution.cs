@@ -140,6 +140,8 @@ namespace LocalizationQA
             ("HUD_PopupNav_Main", "FitToVisibleWidth"),
             // 좁은 화면 맞춤: 저장 확인 중 문구가 한 줄로 잘릴 때만 칸 폭을 보이는 폭으로 줄여 줄바꿈한다.
             ("UIView_SaveCheck", "FitCheckingTextToVisibleWidth"),
+            // 좁은 화면 맞춤: 옵션 창이 실제로 잘릴 때만(800×600) 탭·행 폭을 줄이고 창을 화면 가운데로 옮긴다.
+            ("UI_Option", "FitToVisibleWidth"),
         };
 
         // 화면을 띄운 직후 한 번만 실행해, 등장 연출이 끝난 상태로 맞춘다. (순서대로 실행)
