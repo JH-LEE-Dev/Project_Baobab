@@ -1554,7 +1554,7 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
     ///  2) 넘치면 패널 안쪽 좌우 여백을 20 → 12로 줄이고, 제목·본문 칸 폭을 화면에 맞춰 줄바꿈합니다. 글자 크기는 그대로입니다.
     ///     패널 폭은 레이아웃(VerticalLayoutGroup + ContentSizeFitter)이 글 칸 폭 + 좌우 여백으로 정하고, 칸 폭은 짝수로 맞춰
     ///     가운데 정렬된 패널 끝이 반 픽셀에 걸리지 않게 합니다.
-    ///  3) 줄이 늘어 확인 버튼까지 화면 세로를 넘으면, 넘친 만큼만 위아래 안쪽 여백을 줄입니다(최대 22씩, 러시아어처럼 본문이 9줄일 때).
+    ///  3) 줄이 늘어(또는 화면 세로가 짧아) 확인 버튼까지 화면 세로를 넘으면, 넘친 만큼만 위아래 안쪽 여백을 줄입니다(최대 22씩, 러시아어처럼 본문이 9줄일 때).
     ///  4) 그래도 넘치면 확인 버튼 위 간격, 항목 사이 간격, 위 여백 순으로 조금씩 더 줄입니다. (아래 본문 참고)
     /// 기준 화면에서는 여백·간격·칸 폭이 모두 프리팹 값 그대로이며 값이 같으면 쓰지 않습니다.
     /// </summary>
@@ -1571,7 +1571,8 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
         RectTransform _rootRect = NarrowScreenLayout.FindRootCanvasRect(transform);
         float _baseTextWidth = Mathf.Max(consentTitleBaseWidth, consentDescBaseWidth);
         float _visibleWidth = NarrowScreenLayout.GetVisibleRect(_rootRect).width;
-        bool _bNarrowed = 0f < NarrowScreenLayout.GetShortfall(_rootRect)
+        bool _bNarrowScreen = 0f < NarrowScreenLayout.GetShortfall(_rootRect);
+        bool _bNarrowed = true == _bNarrowScreen
             && _baseTextWidth + consentBasePadding.horizontal > _visibleWidth - (ConsentNarrowEdgeMargin * 2f);
 
         int _left = consentBasePadding.left;
@@ -1595,7 +1596,9 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
         SetLayoutSpacing(_layout, consentBaseSpacing);
         if (null != _stackLayout) SetLayoutSpacing(_stackLayout, consentStackBaseSpacing);
 
-        if (false == _bNarrowed || null == _stack || null == _rootRect) return;
+        // 세로 맞춤은 가로를 좁히지 않은 좁은 화면에서도 본다. 2240×1260(보이는 560×315)처럼 가로는 원래 폭으로 들어가도
+        // 세로가 짧아 패널과 확인 버튼이 위아래로 넘치는 화면이 있다. 기준 화면(보이는 가로 640)에서는 여기서 끝난다.
+        if (false == _bNarrowScreen || null == _stack || null == _rootRect) return;
 
         // 패널 크기(ContentSizeFitter)를 먼저 확정해야 바깥 묶음(패널 + 확인 버튼)이 그 높이로 쌓인다.
         LayoutRebuilder.ForceRebuildLayoutImmediate(consentPanel.transform as RectTransform);
