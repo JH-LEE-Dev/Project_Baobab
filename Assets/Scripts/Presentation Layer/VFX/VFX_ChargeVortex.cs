@@ -109,6 +109,10 @@ namespace PresentationLayer.VFX
         private const int ToneLight = 2;
         // 블룸 세기 비율(1이면 예전 그대로). 픽셀마다 블룸이 이 비율이 되도록 정점 알파를 낮춘다(BloomGlowAlpha).
         private const float BloomScale = 0.8f;
+        // 과열 파랑 팔레트(SetOverheat(true))에 BloomScale 대신 쓰는 블룸 세기 비율.
+        // Drone은 스텔라 조합 파랑일 때도 SetOverheat(true)를 넣으므로 조합 색도 이 값을 따른다(지금은 조합 색을 켜는 곳이 없다).
+        private const float OverheatBloomScale = 0.95f;
+        private const int OverheatPalette = 1;
         private static readonly int GlowMinId = Shader.PropertyToID("_GlowMin");
         private static readonly int GlowMaxId = Shader.PropertyToID("_GlowMax");
         private byte[][][] bloomAlpha;
@@ -340,7 +344,7 @@ namespace PresentationLayer.VFX
 
         // ---------- 그리기 ----------
 
-        // 블룸을 예전의 BloomScale배로 줄이는 알파 표[팔레트][톤][원래 알파]. 재질의 발광 범위로 한 번 만든다(재질이 없으면 null, 알파 그대로).
+        // 블룸을 예전의 BloomScale배(과열 파랑 팔레트는 OverheatBloomScale배)로 줄이는 알파 표[팔레트][톤][원래 알파]. 재질의 발광 범위로 한 번 만든다(재질이 없으면 null, 알파 그대로).
         private void BuildBloomAlpha(Material _material)
         {
             if (null == _material || false == _material.HasProperty(GlowMinId) || false == _material.HasProperty(GlowMaxId)) return;
@@ -353,7 +357,7 @@ namespace PresentationLayer.VFX
                 bloomAlpha[p] = new byte[Palettes[p].Length][];
                 for (int t = 0; t < Palettes[p].Length; t++)
                 {
-                    bloomAlpha[p][t] = BloomGlowAlpha.Build(Palettes[p][t], glowMin, glowMax, BloomScale);
+                    bloomAlpha[p][t] = BloomGlowAlpha.Build(Palettes[p][t], glowMin, glowMax, OverheatPalette == p ? OverheatBloomScale : BloomScale);
                 }
             }
         }
@@ -365,7 +369,7 @@ namespace PresentationLayer.VFX
 
         private Color32 Tint(int _tone, float _glow)
         {
-            int palette = true == bOverheat ? 1 : 0;
+            int palette = true == bOverheat ? OverheatPalette : 0;
             Color32 color = Palettes[palette][_tone];
             byte alpha = GlowAlpha(_glow);
             if (null != bloomAlpha) alpha = bloomAlpha[palette][_tone][alpha];

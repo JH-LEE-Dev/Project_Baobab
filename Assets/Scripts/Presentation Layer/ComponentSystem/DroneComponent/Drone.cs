@@ -362,7 +362,7 @@ public class Drone : MonoBehaviour
     public void PlayChainZap(IReadOnlyList<Vector3> _points, int _count)
     {
         if (chainZap == null || _count < 2) return;
-        chainZap.SetColor(isOverheat ? chainZapOverheatColor : chainZapNormalColor, chainZapIntensity);
+        chainZap.SetColor(isOverheat ? chainZapOverheatColor : chainZapNormalColor, chainZapIntensity, isOverheat);
         chainZap.PlayZap(_points, _count);
     }
 
