@@ -138,6 +138,8 @@ namespace LocalizationQA
             ("HUD_LootReveal", "FitToVisibleWidth"),
             // 좁은 화면 맞춤: 지역 이동 팝업 폭을 8px 단위로 줄이고 하위 지역 칸을 같이 줄인다.
             ("HUD_PopupNav_Main", "FitToVisibleWidth"),
+            // 좁은 화면 맞춤: 저장 확인 중 문구가 한 줄로 잘릴 때만 칸 폭을 보이는 폭으로 줄여 줄바꿈한다.
+            ("UIView_SaveCheck", "FitCheckingTextToVisibleWidth"),
         };
 
         // 화면을 띄운 직후 한 번만 실행해, 등장 연출이 끝난 상태로 맞춘다. (순서대로 실행)

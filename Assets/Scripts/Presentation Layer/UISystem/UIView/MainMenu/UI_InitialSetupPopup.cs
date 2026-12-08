@@ -1533,11 +1533,17 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
     }
 
     // 좁은 화면 맞춤 값. 패널 테두리와 화면 끝 사이 여백(가로·세로), 패널 안쪽 좌우 여백을 줄이는 양,
-    // 세로가 넘칠 때만 줄이는 위아래 안쪽 여백의 최대치(위 40 → 18이면 제목이 테두리 아래 9px), 화면 위아래 여백. 항목 간격(spacing)은 두 토글 줄 사이 간격이기도 해서 건드리지 않는다.
+    // 세로가 넘칠 때만 줄이는 위아래 안쪽 여백의 최대치(위 40 → 18이면 제목이 테두리 아래 9px), 화면 위아래 여백.
+    // 그래도 넘칠 때만 쓰는 마지막 단계 값: 확인 버튼 위 간격(10)·항목 간격(20, 두 토글 줄 사이 거리이기도 해서 16까지만)·위 여백 추가 축소량.
     private const float ConsentNarrowEdgeMargin = 8f;
     private const int ConsentNarrowSidePaddingCut = 8;
     private const int ConsentNarrowMaxVerticalPaddingCut = 22;
     private const float ConsentNarrowEdgeMarginY = 4f;
+    private const int ConsentNarrowMaxStackSpacingCut = 6;
+    private const int ConsentNarrowMaxSpacingCut = 4;
+    private const int ConsentNarrowMaxExtraTopPaddingCut = 12;
+    private float consentBaseSpacing = -1f;
+    private float consentStackBaseSpacing = -1f;
     private float consentTitleBaseWidth = -1f;
     private float consentDescBaseWidth = -1f;
     private RectOffset consentBasePadding;
@@ -1549,6 +1555,8 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
     ///     패널 폭은 레이아웃(VerticalLayoutGroup + ContentSizeFitter)이 글 칸 폭 + 좌우 여백으로 정하고, 칸 폭은 짝수로 맞춰
     ///     가운데 정렬된 패널 끝이 반 픽셀에 걸리지 않게 합니다.
     ///  3) 줄이 늘어 확인 버튼까지 화면 세로를 넘으면, 넘친 만큼만 위아래 안쪽 여백을 줄입니다(최대 22씩, 러시아어처럼 본문이 9줄일 때).
+    ///  4) 그래도 넘치면 확인 버튼 위 간격, 항목 사이 간격, 위 여백 순으로 조금씩 더 줄입니다. (아래 본문 참고)
+    /// 기준 화면에서는 여백·간격·칸 폭이 모두 프리팹 값 그대로이며 값이 같으면 쓰지 않습니다.
     /// </summary>
     private void FitConsentPanelToVisibleWidth()
     {
@@ -1581,6 +1589,12 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
         SetConsentPadding(_layout, _left, _right, consentBasePadding.top, consentBasePadding.bottom);
 
         RectTransform _stack = consentPanel.transform.parent as RectTransform;
+        VerticalLayoutGroup _stackLayout = (null != _stack) ? _stack.GetComponent<VerticalLayoutGroup>() : null;
+        if (0f > consentBaseSpacing) consentBaseSpacing = _layout.spacing;
+        if (0f > consentStackBaseSpacing && null != _stackLayout) consentStackBaseSpacing = _stackLayout.spacing;
+        SetLayoutSpacing(_layout, consentBaseSpacing);
+        if (null != _stackLayout) SetLayoutSpacing(_stackLayout, consentStackBaseSpacing);
+
         if (false == _bNarrowed || null == _stack || null == _rootRect) return;
 
         // 패널 크기(ContentSizeFitter)를 먼저 확정해야 바깥 묶음(패널 + 확인 버튼)이 그 높이로 쌓인다.
@@ -1592,6 +1606,45 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
 
         int _cut = Mathf.Min(ConsentNarrowMaxVerticalPaddingCut, Mathf.CeilToInt(_over * 0.5f));
         SetConsentPadding(_layout, _left, _right, consentBasePadding.top - _cut, consentBasePadding.bottom - _cut);
+
+        // 4) 여백을 다 줄여도 넘치면(러시아어 1280×960처럼 보이는 세로 320에 본문 9줄), 넘친 만큼만 다음 순서로 더 줄입니다.
+        //    a. 패널과 확인 버튼 사이 간격 10 → 최대 4
+        //    b. 패널 안 항목 사이 간격 20 → 최대 16. 두 토글은 레이아웃 높이가 0이라 이 간격이 곧 두 토글 줄 사이 거리이므로
+        //       토글 원 크기(16)보다 줄이지 않습니다. (그보다 줄이면 두 줄이 겹칩니다)
+        //    c. 위 안쪽 여백만 최대 12 더(위 18 → 6이면 제목 글자가 테두리 아래 7px). 아래 여백은 더 줄이지 않습니다.
+        //       토글이 레이아웃 높이 0이라 아래 토글 글자가 반쯤 아래 여백 쪽으로 내려와 있어, 아래를 줄이면 테두리에 닿습니다.
+        //    줄이는 총량이 모두 짝수라 가운데 정렬된 묶음이 반 픽셀에 걸리지 않습니다.
+        _over -= _cut * 2;
+        if (0f >= _over) return;
+
+        if (null != _stackLayout)
+        {
+            int _stackCut = Mathf.Min(ConsentNarrowMaxStackSpacingCut, CeilToEven(_over));
+            SetLayoutSpacing(_stackLayout, consentStackBaseSpacing - _stackCut);
+            _over -= _stackCut;
+            if (0f >= _over) return;
+        }
+
+        int _gapCut = Mathf.Min(ConsentNarrowMaxSpacingCut, CeilToEven(_over / 3f));
+        SetLayoutSpacing(_layout, consentBaseSpacing - _gapCut);
+        _over -= _gapCut * 3;
+        if (0f >= _over) return;
+
+        int _extraCut = Mathf.Min(ConsentNarrowMaxExtraTopPaddingCut, CeilToEven(_over));
+        SetConsentPadding(_layout, _left, _right, consentBasePadding.top - _cut - _extraCut, consentBasePadding.bottom - _cut);
+    }
+
+    private static int CeilToEven(float _value)
+    {
+        int _ceil = Mathf.CeilToInt(_value - 0.001f);
+        return (0 == (_ceil & 1)) ? _ceil : _ceil + 1;
+    }
+
+    private static void SetLayoutSpacing(VerticalLayoutGroup _layout, float _spacing)
+    {
+        if (null == _layout || _layout.spacing == _spacing) return;
+
+        _layout.spacing = _spacing;
     }
 
     private static void SetConsentPadding(VerticalLayoutGroup _layout, int _left, int _right, int _top, int _bottom)

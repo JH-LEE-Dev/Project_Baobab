@@ -156,6 +156,51 @@ public class UIView_SaveCheck : UIView
         }
 
         checkingText.text = _displayMsg;
+        FitCheckingTextToVisibleWidth();
+    }
+
+    // 좁은 화면 맞춤: 줄바꿈할 때 화면 끝과 남길 여백, 프리팹에 저장된 원래 칸 폭(800).
+    private const float CheckingTextNarrowEdgeMargin = 8f;
+    private float checkingTextBaseWidth = -1f;
+
+    /// <summary>
+    /// 좁은 화면(보이는 가로 640 미만)에서 "확인 중" 문구가 한 줄로는 화면 밖으로 잘릴 때만, 칸 폭을 보이는 폭
+    /// (양쪽 8px 여백)으로 줄여 두 줄로 접습니다. 칸이 원래 800 폭이라 줄바꿈이 일어나지 않아 프랑스어는
+    /// 2880×1800(576)부터, 4:3·5:4에서는 여러 언어가 양옆으로 잘렸습니다. 글자 크기는 그대로이고 폭은 짝수입니다.
+    /// 화면 안에 들어가는 문구와 기준 화면(16:9·16:10·울트라와이드)에서는 원래 폭을 그대로 둡니다.
+    /// </summary>
+    private void FitCheckingTextToVisibleWidth()
+    {
+        if (null == checkingText)
+        {
+            return;
+        }
+
+        RectTransform _rect = checkingText.rectTransform;
+        if (0f > checkingTextBaseWidth)
+        {
+            checkingTextBaseWidth = _rect.sizeDelta.x;
+        }
+
+        float _width = checkingTextBaseWidth;
+        RectTransform _rootRect = NarrowScreenLayout.FindRootCanvasRect(transform);
+        if (0f < NarrowScreenLayout.GetShortfall(_rootRect) && false == string.IsNullOrEmpty(checkingText.text))
+        {
+            float _visibleWidth = NarrowScreenLayout.GetVisibleRect(_rootRect).width;
+            float _single = checkingText.GetPreferredValues(checkingText.text, float.PositiveInfinity, float.PositiveInfinity).x;
+            float _available = NarrowScreenLayout.FloorToEven(_visibleWidth - (CheckingTextNarrowEdgeMargin * 2f));
+            if (_single > _visibleWidth && 0f < _available)
+            {
+                _width = Mathf.Min(checkingTextBaseWidth, _available);
+            }
+        }
+
+        Vector2 _size = _rect.sizeDelta;
+        if (_size.x != _width)
+        {
+            _size.x = _width;
+            _rect.sizeDelta = _size;
+        }
     }
 
     private void SetupWarningPopup()
@@ -335,6 +380,16 @@ public class UIView_SaveCheck : UIView
     protected virtual void OnDisable()
     {
         KillDelayedTween();
+    }
+
+    // 이 화면은 부팅 극초기에 뜨므로 캔버스 배율이 확정되기 전에 문구를 채울 수 있다(그때는 맞추지 않는다).
+    // 배율이 확정되거나 해상도가 바뀌어 캔버스 크기가 달라지면 이 뷰(화면 전체로 늘어남)의 크기도 바뀌므로 그때 다시 맞춘다.
+    private void OnRectTransformDimensionsChange()
+    {
+        if (null != checkingPanel && true == checkingPanel.activeInHierarchy)
+        {
+            FitCheckingTextToVisibleWidth();
+        }
     }
 
     public override void OnDestroy()

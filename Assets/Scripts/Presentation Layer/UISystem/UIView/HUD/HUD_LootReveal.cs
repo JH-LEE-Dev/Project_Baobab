@@ -936,7 +936,7 @@ public class HUD_LootReveal : MonoBehaviour
         if (null != pillarRect)
         {
             pillarRect.DOKill();
-            pillarRect.anchoredPosition = new Vector2(pillarRect.anchoredPosition.x, pillarStartY);
+            pillarRect.anchoredPosition = new Vector2(pillarRect.anchoredPosition.x, GetPillarStartY());
             
             if (null != particlesRoot)
             {
@@ -1250,13 +1250,21 @@ public class HUD_LootReveal : MonoBehaviour
         }
     }
 
+    // 기둥은 띠(마스크) 아래끝 바로 밖에서 출발해 올라온다. 좁은 화면에서 줄이 늘어 띠를 위아래로 _grow만큼 키웠으면
+    // 아래끝도 그만큼 내려가므로 출발점도 같이 내린다. 그러지 않으면 출발 순간 기둥 윗부분이 띠 안에 이미 보인다.
+    // 기준 화면(늘린 양 0)에서는 원래 출발점 그대로다. 도착점·이동 시간은 그대로다.
+    private float GetPillarStartY()
+    {
+        return pillarStartY - narrowAppliedGrow;
+    }
+
     private IEnumerator PlayPillarReveal()
     {
         if (null == pillarRect)
             yield break;
 
         Sound.PlayUI(SoundID.LootUIShelfUp);
-        pillarRect.anchoredPosition = new Vector2(pillarRect.anchoredPosition.x, pillarStartY);
+        pillarRect.anchoredPosition = new Vector2(pillarRect.anchoredPosition.x, GetPillarStartY());
 
         Sequence _pillarSeq = DOTween.Sequence();
         _pillarSeq.Append(

@@ -61,8 +61,41 @@ public static class NarrowScreenLayout
     /// </summary>
     public static float GetShortfall(RectTransform _rootCanvasRect)
     {
+        if (false == IsCanvasScaleSettled(_rootCanvasRect))
+            return 0f;
+
         float _shortfall = ReferenceWidth - GetVisibleRect(_rootCanvasRect).width;
         return (_shortfall > WidthEpsilon) ? _shortfall : 0f;
+    }
+
+    /// <summary>
+    /// 캔버스 크기가 지금 화면의 정수 배율로 확정됐는지입니다. 확정되기 전에는 좁다고 보지 않습니다.
+    ///
+    /// 게임 캔버스는 "화면 세로에 맞춤(ScaleWithScreenSize)"으로 저장돼 있고, PixelPerfectCanvasScaleApplier가
+    /// 정수 배율로 바꾼 값은 CanvasScaler의 다음 Update에서야 캔버스에 반영됩니다. 그 사이(부팅 첫 프레임,
+    /// 해상도를 바꾼 직후)에는 캔버스 폭이 잠깐 틀립니다. 예를 들어 16:10(1920×1200)이 640이 아니라 576으로
+    /// 잡혀, 기준 화면인데도 좁은 화면 맞춤이 걸릴 수 있습니다. 그 순간을 걸러 기준 화면에는 절대 손대지 않게 합니다.
+    /// 배율 적용기가 없는 캔버스(현지화 검수 무대 등)는 크기를 직접 정한 것이므로 확정된 것으로 봅니다.
+    /// </summary>
+    public static bool IsCanvasScaleSettled(RectTransform _rootCanvasRect)
+    {
+        if (null == _rootCanvasRect)
+            return true;
+
+        PixelPerfectCanvasScaleApplier _applier = _rootCanvasRect.GetComponent<PixelPerfectCanvasScaleApplier>();
+        if (null == _applier || false == _applier.isActiveAndEnabled)
+            return true;
+
+        Canvas _canvas = _rootCanvasRect.GetComponent<Canvas>();
+        UnityEngine.UI.CanvasScaler _scaler = _rootCanvasRect.GetComponent<UnityEngine.UI.CanvasScaler>();
+        if (null == _canvas || null == _scaler)
+            return true;
+
+        if (UnityEngine.UI.CanvasScaler.ScaleMode.ConstantPixelSize != _scaler.uiScaleMode)
+            return false;
+
+        float _expected = SettingsData.GetPixelScale(Screen.height);
+        return Mathf.Abs(_scaler.scaleFactor - _expected) < 0.001f && Mathf.Abs(_canvas.scaleFactor - _expected) < 0.001f;
     }
 
     /// <summary>
