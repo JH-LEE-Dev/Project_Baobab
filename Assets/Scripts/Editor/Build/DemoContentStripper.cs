@@ -930,6 +930,9 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         // 별빛 나침반 유성우 발동음(StarRainEffect와 같은 조건)
         if (false == _s.MapReachable((int)MapType.StarrootForest)) { _drop.Add(SoundID.SFXShootingStar1); _drop.Add(SoundID.SFXShootingStar2); _drop.Add(SoundID.SFXShootingStarChime); }
 
+        // 새 게임+ 전용 효과음(루미 발사·적중, 충격파+ 소형 폭발) - 체험판에는 새 게임+가 없다(lockedPathKeywords의 NGPlus와 같은 이유)
+        _drop.Add(SoundID.LumiHit); _drop.Add(SoundID.LumiShot); _drop.Add(SoundID.ShockWaveSmallExplosion00); _drop.Add(SoundID.ShockWaveSmallExplosion01);
+
         if (0 == _drop.Count) return 0;
 
         AudioDatabase _db = AssetDatabase.LoadAssetAtPath<AudioDatabase>(AUDIO_DB_PATH);

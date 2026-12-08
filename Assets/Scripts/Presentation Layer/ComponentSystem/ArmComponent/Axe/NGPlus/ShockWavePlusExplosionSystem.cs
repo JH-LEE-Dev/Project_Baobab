@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 /// [규칙] (기획 시트 ★ NewGame+)
 /// - 폭발 하나는 등각 반지름 NGPlusTuning.ExplosionIsoRadius 안의 나무 중 가까운 순서로 최대 ExplosionMaxTrees그루를 친다.
 /// - 피해는 그 충격파의 기본 피해(치명타는 충격파가 굴린 결과를 그대로 따름, 파동 강화 1.5배는 제외).
-/// - 루미는 따라 치지 않는다. 타격음·진동 없이 피해만 주고(TreeObj.TakeNGPlusSplashDamage), 소리는 폭발마다 포자 폭발음을 조금 작게.
+/// - 루미는 따라 치지 않는다. 타격음·진동 없이 피해만 주고(TreeObj.TakeNGPlusSplashDamage), 소리는 폭발마다 전용 소형 폭발음(ShockWaveSmallExplosion_00/01을 번갈아)을 조금 작게.
 /// - 과열 충격파면 폭발도 화상을 건다(과열 피해 배율은 모든 공격 공통으로 나무가 받을 때 곱한다).
 ///
 /// [성능] 앱 수명 동안 하나만 둔다(DontDestroyOnLoad). 예약 목록·연출 렌더러는 미리 잡아 둔 목록과 풀을 돌려 써서
@@ -82,6 +82,7 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
     private readonly float[] nearestDistSq = new float[NGPlusTuning.ExplosionMaxTrees];
     private uint rng = 0x9E3779B9u;
     private float lastSoundTime = float.NegativeInfinity;
+    private int soundVariant; // 소형 폭발음 두 개를 번갈아 낸다(전역 Random을 건드리지 않게 난수 없이)
 
     /// <summary>새 게임+에서 충격파+ 소형 폭발이 켜진 충격파가 처음 나갈 때 만든다. 그림이 없으면(체험판 등) null.</summary>
     public static ShockWavePlusExplosionSystem GetOrCreate(NGPlusVfxSet _vfx)
@@ -202,8 +203,9 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
         if (now - lastSoundTime >= MinSoundInterval)
         {
             lastSoundTime = now;
-            Sound.Play(SoundID.SporeExplosion, _p.position, NGPlusTuning.ExplosionSoundVolume, true,
+            Sound.Play(0 == soundVariant ? SoundID.ShockWaveSmallExplosion00 : SoundID.ShockWaveSmallExplosion01, _p.position, NGPlusTuning.ExplosionSoundVolume, true,
                 Mathf.Lerp(MinPitch, MaxPitch, NextRandom01()));
+            soundVariant ^= 1;
         }
 
         DamageTrees(_p);

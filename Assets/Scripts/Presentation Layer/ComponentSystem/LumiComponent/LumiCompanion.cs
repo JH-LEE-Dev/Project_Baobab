@@ -6,9 +6,14 @@ using UnityEngine;
 ///
 /// [동작]
 /// 도끼 평타(AttackComponent.ProcessAxeHit, 회전베기 제외)나 충격파(ShockWave)가 나무에 피해를 주면 ReportHit으로 알려 온다.
-/// 루미는 그 피해의 statComponent.lumiDamageRatio(20 = 20%)만큼 짧은 지연(strikeDelay) 뒤 같은 나무를 한 번 더 때린다.
-/// 그 사이 나무가 쓰러졌거나 풀로 돌아갔으면 때리지 않는다. 다른 공격(회전베기·부메랑·드론·화상 등)에는 발동하지 않는다.
-/// 루미의 타격은 타격음·진동 없이 피해만 준다(TreeObj.TakeLumiDamage) - 주 타격 소리와 겹치지 않게.
+/// 루미는 그 나무를 타겟으로 예약해 두었다가(최대 MaxReservations = 40개, 같은 나무 중복 가능, 꽉 차면 새 예약은 버린다)
+/// 예약 순서대로 한 발씩 쏜다. 한 발마다 ShotCooldown(0.04초) 쿨타임이 있고, 화살은 strikeDelay 뒤 꽂히며
+/// 그 피해의 statComponent.lumiDamageRatio(20 = 20%)만큼 때린다(비율은 예약할 때 정한다).
+/// 쏠 차례나 꽂힐 때 나무가 쓰러졌거나 풀로 돌아갔으면 그 발은 건너뛴다(쏠 차례에 건너뛰면 쿨타임도 쓰지 않는다).
+/// 다른 공격(회전베기·부메랑·드론·화상 등)에는 발동하지 않는다.
+/// 루미의 타격은 나무 타격음·진동 없이 피해만 주고(TreeObj.TakeLumiDamage), 소리는 루미 전용 발사음(Lumi_Shot, 피치 ±1반음 랜덤)과
+/// 적중음(Lumi_Hit)만 낸다. 같은 프레임에 여러 발이 겹치면(낮은 프레임에서 밀린 발을 한꺼번에 처리할 때) 소리는 한 번만 낸다.
+/// [성능] 예약은 고정 크기 고리 버퍼, 날아가는 화살은 미리 잡은 목록이라 매 프레임 할당이 없고, 한 프레임 처리량은 예약 수(40)로 묶인다.
 ///
 /// [모습] 캐릭터 곁을 도는 작은 발광 구체. 픽셀 격자에서 가장자리 농도와 명암을 계산하고, 지나온 자리에는 빛 잔상이 짧게 남는다.
 /// 전용 재질이 없으면 Dot 스프라이트를 HDR 색으로 띄운다.
@@ -19,15 +24,25 @@ using UnityEngine;
 /// 피해 규칙(지연·양·대상)은 연출과 무관하게 그대로다.
 /// 연출 렌더러는 미리 만든 것을 돌려 쓰고(풀), 재질은 렌더러 색으로 진행 값을 받아 SRP Batcher 묶음을 깨지 않는다. 그림이 없으면(체험판) 연출만 빠진다.
 ///
-/// 캐릭터(Character)가 던전에 들어설 때(SetWhereIsCharacter) 루미 비율이 0보다 크면 켜고, 마을에서는 끈다.
+/// 캐릭터(Character)가 던전이나 마을에 들어설 때(SetWhereIsCharacter) 루미 비율이 0보다 크면 켠다(마을에서도 곁을 맴돈다).
+/// 마을에서 특성을 찍거나 되돌리면 그 자리에서 켜지고 꺼진다(StatComponent.LumiDamageRatioChangedEvent).
 /// 캐릭터의 자식이라 차량 탑승으로 캐릭터가 꺼지면 함께 숨는다.
 /// </summary>
 public class LumiCompanion : MonoBehaviour
 {
-    private struct PendingStrike
+    // 쏘기를 기다리는 타겟.
+    private struct Reservation
     {
         public TreeObj tree;
         // 예약할 때의 나무 재사용 횟수. 그 사이 나무가 쓰러져 풀로 돌아갔다가 다른 자리에 다시 나왔으면 값이 달라져 치지 않는다.
+        public int reuseCount;
+        public float damage;
+    }
+
+    // 쏘아서 날아가는 중인 화살. dueTime에 꽂힌다.
+    private struct Flight
+    {
+        public TreeObj tree;
         public int reuseCount;
         public float damage;
         public float dueTime;
@@ -45,6 +60,11 @@ public class LumiCompanion : MonoBehaviour
         public SpriteRenderer renderer;
         public float startTime;
     }
+
+    // ── 공격 규칙 고정 값(기획) ──
+    private const float ShotCooldown = 0.04f;       // 한 발 쏠 때마다의 쿨타임(초)
+    private const int MaxReservations = 40;         // 예약할 수 있는 타겟 수(같은 나무 중복 가능). 넘치면 더 예약하지 않는다.
+    private const float ShotPitchSemitones = 1f;    // 발사음 피치를 ±1반음 안에서 살짝 흔든다
 
     // ── 타격 연출 고정 값 ──
     private const float TracerFadeTime = 0.24f;     // 꽂힌 뒤 꼬리가 빨려 들고 요정 가루가 떨어지며 사라지는 시간(셰이더 _FadeTime과 같게)
@@ -80,10 +100,8 @@ public class LumiCompanion : MonoBehaviour
     private static LumiCompanion active;
 
     [Header("Strike")]
-    [SerializeField, Tooltip("주 타격 뒤 루미 타격까지의 지연(초)")]
+    [SerializeField, Tooltip("루미가 쏜 화살이 나무에 꽂히기까지의 시간(초)")]
     private float strikeDelay = 0.15f;
-    [SerializeField, Tooltip("한 번에 기다릴 수 있는 루미 타격 수. 넘치면 가장 오래된 것부터 바로 친다.")]
-    private int maxPending = 32;
 
     [Header("Visual")]
     [SerializeField, ColorUsage(true, true)]
@@ -103,7 +121,14 @@ public class LumiCompanion : MonoBehaviour
     private SpriteRenderer dotRenderer;
     private StatComponent stat;
     private CharacterVisualComponent characterVisual;
-    private readonly List<PendingStrike> pending = new List<PendingStrike>(32);
+    // 예약 고리 버퍼(앞 = reserveHead). 날아가는 화살은 쏜 순서 = 꽂히는 순서라 앞에서부터 꺼낸다.
+    private readonly Reservation[] reservations = new Reservation[MaxReservations];
+    private int reserveHead;
+    private int reserveCount;
+    private readonly List<Flight> flights = new List<Flight>(16);
+    private float nextShotTime;
+    private int lastShotSoundFrame = -1;
+    private int lastHitSoundFrame = -1;
     private Vector3 velocity;
     private float orbitAngle;
     private float time;
@@ -195,10 +220,15 @@ public class LumiCompanion : MonoBehaviour
         return lumi;
     }
 
-    /// <summary>던전에 들어설 때(true) / 마을로 갈 때(false). 켤 때는 캐릭터 곁에서 바로 시작한다.</summary>
+    public bool IsRunning => bRunning;
+
+    /// <summary>켜기(true) / 끄기(false). 켤 때는 캐릭터 곁에서 바로 시작한다.</summary>
     public void SetRunning(bool _bRunning)
     {
-        pending.Clear();
+        ClearStrikes();
+        // 켜진 채로 다시 켤 때(마을 <-> 던전, 재도전)도 앞 씬에서 날아가던 화살·섬광을 거둔다.
+        ReleaseAllFx();
+        flareTimer = 0f;
         attackOrbitUntil = 0f;
         bRunning = _bRunning;
         gameObject.SetActive(_bRunning);
@@ -206,7 +236,7 @@ public class LumiCompanion : MonoBehaviour
         if (true == _bRunning)
         {
             velocity = Vector3.zero;
-            orbitAngle = Random.Range(0f, Mathf.PI * 2f);
+            orbitAngle = NextRandom01() * (Mathf.PI * 2f); // 전역 Random을 건드리지 않게 자체 난수(마을 진입·특성 구매 때도 불린다)
             cachedTransform.position = GetOrbitPosition();
             ResetTrail();
         }
@@ -220,8 +250,8 @@ public class LumiCompanion : MonoBehaviour
     private void OnDisable()
     {
         if (active == this) active = null;
-        // 캐릭터가 꺼지는 동안(차량 탑승·씬 전환)에는 예약된 타격을 버린다. 연출도 함께 거둔다.
-        pending.Clear();
+        // 캐릭터가 꺼지는 동안(차량 탑승·씬 전환)에는 예약된 타격과 날아가던 화살을 버린다. 연출도 함께 거둔다.
+        ClearStrikes();
         attackOrbitUntil = 0f;
         ReleaseAllFx();
         if (null != dotRenderer && false == bFirefly) dotRenderer.color = dotColor;
@@ -234,54 +264,114 @@ public class LumiCompanion : MonoBehaviour
         if (null != fxRoot) Destroy(fxRoot.gameObject);
     }
 
+    private void ClearStrikes()
+    {
+        // 나무 참조를 붙들고 있지 않게 비운다(고리 버퍼는 크기 40이라 통째로 지워도 싸다).
+        System.Array.Clear(reservations, 0, MaxReservations);
+        reserveHead = 0;
+        reserveCount = 0;
+        flights.Clear();
+        nextShotTime = 0f;
+    }
+
     private void Enqueue(TreeObj _tree, float _damage)
     {
         float ratio = null != stat ? stat.lumiDamageRatio : 0f;
         if (ratio <= 0f) return;
 
-        if (pending.Count >= maxPending)
-        {
-            ApplyStrike(pending[0]);
-            pending.RemoveAt(0);
-        }
+        // 예약은 최대 40그루까지. 넘치면 이 타격은 루미 타겟으로 예약하지 않는다.
+        if (reserveCount >= MaxReservations) return;
+        // 이 타격으로 이미 쓰러진 나무(막타는 TakeDamage가 bDead를 먼저 세운 뒤 알려 온다)는 예약 자리를 차지하지 않게 받지 않는다.
+        if (false == CanStrike(_tree, _tree.ReuseCount)) return;
 
         float now = Time.time;
-        PendingStrike strike = new PendingStrike { tree = _tree, reuseCount = _tree.ReuseCount, damage = _damage * ratio, dueTime = now + strikeDelay };
-        pending.Add(strike);
-        if (false == CanStrike(strike)) return;
+        // 쉬다가 새로 예약이 들어오면 지금부터 쏜다(쉬는 동안 지난 쿨타임을 몰아 쏘지 않게).
+        // 쏘는 중(예약이 남아 있음)이면 앞 발의 쿨타임 순서를 그대로 잇는다.
+        if (0 == reserveCount && nextShotTime < now) nextShotTime = now;
 
-        attackOrbitUntil = now + AttackOrbitDuration;
-        if (null != fxRoot) LaunchTracer(strike, now);
+        int tail = reserveHead + reserveCount;
+        if (tail >= MaxReservations) tail -= MaxReservations;
+        reservations[tail] = new Reservation { tree = _tree, reuseCount = _tree.ReuseCount, damage = _damage * ratio };
+        reserveCount++;
+
+        // 쿨타임이 끝나 있으면 이 프레임에 바로 쏜다(루미 Update보다 늦게 들어온 타격도 한 프레임 밀리지 않게).
+        FireReady(now);
+    }
+
+    // 쿨타임이 찬 만큼 예약을 앞에서부터 쏜다. 반복은 남은 예약 수(최대 40)로 끝난다.
+    private void FireReady(float _now)
+    {
+        while (reserveCount > 0 && nextShotTime <= _now)
+        {
+            Reservation r = reservations[reserveHead];
+            reservations[reserveHead].tree = null;
+            reserveHead++;
+            if (reserveHead >= MaxReservations) reserveHead = 0;
+            reserveCount--;
+
+            // 그 사이 쓰러진 나무는 쏘지 않고 다음 예약으로 넘어간다(쿨타임도 쓰지 않는다).
+            if (false == CanStrike(r.tree, r.reuseCount)) continue;
+
+            // 밀린 발은 쿨타임 순서대로 원래 쐈어야 할 시각(shotTime)을 기준으로 날아가게 한다 - 프레임 간격과 무관하게 초당 25발.
+            float shotTime = nextShotTime;
+            nextShotTime += ShotCooldown;
+            Fire(r, shotTime);
+        }
+    }
+
+    private void Fire(Reservation _r, float _shotTime)
+    {
+        flights.Add(new Flight { tree = _r.tree, reuseCount = _r.reuseCount, damage = _r.damage, dueTime = _shotTime + strikeDelay });
+        attackOrbitUntil = _shotTime + AttackOrbitDuration;
+        if (null != fxRoot) LaunchTracer(_r.tree, _shotTime);
+
+        int frame = Time.frameCount;
+        if (lastShotSoundFrame != frame)
+        {
+            lastShotSoundFrame = frame;
+            // ±1반음 안에서 살짝 흔든다(전역 Random을 건드리지 않게 자체 난수).
+            float pitch = Mathf.Pow(2f, (NextRandom01() * 2f - 1f) * ShotPitchSemitones / 12f);
+            Sound.Play(SoundID.LumiShot, cachedTransform.position, 1f, true, pitch);
+        }
     }
 
     private void Update()
     {
         float now = Time.time;
 
-        // 예약된 루미 타격을 시간 순서대로 처리한다.
+        // 꽂힐 시각이 된 화살을 쏜 순서대로 처리한다.
         int done = 0;
-        while (done < pending.Count && pending[done].dueTime <= now)
+        while (done < flights.Count && flights[done].dueTime <= now)
         {
-            ApplyStrike(pending[done]);
+            ApplyStrike(flights[done]);
             done++;
         }
-        if (done > 0) pending.RemoveRange(0, done);
+        // 피해 처리 도중 루미가 꺼져(OnDisable) 목록이 비었을 수도 있어 남은 개수 안에서만 지운다.
+        if (done > 0) flights.RemoveRange(0, Mathf.Min(done, flights.Count));
 
+        FireReady(now);
         UpdateFx(now);
     }
 
-    private void ApplyStrike(PendingStrike _strike)
+    private void ApplyStrike(Flight _flight)
     {
-        if (false == CanStrike(_strike)) return;
-        TreeObj tree = _strike.tree;
+        TreeObj tree = _flight.tree;
+        if (false == CanStrike(tree, _flight.reuseCount)) return;
 
         // 루미 타격으로 쓰러지는 나무도 플레이어 공격으로 벌목된 것이다(PlayerAttackDamageScope 참고).
         using (PlayerAttackDamageScope.Enter())
         {
-            tree.TakeLumiDamage(_strike.damage);
+            tree.TakeLumiDamage(_flight.damage);
         }
 
         SpawnSpark(tree);
+
+        int frame = Time.frameCount;
+        if (lastHitSoundFrame != frame)
+        {
+            lastHitSoundFrame = frame;
+            Sound.Play(SoundID.LumiHit, GetStrikePoint(tree));
+        }
     }
 
     private Vector3 GetStrikePoint(TreeObj _tree)
@@ -299,16 +389,16 @@ public class LumiCompanion : MonoBehaviour
 
     // ── 타격 연출 ──
 
-    private void LaunchTracer(PendingStrike _strike, float _now)
+    private void LaunchTracer(TreeObj _tree, float _now)
     {
         Vector3 from = cachedTransform.position;
-        Vector3 to = GetStrikePoint(_strike.tree);
+        Vector3 to = GetStrikePoint(_tree);
         Vector2 delta = to - from;
         float length = delta.magnitude;
         if (length < 0.05f) return;
         Vector2 dir = delta / length;
 
-        // 여러 그루에 동시에 쏴도 루미 본체의 반동은 한 프레임에 한 번만 준다.
+        // 한 프레임에 여러 발을 쏴도(낮은 프레임에서 밀린 발) 루미 본체의 반동은 한 번만 준다.
         if (flareTimer < FlareDuration) velocity -= (Vector3)(dir * RecoilSpeed);
         flareTimer = FlareDuration;
 
@@ -414,10 +504,9 @@ public class LumiCompanion : MonoBehaviour
     }
 
     // 예약 때의 그 나무가 아직 그 자리에 살아 있는지(풀로 돌아갔거나, 돌아갔다가 다른 나무로 다시 나오지 않았는지).
-    private static bool CanStrike(PendingStrike _strike)
+    private static bool CanStrike(TreeObj tree, int _reuseCount)
     {
-        TreeObj tree = _strike.tree;
-        return null != tree && false == tree.IsPooled && tree.ReuseCount == _strike.reuseCount
+        return null != tree && false == tree.IsPooled && tree.ReuseCount == _reuseCount
             && tree.gameObject.activeInHierarchy && false == tree.bDead && tree.bCanApplyDamage;
     }
 
