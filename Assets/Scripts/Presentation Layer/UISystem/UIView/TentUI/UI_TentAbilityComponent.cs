@@ -1811,7 +1811,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
         _previewData = ConvertToToolTipDisplayValue(_previewData);
 
         string costText = BuildToolTipCostText(_skillInfo, _applyReason, out MoneyType costMoneyType);
-        string descriptionFormat = GetToolTipDescriptionFormat(_previewData.type);
+        string descriptionFormat = GetToolTipDescriptionFormat(_node.DescriptionLocId, _previewData.type);
         Color toolTipBackgroundColor = _node.CanApplyVisual && _node.CompletedVisual == false
             ? ToolTipBackgroundAvailableColor
             : _node.CurrentNodeFrameColor;
@@ -1857,8 +1857,12 @@ public class UI_TentAbilityComponent : MonoBehaviour
         }
     }
 
-    private string GetToolTipDescriptionFormat(SkillCommandType _commandType)
+    private string GetToolTipDescriptionFormat(int _descriptionLocId, SkillCommandType _commandType)
     {
+        string nodeDescription = ResolveLocalizedEntryText(_descriptionLocId);
+        if (!string.IsNullOrWhiteSpace(nodeDescription))
+            return nodeDescription;
+
         if (_commandType == SkillCommandType.None || localizationManager == null)
             return string.Empty;
 
@@ -1904,6 +1908,9 @@ public class UI_TentAbilityComponent : MonoBehaviour
     {
         switch (_type)
         {
+            case SkillCommandType.ShockWavePlus:
+            case SkillCommandType.ShockWavePlusExplosion:
+            case SkillCommandType.DronePlusShockPulse:
             case SkillCommandType.ShockWaveMastery:
             case SkillCommandType.ShockWaveEnforcement:
             case SkillCommandType.ShockWaveCritical:

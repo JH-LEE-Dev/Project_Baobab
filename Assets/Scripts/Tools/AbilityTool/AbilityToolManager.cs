@@ -431,6 +431,13 @@ public class AbilityToolManager : MonoBehaviour
 
     private string BuildToolTipDescriptionText(AbilityToolNode _node)
     {
+        if (_node != null && _node.DescriptionLocId > 0 &&
+            localizationEntryMap.TryGetValue(_node.DescriptionLocId, out LocalizationEntry nodeEntry) &&
+            !string.IsNullOrWhiteSpace(nodeEntry.kr))
+        {
+            return nodeEntry.kr;
+        }
+
         SkillCommandType commandType = GetPrimarySkillCommandType(_node);
         if (commandType == SkillCommandType.None)
             return string.Empty;
@@ -1028,9 +1035,7 @@ public class AbilityToolManager : MonoBehaviour
             return true;
         }
 
-        if (IsSupportedLineSegment(selectedChildNode.GridPosition, _parentNode.GridPosition) == false)
-            return false;
-
+        // 선을 그릴 수 없는 배치에서도 선행 특성 관계는 저장한다.
         selectedChildNode.AddOrUpdateParentLink(_parentNode, false, Vector2Int.zero);
         return true;
     }
@@ -1403,6 +1408,7 @@ public class AbilityToolManager : MonoBehaviour
             {
                 skillType = node.SkillType.ToString(),
                 nameLocId = nameLocId,
+                descriptionLocId = node.DescriptionLocId,
                 levelBadge = node.LevelBadge.ToString(),
                 requiredPrestigeLevel = node.RequiredPrestigeLevel,
                 gridX = node.GridPosition.x,
@@ -1873,6 +1879,7 @@ public class AbilityToolManager : MonoBehaviour
     {
         public string skillType;
         public int nameLocId;
+        public int descriptionLocId;
         public string levelBadge;
         public int requiredPrestigeLevel;
         public int gridX;

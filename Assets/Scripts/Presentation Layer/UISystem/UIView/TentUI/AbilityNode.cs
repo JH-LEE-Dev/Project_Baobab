@@ -29,6 +29,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     [SerializeField] private Image abilityBaseImage;
     [SerializeField] private Image abilityBackgroundImage;
     [SerializeField] private Image abilityPictureImage;
+    [SerializeField] private Image abilityPlusImage;
     [SerializeField] private Image abilityLevelImage;
     [SerializeField] private Image abilityBarImage;
     [SerializeField] private UIEffect abilityBaseEffect;
@@ -103,6 +104,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
 
     public SkillType SkillType => skillType;
     public string DisplayName => displayName;
+    public int DescriptionLocId { get; private set; }
     public AbilityLevelBadgeType LevelBadge => levelBadge;
     public int RequiredPrestigeLevel => Mathf.Max(requiredPrestigeLevel, 0);
     public int CurrentLevel => currentLevel;
@@ -298,6 +300,9 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     // 특성 노드의 내부 그림을 외부에서 교체한다.
     private void SetPicture(Sprite _sprite)
     {
+        if (abilityPlusImage != null)
+            abilityPlusImage.gameObject.SetActive(NewGamePlusSkillTypes.ShowsPlus(skillType));
+
         if (abilityPictureImage == null)
             return;
 
@@ -373,6 +378,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
             return;
 
         skillType = _skillType;
+        DescriptionLocId = _definition.descriptionLocId;
         displayName = _displayName;
         importantNodeLoopEffectInitialized = false;
         RefreshImportantNodeClassification();
@@ -515,6 +521,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         ApplyImageAlpha(abilityBaseImage, _visible ? 1f : 0f);
         ApplyImageAlpha(abilityBackgroundImage, _visible ? 1f : 0f);
         ApplyImageAlpha(abilityPictureImage, _visible ? 1f : 0f);
+        ApplyImageAlpha(abilityPlusImage, _visible ? 1f : 0f);
         ApplyImageAlpha(abilityLevelImage, _visible ? 1f : 0f);
         RefreshImportantNodeEffect();
     }

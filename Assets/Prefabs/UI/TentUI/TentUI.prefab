@@ -597,9 +597,101 @@ MonoBehaviour:
   - skillType: 217
     sprite: {fileID: 21300000, guid: 70a981b4dab1fe7468aa700fcd7639d2, type: 3}
   - skillType: 218
-    sprite: {fileID: 21300000, guid: e5298198a64592941849ea8b38428bab, type: 3}
+    sprite: {fileID: 21300000, guid: 0734438834a52934095cfa14ed6d30c1, type: 3}
   - skillType: 219
-    sprite: {fileID: 21300000, guid: e5298198a64592941849ea8b38428bab, type: 3}
+    sprite: {fileID: 21300000, guid: 7b32dbe161a61df47a760ac5edc5f727, type: 3}
+  - skillType: 220
+    sprite: {fileID: 21300000, guid: 197205bcbe93eda488b7be66ca1e612e, type: 3}
+  - skillType: 221
+    sprite: {fileID: 21300000, guid: c7e4534a68da96344bcd68a98b1f1f11, type: 3}
+  - skillType: 222
+    sprite: {fileID: 21300000, guid: 3a8488dba7c68094e9cb7dfe906e12df, type: 3}
+  - skillType: 223
+    sprite: {fileID: 21300000, guid: 289cf693086180b4a8acea7240c83ffa, type: 3}
+  - skillType: 224
+    sprite: {fileID: 21300000, guid: 44af0aa3d1d816545a2bf63b82392274, type: 3}
+  - skillType: 225
+    sprite: {fileID: 21300000, guid: 04f252d37daa87c47b977af44b3063d6, type: 3}
+  - skillType: 226
+    sprite: {fileID: 21300000, guid: 6b0e5cd97f3ae3c48ac25ac11b199507, type: 3}
+  - skillType: 227
+    sprite: {fileID: 21300000, guid: 4316160308314eb4994ef2cb518a1a2f, type: 3}
+  - skillType: 228
+    sprite: {fileID: 21300000, guid: 5235d138e1a183543b8a0978b0778a0c, type: 3}
+  - skillType: 229
+    sprite: {fileID: 21300000, guid: 458564a8650762941b3b8f7dd750b2cb, type: 3}
+  - skillType: 230
+    sprite: {fileID: 21300000, guid: 84369ddcd5397cc4eb839e2930e57989, type: 3}
+  - skillType: 231
+    sprite: {fileID: 21300000, guid: 3c111bb282c694945a5d9103e16d0efa, type: 3}
+  - skillType: 232
+    sprite: {fileID: 21300000, guid: 3a8488dba7c68094e9cb7dfe906e12df, type: 3}
+  - skillType: 233
+    sprite: {fileID: 21300000, guid: 6abeb05609f668441ba5390845c5b806, type: 3}
+  - skillType: 234
+    sprite: {fileID: 21300000, guid: 979b2411f911dde47bd5f92644eddc7d, type: 3}
+  - skillType: 235
+    sprite: {fileID: 21300000, guid: 44af0aa3d1d816545a2bf63b82392274, type: 3}
+  - skillType: 236
+    sprite: {fileID: 21300000, guid: 05578a3ea6ef7734eb36f0ac55520b75, type: 3}
+  - skillType: 237
+    sprite: {fileID: 21300000, guid: 84369ddcd5397cc4eb839e2930e57989, type: 3}
+  - skillType: 238
+    sprite: {fileID: 21300000, guid: 44af0aa3d1d816545a2bf63b82392274, type: 3}
+  - skillType: 239
+    sprite: {fileID: 21300000, guid: 89eee43c2a854b348b1b53b6f56b3e0b, type: 3}
+  - skillType: 240
+    sprite: {fileID: 21300000, guid: 05578a3ea6ef7734eb36f0ac55520b75, type: 3}
+  - skillType: 241
+    sprite: {fileID: 21300000, guid: 5235d138e1a183543b8a0978b0778a0c, type: 3}
+  - skillType: 242
+    sprite: {fileID: 21300000, guid: 197205bcbe93eda488b7be66ca1e612e, type: 3}
+  - skillType: 243
+    sprite: {fileID: 21300000, guid: 04f252d37daa87c47b977af44b3063d6, type: 3}
+  - skillType: 244
+    sprite: {fileID: 21300000, guid: 84369ddcd5397cc4eb839e2930e57989, type: 3}
+  - skillType: 245
+    sprite: {fileID: 21300000, guid: 44af0aa3d1d816545a2bf63b82392274, type: 3}
+  - skillType: 246
+    sprite: {fileID: 21300000, guid: 979b2411f911dde47bd5f92644eddc7d, type: 3}
+  - skillType: 247
+    sprite: {fileID: 21300000, guid: 05578a3ea6ef7734eb36f0ac55520b75, type: 3}
+  - skillType: 248
+    sprite: {fileID: 21300000, guid: 3a8488dba7c68094e9cb7dfe906e12df, type: 3}
+  - skillType: 249
+    sprite: {fileID: 21300000, guid: 4316160308314eb4994ef2cb518a1a2f, type: 3}
+  - skillType: 250
+    sprite: {fileID: 21300000, guid: 6b0e5cd97f3ae3c48ac25ac11b199507, type: 3}
+  - skillType: 251
+    sprite: {fileID: 21300000, guid: f422e0bbd929d6e47b39ee274d08cedd, type: 3}
+  - skillType: 252
+    sprite: {fileID: 21300000, guid: 9da334690366860458177871396766a4, type: 3}
+  - skillType: 253
+    sprite: {fileID: 21300000, guid: 197205bcbe93eda488b7be66ca1e612e, type: 3}
+  - skillType: 254
+    sprite: {fileID: 21300000, guid: 56d693f4f62c2864dbda585692b3159f, type: 3}
+  - skillType: 255
+    sprite: {fileID: 21300000, guid: 9da334690366860458177871396766a4, type: 3}
+  - skillType: 256
+    sprite: {fileID: 21300000, guid: 197205bcbe93eda488b7be66ca1e612e, type: 3}
+  - skillType: 257
+    sprite: {fileID: 21300000, guid: 56d693f4f62c2864dbda585692b3159f, type: 3}
+  - skillType: 258
+    sprite: {fileID: 21300000, guid: 6f3ef0432c8bc484fb8b3a34103bac4b, type: 3}
+  - skillType: 259
+    sprite: {fileID: 21300000, guid: b4596a8ad19eca541b50f672f2ec6c10, type: 3}
+  - skillType: 260
+    sprite: {fileID: 21300000, guid: 9da334690366860458177871396766a4, type: 3}
+  - skillType: 261
+    sprite: {fileID: 21300000, guid: 04f252d37daa87c47b977af44b3063d6, type: 3}
+  - skillType: 262
+    sprite: {fileID: 21300000, guid: 3a8488dba7c68094e9cb7dfe906e12df, type: 3}
+  - skillType: 263
+    sprite: {fileID: 21300000, guid: 6abeb05609f668441ba5390845c5b806, type: 3}
+  - skillType: 264
+    sprite: {fileID: 21300000, guid: 98fa9d7ab05239e4583cdae3e55a9fa0, type: 3}
+  - skillType: 265
+    sprite: {fileID: 21300000, guid: 7bf9777aeaba8cf449a891beb8e1e543, type: 3}
   levelBadgeBindings:
   - levelBadge: 1
     sprite: {fileID: 8086268826789988410, guid: 914ac703c90021144a8a7973a041eeff, type: 3}
