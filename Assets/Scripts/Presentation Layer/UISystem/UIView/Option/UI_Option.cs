@@ -525,13 +525,63 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private readonly Dictionary<RectTransform, float> narrowBaseHeights = new Dictionary<RectTransform, float>();
     private RectTransform narrowRootCanvasRect;
     private bool bNarrowWidthApplied;
+    private int narrowCursorRefreshFrame = -1;
+    private RectTransform narrowCursorTarget;
+    private Vector2 narrowCursorTargetSize;
 
     // 옵션 창은 열린 채로 해상도를 바꿀 수 있다. 캔버스 크기가 바뀌면 이 창(화면 전체로 늘어남)의 크기도 바뀌므로 그때 다시 맞춘다.
     private void OnRectTransformDimensionsChange()
     {
         if (false == isInitialized || false == gameObject.activeInHierarchy) return;
 
-        if (true == FitToVisibleWidth()) RefreshCurrentTabScrollbar();
+        RectTransform _cursorTarget = GetNarrowCursorTarget();
+        Vector2 _cursorTargetSize = (null != _cursorTarget) ? _cursorTarget.rect.size : Vector2.zero;
+        if (true == FitToVisibleWidth())
+        {
+            RefreshCurrentTabScrollbar();
+            RequestNarrowCursorBoxRefresh(_cursorTarget, _cursorTargetSize);
+        }
+    }
+
+    /// <summary>
+    /// 창이 열린 채 다시 맞추면 행·탭 크기가 바뀌는데, 커서 상자는 처음 띄울 때 잡은 크기를 계속 쓴다.
+    /// 행 폭은 레이아웃이 그 프레임 끝에 다시 정하므로, 다음 프레임 Update에서 커서가 가리키던 행의 크기가
+    /// 맞추기 전과 달라졌을 때만 그 행이 커서를 다시 띄우게 한다. (크기가 그대로면 아무것도 하지 않는다)
+    /// 맞춤을 바꾸거나 되돌린 때만 요청하므로 보이는 가로 640 화면에서는 요청되지 않는다.
+    /// </summary>
+    private RectTransform GetNarrowCursorTarget()
+    {
+        if (null == cursorBoxUI || false == cursorBoxUI.IsShowing) return null;
+
+        RectTransform _target = cursorBoxUI.CurrentTarget;
+        return (null != _target && true == _target.IsChildOf(transform)) ? _target : null;
+    }
+
+    private void RequestNarrowCursorBoxRefresh(RectTransform _target, Vector2 _sizeBeforeFit)
+    {
+        if (null == _target) return;
+
+        narrowCursorRefreshFrame = Time.frameCount;
+        narrowCursorTarget = _target;
+        narrowCursorTargetSize = _sizeBeforeFit;
+    }
+
+    private void RefreshNarrowCursorBox()
+    {
+        if (0 > narrowCursorRefreshFrame || Time.frameCount <= narrowCursorRefreshFrame) return;
+        narrowCursorRefreshFrame = -1;
+
+        RectTransform _target = GetNarrowCursorTarget();
+        RectTransform _requested = narrowCursorTarget;
+        narrowCursorTarget = null;
+        if (null == _target || _target != _requested || _target.rect.size == narrowCursorTargetSize) return;
+
+        if (_target.TryGetComponent(out UI_OptionSlider _slider)) _slider.ShowCursor();
+        else if (_target.TryGetComponent(out UI_OptionSelector _selector)) _selector.ShowCursor();
+        else if (_target.TryGetComponent(out UI_OptionKeyBindRow _keyRow)) _keyRow.ShowCursor();
+        else if (_target.TryGetComponent(out UI_OptionGamepadKeyBindRow _padRow)) _padRow.ShowCursor();
+        else if (_target.TryGetComponent(out UI_OptionTabButton _tab)) _tab.ShowCursor();
+        else if (_target.TryGetComponent(out UI_OptionButton _button)) _button.ShowCursor();
     }
 
     /// <summary>
@@ -791,9 +841,12 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             TMP_Text _siblingText = _sibling.GetComponent<TMP_Text>();
             if (null != _siblingText && HorizontalAlignmentOptions.Right == _siblingText.horizontalAlignment)
             {
-                float _textWidth = Mathf.Max(
-                    _siblingText.GetPreferredValues(_siblingText.text, float.PositiveInfinity, float.PositiveInfinity).x,
-                    _siblingText.GetPreferredValues(OptionNarrowWidestSliderValue, float.PositiveInfinity, float.PositiveInfinity).x);
+                // GetPreferredValues(string)는 잰 글로 이 객체의 글자 배열을 덮어쓰고, SetText로 채운 값 글자는 그 배열을 그대로 그린다.
+                // 그래서 "100%"를 먼저 재고 현재 글을 마지막에 재서 배열을 원래 글로 되돌려 둔다.
+                string _currentValue = _siblingText.text;
+                float _widestWidth = _siblingText.GetPreferredValues(OptionNarrowWidestSliderValue, float.PositiveInfinity, float.PositiveInfinity).x;
+                float _currentWidth = _siblingText.GetPreferredValues(_currentValue, float.PositiveInfinity, float.PositiveInfinity).x;
+                float _textWidth = Mathf.Max(_currentWidth, _widestWidth);
                 _left = _left + _width - Mathf.Ceil(_textWidth);
             }
 
@@ -2287,7 +2340,16 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         RefreshButtonLabels();
 
         // 좁은 화면에서는 제목 칸 폭이 문구에 따라 정해지므로, 창이 열린 채 언어를 바꾸면 다시 맞춘다.
-        if (true == gameObject.activeInHierarchy && true == FitToVisibleWidth()) RefreshCurrentTabScrollbar();
+        if (true == gameObject.activeInHierarchy)
+        {
+            RectTransform _cursorTarget = GetNarrowCursorTarget();
+            Vector2 _cursorTargetSize = (null != _cursorTarget) ? _cursorTarget.rect.size : Vector2.zero;
+            if (true == FitToVisibleWidth())
+            {
+                RefreshCurrentTabScrollbar();
+                RequestNarrowCursorBoxRefresh(_cursorTarget, _cursorTargetSize);
+            }
+        }
 
         if (null != OnLanguageOptionChangedEvent) OnLanguageOptionChangedEvent.Invoke(_lang);
     }
@@ -2381,6 +2443,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private void Update()
     {
         if (false == gameObject.activeInHierarchy || false == IsActive) return;
+        RefreshNarrowCursorBox();
         if (null == inputManager || false == inputManager.IsGamepadMode) return;
         if (null != rebindOverlay && true == rebindOverlay.activeSelf) return;
         if (null != warningPopup && true == warningPopup.IsActive) return;
