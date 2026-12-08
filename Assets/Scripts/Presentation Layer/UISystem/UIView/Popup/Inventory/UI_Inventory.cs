@@ -2,12 +2,11 @@ using System;
 using System.Collections.Generic;
 using PresentationLayer.DOTweenAnimationSystem;
 using UnityEngine;
-using TMPro;
 using PresentationLayer.UISystem.CustomNumber;
 
 /// <summary>
 /// 인벤토리 UI의 전체적인 로직을 관리하는 클래스입니다.
-/// 슬롯 생성, 데이터 바인딩, 재화 표시 및 팝업 연동을 담당합니다.
+/// 슬롯 생성, 데이터 바인딩, 재화 표시를 담당합니다.
 /// </summary>
 public class UI_Inventory : MonoBehaviour
 {
@@ -45,12 +44,8 @@ public class UI_Inventory : MonoBehaviour
     [SerializeField] private RectTransform iconsRoot;
     [SerializeField] private RectTransform iconsAnchor;
 
-    [Header("Localization")]
-    [SerializeField] private TextMeshProUGUI openText;
-
     [Header("Prefabs")]
     [SerializeField] private GameObject uiSlotPrefab;
-    [SerializeField] private GameObject uiPopupPrefab;
     [SerializeField] private string uiSlotLayerName = "ScreenSpaceUI";
 
     [Header("Inventory Settings")]
@@ -74,8 +69,6 @@ public class UI_Inventory : MonoBehaviour
 
     private IInventory inventory;
     private IMoneyData moneyData;
-    private UI_InventoryPopup invPopup;
-    private LocalizationManager locManager;
 
     private bool isOpenAnimated = false;
     private int previousLogCount = 0;
@@ -131,22 +124,11 @@ public class UI_Inventory : MonoBehaviour
 
     // //퍼블릭 초기화 및 제어 메서드
 
-    public void Initialize(Transform _uiRoot, Action _hoverEvent, Action _unHoverEvent, InputManager _inputManager, LocalizationManager _locManager)
+    public void Initialize(Transform _uiRoot, Action _hoverEvent, Action _unHoverEvent, InputManager _inputManager)
     {
-        locManager = _locManager;
-        
-        if (null != locManager)
-        {
-            locManager.OnLanguageChanged -= RefreshLocalizedTexts;
-            locManager.OnLanguageChanged += RefreshLocalizedTexts;
-        }
-        
-        RefreshLocalizedTexts();
-
         if (null != omp)
             omp.Initialize();
 
-        InitInventoryPopup();
         InitCoins();
         InitBackpack();
         InitCapacityBar();
@@ -385,24 +367,6 @@ public class UI_Inventory : MonoBehaviour
             capacityBar.PlayRemoveFeedbackAnimation();
     }
 
-    private void InitInventoryPopup()
-    {
-        if (null == uiPopupPrefab)
-            return;
-
-        GameObject _popupObj = Instantiate(uiPopupPrefab, transform.parent);
-        invPopup = _popupObj.GetComponent<UI_InventoryPopup>();
-
-        if (null != invPopup)
-        {
-            invPopup.Initialize();
-            invPopup.gameObject.SetActive(false);
-        }
-
-        if (null != iconsRoot)
-            iconsRoot.SetAsLastSibling();
-    }
-
     private void UpdateIconsPosition()
     {
         if (null != iconsRoot && null != iconsAnchor)
@@ -413,20 +377,6 @@ public class UI_Inventory : MonoBehaviour
 
             if (_rootPos.x != _anchorPos.x || _rootPos.y != _anchorPos.y || _rootPos.z != _anchorPos.z)
                 iconsRoot.position = _anchorPos;
-        }
-    }
-
-    private void HandleExitPopup()
-    {
-        if (null != invPopup)
-            invPopup.OnHide();
-    }
-
-    private void RefreshLocalizedTexts()
-    {
-        if (null != locManager && null != openText)
-        {
-            openText.text = locManager.GetText("Open");
         }
     }
 
@@ -771,7 +721,6 @@ public class UI_Inventory : MonoBehaviour
         if (null == omp)
             return;
 
-        HandleExitPopup();
         IsOpening = isOpenAnimated = false;
         ClearAllSwapIndicators(true);
 
@@ -873,7 +822,6 @@ public class UI_Inventory : MonoBehaviour
         }
 
         uiBackpack?.CloseInventory();
-        HandleExitPopup();
 
         if (MapType.Town == CurrentMapType)
             return;
@@ -943,16 +891,6 @@ public class UI_Inventory : MonoBehaviour
         LogSwapInfoChangedEvent -= HandleLogSwapInfoChanged;
         LogSwapExecutedEvent -= HandleLogSwapExecuted;
         ClearAllSwapIndicators(true);
-
-        // LocalizationManager는 BootStrap의 자식이라 앱이 켜져 있는 내내 살아남는다.
-        // 여기서 반납하지 않으면 이 뷰가 파괴돼도 구독이 남아, 메인 메뉴를 왕복할 때마다
-        // 죽은 구독자가 하나씩 쌓이고 그만큼의 오브젝트 그래프가 회수되지 않는다.
-        // (RefreshLocalizedTexts가 전부 null 가드라 증상은 없지만, 같은 이벤트를 쓰는
-        //  나머지 10개 뷰는 전부 파괴 시 반납하고 있어 여기만 예외였다)
-        if (null != locManager)
-        {
-            locManager.OnLanguageChanged -= RefreshLocalizedTexts;
-        }
 
         for (int _i = 0; inventorySlots.Count > _i; _i++)
         {

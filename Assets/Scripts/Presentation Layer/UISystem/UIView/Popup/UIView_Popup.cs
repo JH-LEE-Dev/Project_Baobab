@@ -163,8 +163,7 @@ public class UIView_Popup : UIView
 
         // uiInventory.Initialize(uiRoot, HandleHomingButtonClicked, HandleInventoryHover, HandleInventoryUnHover);
         InputManager _inputMgr = null != viewCtx ? viewCtx.inputManager : null;
-        LocalizationManager _locMgr = null != viewCtx ? viewCtx.localizationManager : null;
-        uiInventory.Initialize(uiRoot, HandleInventoryHover, HandleInventoryUnHover, _inputMgr, _locMgr);
+        uiInventory.Initialize(uiRoot, HandleInventoryHover, HandleInventoryUnHover, _inputMgr);
         uiInventory.OnHide();
     }
 
