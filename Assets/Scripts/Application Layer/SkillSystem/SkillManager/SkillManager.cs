@@ -423,7 +423,11 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
 
         foreach (var data in _data.skillSaveDatas)
         {
-            if (skillNodeMap.TryGetValue(data.skillType, out SkillNode node))
+            SkillType type = data.skillType;
+            if (NewGamePlusMode.IsActive && !skillNodeMap.ContainsKey(type))
+                type = NewGamePlusSkillTypes.UpgradeLegacyNode(type);
+
+            if (skillNodeMap.TryGetValue(type, out SkillNode node))
             {
                 node.currentLevel = data.currentLevel;
 

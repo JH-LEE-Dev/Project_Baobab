@@ -282,12 +282,15 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
     /// <summary>
     /// 엔딩 씬이 마지막 화면(감사 문구·플레이 기록)에 도착했을 때 EndingDirector가 부른다. 이때부터 엔딩을 본 것으로 세이브에 남는다.
     /// 그 전에 게임을 끄면 이어하기 후 다시 엔딩으로 출발할 수 있다.
+    /// 이번에 새 게임+가 처음 해금됐으면 true를 돌려준다.
     /// </summary>
-    public void MarkEndingSeen()
+    public bool MarkEndingSeen()
     {
-        if (isTempScene) return;
+        if (isTempScene || saveManager == null) return false;
 
-        saveManager?.MarkEndingSeen();
+        bool wasUnlocked = saveManager.IsNewGamePlusUnlocked();
+        saveManager.MarkEndingSeen();
+        return !wasUnlocked && saveManager.IsNewGamePlusUnlocked();
     }
 
     /// <summary>

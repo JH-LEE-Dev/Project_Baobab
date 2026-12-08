@@ -5,8 +5,8 @@ Shader "Custom/VFX/NGPlusLumiTracer"
     // 2) 꼬리: 머리 뒤 1픽셀 선이 흰빛 → 밝은 금 → 금 → 짙은 금(체커)으로 단계 띠를 이루고, 꽂힌 뒤 머리 쪽으로 빠르게 빨려 든다.
     // 3) 요정 가루: 머리가 지나간 자리에 금가루가 드문드문 남아 반짝이며 천천히 떨어진다(일부는 십자 별). 꼬리가 사라진 뒤에도 잠깐 남는다.
     // 월드 32PPU 격자에 찍고(쿼드가 비스듬해도 픽셀은 화면 격자와 나란하다), 출력은 불투명 + 발광 배율. 사라질 때는 크기·체커로.
-    // 쿼드: SpriteRenderer(1유닛 정사각 FullRect)를 (길이, 폭)으로 늘려 출발점 ~ 도착점 사이에 놓는다.
-    // SpriteRenderer.color: r = 머리 위치(0 → 1, 길이 비율), g = 도착 뒤 경과(0 → 1, _FadeTime초), b = 무늬 씨앗.
+    // 쿼드는 출발점 뒤와 도착점 앞에 여백을 둬 휘는 길과 요정 가루를 함께 덮는다.
+    // SpriteRenderer.color: r = 비행 시간 비율, g = 착탄 후 경과 비율, b = 궤적·무늬 씨앗, a = 비행 시간(초).
     Properties
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
@@ -16,7 +16,6 @@ Shader "Custom/VFX/NGPlusLumiTracer"
         _ColorDark ("Dark", Color) = (0.9, 0.45, 0.25, 1)
         _GlowMin ("Glow Min", Float) = 1.0
         _GlowMax ("Glow Max", Float) = 2.8
-        _FlightTime ("Flight Time (sec, C# TracerFlightTime과 같게)", Float) = 0.07
         _FadeTime ("Fade Time (sec, C# TracerFadeTime과 같게)", Float) = 0.24
         _Ppu ("Pixels Per Unit", Float) = 32
     }
@@ -48,15 +47,28 @@ Shader "Custom/VFX/NGPlusLumiTracer"
             half4 _ColorDark;
             float _GlowMin;
             float _GlowMax;
-            float _FlightTime;
             float _FadeTime;
             float _Ppu;
         CBUFFER_END
 
         #include "../Include/NGPlusPixelFx.hlsl"
 
-        static const float DUST_SPACING = 5.0;  // 가루 후보 간격(픽셀)
         static const float DUST_FALL = 16.0;    // 가루가 떨어지는 속도(픽셀/초)
+        static const float CURVE_END = 0.7;
+
+        // 루미 쪽에서 잠깐 뒤로 빠져 한쪽으로 돌고, 접선 방향을 유지하며 나무로 가속한다.
+        float2 FlightPoint(float _time, float2 _target, float2 _turn, float2 _pullback, float2 _approach)
+        {
+            if (_time >= CURVE_END)
+            {
+                float u = (_time - CURVE_END) / (1.0 - CURVE_END);
+                return lerp(_turn, _target, u * (0.35 + 0.65 * u));
+            }
+
+            float t = _time / CURVE_END;
+            float s = 1.0 - t;
+            return 3.0 * s * s * t * _pullback + 3.0 * s * t * t * _approach + t * t * t * _turn;
+        }
 
         half4 Output(half4 _color, float _glow)
         {
@@ -69,82 +81,83 @@ Shader "Custom/VFX/NGPlusLumiTracer"
             float2 axisU, axisV;
             NGPlusQuadAxes(input.uv, input.worldPos, axisU, axisV);
             float ppu = _Ppu;
-            float lenPx = length(axisU) * ppu;
             float2 dir = axisU / max(length(axisU), 1e-5);
             float2 nrm = float2(-dir.y, dir.x);
-            float major = max(abs(dir.x), abs(dir.y));
-
-            float2 originPx = (input.worldPos - axisU * input.uv.x - axisV * (input.uv.y - 0.5)) * ppu;
+            // LumiCompanion의 TracerBackPadding, TracerFrontPadding과 같은 월드 거리.
+            float distance = max((length(axisU) - 1.2) * ppu, 1.0);
+            float2 originPx = (input.worldPos - axisU * input.uv.x - axisV * (input.uv.y - 0.5) + dir * 0.9) * ppu;
             float2 pix = floor(input.worldPos * ppu);
-            float2 v = pix + 0.5 - originPx;
-            float along = dot(v, dir);
-            float perp = dot(v, nrm);
-            float minor = abs(perp) / major;
 
             float3 prm = NGPlusDecodeParams(input.color.rgb);
             float head01 = saturate(prm.r);
-            float head = head01 * lenPx;
             float fade = saturate(prm.g);
             float seed = prm.b * 43.0 + 1.0;
-            float now = head01 * _FlightTime + fade * _FadeTime; // 쏜 뒤 경과 시간
+            float arc = clamp(distance * 0.38, 12.0, 26.0) * lerp(0.72, 1.0, frac(prm.b * 2.0));
+            arc *= prm.b < 0.5 ? -1.0 : 1.0;
+            float2 target = float2(distance, 0.0);
+            float2 turn = float2(min(distance * 0.48, 34.0), arc * 0.57);
+            float2 pullback = float2(-abs(arc) * 1.02, arc * 0.55);
+            float2 approach = turn - normalize(target - turn) * (abs(arc) * 1.13);
             bool bChecker = NGPlusChecker(pix);
 
-            // ── 3) 요정 가루(맨 위)
+            // 요정 가루는 화살이 실제로 지나간 위치에서 떨어진다.
+            [loop] for (int i = 0; i < 10; i++)
             {
-                float k0 = floor(along / DUST_SPACING);
-                [unroll] for (int dk = -1; dk <= 1; dk++)
+                float k = (float)i;
+                float h1 = NGPlusHash(k * 1.91 + seed);
+                if (h1 < 0.32) continue;
+                float born = (k + NGPlusHash(k * 2.37 + seed)) * 0.1;
+                if (born > head01) break;
+                float age = (head01 - born) * input.color.a + fade * _FadeTime;
+                float life = 0.17 + 0.10 * NGPlusHash(k * 3.13 + seed);
+                if (age >= life) continue;
+                float u = age / life;
+                float2 dustPosition = FlightPoint(born, target, turn, pullback, approach);
+                float side = (NGPlusHash(k * 4.7 + seed) - 0.5) * 6.0;
+                float2 dust = floor(originPx + dir * dustPosition.x + nrm * (dustPosition.y + side) + float2(0.0, -DUST_FALL * age));
+                float2 delta = abs(pix - dust);
+                float manhattan = delta.x + delta.y;
+                if (h1 > 0.78 && u < 0.5)
                 {
-                    float k = k0 + dk;
-                    float h1 = NGPlusHash(k * 1.91 + seed);
-                    if (h1 < 0.4) continue; // 절반쯤만 남긴다
-                    float alongK = (k + NGPlusHash(k * 2.37 + seed)) * DUST_SPACING;
-                    if (alongK < 3.0 || alongK > lenPx - 2.0) continue;
-                    float born = alongK / lenPx * _FlightTime;
-                    float a = now - born;
-                    float life = 0.14 + 0.10 * NGPlusHash(k * 3.13 + seed);
-                    if (a < 0.0 || a > life) continue;
-                    float u = a / life;
-                    float side = (NGPlusHash(k * 4.7 + seed) - 0.5) * 6.0;
-                    float2 mp = floor(originPx + dir * alongK + nrm * side + float2(0.0, -DUST_FALL * a));
-                    float2 d = abs(pix - mp);
-                    float dm = d.x + d.y;
-                    bool bStar = h1 > 0.78;
-                    // 반짝임: 뒤쪽 절반은 30프레임마다 켜졌다 꺼진다
-                    float tick = floor(now * 30.0);
-                    if (u > 0.45 && NGPlusHash(k * 5.3 + tick * 1.7 + seed) < 0.35) continue;
-                    if (bStar && u < 0.5)
-                    {
-                        if (dm < 0.5) return Output(_ColorWhite, 0.9);
-                        if (dm < 1.5) return Output(_ColorLight, 0.35);
-                    }
-                    else if (dm < 0.5)
-                    {
-                        if (u < 0.35) return Output(_ColorLight, 0.5);
-                        if (u < 0.7) return Output(_ColorMid, 0.1);
-                        if (bChecker) return Output(_ColorDark, 0.0);
-                    }
+                    if (manhattan < 0.5) return Output(_ColorWhite, 0.9);
+                    if (manhattan < 1.5) return Output(_ColorLight, 0.35);
+                }
+                else if (manhattan < 0.5)
+                {
+                    if (u < 0.35) return Output(_ColorLight, 0.5);
+                    if (u < 0.7) return Output(_ColorMid, 0.1);
+                    if (bChecker && NGPlusHash(k + NGPlusTick30() + seed) > 0.35) return Output(_ColorDark, 0.0);
                 }
             }
 
-            // ── 1) 머리: 날아가는 동안만, 화면 격자 기준 작은 십자 별
+            float2 head = FlightPoint(head01, target, turn, pullback, approach);
+            float2 headPx = floor(originPx + dir * head.x + nrm * head.y);
             if (fade <= 0.0)
             {
-                float2 hp = floor(originPx + dir * head);
-                float2 d = abs(pix - hp);
+                float2 d = abs(pix - headPx);
                 if (d.x + d.y < 0.5) return Output(_ColorWhite, 1.0);
                 if ((d.x < 0.5 && d.y < 2.5) || (d.y < 0.5 && d.x < 2.5)) return Output(d.x + d.y < 1.5 ? _ColorWhite : _ColorLight, 0.7);
             }
 
-            // ── 2) 꼬리: 꽂힌 뒤에는 머리 쪽으로 빨려 든다.
-            float bp = head - along;
-            float trail = min(lenPx, 40.0) * saturate(1.0 - fade * 3.0);
-            if (minor < 0.5 && bp >= 0.0 && bp < trail && along >= 0.0)
+            // 머리에서 시간을 거슬러 가며 연결하면 꼬리도 같은 곡선을 그리고, 꽂히면 머리 쪽으로 줄어든다.
+            float trail = min(head01, lerp(0.49, 0.18, saturate((distance - 45.0) / 130.0))) * saturate(1.0 - fade * 3.0);
+            float2 previous = headPx;
+            [loop] for (int j = 1; j <= 8 && trail > 0.001; j++)
             {
-                float k = bp / max(trail, 1e-3);
-                if (bp < 3.0 || k < 0.2) return Output(_ColorWhite, 0.85);
-                if (k < 0.45) return Output(_ColorLight, 0.45);
-                if (k < 0.75) return Output(_ColorMid, 0.1);
-                if (bChecker) return Output(_ColorDark, 0.0);
+                float fraction = j * 0.125;
+                float2 trailPosition = FlightPoint(head01 - trail * fraction, target, turn, pullback, approach);
+                float2 samplePx = floor(originPx + dir * trailPosition.x + nrm * trailPosition.y);
+                if (all(previous == samplePx)) continue;
+                float segmentProgress = NGPlusLinePx(pix, previous, samplePx, 0.5);
+                if (segmentProgress >= 0.0)
+                {
+                    float k = (j - 1.0 + segmentProgress) * 0.125;
+                    if (k < 0.2) return Output(_ColorWhite, 0.85);
+                    if (k < 0.45) return Output(_ColorLight, 0.45);
+                    if (k < 0.75) return Output(_ColorMid, 0.1);
+                    if (bChecker) return Output(_ColorDark, 0.0);
+                }
+                previous = samplePx;
             }
 
             discard;

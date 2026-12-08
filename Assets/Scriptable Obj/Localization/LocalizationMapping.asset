@@ -597,3 +597,23 @@ MonoBehaviour:
     enumValueName: SimultaneousProcessing
     enumIntValue: 132
     compositeKey: 4203503
+  - enumTypeName: SkillCommandType
+    enumValueName: ShockWavePlus
+    enumIntValue: 135
+    compositeKey: 4203505
+  - enumTypeName: SkillCommandType
+    enumValueName: BoomerangPlus
+    enumIntValue: 138
+    compositeKey: 4203506
+  - enumTypeName: SkillCommandType
+    enumValueName: DronePlus
+    enumIntValue: 139
+    compositeKey: 4203507
+  - enumTypeName: SkillCommandType
+    enumValueName: DronePlusShockPulse
+    enumIntValue: 140
+    compositeKey: 4203508
+  - enumTypeName: SkillCommandType
+    enumValueName: DronePlusShockPulseRange
+    enumIntValue: 141
+    compositeKey: 4203509

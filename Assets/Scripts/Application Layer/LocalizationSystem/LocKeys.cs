@@ -224,6 +224,55 @@ public static class LocKeys
         public const int abilityDescriptionAutoLoadAnywhere = 4203502;
         public const int simultaneousProcessingName = 4194662;
         public const int abilityDescriptionSimultaneousProcessing = 4203503;
+        public const int shockWavePlusDamage4Name = 4194664;
+        public const int boomerangPlusOverheatBoostName = 4194665;
+        public const int boomerangPlusDamage4Name = 4194666;
+        public const int dronePlusOverheatBoostName = 4194667;
+        public const int dronePlusDamage4Name = 4194668;
+        public const int boomerangPlus3Name = 4194669;
+        public const int boomerangPlusAttackSpeed2Name = 4194670;
+        public const int boomerangPlusCooldownReduction2Name = 4194671;
+        public const int dronePlusShockPulse2Name = 4194672;
+        public const int dronePlusShockPulseRange1Name = 4194673;
+        public const int dronePlus3Name = 4194674;
+        public const int shockWavePlusOverheatBoostName = 4194675;
+        public const int boomerangPlusDamage3Name = 4194676;
+        public const int boomerangPlusRange3Name = 4194677;
+        public const int dronePlusDetectionRange2Name = 4194678;
+        public const int dronePlusDamage3Name = 4194679;
+        public const int dronePlusAttackSpeed3Name = 4194680;
+        public const int dronePlus2Name = 4194681;
+        public const int dronePlusDamage2Name = 4194682;
+        public const int dronePlusCriticalName = 4194683;
+        public const int dronePlusAttackSpeed2Name = 4194684;
+        public const int dronePlusShockPulse1Name = 4194685;
+        public const int shockWavePlusDamage3Name = 4194686;
+        public const int boomerangPlus2Name = 4194687;
+        public const int dronePlus1Name = 4194688;
+        public const int dronePlusDamage1Name = 4194689;
+        public const int dronePlusDetectionRange1Name = 4194690;
+        public const int dronePlusAttackSpeed1Name = 4194691;
+        public const int boomerangPlusDamage2Name = 4194692;
+        public const int boomerangPlusCooldownReductionName = 4194693;
+        public const int boomerangPlusAttackSpeed1Name = 4194694;
+        public const int boomerangPlusCriticalName = 4194695;
+        public const int shockWavePlus1Name = 4194696;
+        public const int shockWavePlusDamage1Name = 4194697;
+        public const int shockWavePlusRange1Name = 4194698;
+        public const int shockWavePlus2Name = 4194699;
+        public const int shockWavePlusDamage2Name = 4194700;
+        public const int shockWavePlusRange2Name = 4194701;
+        public const int shockWavePlusEnforcementName = 4194702;
+        public const int shockWavePlusCriticalName = 4194703;
+        public const int shockWavePlus3Name = 4194704;
+        public const int boomerangPlus1Name = 4194705;
+        public const int boomerangPlusDamage1Name = 4194706;
+        public const int boomerangPlusRange1Name = 4194707;
+        public const int abilityDescriptionShockWavePlus = 4203505;
+        public const int abilityDescriptionBoomerangPlus = 4203506;
+        public const int abilityDescriptionDronePlus = 4203507;
+        public const int abilityDescriptionDronePlusShockPulse = 4203508;
+        public const int abilityDescriptionDronePlusShockPulseRange = 4203509;
         public const int commonLevel = 4203304;
         public const int commonFree = 4203305;
         public const int commonMaxLevel = 4203306;
@@ -391,6 +440,7 @@ public static class LocKeys
         public const int pressAnyKey = 16777315;
         public const int newGameWarning = 16777222;
         public const int dotText = 16777223;
+        public const int newGamePlus = 16777224;
         public const int languageSelectTitle = 16777316;
         public const int consentTitle = 16777317;
         public const int consentDesc = 16777318;
@@ -586,6 +636,19 @@ public static class LocKeys
     {
         public const int mainText = 8388609;
         public const int subText = 8388610;
+    }
+
+    public static class EndingUI
+    {
+        public const int endingThanks = 37748737;
+        public const int endingPlayTime = 37748738;
+        public const int endingExhaustCount = 37748739;
+        public const int endingTreesFelled = 37748740;
+        public const int endingGemTrees = 37748741;
+        public const int endingMostVisited = 37748742;
+        public const int endingVisitDetail = 37748743;
+        public const int endingNewGamePlusAvailable = 37748744;
+        public const int endingPressAnyKey = 37748745;
     }
 
 }

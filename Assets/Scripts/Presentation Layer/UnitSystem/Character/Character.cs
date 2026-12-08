@@ -652,7 +652,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             UnityEngine.Rendering.SortingGroup bodyGroup = GetComponentInChildren<UnityEngine.Rendering.SortingGroup>(true);
             int sortingLayerID = null != bodyGroup ? bodyGroup.sortingLayerID : SortingLayer.NameToID("Objects");
             Transform follow = centerTransform != null ? centerTransform : transform;
-            lumi = LumiCompanion.Create(transform, follow, statComponent, dotSprite, sortingLayerID, ngPlusVfx); // 타격 연출 재질은 NG+ 연출 묶음에서
+            lumi = LumiCompanion.Create(transform, follow, statComponent, characterVisualComponent, dotSprite, sortingLayerID, ngPlusVfx);
         }
 
         lumi.SetRunning(true);

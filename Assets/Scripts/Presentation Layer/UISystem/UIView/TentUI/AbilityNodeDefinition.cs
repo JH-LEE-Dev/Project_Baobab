@@ -11,6 +11,7 @@ public class AbilityNodeDefinitionJson
 {
     public string skillType;
     public int nameLocId;
+    public int descriptionLocId;
     public string levelBadge;
     public int requiredPrestigeLevel;
     public int gridX;

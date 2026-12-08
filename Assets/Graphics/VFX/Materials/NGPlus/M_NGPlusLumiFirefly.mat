@@ -30,14 +30,11 @@ Material:
     m_Ints: []
     m_Floats:
     - _BodyGlow: 3.6
-    - _BodyGlowSingle: 5
     - _Ppu: 32
-    - _TrailGlow: 1.5
+    - _TrailGlow: 2.7
     m_Colors:
     - _ColorBody: {r: 1, g: 0.94, b: 0.65999997, a: 1}
-    - _ColorDark: {r: 0.9, g: 0.45, b: 0.24999997, a: 1}
-    - _ColorLight: {r: 1, g: 0.9, b: 0.62, a: 1}
-    - _ColorMid: {r: 1, g: 0.72, b: 0.35999998, a: 1}
+    - _ColorTrail: {r: 1, g: 0.81, b: 0.51, a: 1}
     - _ColorWhite: {r: 1, g: 0.97999996, b: 0.9, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

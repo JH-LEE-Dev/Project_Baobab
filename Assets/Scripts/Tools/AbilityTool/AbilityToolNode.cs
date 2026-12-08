@@ -29,6 +29,7 @@ public class AbilityToolNode : MonoBehaviour, IPointerEnterHandler, IPointerExit
     [Header("Node Data")]
     [SerializeField] private SkillType skillType = SkillType.None;
     [SerializeField] private int nameLocId;
+    [SerializeField, Min(0)] private int descriptionLocId;
     [SerializeField] private string displayName;
     [SerializeField] private AbilityLevelBadgeType levelBadge = AbilityLevelBadgeType.None;
     [SerializeField] private int requiredPrestigeLevel;
@@ -44,6 +45,7 @@ public class AbilityToolNode : MonoBehaviour, IPointerEnterHandler, IPointerExit
     [Header("UI References")]
     [SerializeField] private Image abilityBaseImage;
     [SerializeField] private Image abilityPictureImage;
+    [SerializeField] private Image abilityPlusImage;
     [SerializeField] private Image abilityLevelImage;
 
     [Header("Default Visual")]
@@ -55,6 +57,7 @@ public class AbilityToolNode : MonoBehaviour, IPointerEnterHandler, IPointerExit
 
     public SkillType SkillType => skillType;
     public int NameLocId => nameLocId;
+    public int DescriptionLocId => descriptionLocId;
     public string DisplayName => displayName;
     public AbilityLevelBadgeType LevelBadge
     {
@@ -88,6 +91,7 @@ public class AbilityToolNode : MonoBehaviour, IPointerEnterHandler, IPointerExit
 
         skillType = _skillType;
         nameLocId = _definition.nameLocId;
+        descriptionLocId = _definition.descriptionLocId;
         displayName = _displayName;
         levelBadge = ParseLevelBadge(_definition.levelBadge);
         requiredPrestigeLevel = Mathf.Max(_definition.requiredPrestigeLevel, 0);
@@ -130,6 +134,9 @@ public class AbilityToolNode : MonoBehaviour, IPointerEnterHandler, IPointerExit
 
     public void SetPicture(Sprite _sprite)
     {
+        if (abilityPlusImage != null)
+            abilityPlusImage.gameObject.SetActive(NewGamePlusSkillTypes.ShowsPlus(skillType));
+
         lastPictureSkillType = skillType;
         lastPictureSprite = _sprite != null ? _sprite : defaultPictureSprite;
 
