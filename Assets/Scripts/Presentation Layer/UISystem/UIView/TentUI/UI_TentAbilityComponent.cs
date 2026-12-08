@@ -1908,6 +1908,9 @@ public class UI_TentAbilityComponent : MonoBehaviour
     {
         switch (_type)
         {
+            case SkillCommandType.DroneCritical:
+            case SkillCommandType.BaseAttackIncrease:
+            case SkillCommandType.Lumi:
             case SkillCommandType.ShockWavePlus:
             case SkillCommandType.ShockWavePlusExplosion:
             case SkillCommandType.DronePlusShockPulse:

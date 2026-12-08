@@ -64,12 +64,12 @@ MonoBehaviour:
     spRegen: 0
     regenStrategy: {fileID: 0}
   - treeType: 11
-    hp: 66000
+    hp: 70000
     sp: 0
     spRegen: 0
     regenStrategy: {fileID: 0}
   - treeType: 12
-    hp: 450000
+    hp: 470000
     sp: 0
     spRegen: 0
     regenStrategy: {fileID: 0}

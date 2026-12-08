@@ -6388,7 +6388,7 @@
         {
             "id": 406,
             "key": "BaseAttackIncrease_Name",
-            "kr": "<COLOR=7EEDBE,EDD87E><Wave>기본 공격력 증가</Wave></COLOR>",
+            "kr": "<COLOR=7EEDBE,EDD87E><Wave>기본 데미지 증가</Wave></COLOR>",
             "en": "",
             "zhHans": "",
             "zhHant": "",
@@ -9556,7 +9556,7 @@
         {
             "id": 9221,
             "key": "AbilityDescription_ShockWavePlusExplosion",
-            "kr": "",
+            "kr": "<COLOR=7EEDBE,EDD87E><Wave>충격파+</Wave></COLOR>가 이제 소형 폭발들을 남깁니다.",
             "en": "",
             "zhHans": "",
             "zhHant": "",
@@ -9580,7 +9580,7 @@
         {
             "id": 9222,
             "key": "AbilityDescription_ShockWavePlusExplosionDensity",
-            "kr": "",
+            "kr": "<COLOR=fca311>충격파+ 소형 폭발</COLOR>의 밀도가 <COLOR=54D86A>{0}%</COLOR> 증가합니다.",
             "en": "",
             "zhHans": "",
             "zhHant": "",
@@ -9604,7 +9604,7 @@
         {
             "id": 9223,
             "key": "AbilityDescription_BaseAttackIncrease",
-            "kr": "",
+            "kr": "<COLOR=7EEDBE,EDD87E><Wave>모든 데미지</Wave></COLOR>가 <COLOR=54D86A>50%</COLOR> 더 강해집니다.",
             "en": "",
             "zhHans": "",
             "zhHant": "",
