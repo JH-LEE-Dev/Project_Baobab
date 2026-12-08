@@ -3754,3 +3754,21 @@ MonoBehaviour:
         baseValue: 4
         manualValues: []
     prerequisiteSkills: 6d000000
+  - skillType: 219
+    maxLevel: 1
+    cost:
+      moneyCurve:
+        type: 0
+        baseValue: 0
+        manualValues: []
+      carrotCurve:
+        type: 3
+        baseValue: 0
+        manualValues: []
+    skillTypes:
+    - skillCommandType: 134
+      amountCurve:
+        type: 3
+        baseValue: 1
+        manualValues: []
+    prerequisiteSkills: 

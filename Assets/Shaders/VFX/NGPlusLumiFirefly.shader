@@ -1,24 +1,16 @@
 Shader "Custom/VFX/NGPlusLumiFirefly"
 {
-    // 새 게임+ 루미 본체 - 캐릭터 곁을 돌아다니는 반딧불이.
-    // 본체는 1 ~ 2픽셀 도트뿐이고, HDR 밝기로 블룸을 받아 화면에서는 3 ~ 5픽셀쯤의 빛 덩어리로 보인다.
-    // 도트 모양은 정해 두지 않고 짧게 바뀐다(2x2 → 1픽셀 → 가로 2 → 세로 2). 빛 덩어리가 살아 있는 것처럼 일렁인다.
-    // 지나온 픽셀은 1픽셀 꼬리로 남아 흰 금빛 → 밝은 금 → 금 → 짙은 금(체커)으로 식으며 짧게 사라진다.
-    // 픽셀은 월드 32PPU 격자에 찍는다(픽셀 퍼펙트). 출력은 불투명(색 x 밝기).
-    // C#(LumiCompanion)이 매 프레임 넘기는 값(MaterialPropertyBlock - 루미는 하나뿐이라 묶음 그리기를 따로 신경 쓰지 않는다):
-    //   _Body = (본체 픽셀 x, y, 밝기 배율, 모양 번호 0 ~ 3), _Cells[i] = (꼬리 픽셀 x, y, 나이 0 ~ 1, 순번), _CellCount
-    // 쿼드는 SpriteRenderer(1유닛 정사각 FullRect)를 본체·꼬리를 덮는 사각형으로 늘려 둔다.
+    // 32PPU 격자에서 발광 구체의 음영과 가장자리의 픽셀 농도를 계산한다.
+    // _Body = (중심 x, y, 밝기, 반지름), _BodyShape = (회전 cos, sin, 늘어남, 비대칭).
+    // _Cells[i] = (잔상 중심 x, y, 경과 시간 비율, 본체와의 거리 비율).
     Properties
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _ColorBody ("Body", Color) = (1, 0.94, 0.66, 1)
-        _ColorWhite ("Trail White", Color) = (1, 0.98, 0.9, 1)
-        _ColorLight ("Trail Light", Color) = (1, 0.9, 0.62, 1)
-        _ColorMid ("Trail Mid", Color) = (1, 0.72, 0.36, 1)
-        _ColorDark ("Trail Dark", Color) = (0.9, 0.45, 0.25, 1)
-        _BodyGlow ("Body Glow (2x2일 때 HDR 배율)", Float) = 3.6
-        _BodyGlowSingle ("Body Glow (1픽셀일 때 HDR 배율)", Float) = 5.0
-        _TrailGlow ("Trail Head Glow (HDR)", Float) = 1.5
+        _ColorWhite ("Highlight", Color) = (1, 0.98, 0.9, 1)
+        _ColorTrail ("Trail Gold", Color) = (1, 0.81, 0.51, 1)
+        _BodyGlow ("Body Glow (HDR)", Float) = 3.6
+        _TrailGlow ("Trail Glow (HDR)", Float) = 2.7
         _Ppu ("Pixels Per Unit", Float) = 32
     }
 
@@ -32,79 +24,75 @@ Shader "Custom/VFX/NGPlusLumiFirefly"
             "IgnoreProjector" = "True"
         }
 
-        Blend SrcAlpha OneMinusSrcAlpha
+        Blend One OneMinusSrcAlpha
         ZWrite Off
         Cull Off
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-        #define MAX_CELLS 24
-
-        TEXTURE2D(_MainTex);
-        SAMPLER(sampler_MainTex);
+        #define MAX_CELLS 16
 
         CBUFFER_START(UnityPerMaterial)
             half4 _ColorBody;
             half4 _ColorWhite;
-            half4 _ColorLight;
-            half4 _ColorMid;
-            half4 _ColorDark;
+            half4 _ColorTrail;
             float _BodyGlow;
-            float _BodyGlowSingle;
             float _TrailGlow;
             float _Ppu;
         CBUFFER_END
 
         // 렌더러별 값(MaterialPropertyBlock)
         float4 _Body;
+        float4 _BodyShape;
         float4 _Cells[MAX_CELLS];
         float _CellCount;
 
         #include "../Include/NGPlusPixelFx.hlsl"
 
-        // 본체 모양: 기준 픽셀(0, 0)에서 d만큼 떨어진 픽셀이 켜지는가.
-        bool BodyPixel(float2 _d, float _shape)
-        {
-            if (_shape < 0.5) return _d.x >= 0.0 && _d.x <= 1.0 && _d.y >= 0.0 && _d.y <= 1.0; // 2x2
-            if (_shape < 1.5) return _d.x == 0.0 && _d.y == 0.0;                               // 1픽셀
-            if (_shape < 2.5) return _d.y == 0.0 && _d.x >= 0.0 && _d.x <= 1.0;                 // 가로 2
-            return _d.x == 0.0 && _d.y >= 0.0 && _d.y <= 1.0;                                    // 세로 2
-        }
-
         half4 frag(NGPlusVaryings input) : SV_Target
         {
-            float2 pix = floor(input.worldPos * _Ppu);
+            if (_Body.w <= 0.0) return 0.0h;
 
-            // 본체
-            float2 d = pix - _Body.xy;
-            if (BodyPixel(d, _Body.w))
+            float2 pixelCenter = floor(input.worldPos * _Ppu) + 0.5;
+            float2 offset = (pixelCenter - _Body.xy) / _Body.w;
+            float2 axis = _BodyShape.xy;
+            float2 local = float2(dot(offset, axis), dot(offset, float2(-axis.y, axis.x)));
+            // 아주 작은 비대칭과 타원 변형을 회전시켜 외곽이 한쪽씩 부드럽게 일렁인다.
+            local.x -= _BodyShape.w * local.y * local.y;
+            local *= float2(1.0 - _BodyShape.z, 1.0 + _BodyShape.z);
+            float radiusSq = dot(local, local);
+            float coverage = 1.0 - smoothstep(0.50, 1.61, radiusSq);
+            float halo = (1.0 - smoothstep(0.85, 3.15, radiusSq)) * 0.18;
+
+            // 위쪽에서 비추는 구면의 법선을 사용해 심지와 가장자리 사이에 얕은 명암을 준다.
+            float surfaceZ = sqrt(saturate(1.0 - radiusSq));
+            float light = saturate(dot(float3(offset, surfaceZ), float3(-0.32, 0.40, 0.86)));
+            float highlight = light * light;
+            half3 body = lerp(_ColorBody.rgb, _ColorWhite.rgb, 0.16 + 0.64 * highlight);
+            half3 bodyEmission = (body * (coverage * lerp(0.77, 1.0, light)) + _ColorBody.rgb * halo) * (_BodyGlow * _Body.z);
+
+            // 잔상은 작은 원형 빛을 겹쳐 그리고, 겹친 곳에서는 가장 밝은 표본을 쓴다.
+            float trail = 0.0;
+            half3 trailColor = 0.0h;
+            [loop] for (int i = 0; i < (int)_CellCount; i++)
             {
-                float glow = (_Body.w > 0.5 && _Body.w < 1.5 ? _BodyGlowSingle : _BodyGlow) * _Body.z;
-                return half4((half3)(_ColorBody.rgb * glow), 1.0h);
+                float4 stamp = _Cells[i];
+                float progress = max(stamp.z, stamp.w);
+                float fade = 1.0 - smoothstep(0.02, 1.0, progress);
+                float size = lerp(0.78, 1.58, fade);
+                float2 delta = (pixelCenter - stamp.xy) / size;
+                float strength = fade * (1.0 - smoothstep(0.06, 1.0, dot(delta, delta)));
+                if (strength > trail)
+                {
+                    trail = strength;
+                    trailColor = lerp(_ColorTrail.rgb, _ColorWhite.rgb, 0.68 * fade);
+                }
             }
 
-            // 꼬리: 새 픽셀일수록 앞(순번 0). 같은 픽셀이 여러 번 들어 있으면 가장 새 것을 쓴다.
-            int count = (int)_CellCount;
-            bool bChecker = NGPlusChecker(pix);
-            [loop] for (int i = 0; i < count; i++)
-            {
-                float4 c = _Cells[i];
-                if (c.x != pix.x || c.y != pix.y) continue;
-                float age = c.z;
-                float k = c.w;
-                if (age > 0.75 && !bChecker) discard;
-                half3 col;
-                float glow = 1.0;
-                if (k < 2.0 && age < 0.35) { col = _ColorWhite.rgb; glow = _TrailGlow; }
-                else if (k < 5.0 && age < 0.55) { col = _ColorLight.rgb; glow = 1.15; }
-                else if (k < 9.0 && age < 0.75) col = _ColorMid.rgb;
-                else col = _ColorDark.rgb;
-                return half4((half3)(col * glow), 1.0h);
-            }
-
-            discard;
-            return half4(0.0h, 0.0h, 0.0h, 0.0h);
+            half3 emission = bodyEmission + trailColor * (trail * _TrailGlow * (1.0 - coverage));
+            float opacity = coverage + (1.0 - coverage) * max(halo * 0.4, trail * 0.32);
+            return half4(emission, opacity);
         }
         ENDHLSL
 

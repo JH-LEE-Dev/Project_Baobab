@@ -30,7 +30,6 @@ Material:
     m_Ints: []
     m_Floats:
     - _FadeTime: 0.24
-    - _FlightTime: 0.07
     - _Glow: 3.2
     - _GlowMax: 2.8
     - _GlowMin: 1

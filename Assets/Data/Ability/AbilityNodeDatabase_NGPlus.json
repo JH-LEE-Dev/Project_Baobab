@@ -3448,6 +3448,15 @@
                     "pivotY": 0
                 }
             ]
+        },
+        {
+            "skillType": "Lumi",
+            "nameLocId": 359,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -1,
+            "gridY": 1,
+            "parents": []
         }
     ]
 }

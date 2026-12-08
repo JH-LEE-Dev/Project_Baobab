@@ -5258,6 +5258,30 @@
             "enumValue": ""
         },
         {
+            "id": 359,
+            "key": "Lumi_Name",
+            "kr": "<COLOR=7EEDBE,EDD87E><Wave>루미</Wave></COLOR>",
+            "en": "",
+            "zhHans": "",
+            "zhHant": "",
+            "ja": "",
+            "de": "",
+            "fr": "",
+            "pt": "",
+            "es": "",
+            "ru": "",
+            "pl": "",
+            "tr": "",
+            "esLatam": "",
+            "it": "",
+            "uk": "",
+            "cs": "",
+            "ind": "",
+            "vi": "",
+            "enumType": "",
+            "enumValue": ""
+        },
+        {
             "id": 9000,
             "key": "Common_Level",
             "kr": "레벨",
@@ -7896,6 +7920,30 @@
             "vi": "<COLOR=7EEDBE,EDD87E><Wave>Xưởng cưa</Wave></COLOR> có thể gia công thêm\n<COLOR=54D86A>{0} khúc gỗ tròn</COLOR> cùng lúc.",
             "enumType": "SkillCommandType",
             "enumValue": "SimultaneousProcessing"
+        },
+        {
+            "id": 9200,
+            "key": "AbilityDescription_Lumi",
+            "kr": "",
+            "en": "",
+            "zhHans": "",
+            "zhHant": "",
+            "ja": "",
+            "de": "",
+            "fr": "",
+            "pt": "",
+            "es": "",
+            "ru": "",
+            "pl": "",
+            "tr": "",
+            "esLatam": "",
+            "it": "",
+            "uk": "",
+            "cs": "",
+            "ind": "",
+            "vi": "",
+            "enumType": "SkillCommandType",
+            "enumValue": "Lumi"
         }
     ]
 }
