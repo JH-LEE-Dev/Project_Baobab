@@ -109,6 +109,11 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
     public object Owner => owner;
     public bool IsSpecialRecovering => isSpecialRecovering;
     public int LastRevivalFrame => lastRevivalFrame;
+    // 숨김 모션(Show 역재생)이 도는 중인지. 이 바는 끝나면 스스로 풀로 돌아가므로 상한 회수 대상에서 뺀다.
+    public bool IsHiding => isHiding;
+    // 표시 시간이 끝나 숨기 시작할 시각(Time.time 기준)과 그 타이머가 도는 중인지. 피격·갱신마다 다시 맞춰진다.
+    public float HideAtTime => hideAtTime;
+    public bool IsHideTimerActive => bHideTimerActive;
 
 
     // 퍼블릭 초기화 및 제어 메서드
