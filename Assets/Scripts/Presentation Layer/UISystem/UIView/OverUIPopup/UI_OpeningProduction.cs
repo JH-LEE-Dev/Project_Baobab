@@ -117,6 +117,9 @@ public class UI_OpeningProduction : MonoBehaviour
     private Sprite appliedPromptSprite;
     private OpeningPhase currentPhase = OpeningPhase.Timed;
 
+    // 좁은 화면 맞춤(FitToVisibleWidth): 대사 칸마다 프리팹에 저장된 원래 여백.
+    private Vector4[] baseTextMargins;
+
     public void Initialize(LocalizationManager _localizationManager = null, InputManager _inputManager = null)
     {
         localizationManager = _localizationManager;
@@ -154,6 +157,7 @@ public class UI_OpeningProduction : MonoBehaviour
         CacheComponents();
         CacheCallbacks();
         SetAllActive(false);
+        FitToVisibleWidth();
         ApplyLocalization();
         nextFontPopAllowedTime = 0f;
 
@@ -781,6 +785,47 @@ public class UI_OpeningProduction : MonoBehaviour
         }
 
         elem.targetRect.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// 좁은 화면(보이는 가로 640 미만)에서 대사 칸의 왼쪽 끝을 화면 왼쪽 끝을 따라 안으로 들입니다.
+    /// 대사는 오른쪽 정렬이라 오른쪽 끝(줄 끝, 안내 아이콘 자리)은 그대로이고, 칸 왼쪽이 화면 끝과 떨어져 있던 거리도
+    /// 기준 화면과 같게 유지됩니다. 칸에 다 안 들어가는 줄은 글자 크기를 줄이지 않고 줄바꿈합니다.
+    /// 기준 화면(16:9·16:10·울트라와이드)에서는 들일 양이 0이라 여백을 건드리지 않습니다.
+    /// </summary>
+    public void FitToVisibleWidth()
+    {
+        if (null == introSceneElements)
+        {
+            return;
+        }
+
+        if (null == baseTextMargins || baseTextMargins.Length != introSceneElements.Count)
+        {
+            baseTextMargins = new Vector4[introSceneElements.Count];
+            for (int i = 0; i < introSceneElements.Count; i++)
+            {
+                TextMeshProUGUI _text = introSceneElements[i].targetText;
+                baseTextMargins[i] = null != _text ? _text.margin : Vector4.zero;
+            }
+        }
+
+        float _inset = NarrowScreenLayout.GetEdgeInset(NarrowScreenLayout.FindRootCanvasRect(transform));
+        for (int i = 0; i < introSceneElements.Count; i++)
+        {
+            TextMeshProUGUI _text = introSceneElements[i].targetText;
+            if (null == _text)
+            {
+                continue;
+            }
+
+            Vector4 _margin = baseTextMargins[i];
+            _margin.x += _inset;
+            if (_text.margin != _margin)
+            {
+                _text.margin = _margin;
+            }
+        }
     }
 
     public void ApplyLocalization()

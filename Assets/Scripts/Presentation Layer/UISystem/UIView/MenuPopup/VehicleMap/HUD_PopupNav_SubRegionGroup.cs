@@ -52,6 +52,16 @@ public class HUD_PopupNav_SubRegionGroup : MonoBehaviour
     [SerializeField] private float appearAnimDuration = 0.15f;
     [Tooltip("각 서브지역 버튼 등장(스케일 업) 연출 이즈(Ease)")]
     [SerializeField] private Ease appearAnimEase = Ease.OutBack;
+
+    // 좁은 화면 맞춤(HUD_PopupNav_Main.FitToVisibleWidth)으로 칸 폭이 줄었을 때의 배치.
+    // 오른쪽 안쪽 여백(테두리 4px + 4px)과, 버튼을 실제 폭대로 붙이는 배치를 쓴다. 기준 화면에서는 꺼져 있다.
+    private const float NarrowPaddingRight = 8f;
+    private bool isNarrowLayout;
+
+    public void SetNarrowLayout(bool _bNarrow)
+    {
+        isNarrowLayout = _bNarrow;
+    }
     
 
 
@@ -274,7 +284,8 @@ public class HUD_PopupNav_SubRegionGroup : MonoBehaviour
         int _count = activeSubRegionButtons.Count;
         float _containerWidth = container.rect.width;
         float _containerHeight = container.rect.height;
-        float _usableWidth = _containerWidth - paddingLeft - paddingRight;
+        float _paddingRight = true == isNarrowLayout ? Mathf.Min(paddingRight, NarrowPaddingRight) : paddingRight;
+        float _usableWidth = _containerWidth - paddingLeft - _paddingRight;
 
         // 대지역별 고유 Seed 기반의 결정적(Deterministic) 레이아웃 산출기 초기화
         int _seed = ((int)_mapType * 10007) + (_count * 389) + 48271;
@@ -361,6 +372,25 @@ public class HUD_PopupNav_SubRegionGroup : MonoBehaviour
                 cachedCalculatedPositions[i + 1].x = _currentCenterX;
             }
         }
+        else if (true == isNarrowLayout)
+        {
+            // 좁은 화면(칸 폭을 줄인 상태): 버튼의 실제 폭대로 왼쪽부터 같은 간격을 두고 붙인다.
+            // 아래의 중심 간격 균등 분할은 폭이 다른 버튼(나무 1그루 32px / 2그루 68px)이 섞이면 넓은 버튼끼리 겹친다.
+            float _sumWidths = 0f;
+            for (int i = 0; i < _count; i++)
+            {
+                cachedGaps[i] = null != activeSubRegionButtons[i] ? activeSubRegionButtons[i].GetActualVisualWidth() : 0f;
+                _sumWidths += cachedGaps[i];
+            }
+
+            float _gap = Mathf.Max(0f, (_usableWidth - _sumWidths) / (_count - 1));
+            float _left = _baseLeftX;
+            for (int i = 0; i < _count; i++)
+            {
+                cachedCalculatedPositions[i].x = _left + (cachedGaps[i] * 0.5f);
+                _left += cachedGaps[i] + _gap;
+            }
+        }
         else
         {
             // 여유 공간이 좁을 때: usableWidth 내에서 버튼들을 균등 분할 배치하여 클리핑 방지
@@ -417,8 +447,9 @@ public class HUD_PopupNav_SubRegionGroup : MonoBehaviour
         }
 
         // 4. 2D 거리 검증 및 이완(Relaxation) 패스
+        // 좁은 화면에서는 위에서 실제 폭으로 겹치지 않게 붙였으므로 밀어내지 않는다. (밀면 옆 버튼과의 간격이 줄어든다)
         float _minSqDistance = minDistanceAbsoluteX * minDistanceAbsoluteX;
-        for (int i = 0; i < _count - 1; i++)
+        for (int i = 0; false == isNarrowLayout && i < _count - 1; i++)
         {
             for (int j = i + 1; j < _count; j++)
             {

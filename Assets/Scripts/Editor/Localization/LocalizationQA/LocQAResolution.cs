@@ -38,6 +38,9 @@ namespace LocalizationQA
             new Vector2Int(1440, 900),
             new Vector2Int(1600, 900),
             new Vector2Int(1680, 1050),
+            new Vector2Int(2880, 1800),   // 16:10 고해상도 노트북. 배율 5라 캔버스가 576×360으로 640보다 좁다.
+            new Vector2Int(2256, 1504),   // 3:2 노트북. 캔버스 564×376
+            new Vector2Int(1024, 768),    // 4:3. 캔버스 512×384
             new Vector2Int(1280, 1024),
             new Vector2Int(2560, 1080),
             new Vector2Int(3440, 1440),
@@ -123,8 +126,18 @@ namespace LocalizationQA
     {
         private static readonly (string type, string method)[] Hooks =
         {
+            // 좁은 화면(가로 640 미만)에서 동의 패널 제목·본문 칸 폭을 화면에 맞춘다. (토글 맞춤보다 먼저)
+            ("UI_InitialSetupPopup", "FitConsentPanelToVisibleWidth"),
             // 동의 토글 두 개의 폭·높이를 레이블 문구의 preferred 크기로 맞춘다.
             ("UI_InitialSetupPopup", "SnapConsentTogglesPixelPerfect"),
+            // 좁은 화면 맞춤: 지역 배너를 화면 왼쪽 끝을 따라 옮긴다.
+            ("HUD_Message", "FitToVisibleWidth"),
+            // 좁은 화면 맞춤: 오프닝 대사 칸 왼쪽을 화면 끝을 따라 들인다.
+            ("UI_OpeningProduction", "FitToVisibleWidth"),
+            // 좁은 화면 맞춤: 전리품 공개의 기둥·글 묶음을 옮기고 모자라면 글 칸 폭을 줄인다.
+            ("HUD_LootReveal", "FitToVisibleWidth"),
+            // 좁은 화면 맞춤: 지역 이동 팝업 폭을 8px 단위로 줄이고 하위 지역 칸을 같이 줄인다.
+            ("HUD_PopupNav_Main", "FitToVisibleWidth"),
         };
 
         // 화면을 띄운 직후 한 번만 실행해, 등장 연출이 끝난 상태로 맞춘다. (순서대로 실행)

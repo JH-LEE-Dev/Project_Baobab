@@ -1274,6 +1274,7 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
 
         UpdateConfirmButtonState(true);
 
+        FitConsentPanelToVisibleWidth();
         SnapConsentTogglesPixelPerfect();
 
         Sound.PlayUI(SoundID.ResultUIOpen);
@@ -1527,7 +1528,90 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
             if (false == string.IsNullOrEmpty(_txt)) consentDisagreeToggleLabel.text = _txt;
         }
 
+        FitConsentPanelToVisibleWidth();
         SnapConsentTogglesPixelPerfect();
+    }
+
+    // 좁은 화면 맞춤 값. 패널 테두리와 화면 끝 사이 여백(가로·세로), 패널 안쪽 좌우 여백을 줄이는 양,
+    // 세로가 넘칠 때만 줄이는 위아래 안쪽 여백의 최대치(위 40 → 18이면 제목이 테두리 아래 9px), 화면 위아래 여백. 항목 간격(spacing)은 두 토글 줄 사이 간격이기도 해서 건드리지 않는다.
+    private const float ConsentNarrowEdgeMargin = 8f;
+    private const int ConsentNarrowSidePaddingCut = 8;
+    private const int ConsentNarrowMaxVerticalPaddingCut = 22;
+    private const float ConsentNarrowEdgeMarginY = 4f;
+    private float consentTitleBaseWidth = -1f;
+    private float consentDescBaseWidth = -1f;
+    private RectOffset consentBasePadding;
+
+    /// <summary>
+    /// 좁은 화면(보이는 가로 640 미만)에서 동의 패널이 화면 밖으로 나가지 않게 맞춥니다.
+    ///  1) 원래 크기로 화면에 들어가면 그대로 둡니다. (기준 화면 16:9·16:10·울트라와이드 포함)
+    ///  2) 넘치면 패널 안쪽 좌우 여백을 20 → 12로 줄이고, 제목·본문 칸 폭을 화면에 맞춰 줄바꿈합니다. 글자 크기는 그대로입니다.
+    ///     패널 폭은 레이아웃(VerticalLayoutGroup + ContentSizeFitter)이 글 칸 폭 + 좌우 여백으로 정하고, 칸 폭은 짝수로 맞춰
+    ///     가운데 정렬된 패널 끝이 반 픽셀에 걸리지 않게 합니다.
+    ///  3) 줄이 늘어 확인 버튼까지 화면 세로를 넘으면, 넘친 만큼만 위아래 안쪽 여백을 줄입니다(최대 22씩, 러시아어처럼 본문이 9줄일 때).
+    /// </summary>
+    private void FitConsentPanelToVisibleWidth()
+    {
+        if (null == consentPanel) return;
+        VerticalLayoutGroup _layout = consentPanel.GetComponent<VerticalLayoutGroup>();
+        if (null == _layout) return;
+
+        if (0f > consentTitleBaseWidth && null != consentTitleText) consentTitleBaseWidth = consentTitleText.rectTransform.sizeDelta.x;
+        if (0f > consentDescBaseWidth && null != consentDescText) consentDescBaseWidth = consentDescText.rectTransform.sizeDelta.x;
+        if (null == consentBasePadding) consentBasePadding = new RectOffset(_layout.padding.left, _layout.padding.right, _layout.padding.top, _layout.padding.bottom);
+
+        RectTransform _rootRect = NarrowScreenLayout.FindRootCanvasRect(transform);
+        float _baseTextWidth = Mathf.Max(consentTitleBaseWidth, consentDescBaseWidth);
+        float _visibleWidth = NarrowScreenLayout.GetVisibleRect(_rootRect).width;
+        bool _bNarrowed = 0f < NarrowScreenLayout.GetShortfall(_rootRect)
+            && _baseTextWidth + consentBasePadding.horizontal > _visibleWidth - (ConsentNarrowEdgeMargin * 2f);
+
+        int _left = consentBasePadding.left;
+        int _right = consentBasePadding.right;
+        float _maxTextWidth = float.MaxValue;
+        if (true == _bNarrowed)
+        {
+            _left = Mathf.Max(0, _left - ConsentNarrowSidePaddingCut);
+            _right = Mathf.Max(0, _right - ConsentNarrowSidePaddingCut);
+            _maxTextWidth = NarrowScreenLayout.FloorToEven(_visibleWidth - (ConsentNarrowEdgeMargin * 2f) - (_left + _right));
+        }
+
+        SetConsentTextWidth(consentTitleText, consentTitleBaseWidth, _maxTextWidth);
+        SetConsentTextWidth(consentDescText, consentDescBaseWidth, _maxTextWidth);
+        SetConsentPadding(_layout, _left, _right, consentBasePadding.top, consentBasePadding.bottom);
+
+        RectTransform _stack = consentPanel.transform.parent as RectTransform;
+        if (false == _bNarrowed || null == _stack || null == _rootRect) return;
+
+        // 패널 크기(ContentSizeFitter)를 먼저 확정해야 바깥 묶음(패널 + 확인 버튼)이 그 높이로 쌓인다.
+        LayoutRebuilder.ForceRebuildLayoutImmediate(consentPanel.transform as RectTransform);
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_stack);
+
+        float _over = _stack.rect.height - (_rootRect.rect.height - (ConsentNarrowEdgeMarginY * 2f));
+        if (0f >= _over) return;
+
+        int _cut = Mathf.Min(ConsentNarrowMaxVerticalPaddingCut, Mathf.CeilToInt(_over * 0.5f));
+        SetConsentPadding(_layout, _left, _right, consentBasePadding.top - _cut, consentBasePadding.bottom - _cut);
+    }
+
+    private static void SetConsentPadding(VerticalLayoutGroup _layout, int _left, int _right, int _top, int _bottom)
+    {
+        RectOffset _padding = _layout.padding;
+        if (_padding.left == _left && _padding.right == _right && _padding.top == _top && _padding.bottom == _bottom) return;
+
+        _layout.padding = new RectOffset(_left, _right, _top, _bottom);
+    }
+
+    private static void SetConsentTextWidth(TextMeshProUGUI _text, float _baseWidth, float _maxWidth)
+    {
+        if (null == _text || 0f > _baseWidth) return;
+
+        float _width = Mathf.Min(_baseWidth, _maxWidth);
+        Vector2 _size = _text.rectTransform.sizeDelta;
+        if (_size.x == _width) return;
+
+        _size.x = _width;
+        _text.rectTransform.sizeDelta = _size;
     }
 
     private void SnapConsentTogglesPixelPerfect()
