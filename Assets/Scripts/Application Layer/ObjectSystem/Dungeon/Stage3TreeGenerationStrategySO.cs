@@ -9,6 +9,9 @@ public class Stage3TreeGenerationStrategySO : TreeGenerationStrategySO
     private Dictionary<TreeObj, int> treeTriggerGroupDict = new Dictionary<TreeObj, int>();
     private Dictionary<int, List<Vector3>> groupStarPositions = new Dictionary<int, List<Vector3>>();
     private Dictionary<int, int> groupRemainingStarCount = new Dictionary<int, int>();
+    // 별자리 그룹(군집)의 나무 전체와 각 나무의 스폰 밑동 좌표(같은 순서). 발현 때 군집 나무의 배리어를 모두 깨는 데 쓴다.
+    private Dictionary<int, List<TreeObj>> groupClusterTrees = new Dictionary<int, List<TreeObj>>();
+    private Dictionary<int, List<Vector3>> groupClusterRootPositions = new Dictionary<int, List<Vector3>>();
     private int nextGroupId = 0;
 
     public override IEnumerator SpawnInitialTrees(InDungeonObjectManager _manager, List<Vector3> _grassTilePositions)
@@ -17,6 +20,8 @@ public class Stage3TreeGenerationStrategySO : TreeGenerationStrategySO
         treeTriggerGroupDict.Clear();
         groupStarPositions.Clear();
         groupRemainingStarCount.Clear();
+        groupClusterTrees.Clear();
+        groupClusterRootPositions.Clear();
         nextGroupId = 0;
 
         // 이전 생성이 5단계 전에 중단(StopCoroutine)됐다면 미뤄 둔 군집이 남아 있다. 그룹 번호가 0부터 다시 매겨지므로
@@ -337,6 +342,11 @@ public class Stage3TreeGenerationStrategySO : TreeGenerationStrategySO
         }
 
         groupRemainingStarCount[_groupId] = positions.Count;
+
+        // 이 별자리의 군집 나무 전체(별 표식 나무 포함). spawnedGroupTrees는 호출부가 방금 풀로 돌아간 나무를 거른 목록이다.
+        groupClusterTrees[_groupId] = new List<TreeObj>(spawnedGroupTrees);
+        groupClusterRootPositions[_groupId] = new List<Vector3>(spawnedGroupRootPositions);
+
         _manager.RegisterConstellationDottedLine(_groupId, positions);
     }
 
@@ -377,8 +387,10 @@ public class Stage3TreeGenerationStrategySO : TreeGenerationStrategySO
 
         if (remaining <= 0 && groupStarPositions.TryGetValue(groupId, out List<Vector3> positions))
         {
-            // 별자리 발현: 그룹의 모든 별 표식 나무가 벌목됨
-            _manager.TriggerConstellationManifestation(groupId, positions);
+            // 별자리 발현: 그룹의 모든 별 표식 나무가 벌목됨. 군집 나무 목록을 함께 넘겨 발현 때 군집 전체의 배리어를 깬다.
+            groupClusterTrees.TryGetValue(groupId, out List<TreeObj> clusterTrees);
+            groupClusterRootPositions.TryGetValue(groupId, out List<Vector3> clusterRootPositions);
+            _manager.TriggerConstellationManifestation(groupId, positions, clusterTrees, clusterRootPositions);
         }
     }
 
