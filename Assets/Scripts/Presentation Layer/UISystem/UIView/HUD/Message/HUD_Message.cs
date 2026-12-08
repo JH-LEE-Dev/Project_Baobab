@@ -64,8 +64,8 @@ public class HUD_Message : MonoBehaviour
 
         if (null != localizationManager)
         {
-            localizationManager.OnLanguageChanged -= RefreshTexts;
-            localizationManager.OnLanguageChanged += RefreshTexts;
+            localizationManager.OnLanguageChanged -= HandleLanguageChanged;
+            localizationManager.OnLanguageChanged += HandleLanguageChanged;
         }
 
         Hide();
@@ -74,9 +74,29 @@ public class HUD_Message : MonoBehaviour
     public void Release()
     {
         if (null != localizationManager)
-            localizationManager.OnLanguageChanged -= RefreshTexts;
+            localizationManager.OnLanguageChanged -= HandleLanguageChanged;
 
         PlayCompletedEvent = null;
+    }
+
+    // 배너가 떠 있는 동안(ESC 일시정지 중 옵션에서) 언어가 바뀌면 새 문구로 칸 폭·띠 높이를 다시 맞춘다.
+    // 맞춤은 원래 값에서 다시 계산하므로 몇 번 불러도 같고, 기준 화면에서는 아무 값도 쓰지 않는다.
+    private void HandleLanguageChanged()
+    {
+        RefreshTexts();
+
+        if (true == gameObject.activeInHierarchy)
+            FitToVisibleWidth();
+    }
+
+    // 배너가 떠 있는 동안 화면 크기가 바뀌면(Alt+Enter로 창모드 ↔ 전체화면 등) 다시 맞춘다.
+    // 이 배너는 캔버스에 맞춰 늘어나지 않아 크기 변경 알림을 받지 못하므로, 떠 있는 동안(몇 초)만 맞춘 때의 캔버스 크기와 비교한다.
+    private void LateUpdate()
+    {
+        if (null == narrowFittedRootRect || narrowFittedRootRect.rect.size == narrowFittedCanvasSize)
+            return;
+
+        FitToVisibleWidth();
     }
 
     public void SetMessage(ForestType _forestType, DungeonState _dungeonState)
@@ -223,6 +243,8 @@ public class HUD_Message : MonoBehaviour
         }
 
         RectTransform _rootRect = NarrowScreenLayout.FindRootCanvasRect(transform);
+        narrowFittedRootRect = _rootRect;
+        narrowFittedCanvasSize = null != _rootRect ? _rootRect.rect.size : Vector2.zero;
         float _inset = NarrowScreenLayout.GetEdgeInset(_rootRect);
         Vector2 _target = new Vector2(visualBaseX + _inset, visualBaseY);
         if (visualRect.anchoredPosition != _target)
@@ -233,6 +255,10 @@ public class HUD_Message : MonoBehaviour
         if (0f < _titleExtra)
             visualRect.anchoredPosition = new Vector2(_target.x, visualBaseY - _titleExtra);
     }
+
+    // 마지막으로 맞춘 때의 루트 캔버스와 그 크기. 떠 있는 동안 크기가 바뀌면 다시 맞춘다(LateUpdate).
+    private RectTransform narrowFittedRootRect;
+    private Vector2 narrowFittedCanvasSize;
 
     // 좁은 화면 맞춤에서 건드리는 칸들의 원래 값.
     private bool hasNarrowTextBase;

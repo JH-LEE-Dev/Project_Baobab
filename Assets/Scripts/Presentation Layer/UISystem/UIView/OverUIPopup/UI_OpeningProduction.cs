@@ -828,6 +828,21 @@ public class UI_OpeningProduction : MonoBehaviour
         }
     }
 
+    // 재생 중에 화면 크기가 바뀌면(Alt+Enter로 창모드 ↔ 전체화면 등) 대사 칸 여백을 다시 맞추고, 입력 대기 중이면
+    // 줄 수가 달라질 수 있으므로 안내 아이콘도 다시 붙인다. 이 창은 캔버스 전체로 늘어나 있어 캔버스 크기가 바뀔 때 불린다.
+    // 한 번도 맞춘 적 없으면(재생 전) 건너뛴다. 기준 화면에서는 여백이 그대로라 아무 값도 쓰지 않는다.
+    private void OnRectTransformDimensionsChange()
+    {
+        if (null == baseTextMargins || false == gameObject.activeInHierarchy)
+            return;
+
+        FitToVisibleWidth();
+        if (true == isAdvanceInputArmed)
+        {
+            LayoutAdvancePrompt(true);
+        }
+    }
+
     public void ApplyLocalization()
     {
         if (null == localizationManager || null == introSceneElements)

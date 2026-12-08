@@ -579,6 +579,17 @@ public class HUD_LootReveal : MonoBehaviour
         FitNarrowHeight();
     }
 
+    // 떠 있는 동안 화면 크기가 바뀌면(Alt+Enter로 창모드 ↔ 전체화면 등) 다시 맞춘다. 이 창은 캔버스 전체로 늘어나 있어
+    // 캔버스 크기가 바뀔 때 불린다. 맞춤은 지금 적용된 이동·축소를 빼고 다시 계산하므로 몇 번 불러도 결과가 같고,
+    // 기준 화면에서는 아무 값도 쓰지 않는다. 글은 이미 채워져 있으므로 Show의 배치 단계(폭 → 세로)만 다시 한다.
+    private void OnRectTransformDimensionsChange()
+    {
+        if (false == isShowing || true == isHiding || false == hasNarrowBase || false == gameObject.activeInHierarchy)
+            return;
+
+        FitToVisibleWidth();
+    }
+
     // ─── 좁은 화면 세로 맞춤 ──────────────────────────────────────────────────
     private RectTransform narrowTopStrip;       // 가로 띠 중 맨 위 / 맨 아래 조각. 이 둘의 높이만 늘려 띠 전체를 키운다.
     private RectTransform narrowBottomStrip;

@@ -63,6 +63,18 @@ public class HUD_PopupNav_SubRegionGroup : MonoBehaviour
     {
         isNarrowLayout = _bNarrow;
     }
+
+    /// <summary>
+    /// 팝업이 떠 있는 동안 좁은 화면 맞춤이 다시 돌아 칸 폭이 바뀌었을 때, 지금 놓인 하위 지역 버튼을 새 폭에 다시 놓는다.
+    /// 배치는 대지역별 고정 시드라 같은 폭이면 같은 자리가 나온다. 등장 연출은 세로 크기만 움직이므로 연출 중이어도 겹치지 않는다.
+    /// </summary>
+    public void RelayoutForWidthChange()
+    {
+        if (MapType.None == currentDisplayedMapType || 0 == activeSubRegionButtons.Count)
+            return;
+
+        DistributeButtonsEvenly(currentDisplayedMapType);
+    }
     
 
 

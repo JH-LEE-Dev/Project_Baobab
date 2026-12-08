@@ -1565,6 +1565,17 @@ public class UI_InitialSetupPopup : MonoBehaviour, IUIDepthCloseable
     ///  5) 800×600(보이는 400×300)처럼 그래도 넘치면 글 칸을 16 넓혀 줄 수를 줄여 보고, 6) 그래도 넘치면 본문 줄 간격을 16까지 줄입니다.
     /// 기준 화면에서는 여백·간격·칸 폭이 모두 프리팹 값 그대로이며 값이 같으면 쓰지 않습니다.
     /// </summary>
+    // 동의 패널이 떠 있는 동안 화면 크기가 바뀌면(Alt+Enter로 창모드 ↔ 전체화면 등) 다시 맞춘다. 이 창은 캔버스 전체로
+    // 늘어나 있어 캔버스 크기가 바뀔 때 불린다. 언어를 바꿀 때(RefreshLocalizedTexts)와 같은 순서로 맞추고 토글을 픽셀에 붙인다.
+    private void OnRectTransformDimensionsChange()
+    {
+        if (null == consentPanel || false == consentPanel.gameObject.activeInHierarchy)
+            return;
+
+        FitConsentPanelToVisibleWidth();
+        SnapConsentTogglesPixelPerfect();
+    }
+
     private void FitConsentPanelToVisibleWidth()
     {
         if (null == consentPanel) return;

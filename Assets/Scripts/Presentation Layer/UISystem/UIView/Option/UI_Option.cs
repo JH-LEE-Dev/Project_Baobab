@@ -544,6 +544,24 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     }
 
     /// <summary>
+    /// 좁게 맞춘 창에서 처음 켜지는 탭·행(그래픽·사운드·조작 탭, 게임패드 전용 행)을 다시 맞춥니다.
+    /// 한 번도 켜진 적 없는 글(TMP)은 Awake 전이라 줄 수를 셀 수 없어, 처음 맞출 때 꺾인 제목 행을 높이지 못했기 때문입니다.
+    /// 지금은 켜진 뒤라 줄 수를 셀 수 있습니다. 맞춤이 적용된 때만 하므로 보이는 가로 640 화면에서는 아무것도 하지 않습니다.
+    /// </summary>
+    private void RefitNarrowWidthAfterRowsShown()
+    {
+        if (false == bNarrowWidthApplied || false == isInitialized || false == gameObject.activeInHierarchy) return;
+
+        RectTransform _cursorTarget = GetNarrowCursorTarget();
+        Vector2 _cursorTargetSize = (null != _cursorTarget) ? _cursorTarget.rect.size : Vector2.zero;
+        if (true == FitToVisibleWidth())
+        {
+            RefreshCurrentTabScrollbar();
+            RequestNarrowCursorBoxRefresh(_cursorTarget, _cursorTargetSize);
+        }
+    }
+
+    /// <summary>
     /// 창이 열린 채 다시 맞추면 행·탭 크기가 바뀌는데, 커서 상자는 처음 띄울 때 잡은 크기를 계속 쓴다.
     /// 행 폭은 레이아웃이 그 프레임 끝에 다시 정하므로, 다음 프레임 Update에서 커서가 가리키던 행의 크기가
     /// 맞추기 전과 달라졌을 때만 그 행이 커서를 다시 띄우게 한다. (크기가 그대로면 아무것도 하지 않는다)
@@ -1257,6 +1275,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     {
         RefreshGamepadOptionsVisibility();
         RefreshControlTabVisibility(EInputDeviceType.Gamepad == _device);
+        RefitNarrowWidthAfterRowsShown();
         SetupOptionNavigation();
         RefreshShortcutIcons();
 
@@ -2083,6 +2102,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private void OnTabGroupChanged(int _index)
     {
         RefreshControlTabVisibility();
+        RefitNarrowWidthAfterRowsShown();
         SetupOptionNavigation();
         RefreshShortcutIcons();
         RefreshCurrentTabScrollbar();
@@ -2648,6 +2668,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private void OnGamepadConnectionChanged(bool _isConnected)
     {
         RefreshGamepadOptionsVisibility();
+        RefitNarrowWidthAfterRowsShown();
     }
 
     private void OnCameraShakeChanged(float _val) { settings.SetCameraShake(_val); UpdateApplyButtonState(); }

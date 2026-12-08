@@ -525,6 +525,22 @@ public class HUD_PopupNav_Main : MonoBehaviour
         }
     }
 
+    // 떠 있는 동안 화면 크기가 바뀌면(Alt+Enter로 창모드 ↔ 전체화면 등) 다시 맞춘다. 이 창은 캔버스 전체로 늘어나 있어
+    // 캔버스 크기가 바뀔 때 불린다. 팝업 폭이 바뀌었으면 이미 놓인 하위 지역 버튼도 새 칸 폭에 다시 놓는다.
+    // 기준 화면에서는 맞춤이 아무 값도 쓰지 않아 폭이 그대로이므로 다시 놓지 않는다.
+    private void OnRectTransformDimensionsChange()
+    {
+        if (false == hasNavNarrowBase || true == isClosing || false == gameObject.activeInHierarchy || null == interactiveUIPanel)
+            return;
+
+        float _widthBefore = interactiveUIPanel.sizeDelta.x;
+        FitToVisibleWidth();
+        if (_widthBefore != interactiveUIPanel.sizeDelta.x && null != subRegionGroup)
+        {
+            subRegionGroup.RelayoutForWidthChange();
+        }
+    }
+
     private void CacheNavNarrowBase()
     {
         hasNavNarrowBase = true;
