@@ -101,6 +101,8 @@ public class Drone : MonoBehaviour
 
     [Header("Shadow (Boomerang/LogItem과 동일한 방식)")]
     [SerializeField] private SpriteRenderer shadowSpriteRenderer; // Shadow Material을 쓰는 별도 렌더러. 본체와 동일한 프레임/FlipX를 매 프레임 그대로 따라간다.
+    // 드론 그림자 렌더러(바닥 자리). 벌목 로봇+ 투사체 그림자가 땅 높이·표시 여부·정렬 층을 여기서 읽는다.
+    public SpriteRenderer ShadowRenderer => shadowSpriteRenderer;
 
     [Header("Muzzle Points (연쇄 타격 VFX 시작점)")]
     [SerializeField] private Transform muzzleRight;
