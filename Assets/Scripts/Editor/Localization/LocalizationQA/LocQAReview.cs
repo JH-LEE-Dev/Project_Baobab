@@ -48,6 +48,11 @@ namespace LocalizationQA
         // 비어 있으면 설정의 기본 견본 값(999)을 넣는다.
         public string samples;
 
+        // 그리던 화면이 잠시 없어져 원래 부품에서 그리도록 옮겼을 때의 원래 화면. 화면이 돌아오면 되돌린다.
+        public string homeGuid;
+        public string homePath;
+        public int homeDepth;
+
         public string Key => slotGuid + "|" + slotPath + "|" + entryId;
         public string SlotKey => slotGuid + "|" + slotPath;
     }
@@ -63,6 +68,11 @@ namespace LocalizationQA
         public int contextDepth;
         public string defaultText;
         public bool ignored;
+
+        // 그리던 화면이 잠시 없어져 원래 부품에서 그리도록 옮겼을 때의 원래 화면. 화면이 돌아오면 되돌린다.
+        public string homeGuid;
+        public string homePath;
+        public int homeDepth;
 
         public string SlotKey => slotGuid + "|" + slotPath;
     }
@@ -92,6 +102,8 @@ namespace LocalizationQA
         public int removedSlots;    // 문구가 연결되지 않은 칸 기록
         public int removedMarks;    // 지워지는 연결에 걸려 있던 판정(언어별) 수
         public int moved;           // 그리던 화면에서 빠져 원본 프리팹에서 그리게 된 칸
+        public int restored;        // 원래 그리던 화면이 돌아와 되돌린 칸
+        public int homeCleared;     // 다른 화면으로 바뀌어 원래 화면 기억만 지운 칸 (알림에는 안 띄움)
 
         public bool HasRemovals => removedItems.Count > 0 || removedSlots > 0;
     }
@@ -101,10 +113,12 @@ namespace LocalizationQA
     {
         public string item;
         public int state;
-        public string hash;     // 판정할 때의 문구. 번역이 바뀌면 다시 검수해야 한다.
+        public string hash;     // 판정할 때의 문구(와 표시 형식·견본 값). 바뀌면 다시 검수해야 한다.
         public string memo;
         public string by;
         public string at;
+        public string text;     // 판정할 때의 문구. "번역 바뀜"일 때 지금 문구와 견주어 보여 준다.
+        public string res;      // 판정할 때 보던 해상도 (예: 1920×1080)
     }
 
     [Serializable]
@@ -150,7 +164,8 @@ namespace LocalizationQA
         private bool itemsDirty;
         private double lastChange;
 
-        public int Version { get; private set; }
+        public int Version { get; private set; }        // 판정까지 포함해 무엇이든 바뀌면 오른다
+        public int ItemsVersion { get; private set; }   // 항목·칸 목록이 바뀔 때만 오른다
         public List<LocQAReviewItem> Items => itemsFile.items;
         public List<LocQAReviewSlot> Slots => itemsFile.slots;
 
@@ -168,48 +183,53 @@ namespace LocalizationQA
         }
 
         // //읽기·쓰기
+        // 파일마다 마지막으로 읽거나 쓴 내용을 기억해 둔다(base). 저장할 때 디스크가 그 뒤 바뀌었으면(git pull 등)
+        // 디스크 내용을 받아들이고, 이 편집기에서 base 이후 바꾼 것만 그 위에 다시 얹는다. (3자 병합)
+        // 읽다가 실패한 파일(병합 충돌 표시 등)은 저장을 막는다. 빈 데이터로 원본을 덮어쓰지 않게 하기 위해서다.
+        private string itemsBase;
+        private readonly Dictionary<Language, string> marksBase = new Dictionary<Language, string>();
+        private bool itemsBlocked;
+        private readonly HashSet<Language> blockedLanguages = new HashSet<Language>();
+
+        /// <summary>읽지 못해 저장을 멈춘 파일이 있으면 그 안내, 없으면 null</summary>
+        public string BlockedMessage
+        {
+            get
+            {
+                if (false == itemsBlocked && 0 == blockedLanguages.Count) return null;
+                List<string> _files = new List<string>(1 + blockedLanguages.Count);
+                if (true == itemsBlocked) _files.Add(ITEMS_FILE);
+                foreach (Language _lang in blockedLanguages) _files.Add(Path.GetFileName(MarksPath(_lang)));
+                return $"{string.Join(", ", _files)} 파일을 읽지 못해 이 파일들의 저장을 멈췄습니다. (병합 충돌 표시 <<<<<<< 등)\n"
+                    + "파일을 고치면 자동으로 다시 읽습니다. 그동안 이 파일들에 한 변경은 저장되지 않습니다.";
+            }
+        }
+
         private static LocQAReviewData Load()
         {
             LocQAReviewData _data = new LocQAReviewData();
 
-            string _itemsPath = Path.Combine(FOLDER, ITEMS_FILE);
-            if (true == File.Exists(_itemsPath))
+            string _itemsText = ReadOrNull(ItemsPath);
+            if (true == TryParseItems(_itemsText, out LocQAReviewItemsFile _items)) _data.itemsFile = _items;
+            else
             {
-                try
-                {
-                    LocQAReviewItemsFile _file = JsonUtility.FromJson<LocQAReviewItemsFile>(File.ReadAllText(_itemsPath, Encoding.UTF8));
-                    if (null != _file) _data.itemsFile = _file;
-                }
-                catch (Exception _e)
-                {
-                    Debug.LogError($"[LocalizationQA] {_itemsPath} 읽기 실패: {_e.Message}");
-                }
+                _data.itemsBlocked = true;
+                Debug.LogError($"[LocalizationQA] {ItemsPath} 읽기 실패 — 파일을 고칠 때까지 저장하지 않습니다.");
             }
-            if (null == _data.itemsFile.items) _data.itemsFile.items = new List<LocQAReviewItem>();
-            if (null == _data.itemsFile.slots) _data.itemsFile.slots = new List<LocQAReviewSlot>();
-            if (null == _data.itemsFile.rejected) _data.itemsFile.rejected = new List<string>();
-            if (null == _data.itemsFile.unused) _data.itemsFile.unused = new List<LocQAUnusedEntry>();
+            _data.itemsBase = _itemsText;
             _data.RebuildIndex();
 
             for (int i = 0; i < LocQALanguages.All.Length; i++)
             {
                 Language _lang = LocQALanguages.All[i];
-                LocQAReviewMarksFile _marks = null;
-                string _path = MarksPath(_lang);
-                if (true == File.Exists(_path))
+                string _text = ReadOrNull(MarksPath(_lang));
+                if (false == TryParseMarks(_text, _lang, out LocQAReviewMarksFile _marks))
                 {
-                    try { _marks = JsonUtility.FromJson<LocQAReviewMarksFile>(File.ReadAllText(_path, Encoding.UTF8)); }
-                    catch (Exception _e) { Debug.LogError($"[LocalizationQA] {_path} 읽기 실패: {_e.Message}"); }
+                    _data.blockedLanguages.Add(_lang);
+                    Debug.LogError($"[LocalizationQA] {MarksPath(_lang)} 읽기 실패 — 파일을 고칠 때까지 저장하지 않습니다.");
                 }
-                if (null == _marks) _marks = new LocQAReviewMarksFile();
-                if (null == _marks.marks) _marks.marks = new List<LocQAReviewMark>();
-                _marks.language = _lang.ToString();
-
-                Dictionary<string, LocQAReviewMark> _map = new Dictionary<string, LocQAReviewMark>(_marks.marks.Count, StringComparer.Ordinal);
-                for (int m = 0; m < _marks.marks.Count; m++) _map[_marks.marks[m].item] = _marks.marks[m];
-
-                _data.markFiles[_lang] = _marks;
-                _data.marks[_lang] = _map;
+                _data.marksBase[_lang] = _text;
+                _data.SetMarksFile(_lang, _marks);
             }
 
             EditorApplication.update -= AutoSave;
@@ -221,7 +241,80 @@ namespace LocalizationQA
             return _data;
         }
 
+        private static string ItemsPath => Path.Combine(FOLDER, ITEMS_FILE);
         private static string MarksPath(Language _lang) => Path.Combine(FOLDER, "Marks_" + _lang + ".json");
+
+        private static string ReadOrNull(string _path)
+        {
+            if (false == File.Exists(_path)) return null;
+            try { return File.ReadAllText(_path, Encoding.UTF8); }
+            catch (Exception _e)
+            {
+                Debug.LogWarning($"[LocalizationQA] {_path} 읽기 실패: {_e.Message}");
+                return null;
+            }
+        }
+
+        // git이 줄바꿈을 CRLF로 바꿔 받아도 같은 내용으로 본다.
+        private static bool SameText(string _a, string _b)
+        {
+            if (null == _a || null == _b) return null == _a && null == _b;
+            return string.Equals(_a.Replace("\r\n", "\n"), _b.Replace("\r\n", "\n"), StringComparison.Ordinal);
+        }
+
+        /// <summary>파일이 없거나 비었으면 빈 데이터로 성공, 내용이 깨졌으면 실패.</summary>
+        private static bool TryParseItems(string _text, out LocQAReviewItemsFile _file)
+        {
+            _file = new LocQAReviewItemsFile();
+            if (false == string.IsNullOrWhiteSpace(_text))
+            {
+                try
+                {
+                    LocQAReviewItemsFile _parsed = JsonUtility.FromJson<LocQAReviewItemsFile>(_text);
+                    if (null == _parsed) return false;
+                    _file = _parsed;
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
+            if (null == _file.items) _file.items = new List<LocQAReviewItem>();
+            if (null == _file.slots) _file.slots = new List<LocQAReviewSlot>();
+            if (null == _file.rejected) _file.rejected = new List<string>();
+            if (null == _file.unused) _file.unused = new List<LocQAUnusedEntry>();
+            return true;
+        }
+
+        private static bool TryParseMarks(string _text, Language _lang, out LocQAReviewMarksFile _file)
+        {
+            _file = new LocQAReviewMarksFile();
+            bool _ok = true;
+            if (false == string.IsNullOrWhiteSpace(_text))
+            {
+                try
+                {
+                    LocQAReviewMarksFile _parsed = JsonUtility.FromJson<LocQAReviewMarksFile>(_text);
+                    if (null == _parsed) _ok = false;
+                    else _file = _parsed;
+                }
+                catch (Exception)
+                {
+                    _ok = false;
+                }
+            }
+            if (null == _file.marks) _file.marks = new List<LocQAReviewMark>();
+            _file.language = _lang.ToString();
+            return _ok;
+        }
+
+        private void SetMarksFile(Language _lang, LocQAReviewMarksFile _file)
+        {
+            Dictionary<string, LocQAReviewMark> _map = new Dictionary<string, LocQAReviewMark>(_file.marks.Count, StringComparer.Ordinal);
+            for (int m = 0; m < _file.marks.Count; m++) _map[_file.marks[m].item] = _file.marks[m];
+            markFiles[_lang] = _file;
+            marks[_lang] = _map;
+        }
 
         private static void AutoSave()
         {
@@ -236,27 +329,217 @@ namespace LocalizationQA
             shared?.SaveNow();
         }
 
+        /// <summary>바꾼 것을 저장한다. 디스크가 그 사이 바뀌었으면 합친 뒤 저장한다.</summary>
         public void SaveNow()
         {
             if (false == itemsDirty && 0 == dirtyLanguages.Count) return;
+            Sync();
+        }
+
+        /// <summary>
+        /// 디스크와 맞춘다. 디스크가 바뀐 파일은 받아들이고(바꾼 게 있으면 그 위에 얹어 저장), 바꾼 것만 있는 파일은 저장한다.
+        /// 검수 폴더의 JSON이 다시 가져와질 때(git pull) 자동으로 불린다.
+        /// </summary>
+        public void Sync()
+        {
             Directory.CreateDirectory(FOLDER);
             UTF8Encoding _utf8 = new UTF8Encoding(false);
+            bool _fromDisk = false;
+            int _conflicts = 0;
 
-            if (true == itemsDirty)
+            // 항목
+            string _disk = ReadOrNull(ItemsPath);
+            if (true == itemsBlocked)
+            {
+                // 파일이 고쳐졌으면 디스크 내용으로 다시 시작한다. (막혀 있는 동안 메모리는 빈 데이터에서 시작했으므로 얹지 않는다)
+                if (false == SameText(_disk, itemsBase) && true == TryParseItems(_disk, out LocQAReviewItemsFile _fixed))
+                {
+                    itemsFile = _fixed;
+                    itemsBase = _disk;
+                    itemsBlocked = false;
+                    _fromDisk = true;
+                    RebuildIndex();
+                }
+                else
+                {
+                    itemsBase = _disk;
+                }
+                itemsDirty = false;
+            }
+            else if (false == SameText(_disk, itemsBase))
+            {
+                if (false == TryParseItems(_disk, out LocQAReviewItemsFile _theirs))
+                {
+                    itemsBlocked = true;
+                    itemsBase = _disk;
+                    itemsDirty = false;
+                    Debug.LogError($"[LocalizationQA] {ItemsPath}가 밖에서 바뀌었는데 읽을 수 없습니다 — 파일을 고칠 때까지 저장하지 않습니다.");
+                }
+                else
+                {
+                    if (true == itemsDirty)
+                    {
+                        TryParseItems(itemsBase, out LocQAReviewItemsFile _base);
+                        itemsFile = MergeItems(_base, _theirs, itemsFile, ref _conflicts);
+                    }
+                    else
+                    {
+                        itemsFile = _theirs;
+                    }
+                    itemsBase = _disk;
+                    _fromDisk = true;
+                    RebuildIndex();
+                }
+            }
+            if (true == itemsDirty && false == itemsBlocked)
             {
                 itemsFile.items.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
                 itemsFile.slots.Sort((a, b) => string.CompareOrdinal(a.SlotKey, b.SlotKey));
-                File.WriteAllText(Path.Combine(FOLDER, ITEMS_FILE), JsonUtility.ToJson(itemsFile, true), _utf8);
+                string _text = EmptyHomeFields.Replace(JsonUtility.ToJson(itemsFile, true), string.Empty);   // 옮긴 적 없는 칸은 원래 화면 기억을 적지 않는다
+                File.WriteAllText(ItemsPath, _text, _utf8);
+                itemsBase = _text;
                 itemsDirty = false;
             }
 
-            foreach (Language _lang in dirtyLanguages)
+            // 판정 (언어별)
+            for (int i = 0; i < LocQALanguages.All.Length; i++)
             {
-                LocQAReviewMarksFile _file = markFiles[_lang];
-                _file.marks.Sort((a, b) => string.CompareOrdinal(a.item, b.item));
-                File.WriteAllText(MarksPath(_lang), JsonUtility.ToJson(_file, true), _utf8);
+                Language _lang = LocQALanguages.All[i];
+                bool _dirty = dirtyLanguages.Contains(_lang);
+                string _marksDisk = ReadOrNull(MarksPath(_lang));
+                marksBase.TryGetValue(_lang, out string _marksBase);
+
+                if (true == blockedLanguages.Contains(_lang))
+                {
+                    if (false == SameText(_marksDisk, _marksBase) && true == TryParseMarks(_marksDisk, _lang, out LocQAReviewMarksFile _fixed))
+                    {
+                        SetMarksFile(_lang, _fixed);
+                        blockedLanguages.Remove(_lang);
+                        _fromDisk = true;
+                    }
+                    marksBase[_lang] = _marksDisk;
+                    dirtyLanguages.Remove(_lang);
+                    continue;
+                }
+
+                if (false == SameText(_marksDisk, _marksBase))
+                {
+                    if (false == TryParseMarks(_marksDisk, _lang, out LocQAReviewMarksFile _theirs))
+                    {
+                        blockedLanguages.Add(_lang);
+                        marksBase[_lang] = _marksDisk;
+                        dirtyLanguages.Remove(_lang);
+                        Debug.LogError($"[LocalizationQA] {MarksPath(_lang)}가 밖에서 바뀌었는데 읽을 수 없습니다 — 파일을 고칠 때까지 저장하지 않습니다.");
+                        continue;
+                    }
+                    if (true == _dirty)
+                    {
+                        TryParseMarks(_marksBase, _lang, out LocQAReviewMarksFile _base);
+                        _theirs.marks = MergeList(_base.marks, _theirs.marks, markFiles[_lang].marks, m => m.item, ref _conflicts);
+                    }
+                    SetMarksFile(_lang, _theirs);
+                    marksBase[_lang] = _marksDisk;
+                    _fromDisk = true;
+                }
+
+                if (true == _dirty)
+                {
+                    LocQAReviewMarksFile _file = markFiles[_lang];
+                    _file.marks.Sort((a, b) => string.CompareOrdinal(a.item, b.item));
+                    // 판정 당시 문구·해상도가 없는 판정(예전 판정)은 빈 칸을 적지 않는다. (판정 하나 바꿀 때 파일 전체가 바뀌지 않게)
+                    string _text = EmptyMarkFields.Replace(JsonUtility.ToJson(_file, true), string.Empty);
+                    File.WriteAllText(MarksPath(_lang), _text, _utf8);
+                    marksBase[_lang] = _text;
+                }
             }
             dirtyLanguages.Clear();
+
+            if (_conflicts > 0) Debug.LogWarning($"[LocalizationQA] 다른 사람의 변경과 같은 항목을 바꾼 곳 {_conflicts}개는 이 편집기의 변경을 남겼습니다.");
+            if (true == _fromDisk)
+            {
+                Version++;
+                ItemsVersion++;
+                Changed?.Invoke();
+            }
+        }
+
+        private static readonly Regex EmptyHomeFields = new Regex(@",\r?\n[ \t]*""(?:homeGuid|homePath)"": """"|,\r?\n[ \t]*""homeDepth"": 0(?=\r?\n)", RegexOptions.Compiled);
+        private static readonly Regex EmptyMarkFields = new Regex(@",\r?\n[ \t]*""(?:text|res)"": """"", RegexOptions.Compiled);
+
+        private static LocQAReviewItemsFile MergeItems(LocQAReviewItemsFile _base, LocQAReviewItemsFile _theirs, LocQAReviewItemsFile _mine, ref int _conflicts)
+        {
+            LocQAReviewItemsFile _result = new LocQAReviewItemsFile
+            {
+                items = MergeList(_base.items, _theirs.items, _mine.items, i => i.Key, ref _conflicts),
+                slots = MergeList(_base.slots, _theirs.slots, _mine.slots, s => s.SlotKey, ref _conflicts),
+                unused = MergeList(_base.unused, _theirs.unused, _mine.unused, u => u.entryId, ref _conflicts)
+            };
+
+            // 문자열 목록: 디스크 + (내가 더한 것) − (내가 뺀 것)
+            HashSet<string> _baseSet = new HashSet<string>(_base.rejected, StringComparer.Ordinal);
+            HashSet<string> _mineSet = new HashSet<string>(_mine.rejected, StringComparer.Ordinal);
+            HashSet<string> _rejected = new HashSet<string>(_theirs.rejected, StringComparer.Ordinal);
+            foreach (string _key in _mineSet) if (false == _baseSet.Contains(_key)) _rejected.Add(_key);
+            foreach (string _key in _baseSet) if (false == _mineSet.Contains(_key)) _rejected.Remove(_key);
+            _result.rejected = new List<string>(_rejected);
+            _result.rejected.Sort(StringComparer.Ordinal);
+            return _result;
+        }
+
+        /// <summary>
+        /// 키별 3자 병합. 디스크(theirs)를 바탕으로, base에서 내(mine)가 바꾸거나 더하거나 뺀 키만 내 것으로 바꾼다.
+        /// 같은 키를 양쪽이 다르게 바꿨으면 내 것을 남기고 충돌로 센다. 결과에는 가능한 한 내 인스턴스를 그대로 쓴다. (창이 쥔 참조 유지)
+        /// </summary>
+        private static List<T> MergeList<T>(List<T> _base, List<T> _theirs, List<T> _mine, Func<T, string> _keyOf, ref int _conflicts) where T : class
+        {
+            Dictionary<string, T> _b = ToMap(_base, _keyOf);
+            Dictionary<string, T> _t = ToMap(_theirs, _keyOf);
+            Dictionary<string, T> _m = ToMap(_mine, _keyOf);
+            Dictionary<string, T> _result = new Dictionary<string, T>(_t, StringComparer.Ordinal);
+
+            HashSet<string> _keys = new HashSet<string>(_b.Keys, StringComparer.Ordinal);
+            _keys.UnionWith(_m.Keys);
+            foreach (string _key in _keys)
+            {
+                _b.TryGetValue(_key, out T _bv);
+                _m.TryGetValue(_key, out T _mv);
+                if (true == SameValue(_bv, _mv)) continue;   // 내가 건드리지 않은 키
+
+                _t.TryGetValue(_key, out T _tv);
+                if (false == SameValue(_tv, _bv) && false == SameValue(_tv, _mv)) _conflicts++;
+                if (null == _mv) _result.Remove(_key);
+                else _result[_key] = _mv;
+            }
+
+            List<T> _list = new List<T>(_result.Count);
+            foreach (KeyValuePair<string, T> _pair in _result)
+            {
+                _list.Add(true == _m.TryGetValue(_pair.Key, out T _mine2) && true == SameValue(_mine2, _pair.Value) ? _mine2 : _pair.Value);
+            }
+            return _list;
+        }
+
+        private static Dictionary<string, T> ToMap<T>(List<T> _list, Func<T, string> _keyOf) where T : class
+        {
+            Dictionary<string, T> _map = new Dictionary<string, T>(null != _list ? _list.Count : 0, StringComparer.Ordinal);
+            if (null == _list) return _map;
+            for (int i = 0; i < _list.Count; i++)
+            {
+                if (null != _list[i]) _map[_keyOf(_list[i]) ?? string.Empty] = _list[i];
+            }
+            return _map;
+        }
+
+        private static bool SameValue<T>(T _a, T _b) where T : class
+        {
+            if (null == _a || null == _b) return null == _a && null == _b;
+            return ReferenceEquals(_a, _b) || JsonUtility.ToJson(_a) == JsonUtility.ToJson(_b);
+        }
+
+        /// <summary>검수 폴더 JSON이 다시 가져와졌을 때(git pull 등). 이미 불러온 데이터가 있을 때만 맞춘다.</summary>
+        public static void OnReviewFilesImported()
+        {
+            shared?.Sync();
         }
 
         /// <summary>디스크에서 다시 읽는다. (git pull로 다른 사람의 판정을 받은 뒤)</summary>
@@ -308,7 +591,11 @@ namespace LocalizationQA
 
         private void Touch(bool _items)
         {
-            if (true == _items) itemsDirty = true;
+            if (true == _items)
+            {
+                itemsDirty = true;
+                ItemsVersion++;
+            }
             lastChange = EditorApplication.timeSinceStartup;
             Version++;
             Changed?.Invoke();
@@ -475,6 +762,9 @@ namespace LocalizationQA
                         source = _item.source,
                         template = _item.template ?? string.Empty,
                         samples = _item.samples ?? string.Empty,
+                        homeGuid = _item.homeGuid,
+                        homePath = _item.homePath,
+                        homeDepth = _item.homeDepth,
                     };
                     itemsFile.items.Add(_moved);
                     itemsByKey[_key] = _moved;
@@ -487,7 +777,7 @@ namespace LocalizationQA
                     Dictionary<string, LocQAReviewMark> _map = marks[_marks[m].Key];
                     if (true == _map.ContainsKey(_key)) continue;
                     LocQAReviewMark _old = _marks[m].Value;
-                    LocQAReviewMark _copy = new LocQAReviewMark { item = _key, state = _old.state, hash = _old.hash, memo = _old.memo, by = _old.by, at = _old.at };
+                    LocQAReviewMark _copy = new LocQAReviewMark { item = _key, state = _old.state, hash = _old.hash, memo = _old.memo, by = _old.by, at = _old.at, text = _old.text, res = _old.res };
                     _map[_key] = _copy;
                     markFiles[_marks[m].Key].marks.Add(_copy);
                     dirtyLanguages.Add(_marks[m].Key);
@@ -527,7 +817,7 @@ namespace LocalizationQA
         ///  - 칸은 그대로인데 그리던 화면에서 빠졌으면 칸의 원본 프리팹에서 그리도록 옮긴다. (목록 갱신이 더 알맞은 화면을 다시 찾는다)
         /// </summary>
         /// <param name="_apply">false면 바꾸지 않고 무엇이 바뀔지만 알려준다.</param>
-        /// <param name="_remove">false면 지우는 것은 빼고 화면 옮기기만 한다.</param>
+        /// <param name="_remove">false면 지우기와 화면 옮기기를 모두 미룬다. ('그대로 두기' — 프리팹을 잠시 옮기거나 지운 중) 원래 화면 되돌리기는 한다.</param>
         public LocQAPruneReport PruneMissing(bool _apply, bool _remove = true)
         {
             LocQAPruneReport _report = new LocQAPruneReport();
@@ -553,12 +843,16 @@ namespace LocalizationQA
                     continue;
                 }
 
+                if (true == RestoreHome(_prefabs, _item.slotGuid, _item.slotPath, ref _item.contextGuid, ref _item.contextPath, ref _item.contextDepth, ref _item.homeGuid, ref _item.homePath, ref _item.homeDepth, _apply, _report))
+                {
+                    _changed |= _apply;
+                    continue;
+                }
                 if (null != TextAt(_prefabs, _item.contextGuid, _item.contextPath)) continue;
                 _report.moved++;
-                if (false == _apply) continue;
-                _item.contextGuid = _item.slotGuid;
-                _item.contextPath = _item.slotPath;
-                _item.contextDepth = LocQAReviewCollector.ContextScore(_slotText.transform.root.gameObject, _slotText.transform);
+                // '그대로 두기'(프리팹을 잠시 옮기거나 지운 중)면 화면 옮기기도 미룬다.
+                if (false == _apply || false == _remove) continue;
+                MoveToSlot(_slotText, _item.slotGuid, _item.slotPath, ref _item.contextGuid, ref _item.contextPath, ref _item.contextDepth, ref _item.homeGuid, ref _item.homePath, ref _item.homeDepth);
                 _changed = true;
             }
 
@@ -578,17 +872,64 @@ namespace LocalizationQA
                     continue;
                 }
 
+                if (true == RestoreHome(_prefabs, _slot.slotGuid, _slot.slotPath, ref _slot.contextGuid, ref _slot.contextPath, ref _slot.contextDepth, ref _slot.homeGuid, ref _slot.homePath, ref _slot.homeDepth, _apply, _report))
+                {
+                    _changed |= _apply;
+                    continue;
+                }
                 if (null != TextAt(_prefabs, _slot.contextGuid, _slot.contextPath)) continue;
                 _report.moved++;
-                if (false == _apply) continue;
-                _slot.contextGuid = _slot.slotGuid;
-                _slot.contextPath = _slot.slotPath;
-                _slot.contextDepth = LocQAReviewCollector.ContextScore(_slotText.transform.root.gameObject, _slotText.transform);
+                if (false == _apply || false == _remove) continue;
+                MoveToSlot(_slotText, _slot.slotGuid, _slot.slotPath, ref _slot.contextGuid, ref _slot.contextPath, ref _slot.contextDepth, ref _slot.homeGuid, ref _slot.homePath, ref _slot.homeDepth);
                 _changed = true;
             }
 
-            if (true == _changed) Touch(true);
+            if (true == _changed || _report.homeCleared > 0) Touch(true);
             return _report;
+        }
+
+        // 그리던 화면에서 빠진 칸을 칸의 원본 프리팹에서 그리게 옮긴다. 원래 화면은 기억해 두었다가 돌아오면 되돌린다.
+        // (사람이 지정한 화면·플레이에서 찾은 화면이 잠깐 깨진 프리팹 때문에 영영 바뀌지 않게)
+        private static void MoveToSlot(TMP_Text _slotText, string _slotGuid, string _slotPath, ref string _contextGuid, ref string _contextPath, ref int _contextDepth, ref string _homeGuid, ref string _homePath, ref int _homeDepth)
+        {
+            if (string.IsNullOrEmpty(_homeGuid))
+            {
+                _homeGuid = _contextGuid;
+                _homePath = _contextPath;
+                _homeDepth = _contextDepth;
+            }
+            _contextGuid = _slotGuid;
+            _contextPath = _slotPath;
+            _contextDepth = LocQAReviewCollector.ContextScore(_slotText.transform.root.gameObject, _slotText.transform);
+        }
+
+        // 옮겨 둔 칸의 원래 화면이 돌아왔으면 되돌린다. 그 사이 다른 화면으로 바뀌었으면(목록 갱신이 더 알맞은 화면을 찾음) 기억만 지운다.
+        private static bool RestoreHome(Dictionary<string, GameObject> _prefabs, string _slotGuid, string _slotPath, ref string _contextGuid, ref string _contextPath, ref int _contextDepth, ref string _homeGuid, ref string _homePath, ref int _homeDepth, bool _apply, LocQAPruneReport _report)
+        {
+            if (string.IsNullOrEmpty(_homeGuid)) return false;
+            bool _stillMoved = _contextGuid == _slotGuid && _contextPath == _slotPath;
+            if (false == _stillMoved)
+            {
+                if (true == _apply)
+                {
+                    _homeGuid = string.Empty;
+                    _homePath = string.Empty;
+                    _homeDepth = 0;
+                    _report.homeCleared++;
+                }
+                return false;
+            }
+            if (null == TextAt(_prefabs, _homeGuid, _homePath)) return false;
+
+            _report.restored++;
+            if (false == _apply) return true;
+            _contextGuid = _homeGuid;
+            _contextPath = _homePath;
+            _contextDepth = _homeDepth;
+            _homeGuid = string.Empty;
+            _homePath = string.Empty;
+            _homeDepth = 0;
+            return true;
         }
 
         private static TMP_Text TextAt(Dictionary<string, GameObject> _cache, string _guid, string _path)
@@ -694,7 +1035,9 @@ namespace LocalizationQA
             return _mark;
         }
 
-        public void SetMark(LocQAReviewItem _item, Language _lang, LocQAReviewState _state, string _hash, string _memo)
+        /// <param name="_text">판정할 때 본 문구 (번역 바뀜 비교용). null이면 예전 값을 둔다.</param>
+        /// <param name="_res">판정할 때 보던 해상도. null이면 예전 값을 둔다.</param>
+        public void SetMark(LocQAReviewItem _item, Language _lang, LocQAReviewState _state, string _hash, string _memo, string _text = null, string _res = null)
         {
             if (null == _item) return;
 
@@ -720,19 +1063,86 @@ namespace LocalizationQA
                 _mark.memo = _memo ?? string.Empty;
                 _mark.by = Reviewer;
                 _mark.at = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+                if (null != _text) _mark.text = _text;
+                if (null != _res) _mark.res = _res;
             }
 
             dirtyLanguages.Add(_lang);
             Touch(false);
         }
 
-        /// <summary>판정이 지금 문구에 대해 유효한지까지 따진 상태. 번역이 바뀌었으면 "변경됨"으로 본다.</summary>
+        /// <summary>판정을 그 전 모습 그대로 되돌린다. (되돌리기) _snapshot이 null이면 판정이 없던 것으로.</summary>
+        public void RestoreMark(string _itemKey, Language _lang, LocQAReviewMark _snapshot)
+        {
+            if (string.IsNullOrEmpty(_itemKey) || false == marks.TryGetValue(_lang, out Dictionary<string, LocQAReviewMark> _map)) return;
+            if (true == _map.TryGetValue(_itemKey, out LocQAReviewMark _current))
+            {
+                _map.Remove(_itemKey);
+                markFiles[_lang].marks.Remove(_current);
+            }
+            if (null != _snapshot)
+            {
+                LocQAReviewMark _copy = CloneMark(_snapshot);
+                _copy.item = _itemKey;
+                _map[_itemKey] = _copy;
+                markFiles[_lang].marks.Add(_copy);
+            }
+            dirtyLanguages.Add(_lang);
+            Touch(false);
+        }
+
+        public static LocQAReviewMark CloneMark(LocQAReviewMark _mark)
+        {
+            if (null == _mark) return null;
+            return new LocQAReviewMark { item = _mark.item, state = _mark.state, hash = _mark.hash, memo = _mark.memo, by = _mark.by, at = _mark.at, text = _mark.text, res = _mark.res };
+        }
+
+        /// <summary>판정이 지금 문구에 대해 유효한지까지 따진 상태. 번역(이나 표시 형식·견본 값)이 바뀌었으면 "변경됨"으로 본다.</summary>
         public EffectiveState GetEffective(LocQAReviewItem _item, Language _lang, string _currentHash)
         {
             LocQAReviewMark _mark = GetMark(_item, _lang);
             if (null == _mark || LocQAReviewState.None == (LocQAReviewState)_mark.state) return EffectiveState.Todo;
-            if (_mark.hash != _currentHash) return EffectiveState.Changed;
+            if (_mark.hash != _currentHash)
+            {
+                // 문구만 보던 예전 해시로 남은 판정은 문구가 같으면 유효로 본다. (도입 때 기존 판정이 모두 "바뀜"이 되지 않게)
+                // 판정을 고쳐 쓰지는 않는다. 창을 열기만 해도 판정 파일이 바뀌거나, 병합 때 다른 사람의 판정을 덮지 않게 하기 위해서다.
+                // 다시 판정하면 그때 새 해시로 남는다.
+                if (null == _currentHash || null == _mark.hash || _mark.hash.IndexOf('~') >= 0 || false == _currentHash.StartsWith(_mark.hash + "~", StringComparison.Ordinal))
+                {
+                    return EffectiveState.Changed;
+                }
+            }
             return LocQAReviewState.Ok == (LocQAReviewState)_mark.state ? EffectiveState.Ok : EffectiveState.Ng;
+        }
+
+        private static readonly Regex KeyRef = new Regex(@"\{key:([^}|]+)", RegexOptions.Compiled);
+
+        /// <summary>
+        /// 판정 해시. 문구 해시에, 표시 형식·견본 값이 있으면 그것과 그 안에서 끌어온 다른 문구까지 묶어 "문구~모양" 꼴로 붙인다.
+        /// 표시 형식·견본 값이 없는 항목은 예전처럼 문구 해시만이다.
+        /// </summary>
+        public static string ItemHash(LocQAReviewItem _item, LocQAEntry _entry, Language _lang, LocQAStringTable _table)
+        {
+            string _hash = null != _entry ? Hash(LocQALanguages.Resolve(_entry.data, _lang)) : string.Empty;
+            if (null == _item || (string.IsNullOrEmpty(_item.template) && string.IsNullOrEmpty(_item.samples))) return _hash;
+
+            StringBuilder _sb = new StringBuilder();
+            _sb.Append(_item.template).Append('\u0001').Append(_item.samples);
+            string _all = (_item.template ?? string.Empty) + "\u0001" + (_item.samples ?? string.Empty);
+            foreach (Match _m in KeyRef.Matches(_all))
+            {
+                LocQAEntry _ref = null != _table ? _table.Find(_m.Groups[1].Value.Trim()) : null;
+                if (null != _ref) _sb.Append('\u0001').Append(LocQALanguages.Resolve(_ref.data, _lang));
+            }
+            return _hash + "~" + Hash(_sb.ToString());
+        }
+
+        /// <summary>판정 해시에서 문구 부분만 (표시 형식·견본 값 부분을 뗀 것)</summary>
+        public static string TextHashPart(string _hash)
+        {
+            if (string.IsNullOrEmpty(_hash)) return _hash;
+            int _at = _hash.IndexOf('~');
+            return _at < 0 ? _hash : _hash.Substring(0, _at);
         }
 
         public enum EffectiveState
@@ -1156,6 +1566,8 @@ namespace LocalizationQA
         private Vector3 instanceOrigin;
         private List<LocQATextRecord> records;
         private LocQAEntry[] baseEntries;
+        private string[] baseTexts;     // 화면을 띄운 직후 칸마다의 글자 (넣을 문구가 없는 칸을 되돌릴 때)
+        private int builtItemsVersion = -1;
 
         // 게임이 실행 중에 붙이는 부품(툴팁·키 설정 행 등)의 칸에 넣을 문구 (경로 → 키). LocQAHosting.Attach가 채운다.
         private readonly Dictionary<string, string> hostFills = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -1183,8 +1595,16 @@ namespace LocalizationQA
             fonts = LocQAFontResolver.Load();
             CanvasSize = _settings.CanvasSize;
             stage = new LocQAStage(true, CanvasSize, 1);
+            BuildEntryIndex();
+        }
 
-            // 검수 대상이 아닌 주변 칸도 실제 화면에 가깝게 채우기 위한 후보를 모아 둔다. (FillEntry 참고)
+        // 검수 대상이 아닌 주변 칸도 실제 화면에 가깝게 채우기 위한 후보를 모아 둔다. (FillEntry 참고)
+        // 연결이 더해지거나 빠지면(항목 판 번호가 바뀌면) 다시 모으고 화면도 다시 띄운다.
+        private void BuildEntryIndex()
+        {
+            entriesAtPath.Clear();
+            entriesOfSlot.Clear();
+            builtItemsVersion = LocQAReviewData.Shared.ItemsVersion;
             List<LocQAReviewItem> _items = LocQAReviewData.Shared.Items;
             for (int i = 0; i < _items.Count; i++)
             {
@@ -1238,6 +1658,12 @@ namespace LocalizationQA
             hostPlan?.Restore();
             hostPlan = null;
 
+            if (builtItemsVersion != LocQAReviewData.Shared.ItemsVersion)
+            {
+                BuildEntryIndex();
+                contextGuid = null;     // 주변 칸 문구를 새 연결로 다시 고르도록 화면을 다시 띄운다.
+            }
+
             if (false == Prepare(_contextGuid, out _error)) return _cells;
             Restore();
 
@@ -1253,6 +1679,11 @@ namespace LocalizationQA
             for (int i = 0; i < records.Count; i++)
             {
                 records[i].entry = records[i].text == _text ? _request.entry : baseEntries[i];
+                // 앞 요청의 대상이었던 칸이 이번에는 이웃 칸이면, 넣을 문구가 없는 칸은 그 문구가 남지 않게 처음 모습으로 되돌린다.
+                if (null == records[i].entry && records[i].text != _text && null != records[i].text && null != baseTexts && i < baseTexts.Length)
+                {
+                    records[i].text.text = baseTexts[i];
+                }
             }
 
             // 그 칸이 보일 때의 화면 상태(고른 탭, 툴팁 내용 등)로 맞춘다.
@@ -1302,6 +1733,9 @@ namespace LocalizationQA
             bool _hasUnion = false;
             List<Rect> _regions = new List<Rect>(_langs.Count);
 
+            // 도중에 예외가 나면 호출한 쪽은 목록을 받지 못하므로, 이미 만든 그림은 여기서 지운다.
+            try
+            {
             for (int l = 0; l < _langs.Count; l++)
             {
                 Language _lang = _langs[l];
@@ -1350,6 +1784,12 @@ namespace LocalizationQA
                     UnityEngine.Object.DestroyImmediate(_cell.full);
                     _cell.full = null;
                 }
+            }
+            }
+            catch
+            {
+                for (int i = 0; i < _cells.Count; i++) _cells[i].Release();
+                throw;
             }
             return _cells;
         }
@@ -1530,6 +1970,9 @@ namespace LocalizationQA
             // 경로를 다 기록한 뒤 등장 연출(가림막 등)을 끝난 상태로 맞춘다. 게임 코드의 그 메서드를 그대로 실행한다.
             LocQALayoutHooks.RunSetup(instance);
             instanceOrigin = instance.transform.position;
+
+            baseTexts = new string[records.Count];
+            for (int i = 0; i < records.Count; i++) baseTexts[i] = null != records[i].text ? records[i].text.text : null;
             return true;
         }
 

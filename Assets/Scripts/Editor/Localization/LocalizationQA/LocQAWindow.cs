@@ -20,6 +20,7 @@ namespace LocalizationQA
     {
         private const float ROW_HEIGHT = 20f;
         private const float LANG_BUTTON_WIDTH = 92f;
+        private const float KNOWN_BUTTON_WIDTH = 84f;
 
         private enum ETab
         {
@@ -58,6 +59,8 @@ namespace LocalizationQA
         [SerializeField] private bool showUnbound = true;
         [SerializeField] private bool showUncovered;
         [SerializeField] private string uncoveredSearch = string.Empty;
+        [SerializeField] private bool showAmbiguous;
+        [SerializeField] private bool showKnown;
         [SerializeField] private float detailHeight = 260f;
         [SerializeField] private Vector2 listScroll;
         [SerializeField] private Vector2 panelScroll;
@@ -68,6 +71,7 @@ namespace LocalizationQA
         private readonly int[] languageCounts = new int[32];
         private readonly int[] languageErrors = new int[32];
         private int totalCount;
+        private int knownCount;     // 지금 필터에 맞는 결과 중 "알고 있음"으로 표시된 것 (숨김 여부와 무관)
         [NonSerialized] private string filterSignature;
         [NonSerialized] private LocQAIssue selected;
         [NonSerialized] private bool listHasFocus;
@@ -84,7 +88,11 @@ namespace LocalizationQA
         [NonSerialized] private Rect previewGlyph;
         [NonSerialized] private string previewMessage;
         [NonSerialized] private bool previewPending;
+
+        // 스크린샷 텍스처 캐시. 모든 해상도 순회는 수백 장이 되므로 최근에 본 것만 남긴다. (앞이 오래된 것)
+        private const int CAPTURE_CACHE_MAX = 40;
         private readonly Dictionary<string, Texture2D> captureCache = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
+        private readonly List<string> captureOrder = new List<string>(CAPTURE_CACHE_MAX + 1);
 
         // 문구 목록 (키 지정 메뉴·미확인 문구 목록용)
         [NonSerialized] private LocQAStringTable tableCache;
@@ -92,6 +100,7 @@ namespace LocalizationQA
 
         private GUIStyle rowStyle;
         private GUIStyle rowSelectedStyle;
+        private GUIStyle rowKnownStyle;
         private GUIStyle wrapStyle;
         private GUIStyle headerStyle;
         private GUIStyle titleStyle;
@@ -108,6 +117,9 @@ namespace LocalizationQA
             LocQAStore.Changed += OnStoreChanged;
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
             filterSignature = null;
+
+            // 에디터를 새로 켰으면 마지막으로 저장한 검사 결과를 불러온다.
+            LocQAStore.instance.EnsureLoaded();
         }
 
         private void OnDisable()
@@ -115,16 +127,41 @@ namespace LocalizationQA
             LocQAStore.Changed -= OnStoreChanged;
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             ReleasePreview();
-            foreach (KeyValuePair<string, Texture2D> _pair in captureCache)
-            {
-                if (null != _pair.Value) DestroyImmediate(_pair.Value);
-            }
-            captureCache.Clear();
+            ReleaseAllCaptures();
+        }
+
+        private void OnDestroy()
+        {
+            ReleaseAllCaptures();
+        }
+
+        private void OnFocus()
+        {
+            // 사람 검수 창이 같은 설정(해상도·보기 방식 등)을 바꿔 저장했을 수 있다. 낡은 값으로 덮어쓰지 않도록 다시 읽는다.
+            ReloadSettings();
+            // 다른 사람이 표시한 "알고 있음"을 git으로 받았을 수 있다.
+            LocQAKnownIssues.Refresh();
+            filterSignature = null;
+        }
+
+        private void ReloadSettings()
+        {
+            string _before = null != settings ? JsonUtility.ToJson(settings) : null;
+            settings = LocQASettings.Load();
+            if (_before == JsonUtility.ToJson(settings)) return;
+
+            // 설정에서 나온 상태: 프리팹 미리보기는 해상도를 따르므로 새 설정으로 다시 그린다.
+            // 플레이 검사도 새 설정을 읽게 한다. (순회 도중이면 그 순회는 시작할 때 설정 그대로 끝낸다)
+            InvalidatePreview();
+            LocQARuntimeRunner _runner = LocQARuntimeRunner.Current;
+            if (null != _runner && false == _runner.IsCycling) _runner.ReloadSettings();
+            Repaint();
         }
 
         private void OnStoreChanged()
         {
             filterSignature = null;
+            ReleaseUnusedCaptures();
             Repaint();
         }
 
@@ -194,14 +231,31 @@ namespace LocalizationQA
                 if (EditorGUILayout.DropdownButton(new GUIContent("결과 지우기"), FocusType.Passive, EditorStyles.toolbarDropDown))
                 {
                     GenericMenu _menu = new GenericMenu();
-                    _menu.AddItem(new GUIContent("플레이 검사 결과"), false, () => LocQAStore.instance.Clear(LocQASource.Play));
-                    _menu.AddItem(new GUIContent("프리팹 검사 결과"), false, () => LocQAStore.instance.Clear(LocQASource.Prefab));
-                    _menu.AddItem(new GUIContent("문구 검사 결과"), false, () => LocQAStore.instance.Clear(LocQASource.String));
+                    _menu.AddItem(new GUIContent("플레이 검사 결과"), false, () =>
+                    {
+                        if (true == ConfirmClear("플레이 검사 결과와 스크린샷 묶음 기록을 지울까요?\n(스크린샷 파일은 폴더에 남습니다)")) LocQAStore.instance.Clear(LocQASource.Play);
+                    });
+                    _menu.AddItem(new GUIContent("프리팹 검사 결과"), false, () =>
+                    {
+                        if (true == ConfirmClear("프리팹 검사 결과와 키 미연결 목록을 지울까요?")) LocQAStore.instance.Clear(LocQASource.Prefab);
+                    });
+                    _menu.AddItem(new GUIContent("문구 검사 결과"), false, () =>
+                    {
+                        if (true == ConfirmClear("문구 검사 결과를 지울까요?")) LocQAStore.instance.Clear(LocQASource.String);
+                    });
                     _menu.AddSeparator(string.Empty);
-                    _menu.AddItem(new GUIContent("전부 (확인 범위 기록 포함)"), false, () => LocQAStore.instance.ClearAll());
+                    _menu.AddItem(new GUIContent("전부 (확인 범위 기록 포함)"), false, () =>
+                    {
+                        if (true == ConfirmClear("모든 검사 결과와 확인 범위 기록을 지울까요?\n모든 해상도 순회처럼 오래 걸린 결과도 함께 사라집니다.")) LocQAStore.instance.ClearAll();
+                    });
                     _menu.ShowAsContext();
                 }
             }
+        }
+
+        private static bool ConfirmClear(string _message)
+        {
+            return EditorUtility.DisplayDialog("Localization QA", _message + "\n되돌릴 수 없습니다.", "지우기", "취소");
         }
 
         // //플레이 검사
@@ -219,6 +273,7 @@ namespace LocalizationQA
 
                 if (GUILayout.Button("▶  플레이 시작", GUILayout.Height(28f))) EditorApplication.isPlaying = true;
                 DrawSummaryLine(LocQAStore.instance.playSummary);
+                DrawAmbiguousList();
                 return;
             }
 
@@ -328,6 +383,30 @@ namespace LocalizationQA
             if (false == string.IsNullOrEmpty(_runner.Status)) EditorGUILayout.LabelField(_runner.Status, EditorStyles.miniLabel);
             DrawSummaryLine(LocQAStore.instance.playSummary);
             EditorGUILayout.LabelField("※ 스크린샷은 Game 뷰가 화면에 보이는 상태여야 찍힙니다. 박스 색: 노랑=텍스트 칸, 빨강=오류, 주황=경고", EditorStyles.miniLabel);
+            DrawAmbiguousList();
+        }
+
+        /// <summary>같은 문구가 여러 키에 있어 어느 키인지 정하지 못한 텍스트. 검수 목록 연결·확인 범위에서 빠졌다.</summary>
+        private void DrawAmbiguousList()
+        {
+            List<LocQAAmbiguous> _list = LocQAStore.instance.ambiguous;
+            if (0 == _list.Count) return;
+
+            string _more = _list.Count >= LocQAStore.MAX_AMBIGUOUS ? "+" : string.Empty;
+            showAmbiguous = EditorGUILayout.Foldout(showAmbiguous, $"키를 정하지 못한 같은 문구 {_list.Count}{_more}개 (검수 목록 연결·확인 범위에서 뺌)", true);
+            if (false == showAmbiguous) return;
+
+            EditorGUILayout.LabelField("같은 문구가 여러 키에 있어 엉뚱한 키에 연결하지 않도록 건너뛰었습니다. 사람 검수 창에서 그 칸에 맞는 키를 직접 연결하면 다음 검사부터 그 키로 잡힙니다.", EditorStyles.wordWrappedMiniLabel);
+            for (int i = 0; i < _list.Count; i++)
+            {
+                LocQAAmbiguous _a = _list[i];
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    GUILayout.Label(new GUIContent("\"" + OneLine(_a.text, 30) + "\"", _a.text), EditorStyles.miniLabel, GUILayout.Width(160f));
+                    GUILayout.Label(new GUIContent(_a.candidates, _a.candidates), EditorStyles.miniLabel, GUILayout.MinWidth(120f));
+                    GUILayout.Label(new GUIContent(LastSegment(_a.location), _a.location), EditorStyles.miniLabel, GUILayout.Width(180f));
+                }
+            }
         }
 
         private static Language StepLanguage(Language _current, int _delta)
@@ -420,9 +499,9 @@ namespace LocalizationQA
                     }
                     else
                     {
-                        if (EditorGUILayout.DropdownButton(new GUIContent("키 지정"), FocusType.Passive, EditorStyles.miniButtonMid, GUILayout.Width(64f)))
+                        if (GUILayout.Button(new GUIContent("키 지정", "검색해서 이 텍스트에 들어가는 문구 키를 고릅니다."), EditorStyles.miniButtonMid, GUILayout.Width(64f)))
                         {
-                            ShowKeyMenu(_u);
+                            ShowKeyPicker(_u);
                         }
                         if (GUILayout.Button("제외", EditorStyles.miniButtonRight, GUILayout.Width(44f))) SetBinding(_u, null, true);
                     }
@@ -430,19 +509,34 @@ namespace LocalizationQA
             }
         }
 
-        private void ShowKeyMenu(LocQAUnbound _u)
+        /// <summary>
+        /// 검색되는 문구 고르기 창(사람 검수 창과 같은 것)으로 키를 지정한다.
+        /// 그 창은 여러 개를 고를 수 있지만 텍스트 하나에는 키가 하나뿐이라, 여러 개를 고르면 첫 문구로 지정할지 묻는다.
+        /// </summary>
+        private void ShowKeyPicker(LocQAUnbound _u)
         {
             LocQAStringTable _table = GetTable();
-            GenericMenu _menu = new GenericMenu();
-            for (int i = 0; i < _table.Entries.Count; i++)
+
+            // "연결됨" 표시용: 사람 검수 목록의 어느 칸에든 연결된 문구
+            HashSet<string> _referenced = new HashSet<string>(StringComparer.Ordinal);
+            List<LocQAReviewItem> _items = LocQAReviewData.Shared.Items;
+            for (int i = 0; i < _items.Count; i++) _referenced.Add(_items[i].entryId);
+
+            string _prefabName = LocQAPaths.ShortLocation(_u.prefabPath);
+            string _target = $"{_prefabName} › {LastSegment(_u.objectPath)}";
+            LocQAKeyPickerWindow.Show(_table, _referenced, false, _prefabName, _target, _entries =>
             {
-                LocQAEntry _entry = _table.Entries[i];
-                string _key = string.IsNullOrEmpty(_entry.data.key) ? "#" + _entry.data.id : _entry.data.key;
-                string _label = $"{MenuSafe(_entry.file)}/{MenuSafe(_key)}   ·   {MenuSafe(OneLine(_entry.data.kr, 28))}";
-                LocQAEntry _captured = _entry;
-                _menu.AddItem(new GUIContent(_label), false, () => SetBinding(_u, _captured.id, false));
-            }
-            _menu.ShowAsContext();
+                if (this == null || null == _entries || 0 == _entries.Count) return;
+
+                LocQAEntry _picked = _entries[0];
+                if (_entries.Count > 1
+                    && false == EditorUtility.DisplayDialog("Localization QA",
+                        $"텍스트 하나에는 키를 하나만 지정할 수 있습니다.\n고른 {_entries.Count}개 중 첫 문구 '{_picked.id}'로 지정할까요?", "지정", "취소"))
+                {
+                    return;
+                }
+                SetBinding(_u, _picked.id, false);
+            });
         }
 
         private void SetBinding(LocQAUnbound _u, string _entryId, bool _ignore)
@@ -509,10 +603,12 @@ namespace LocalizationQA
             {
                 Rect _bar = EditorGUILayout.GetControlRect(false, 20f);
                 EditorGUI.ProgressBar(_bar, (float)_covered / _total, $"확인 범위: 화면에서 검사된 문구 {_covered} / {_table.Entries.Count} ({100f * _covered / _total:0}%)");
-                if (GUILayout.Button("기록 초기화", GUILayout.Width(80f)))
+                if (GUILayout.Button("기록 초기화", GUILayout.Width(80f))
+                    && true == ConfirmClear($"화면에서 확인된 문구 기록 {_covered}개를 지울까요?\n플레이·프리팹 검사로 다시 띄워야 채워집니다."))
                 {
                     _store.ClearCoverage();
                     _store.NotifyChanged();
+                    GUIUtility.ExitGUI();
                 }
             }
 
@@ -605,10 +701,14 @@ namespace LocalizationQA
             }
 
             EditorGUILayout.Space(6f);
-            if (GUILayout.Button("기본값으로", GUILayout.Width(100f)))
+            if (GUILayout.Button("기본값으로", GUILayout.Width(100f))
+                && true == EditorUtility.DisplayDialog("Localization QA", "검사 언어·해상도·판정 기준 등 모든 설정을 기본값으로 되돌릴까요?\n사람 검수 창과 같이 쓰는 설정입니다. 되돌릴 수 없습니다.", "기본값으로", "취소"))
             {
                 settings = new LocQASettings();
                 settings.Save();
+                InvalidatePreview();
+                if (null != LocQARuntimeRunner.Current) LocQARuntimeRunner.Current.ReloadSettings();
+                GUIUtility.ExitGUI();
             }
         }
 
@@ -635,6 +735,7 @@ namespace LocalizationQA
             float _width = position.width - 8f;
             int _perRow = Mathf.Max(1, (int)(_width / LANG_BUTTON_WIDTH));
             int _total = LocQALanguages.All.Length + 1;
+            int _checkedMask = LocQAStore.instance.CheckedMask(sourceFilter);
 
             for (int i = 0; i < _total; i += _perRow)
             {
@@ -646,16 +747,27 @@ namespace LocalizationQA
                         bool _isAll = _langIndex < 0;
                         int _count = _isAll ? totalCount : languageCounts[(int)LocQALanguages.All[_langIndex]];
                         int _errors = _isAll ? 0 : languageErrors[(int)LocQALanguages.All[_langIndex]];
-                        string _label = _isAll ? $"전체 {_count}" : $"{LocQALanguages.All[_langIndex]} {_count}";
-                        string _tip = _isAll ? "모든 언어" : $"{LocQALanguages.Name(LocQALanguages.All[_langIndex])} · 오류 {_errors}건";
+                        // 문제 0건이어도 검사하지 않은 언어는 통과(초록)가 아니다. (결과가 있으면 검사한 것으로 본다)
+                        bool _unchecked = false == _isAll && 0 == _count && 0 == (_checkedMask & (1 << (int)LocQALanguages.All[_langIndex]));
+                        string _label = _isAll ? $"전체 {_count}" : $"{LocQALanguages.All[_langIndex]} {(_unchecked ? "-" : _count.ToString())}";
+                        string _tip = _isAll ? "모든 언어"
+                            : _unchecked ? $"{LocQALanguages.Name(LocQALanguages.All[_langIndex])} · 미검사"
+                            : $"{LocQALanguages.Name(LocQALanguages.All[_langIndex])} · 오류 {_errors}건";
                         bool _active = _isAll ? languageFilter < 0 : languageFilter == (int)LocQALanguages.All[_langIndex];
 
                         Color _prev = GUI.backgroundColor;
+                        Color _prevContent = GUI.contentColor;
                         if (false == _isAll && _errors > 0) GUI.backgroundColor = new Color(1f, 0.55f, 0.5f);
+                        else if (true == _unchecked)
+                        {
+                            GUI.backgroundColor = new Color(0.55f, 0.55f, 0.55f);
+                            GUI.contentColor = new Color(1f, 1f, 1f, 0.6f);
+                        }
                         else if (false == _isAll && 0 == _count) GUI.backgroundColor = new Color(0.6f, 0.85f, 0.6f);
 
                         bool _clicked = GUILayout.Toggle(_active, new GUIContent(_label, _tip), EditorStyles.miniButton, GUILayout.Width(LANG_BUTTON_WIDTH - 4f));
                         GUI.backgroundColor = _prev;
+                        GUI.contentColor = _prevContent;
 
                         if (_clicked && false == _active)
                         {
@@ -693,6 +805,13 @@ namespace LocalizationQA
                     filterSignature = null;
                 }
 
+                bool _known = GUILayout.Toggle(showKnown, new GUIContent($"알고 있는 것도 보기 ({knownCount})", "'알고 있음'으로 표시한 문제(오탐·의도된 것)는 기본으로 숨깁니다. 표시는 저장소의 Review/KnownIssues.json에 기록되어 팀이 공유합니다."), EditorStyles.toolbarButton);
+                if (_known != showKnown)
+                {
+                    showKnown = _known;
+                    filterSignature = null;
+                }
+
                 GUILayout.FlexibleSpace();
                 string _search = GUILayout.TextField(search, EditorStyles.toolbarSearchField, GUILayout.Width(200f));
                 if (_search != search)
@@ -708,7 +827,7 @@ namespace LocalizationQA
         private void RebuildFilterIfNeeded()
         {
             LocQAStore _store = LocQAStore.instance;
-            string _signature = $"{_store.Version}|{_store.issues.Count}|{sourceFilter}|{languageFilter}|{kindMask}|{hideSourceIssues}|{search}";
+            string _signature = $"{_store.Version}|{_store.issues.Count}|{sourceFilter}|{languageFilter}|{kindMask}|{hideSourceIssues}|{search}|{showKnown}|{LocQAKnownIssues.Version}";
             if (_signature == filterSignature) return;
             filterSignature = _signature;
 
@@ -716,6 +835,7 @@ namespace LocalizationQA
             Array.Clear(languageCounts, 0, languageCounts.Length);
             Array.Clear(languageErrors, 0, languageErrors.Length);
             totalCount = 0;
+            knownCount = 0;
 
             List<LocQAIssue> _issues = _store.issues;
             for (int i = 0; i < _issues.Count; i++)
@@ -725,6 +845,12 @@ namespace LocalizationQA
                 if (0 == (kindMask & (1 << (int)_issue.kind))) continue;
                 if (true == hideSourceIssues && true == _store.IsAlsoInSource(_issue)) continue;
                 if (false == string.IsNullOrEmpty(search) && false == Matches(_issue, search)) continue;
+
+                if (true == LocQAKnownIssues.IsKnown(_issue))
+                {
+                    if (languageFilter < 0 || (int)_issue.language == languageFilter) knownCount++;
+                    if (false == showKnown) continue;
+                }
 
                 totalCount++;
                 languageCounts[(int)_issue.language]++;
@@ -788,17 +914,31 @@ namespace LocalizationQA
                 LocQAIssue _issue = filtered[i];
                 Rect _row = new Rect(0f, i * ROW_HEIGHT, _view.width, ROW_HEIGHT);
                 bool _isSelected = _issue == selected;
+                bool _isKnown = LocQAKnownIssues.IsKnown(_issue);
 
                 if (Event.current.type == EventType.Repaint)
                 {
                     if (_isSelected) EditorGUI.DrawRect(_row, new Color(0.24f, 0.48f, 0.9f, 0.45f));
                     else if (0 == (i & 1)) EditorGUI.DrawRect(_row, new Color(0f, 0f, 0f, 0.06f));
-                    EditorGUI.DrawRect(new Rect(_row.x, _row.y + 2f, 4f, _row.height - 4f), LocQAKinds.SeverityColor(_issue.Severity));
+                    EditorGUI.DrawRect(new Rect(_row.x, _row.y + 2f, 4f, _row.height - 4f), true == _isKnown ? Color.gray : LocQAKinds.SeverityColor(_issue.Severity));
                 }
 
+                // 행 끝의 "알고 있음" 버튼. 행 클릭(선택)보다 먼저 처리해야 버튼 클릭이 행 선택으로 먹히지 않는다.
+                Rect _knownButton = new Rect(_row.xMax - KNOWN_BUTTON_WIDTH - 2f, _row.y + 2f, KNOWN_BUTTON_WIDTH, _row.height - 4f);
+                GUIContent _knownLabel = true == _isKnown
+                    ? new GUIContent("알고 있음 해제", "다시 문제로 보이게 합니다.")
+                    : new GUIContent("알고 있음", "오탐이거나 일부러 그렇게 둔 것으로 표시해 숨깁니다. 다시 검사해도 유지되고, 팀이 공유합니다.");
+                if (GUI.Button(_knownButton, _knownLabel, EditorStyles.miniButton))
+                {
+                    LocQAKnownIssues.SetKnown(_issue, false == _isKnown);
+                    filterSignature = null;
+                    Repaint();
+                }
+
+                Rect _columns = new Rect(_row.x, _row.y, Mathf.Max(10f, _row.width - KNOWN_BUTTON_WIDTH - 6f), _row.height);
                 string _location = LocQAPaths.ShortLocation(_issue.location) + " › " + LastSegment(_issue.objectPath);
-                DrawColumns(_row, string.Empty, _issue.language.ToString(), LocQAKinds.Name(_issue.kind), _location,
-                    OneLine(_issue.text, 200), _isSelected ? rowSelectedStyle : rowStyle);
+                DrawColumns(_columns, string.Empty, _issue.language.ToString(), LocQAKinds.Name(_issue.kind), _location,
+                    OneLine(_issue.text, 200), _isSelected ? rowSelectedStyle : true == _isKnown ? rowKnownStyle : rowStyle);
 
                 if (EventType.MouseDown == _e.type && _row.Contains(_e.mousePosition))
                 {
@@ -923,6 +1063,10 @@ namespace LocalizationQA
             {
                 EditorGUILayout.LabelField("※ 원문(한국어)에서도 같은 문제가 있습니다.", EditorStyles.miniBoldLabel);
             }
+            if (true == LocQAKnownIssues.IsKnown(_issue))
+            {
+                EditorGUILayout.LabelField("※ '알고 있음'으로 표시된 문제입니다. (오탐·의도된 것)", EditorStyles.miniBoldLabel);
+            }
 
             EditorGUILayout.Space(2f);
             EditorGUILayout.LabelField("문구", EditorStyles.miniBoldLabel);
@@ -945,9 +1089,9 @@ namespace LocalizationQA
                         break;
                     case LocQASource.Prefab:
                         if (GUILayout.Button("프리팹 열고 선택")) PingTarget(_issue);
-                        if (EditorGUILayout.DropdownButton(new GUIContent("키 다시 지정", "자동 추론된 키가 틀렸을 때 올바른 키를 지정합니다."), FocusType.Passive, GUILayout.Width(90f)))
+                        if (GUILayout.Button(new GUIContent("키 다시 지정", "자동 추론된 키가 틀렸을 때 올바른 키를 검색해서 지정합니다."), GUILayout.Width(90f)))
                         {
-                            ShowKeyMenu(ToBindingTarget(_issue));
+                            ShowKeyPicker(ToBindingTarget(_issue));
                         }
                         if (GUILayout.Button(new GUIContent("검사 제외", "로컬라이징 문구가 들어가지 않는 텍스트(숫자·이름·고정 영문 등)라면 프리팹 검사에서 뺍니다."), GUILayout.Width(70f)))
                         {
@@ -970,6 +1114,14 @@ namespace LocalizationQA
                 if (false == string.IsNullOrEmpty(_issue.text) && GUILayout.Button("문구 복사", GUILayout.Width(70f)))
                 {
                     EditorGUIUtility.systemCopyBuffer = _issue.text;
+                }
+
+                bool _known = LocQAKnownIssues.IsKnown(_issue);
+                if (GUILayout.Button(true == _known ? "알고 있음 해제" : "알고 있음", GUILayout.Width(90f)))
+                {
+                    LocQAKnownIssues.SetKnown(_issue, false == _known);
+                    filterSignature = null;
+                    Repaint();
                 }
             }
         }
@@ -1126,14 +1278,33 @@ namespace LocalizationQA
 
             if (string.IsNullOrEmpty(_file) || false == File.Exists(_file))
             {
-                previewMessage = string.IsNullOrEmpty(_issue.capturePath)
-                    ? "스크린샷이 없습니다. 플레이 검사에서 '순회 시 스크린샷 저장'을 켜고 '모든 언어 순회 검사'를 하면 여기에 언어별 화면이 나옵니다."
-                    : $"이 순회에서 {LocQALanguages.Name(previewLanguage)} 스크린샷은 찍지 않았습니다.";
+                if (string.IsNullOrEmpty(_issue.capturePath))
+                {
+                    previewMessage = "스크린샷이 없습니다. 플레이 검사에서 '순회 시 스크린샷 저장'을 켜고 '모든 언어 순회 검사'를 하면 여기에 언어별 화면이 나옵니다.";
+                }
+                else if (false == string.IsNullOrEmpty(_file))
+                {
+                    // 결과는 Library에 남지만 스크린샷은 Captures 폴더의 파일이라, 폴더를 정리했으면 없다.
+                    previewMessage = $"스크린샷 파일을 찾을 수 없습니다: {_file}\n스크린샷 폴더를 정리했거나 지웠습니다. 검사 결과는 남아 있습니다. 화면이 필요하면 다시 순회 검사하세요.";
+                }
+                else if (null == _set)
+                {
+                    previewMessage = $"{LocQALanguages.Name(previewLanguage)} 스크린샷 기록이 없습니다. (오래되어 저장에서 빠진 순회이거나 지운 결과)";
+                }
+                else
+                {
+                    previewMessage = $"이 순회에서 {LocQALanguages.Name(previewLanguage)} 스크린샷은 찍지 않았습니다.";
+                }
                 return;
             }
 
             previewTexture = LoadCapture(_file);
             previewOwned = false;
+            if (null == previewTexture)
+            {
+                previewMessage = $"스크린샷을 읽지 못했습니다: {_file}";
+                return;
+            }
 
             // 다른 언어 화면이면 같은 오브젝트가 그 언어에서 잡힌 위치를 쓴다. (그 언어에선 문제가 없으면 표시 없음)
             LocQAIssue _match = _issue;
@@ -1174,18 +1345,107 @@ namespace LocalizationQA
 
         private Texture2D LoadCapture(string _file)
         {
-            if (true == captureCache.TryGetValue(_file, out Texture2D _cached) && null != _cached) return _cached;
+            if (true == captureCache.TryGetValue(_file, out Texture2D _cached) && null != _cached)
+            {
+                // 최근에 본 것으로 옮긴다.
+                captureOrder.Remove(_file);
+                captureOrder.Add(_file);
+                return _cached;
+            }
+            captureCache.Remove(_file);
+            captureOrder.Remove(_file);
 
             Texture2D _tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             _tex.hideFlags = HideFlags.HideAndDontSave;
             _tex.filterMode = FilterMode.Point;
-            if (false == _tex.LoadImage(File.ReadAllBytes(_file)))
+            bool _loaded;
+            try
+            {
+                _loaded = _tex.LoadImage(File.ReadAllBytes(_file));
+            }
+            catch (Exception)
+            {
+                _loaded = false;   // 파일이 잠겨 있거나 쓰는 중
+            }
+            if (false == _loaded)
             {
                 DestroyImmediate(_tex);
                 return null;
             }
             captureCache[_file] = _tex;
+            captureOrder.Add(_file);
+            TrimCaptureCache();
             return _tex;
+        }
+
+        /// <summary>캐시가 상한을 넘으면 오래 안 본 것부터 지운다. 지금 미리보기에 띄운 것은 남긴다.</summary>
+        private void TrimCaptureCache()
+        {
+            int i = 0;
+            while (captureOrder.Count > CAPTURE_CACHE_MAX && i < captureOrder.Count)
+            {
+                string _file = captureOrder[i];
+                captureCache.TryGetValue(_file, out Texture2D _tex);
+                if (null != _tex && _tex == previewTexture)
+                {
+                    i++;
+                    continue;
+                }
+                ReleaseCapture(_file);
+            }
+        }
+
+        /// <summary>결과에서 빠진(지운·바뀐) 스크린샷 묶음의 텍스처를 놓는다.</summary>
+        private void ReleaseUnusedCaptures()
+        {
+            if (0 == captureOrder.Count) return;
+
+            HashSet<string> _alive = new HashSet<string>(StringComparer.Ordinal);
+            List<LocQACapture> _captures = LocQAStore.instance.captures;
+            for (int i = 0; i < _captures.Count; i++)
+            {
+                if (null != _captures[i] && null != _captures[i].files) _alive.UnionWith(_captures[i].files);
+            }
+
+            for (int i = captureOrder.Count - 1; i >= 0; i--)
+            {
+                string _file = captureOrder[i];
+                if (true == _alive.Contains(_file)) continue;
+
+                captureCache.TryGetValue(_file, out Texture2D _tex);
+                if (null != _tex && _tex == previewTexture)
+                {
+                    // 띄운 화면이 사라진다. 미리보기를 다시 정한다.
+                    previewTexture = null;
+                    InvalidatePreview();
+                }
+                ReleaseCapture(_file);
+            }
+        }
+
+        private void ReleaseCapture(string _file)
+        {
+            if (true == captureCache.TryGetValue(_file, out Texture2D _tex) && null != _tex) DestroyImmediate(_tex);
+            captureCache.Remove(_file);
+            captureOrder.Remove(_file);
+        }
+
+        private void ReleaseAllCaptures()
+        {
+            if (false == previewOwned) previewTexture = null;
+            foreach (KeyValuePair<string, Texture2D> _pair in captureCache)
+            {
+                if (null != _pair.Value) DestroyImmediate(_pair.Value);
+            }
+            captureCache.Clear();
+            captureOrder.Clear();
+        }
+
+        /// <summary>미리보기를 버리고, 고른 항목이 있으면 다음 그리기에서 다시 만든다.</summary>
+        private void InvalidatePreview()
+        {
+            ReleasePreview();
+            if (null != selected) RequestPreview();
         }
 
         private void ReleasePreview()
@@ -1362,13 +1622,6 @@ namespace LocalizationQA
             return _line.Length > _max ? _line.Substring(0, _max) + "…" : _line;
         }
 
-        private static string MenuSafe(string _text)
-        {
-            if (string.IsNullOrEmpty(_text)) return string.Empty;
-            // GenericMenu는 '/'를 하위 메뉴로, 끝의 %#&를 단축키로 해석한다.
-            return _text.Replace('/', '∕').Replace('%', '％').Replace('#', '＃').Replace('&', '＆');
-        }
-
         private void EnsureStyles()
         {
             if (null != rowStyle) return;
@@ -1376,6 +1629,8 @@ namespace LocalizationQA
             rowStyle = new GUIStyle(EditorStyles.label) { clipping = TextClipping.Clip, alignment = TextAnchor.MiddleLeft, richText = false };
             rowSelectedStyle = new GUIStyle(rowStyle);
             rowSelectedStyle.normal.textColor = Color.white;
+            rowKnownStyle = new GUIStyle(rowStyle);
+            rowKnownStyle.normal.textColor = Color.gray;
             headerStyle = new GUIStyle(EditorStyles.miniBoldLabel) { alignment = TextAnchor.MiddleLeft };
             wrapStyle = new GUIStyle(EditorStyles.label) { wordWrap = true, richText = false };
             titleStyle = new GUIStyle(EditorStyles.boldLabel) { fontSize = 13 };

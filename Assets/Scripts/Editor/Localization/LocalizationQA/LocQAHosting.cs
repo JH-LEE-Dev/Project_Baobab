@@ -45,8 +45,11 @@ namespace LocalizationQA
             if (TOOLTIP == _part)
             {
                 _hostGuid = AssetDatabase.AssetPathToGUID(TENT_UI);
-                string _parent = FieldPath(TENT_UI, "UI_TentAbilityComponent", "abilityBackground");
-                if (null == _parent) return false;
+                // 붙일 때(AttachTooltip)와 같은 부모를 써야 붙인 툴팁 안의 칸을 찾을 수 있다.
+                GameObject _tent = AssetDatabase.LoadAssetAtPath<GameObject>(TENT_UI);
+                Transform _parentTransform = null != _tent ? TooltipParent(FindBehaviour(_tent, "UI_TentAbilityComponent")) : null;
+                if (null == _parentTransform) return false;
+                string _parent = LocQAPaths.GetPath(_parentTransform, _tent.transform);
                 _hostPath = Join(_parent, TooltipName, _contextPath);
                 return true;
             }
@@ -96,11 +99,20 @@ namespace LocalizationQA
 
         private const string TooltipName = "ToolTip";
 
-        // UI_TentAbilityComponent.EnsureToolTipInstance: Instantiate(toolTipPrefab, toolTipParent ?? abilityBackground). 처음엔 숨겨져 있다.
+        /// <summary>
+        /// 툴팁이 붙는 부모. UI_TentAbilityComponent.EnsureToolTipInstance: Instantiate(toolTipPrefab, toolTipParent ?? abilityBackground).
+        /// 칸 경로를 정할 때(TryRedirect)와 실제로 붙일 때(AttachTooltip) 모두 이 규칙 하나를 쓴다.
+        /// </summary>
+        private static Transform TooltipParent(MonoBehaviour _owner)
+        {
+            return FieldObject(_owner, "toolTipParent") ?? FieldObject(_owner, "abilityBackground");
+        }
+
+        // 처음엔 숨겨져 있다.
         private static void AttachTooltip(GameObject _instance)
         {
             MonoBehaviour _owner = FindBehaviour(_instance, "UI_TentAbilityComponent");
-            Transform _parent = FieldObject(_owner, "toolTipParent") ?? FieldObject(_owner, "abilityBackground");
+            Transform _parent = TooltipParent(_owner);
             GameObject _prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TOOLTIP);
             if (null == _parent || null == _prefab) return;
 

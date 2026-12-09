@@ -48,7 +48,8 @@ namespace LocalizationQA
                 {
                     for (int m = 0; m < _marks.Count; m++)
                     {
-                        if (false == string.IsNullOrEmpty(_marks[m].Value.hash) && _marks[m].Value.hash == LocQAReviewData.Hash(LocQALanguages.Resolve(_entry.data, _marks[m].Key))) _score += 10;
+                        string _markHash = LocQAReviewData.TextHashPart(_marks[m].Value.hash);
+                        if (false == string.IsNullOrEmpty(_markHash) && _markHash == LocQAReviewData.Hash(LocQALanguages.Resolve(_entry.data, _marks[m].Key))) _score += 10;
                     }
                 }
 
@@ -116,6 +117,7 @@ namespace LocalizationQA
         }
 
         private LocQAStringTable table;
+        private int builtAssetVersion = -1;
         private LocQABindingSet bindings;
         private readonly List<ItemRow> items = new List<ItemRow>();
         private readonly List<BindingRow> bindingRows = new List<BindingRow>();
@@ -166,8 +168,11 @@ namespace LocalizationQA
         private void Build()
         {
             LocQAReviewData _data = LocQAReviewData.Shared;
+            // 번역 JSON이 바뀌었으면(키를 되살림 등) 표를 다시 읽는다. 그대로 두면 되살린 키가 계속 '없어진 키'로 보인다.
+            if (builtAssetVersion != LocQAAssetWatcher.Version) table = null;
             if (null != table && builtVersion == _data.Version) return;
             builtVersion = _data.Version;
+            builtAssetVersion = LocQAAssetWatcher.Version;
             if (null == table) table = LocQAStringTable.Load();
             bindings = LocQABindingSet.Load();
 
