@@ -54,7 +54,13 @@ Shader "Custom/VFX/NGPlusLumiTracer"
         #include "../Include/NGPlusPixelFx.hlsl"
 
         static const float DUST_FALL = 16.0;    // 가루가 떨어지는 속도(픽셀/초)
-        static const float CURVE_END = 0.7;
+        static const float CURVE_END = 0.64;
+        static const int TRAIL_SEGMENTS = 12;
+        static const float ARC_WIDTH_SCALE = 0.56;
+        // LumiCompanion의 TracerBackPadding, TracerFrontPadding, TracerSideOffset과 같은 월드 거리.
+        static const float BACK_PADDING = 1.65;
+        static const float FRONT_PADDING = 0.3;
+        static const float SIDE_OFFSET = 0.37;
 
         // 루미 쪽에서 잠깐 뒤로 빠져 한쪽으로 돌고, 접선 방향을 유지하며 나무로 가속한다.
         float2 FlightPoint(float _time, float2 _target, float2 _turn, float2 _pullback, float2 _approach)
@@ -81,23 +87,29 @@ Shader "Custom/VFX/NGPlusLumiTracer"
             float2 axisU, axisV;
             NGPlusQuadAxes(input.uv, input.worldPos, axisU, axisV);
             float ppu = _Ppu;
-            float2 dir = axisU / max(length(axisU), 1e-5);
+            float quadLength = length(axisU);
+            float2 dir = axisU / max(quadLength, 1e-5);
             float2 nrm = float2(-dir.y, dir.x);
-            // LumiCompanion의 TracerBackPadding, TracerFrontPadding과 같은 월드 거리.
-            float distance = max((length(axisU) - 1.2) * ppu, 1.0);
-            float2 originPx = (input.worldPos - axisU * input.uv.x - axisV * (input.uv.y - 0.5) + dir * 0.9) * ppu;
+            float distance = max((quadLength - BACK_PADDING - FRONT_PADDING) * ppu, 1.0);
             float2 pix = floor(input.worldPos * ppu);
 
             float3 prm = NGPlusDecodeParams(input.color.rgb);
             float head01 = saturate(prm.r);
             float fade = saturate(prm.g);
             float seed = prm.b * 43.0 + 1.0;
-            float arc = clamp(distance * 0.38, 12.0, 26.0) * lerp(0.72, 1.0, frac(prm.b * 2.0));
-            arc *= prm.b < 0.5 ? -1.0 : 1.0;
+            float sideSign = prm.b < 0.5 ? -1.0 : 1.0;
+            float2 originPx = (input.worldPos - axisU * input.uv.x - axisV * (input.uv.y - 0.5)
+                + dir * BACK_PADDING - nrm * (sideSign * SIDE_OFFSET)) * ppu;
+            float arcSize = clamp(distance * 0.57, 22.0, 50.0) * lerp(0.82, 1.0, frac(prm.b * 2.0));
+            float arc = arcSize * sideSign;
             float2 target = float2(distance, 0.0);
-            float2 turn = float2(min(distance * 0.48, 34.0), arc * 0.57);
-            float2 pullback = float2(-abs(arc) * 1.02, arc * 0.55);
-            float2 approach = turn - normalize(target - turn) * (abs(arc) * 1.13);
+            // 뒤로 빠지는 깊이와 착탄 접선을 구한 뒤, 옆 폭만 눌러 더 날카롭게 감는다.
+            float2 turn = float2(min(distance * 0.28, 26.0), arc);
+            float2 pullback = float2(-arcSize * 1.62, arc * 0.65);
+            float2 approach = turn - normalize(target - turn) * (arcSize * 1.22);
+            turn.y *= ARC_WIDTH_SCALE;
+            pullback.y *= ARC_WIDTH_SCALE;
+            approach.y *= ARC_WIDTH_SCALE;
             bool bChecker = NGPlusChecker(pix);
 
             // 요정 가루는 화살이 실제로 지나간 위치에서 떨어진다.
@@ -142,16 +154,16 @@ Shader "Custom/VFX/NGPlusLumiTracer"
             // 머리에서 시간을 거슬러 가며 연결하면 꼬리도 같은 곡선을 그리고, 꽂히면 머리 쪽으로 줄어든다.
             float trail = min(head01, lerp(0.49, 0.18, saturate((distance - 45.0) / 130.0))) * saturate(1.0 - fade * 3.0);
             float2 previous = headPx;
-            [loop] for (int j = 1; j <= 8 && trail > 0.001; j++)
+            [loop] for (int j = 1; j <= TRAIL_SEGMENTS && trail > 0.001; j++)
             {
-                float fraction = j * 0.125;
+                float fraction = j / (float)TRAIL_SEGMENTS;
                 float2 trailPosition = FlightPoint(head01 - trail * fraction, target, turn, pullback, approach);
                 float2 samplePx = floor(originPx + dir * trailPosition.x + nrm * trailPosition.y);
                 if (all(previous == samplePx)) continue;
                 float segmentProgress = NGPlusLinePx(pix, previous, samplePx, 0.5);
                 if (segmentProgress >= 0.0)
                 {
-                    float k = (j - 1.0 + segmentProgress) * 0.125;
+                    float k = (j - 1.0 + segmentProgress) / TRAIL_SEGMENTS;
                     if (k < 0.2) return Output(_ColorWhite, 0.85);
                     if (k < 0.45) return Output(_ColorLight, 0.45);
                     if (k < 0.75) return Output(_ColorMid, 0.1);

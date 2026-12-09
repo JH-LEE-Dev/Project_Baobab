@@ -69,9 +69,11 @@ public class LumiCompanion : MonoBehaviour
     // ── 타격 연출 고정 값 ──
     private const float TracerFadeTime = 0.24f;     // 꽂힌 뒤 꼬리가 빨려 들고 요정 가루가 떨어지며 사라지는 시간(셰이더 _FadeTime과 같게)
     // 셰이더가 쿼드에서 출발점과 착탄점을 복원할 때 같은 여백을 사용한다.
-    private const float TracerBackPadding = 0.9f;
+    private const float TracerBackPadding = 1.65f;
     private const float TracerFrontPadding = 0.3f;
-    private const float TracerWidth = 2.4f;
+    private const float TracerWidth = 2.1f;
+    private const float TracerSideOffset = 0.37f;
+    private const float TracerPullbackSideRatio = 0.65f * 0.56f / 1.62f; // 셰이더의 출발 접선과 같은 비율
     private const float SparkDuration = 0.3f;       // 별빛 섬광 8프레임(약 27fps)
     private const float SparkSize = 1.125f;         // 섬광 쿼드 한 변(36픽셀 - 가장 멀리 퍼진 금가루까지)
     private const int MaxActiveTracers = 48;        // 넘치면 연출만 건너뛴다(피해는 그대로)
@@ -80,7 +82,10 @@ public class LumiCompanion : MonoBehaviour
     private const int SparkSortingOffset = 100;     // 맞은 나무보다 앞에(포자 폭발과 같은 값)
     private const float FlareDuration = 0.1f;       // 쏠 때 도트가 번쩍이는 시간
     private const float FlareBoost = 2.5f;          // 번쩍일 때 밝기 배율 추가분
-    private const float RecoilSpeed = 2f;           // 쏠 때 반대쪽으로 튕기는 속도(맴돌기 SmoothDamp 속도에 더한다)
+    private const float RecoilDistance = 3f / PixelsPerUnit;
+    private const float RecoilQuickReturnDuration = 0.042f;
+    private const float RecoilReturnDuration = 0.18f;
+    private const float RecoilSlowReturnShare = 0.2f;
     private const float AttackOrbitDuration = 3f;
     private const float AttackOrbitDistance = 0.63f;
     private const float AttackOrbitArc = 0.5f;
@@ -147,6 +152,9 @@ public class LumiCompanion : MonoBehaviour
     private readonly Stack<SpriteRenderer> freeTracers = new Stack<SpriteRenderer>(16);
     private readonly Stack<SpriteRenderer> freeSparks = new Stack<SpriteRenderer>(16);
     private float flareTimer;
+    private Vector3 recoilOffset;
+    private float recoilStartTime;
+    private int recoilFrame = -1;
     private uint rng = 0x6C8E9CF5u;
 
     // 반딧불이 본체(재질이 있을 때만). 이동 경로를 일정한 간격으로 샘플링해 고리 버퍼에 쌓는다.
@@ -229,6 +237,8 @@ public class LumiCompanion : MonoBehaviour
         // 켜진 채로 다시 켤 때(마을 <-> 던전, 재도전)도 앞 씬에서 날아가던 화살·섬광을 거둔다.
         ReleaseAllFx();
         flareTimer = 0f;
+        recoilOffset = Vector3.zero;
+        recoilFrame = -1;
         attackOrbitUntil = 0f;
         bRunning = _bRunning;
         gameObject.SetActive(_bRunning);
@@ -256,6 +266,8 @@ public class LumiCompanion : MonoBehaviour
         ReleaseAllFx();
         if (null != dotRenderer && false == bFirefly) dotRenderer.color = dotColor;
         flareTimer = 0f;
+        recoilOffset = Vector3.zero;
+        recoilFrame = -1;
         ResetTrail();
     }
 
@@ -391,29 +403,46 @@ public class LumiCompanion : MonoBehaviour
 
     private void LaunchTracer(TreeObj _tree, float _now)
     {
-        Vector3 from = cachedTransform.position;
+        Vector3 from = cachedTransform.position + GetRecoilOffset();
         Vector3 to = GetStrikePoint(_tree);
         Vector2 delta = to - from;
         float length = delta.magnitude;
         if (length < 0.05f) return;
         Vector2 dir = delta / length;
 
-        // 한 프레임에 여러 발을 쏴도(낮은 프레임에서 밀린 발) 루미 본체의 반동은 한 번만 준다.
-        if (flareTimer < FlareDuration) velocity -= (Vector3)(dir * RecoilSpeed);
+        // 스프라이트 색의 8비트 양자화 후에도 셰이더가 같은 쪽을 선택하게 한다.
+        float seed = Mathf.Round(NextRandom01() * 255f) / 255f;
+        float sideSign = seed < 0.5f ? -1f : 1f;
+        Vector2 normal = new Vector2(-dir.y, dir.x);
+        Vector2 launchDirection = -dir + normal * (sideSign * TracerPullbackSideRatio);
+        // 발사할 때 3픽셀로 즉시 튕긴다. 연사 중에도 이전 변위를 덮어써 상한을 지킨다.
+        recoilOffset = (Vector3)(-launchDirection.normalized * RecoilDistance);
+        recoilStartTime = Time.time;
+        recoilFrame = Time.frameCount;
         flareTimer = FlareDuration;
 
         if (tracers.Count >= MaxActiveTracers) return;
         SpriteRenderer sr = PopFree(freeTracers) ?? CreateFxRenderer("LumiTracer", tracerMaterial, tracerSortingLayerID);
         sr.sortingOrder = TracerSortingOrder;
         Transform tr = sr.transform;
+        // 곡선이 펼쳐지는 쪽으로만 쿼드를 옮겨 뒤쪽의 빈 영역을 줄인다.
         Vector2 center = (Vector2)from + dir * ((length + TracerFrontPadding - TracerBackPadding) * 0.5f);
+        center += normal * (sideSign * TracerSideOffset);
         tr.position = new Vector3(center.x, center.y, 0f);
         tr.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
         tr.localScale = new Vector3(length + TracerBackPadding + TracerFrontPadding, TracerWidth, 1f);
-        float seed = NextRandom01();
         sr.color = new Color(0f, 0f, seed, strikeDelay);
         sr.enabled = true;
         tracers.Add(new TracerFx { renderer = sr, launchTime = _now, seed = seed });
+    }
+
+    private Vector3 GetRecoilOffset()
+    {
+        float elapsed = Time.time - recoilStartTime;
+        float quick = Mathf.Clamp01(1f - elapsed / RecoilQuickReturnDuration);
+        float slow = Mathf.Clamp01(1f - elapsed / RecoilReturnDuration);
+        // 다음 발 전에 대부분 복귀시키고, 끝의 작은 움직임만 천천히 되돌린다.
+        return recoilOffset * Mathf.Lerp(quick * quick, slow * slow, RecoilSlowReturnShare);
     }
 
     private void SpawnSpark(TreeObj _tree)
@@ -517,29 +546,36 @@ public class LumiCompanion : MonoBehaviour
         // 반딧불이처럼 빠르기가 들쭉날쭉하게(연출 전용 - 피해와 무관).
         orbitAngle += orbitSpeed * (1f + 0.35f * Mathf.Sin(time * 1.3f)) * dt;
 
-        // 평상시 궤도와 공격 중 후방 궤도 사이도 같은 SmoothDamp로 이동한다.
+        // 쏘는 프레임엔 반동이 배회 이동과 상쇄되지 않게 배회 위치를 한 프레임 유지한다.
         Vector3 pos = cachedTransform.position;
-        Vector3 desired = GetOrbitPosition();
-        desired.z = pos.z;
-        pos = Vector3.SmoothDamp(pos, desired, ref velocity, followSmoothTime);
+        if (recoilFrame != Time.frameCount)
+        {
+            Vector3 desired = GetOrbitPosition();
+            desired.z = pos.z;
+            pos = Vector3.SmoothDamp(pos, desired, ref velocity, followSmoothTime);
+        }
         // 궤도 중심(몸 중심)은 발밑보다 위에 있다. 그만큼과 궤도 높이를 빼야 발밑 기준 앞뒤가 맞는다.
         float centerLift = null != followTarget && null != groundTarget ? followTarget.position.y - groundTarget.position.y : 0f;
         float heightAboveGround = centerLift + orbitHeight;
 
         cachedTransform.position = pos;
+        Vector3 renderedPosition = pos + GetRecoilOffset();
 
         if (bFirefly)
         {
-            UpdateFirefly(pos, dt);
+            UpdateFirefly(renderedPosition, dt);
         }
-        // 쏠 때 번쩍임(밝기만 올린다 - 2x2 도트 크기는 그대로).
-        else if (flareTimer > 0f && null != dotRenderer)
+        else if (null != dotRenderer)
         {
-            flareTimer -= dt;
-            float k = Mathf.Max(0f, flareTimer) / FlareDuration;
-            Color c = dotColor * (1f + FlareBoost * k);
-            c.a = dotColor.a;
-            dotRenderer.color = c;
+            dotRenderer.transform.position = renderedPosition;
+            if (flareTimer > 0f)
+            {
+                flareTimer -= dt;
+                float k = Mathf.Max(0f, flareTimer) / FlareDuration;
+                Color c = dotColor * (1f + FlareBoost * k);
+                c.a = dotColor.a;
+                dotRenderer.color = c;
+            }
         }
 
         // 아이소메트릭 정렬: 캐릭터와 같은 규칙(order = -지면Y×100, 지면 Y가 낮을수록 앞)으로, 공중 높이를 뺀 자리를 지면으로 본다.
