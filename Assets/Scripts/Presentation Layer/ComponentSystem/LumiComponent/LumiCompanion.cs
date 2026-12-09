@@ -118,9 +118,7 @@ public class LumiCompanion : MonoBehaviour
     // 높이에 따라 키우고 줄이면 이 크기에서는 모양이 한 칸씩 튀어 깜박여 보여서 크기는 고정한다.
     private const float ShadowRadiusX = 2.3f;
     private const float ShadowRadiusY = 1.25f;
-    // 화살 머리 그림자(픽셀). 픽셀 경계에 맞춰 4 x 2 납작한 점이 된다. 빛줄기인 꼬리와 요정 가루에는 그림자를 두지 않는다.
-    private const float TracerShadowRadiusX = 2.1f;
-    private const float TracerShadowRadiusY = 1.1f;
+    // 화살 머리 그림자도 루미 그림자와 같은 5 x 3 타원(ShadowRadiusX·Y)을 쓴다. 빛줄기인 꼬리와 요정 가루에는 그림자를 두지 않는다.
     // NGPlusLumiTracer.shader의 FlightPoint·frag와 같은 곡선 값
     private const float TracerCurveEnd = 0.64f;
     private const float TracerArcWidthScale = 0.56f;
@@ -514,9 +512,9 @@ public class LumiCompanion : MonoBehaviour
     private SpriteRenderer CreateTracerShadow()
     {
         SpriteRenderer sr = CreateFxRenderer("LumiTracerShadow", shadowMaterial, 0);
-        sr.color = ShadowRadiusColor(TracerShadowRadiusX, TracerShadowRadiusY);
-        float w = (Mathf.Ceil(TracerShadowRadiusX) + 1f) * 2f / PixelsPerUnit;
-        float h = (Mathf.Ceil(TracerShadowRadiusY) + 1f) * 2f / PixelsPerUnit;
+        sr.color = ShadowRadiusColor(ShadowRadiusX, ShadowRadiusY);
+        float w = (Mathf.Ceil(ShadowRadiusX) + 1f) * 2f / PixelsPerUnit;
+        float h = (Mathf.Ceil(ShadowRadiusY) + 1f) * 2f / PixelsPerUnit;
         sr.transform.localScale = new Vector3(w, h, 1f);
         return sr;
     }
@@ -536,9 +534,9 @@ public class LumiCompanion : MonoBehaviour
         Vector2 p = TracerFlightPoint(_head, new Vector2(_fx.distancePx, 0f), _fx.turn, _fx.pullback, _fx.approach);
         Vector2 world = _fx.from + (_fx.dir * p.x + _fx.nrm * p.y) / PixelsPerUnit;
         world.y -= Mathf.Lerp(_fx.launchAltitude, strikeHeight, _head);
-        // 모양이 깜박이지 않게 중심을 픽셀 경계에 고정한다(짝수 폭·짝수 높이).
-        float x = Mathf.Round(world.x * PixelsPerUnit) / PixelsPerUnit;
-        float y = Mathf.Round(world.y * PixelsPerUnit) / PixelsPerUnit;
+        // 모양이 깜박이지 않게 루미 그림자처럼 중심을 픽셀 중심에 고정한다(홀수 폭·홀수 높이).
+        float x = (Mathf.Floor(world.x * PixelsPerUnit) + 0.5f) / PixelsPerUnit;
+        float y = (Mathf.Floor(world.y * PixelsPerUnit) + 0.5f) / PixelsPerUnit;
         sr.transform.position = new Vector3(x, y, 0f);
     }
 
