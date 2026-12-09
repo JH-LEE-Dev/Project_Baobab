@@ -732,7 +732,9 @@ public class ShopNPC : MonoBehaviour, IShopNPC, IShadowCaster
                 UnityEngine.Random.Range(0.8f, 1.2f),
                 UnityEngine.Random.Range(0.5f, 0.5f),
                 trajectoryJitter,
-                rotationSpeed
+                rotationSpeed,
+                ShopGroundLift(start),
+                CharacterGroundLift()
             );
 
             flyingCoins.Add(new FlyingCoin(coin, info.value));
@@ -855,7 +857,7 @@ public class ShopNPC : MonoBehaviour, IShopNPC, IShadowCaster
             float dist = Vector2.Distance(start, characterTransform.position);
             float duration = Mathf.Clamp(depositFlyDuration + dist * 0.05f, depositFlyDuration, 1f);
             float height = Mathf.Min(depositFlyHeight + dist * 0.08f, 2f);
-            coin = LaunchMoneyCoin(start, characterTransform, height, duration);
+            coin = LaunchMoneyCoin(start, characterTransform, height, duration, ShopGroundLift(start), CharacterGroundLift());
         }
 
         if (null == coin)
@@ -915,7 +917,7 @@ public class ShopNPC : MonoBehaviour, IShopNPC, IShadowCaster
     {
         Coin coin = null;
         if (IsMoneyVfxVisible() && null != depositLandPoint)
-            coin = LaunchMoneyCoin(_from, depositLandPoint, depositFlyHeight, depositFlyDuration);
+            coin = LaunchMoneyCoin(_from, depositLandPoint, depositFlyHeight, depositFlyDuration, depositLaunchOffset.y, depositLandOffset.y);
 
         if (null == coin)
         {
@@ -930,8 +932,8 @@ public class ShopNPC : MonoBehaviour, IShopNPC, IShadowCaster
     }
 
     // 입금·자동 입금 금화 공용 발사: 풀에서 금화를 빌려 _from에서 _target으로 포물선으로 띄운다(옆으로 살짝 흔들고 높이는 ±10%).
-    // 금화를 빌리지 못하면 null.
-    private Coin LaunchMoneyCoin(Vector3 _from, Transform _target, float _height, float _duration)
+    // 금화를 빌리지 못하면 null. _startGroundLift / _endGroundLift는 출발점·도착점이 땅에서 떠 있는 높이(금화 그림자 자리에만 쓴다).
+    private Coin LaunchMoneyCoin(Vector3 _from, Transform _target, float _height, float _duration, float _startGroundLift, float _endGroundLift)
     {
         Coin coin = coinItemPoolingManager.GetCoin(CoinType.Gold);
         if (null == coin) return null;
@@ -942,8 +944,21 @@ public class ShopNPC : MonoBehaviour, IShopNPC, IShadowCaster
         Vector3 normal = new Vector3(-dir.y, dir.x, 0f);
         Vector3 jitter = normal * UnityEngine.Random.Range(-0.15f, 0.15f);
 
-        coin.DynamicTransferLaunch(_from, _target, _height * UnityEngine.Random.Range(0.9f, 1.1f), _duration, jitter, 0f);
+        coin.DynamicTransferLaunch(_from, _target, _height * UnityEngine.Random.Range(0.9f, 1.1f), _duration, jitter, 0f, _startGroundLift, _endGroundLift);
         return coin;
+    }
+
+    // 상점에서 던지는 금화의 출발점(수금 금화가 나가는 자리)이 상점 바닥(이 오브젝트 기준점)보다 떠 있는 높이.
+    private float ShopGroundLift(Vector3 _start)
+    {
+        return _start.y - transform.position.y;
+    }
+
+    // 금화가 향하는 캐릭터 몸 중심이 발밑보다 떠 있는 높이. 캐릭터를 모르면 0(몸 중심 아래에 그림자).
+    private float CharacterGroundLift()
+    {
+        if (null == character || null == characterTransform) return 0f;
+        return characterTransform.position.y - character.transform.position.y;
     }
 
     // 날아가는 금화 뒤로 꼬리 금가루를 일정 간격으로 뿌린다. 등장·흡수 구간(작아져 있을 때)과 도착 지점 바로 앞에서는
