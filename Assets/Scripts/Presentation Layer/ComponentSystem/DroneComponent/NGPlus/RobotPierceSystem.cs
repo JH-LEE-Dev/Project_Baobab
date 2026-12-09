@@ -9,8 +9,8 @@ using UnityEngine.SceneManagement;
 /// - 드론이 주 타겟을 향해 쏜 투사체는 화면 끝까지 곧게 날아가며 경로의 나무를 모두 꿰뚫는다(관통 100%).
 ///   화면 끝은 해상도와 무관한 기준 화면(1920×1080) 끝이다(GetScreenExitDistance).
 ///   감지 범위(주 타겟 고르기)는 일반 드론과 같다. 피해는 드론 피해 x 이번 발사 치명타 배율.
-/// - 감전 파동(특성): 투사체에 맞은 나무 둘레 바닥에 타원 파동이 터져, 반지름 안 나무에 드론 피해를 준다(맞은 나무 자신은 제외).
-///   한 발에서 여러 파동에 걸린 나무도 한 번만 맞는다. 반지름 = NGPlusTuning.RobotPulseIsoRadius x 범위 특성 배율(과열이면 x (1 + 과열 x 0.01)).
+/// - 감전 파동(특성): 투사체에 맞은 나무 둘레 바닥에 타원 파동이 터져, 반지름 안 나무에 드론 피해를 준다.
+///   한 발에 나무당 한 번만 맞는다: 투사체(관통)에 맞는 나무는 파동에서 빠지고, 여러 파동에 걸린 나무도 한 번만 맞는다. 반지름 = NGPlusTuning.RobotPulseIsoRadius x 범위 특성 배율(과열이면 x (1 + 과열 x 0.01)).
 /// - 과열 드론이면 투사체·파동 모두 화상을 건다(일반 드론과 같은 화상).
 ///
 /// [그림자] 날아가는 탄두 아래 땅에 탄두 방향으로 길쭉한 작은 타원 그림자(NGPlusLumiShadow 재질)가 진다.
@@ -209,6 +209,8 @@ public class RobotPierceSystem : MonoBehaviour
         // 선분 끝 근처에서 윗점·밑동만 닿은 나무는 중간점이 끝보다 멀 수 있다. 머리는 length에서 멈추므로 잘라 두어야 도착할 때 맞는다.
         float along = Mathf.Clamp(Vector2.Dot(mid - _shot.origin, _shot.dir), 0f, _shot.length);
         HitEntry e = new HitEntry { tree = _tree, reuseCount = _tree.ReuseCount, along = along, topPos = _top, basePos = _basePos };
+        // 관통에 맞을 나무는 이 발의 감전 파동에서 뺀다(한 발에 나무당 한 번). 안 그러면 선 위에 붙어 선 나무는 관통 + 이웃 파동으로 두 번 맞는다.
+        _shot.pulseHit.Add(_tree);
 
         // 삽입 정렬(한 발에 맞는 나무는 많아야 수십 그루).
         List<HitEntry> hits = _shot.hits;

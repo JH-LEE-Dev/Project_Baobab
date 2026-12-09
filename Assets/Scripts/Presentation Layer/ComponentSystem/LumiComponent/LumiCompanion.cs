@@ -96,6 +96,7 @@ public class LumiCompanion : MonoBehaviour
     private const float FlareBoost = 2.5f;          // 번쩍일 때 밝기 배율 추가분
     private const float RecoilDistance = 3f / PixelsPerUnit;
     private const float RecoilQuickReturnDuration = 0.042f;
+    private const float RecoilHoldMinGap = 0.1f;   // 직전 발과 이보다 가까우면 연사로 보고 배회 위치를 붙잡지 않는다(ShotCooldown의 2배 이상)
     private const float RecoilReturnDuration = 0.18f;
     private const float RecoilSlowReturnShare = 0.2f;
     private const float AttackOrbitDuration = 3f;
@@ -180,6 +181,7 @@ public class LumiCompanion : MonoBehaviour
     private Vector3 recoilOffset;
     private float recoilStartTime;
     private int recoilFrame = -1;
+    private int lastShotFrame = -10;
     private uint rng = 0x6C8E9CF5u;
 
     // 반딧불이 본체(재질이 있을 때만). 이동 경로를 일정한 간격으로 샘플링해 고리 버퍼에 쌓는다.
@@ -466,8 +468,14 @@ public class LumiCompanion : MonoBehaviour
         Vector2 launchDirection = -dir + normal * (sideSign * TracerPullbackSideRatio);
         // 발사할 때 3픽셀로 즉시 튕긴다. 연사 중에도 이전 변위를 덮어써 상한을 지킨다.
         recoilOffset = (Vector3)(-launchDirection.normalized * RecoilDistance);
+        // 배회 위치를 한 프레임 붙잡는 건 연사의 첫 발에만 한다. 연사 중(직전 발과 간격이 짧음)에도 매번 붙잡으면
+        // 쏘는 프레임마다 배회 이동을 건너뛰어, 프레임이 낮으면 연사 내내 궤도 이동이 멈추고 높아도 뚝뚝 끊긴다.
+        // 프레임이 아주 낮으면(10fps 이하) 한 프레임 간격이 RecoilHoldMinGap을 넘으므로, 바로 앞 프레임에도 쐈으면 연사로 본다.
+        int frame = Time.frameCount;
+        bool bBurst = Time.time - recoilStartTime < RecoilHoldMinGap || lastShotFrame >= frame - 1;
+        if (false == bBurst) recoilFrame = frame;
+        lastShotFrame = frame;
         recoilStartTime = Time.time;
-        recoilFrame = Time.frameCount;
         flareTimer = FlareDuration;
 
         if (tracers.Count >= MaxActiveTracers) return;
