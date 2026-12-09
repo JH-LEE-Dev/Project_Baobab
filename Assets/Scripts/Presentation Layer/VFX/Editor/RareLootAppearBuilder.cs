@@ -7,10 +7,13 @@ using UnityEngine;
 
 /// <summary>
 /// 희귀 전리품 등장 이펙트(VFX_RareLootAppear) 에셋 구성기. 여러 번 실행해도 같은 결과로 맞춘다.
-///  1) 부드러운 빛 텍스처 4장(64x64, 쌍선형): 오라 바깥, 오라 심, 빛기둥(가우시안 + 위로 사라짐, 아래 중심 피벗), 렌즈 줄
-///  2) 머티리얼 4개: 반투명 빛(SpriteGlowTint), 가산 빛(SpriteGlowAdditive), 가산 픽셀(PixelQuadAdditive), 입자(BrandWrapGlow 1.3/4.2)
+///  1) 부드러운 빛 텍스처 6장(64x64, 쌍선형): 오라 바깥, 오라 심, 빛기둥(가우시안 + 위로 사라짐, 아래 중심 피벗), 렌즈 줄,
+///     가우시안 원판(T_RareLootGauss), 하늘 빛기둥(T_RareLootSkyBeam, 피벗 = 밑동 위)
+///  2) 머티리얼 6개: 반투명 빛(SpriteGlowTint), 가산 빛(SpriteGlowAdditive), 밝은 가산 빛(M_RareLootAddHot, _Glow 4), 가산 픽셀(PixelQuadAdditive),
+///     입자(BrandWrapGlow 1.3/4.2), 혜성 빛 꼬리(M_RareLootCometTrail, EmberTrailAdditive)
 ///  3) RareLootVfxData: LootItemTypeDataBase에 등록된 전리품 스프라이트마다 실루엣·경계와 실루엣 블러 둘레 빛 텍스처(T_RareLootRim_*)를 구워 둔다(색은 이펙트 인스펙터의 황금빛 공통값)
-///  4) VFX_RareLootAppear.prefab: 부드러운 빛 스프라이트 36개(둘레 빛·이음부 빛·아우라 심 포함) + 픽셀 메쉬 3개(PixelAddFront, PixelGlow, PixelTrailLine)
+///  4) VFX_RareLootAppear.prefab: 부드러운 빛 스프라이트 33개(둘레 빛·이음부 빛·아우라 심·하늘 빛기둥·팝 둘레 빛·착지 섬광 포함)
+///     + 픽셀 메쉬 4개(PixelAddFront, PixelGlow, PixelTrailLine, PopPixel) + 혜성 꼬리 리본 메쉬 1개(CometTrail)
 ///  5) LootItem.prefab: VFX(vfxRoot) 아래에 이펙트를 넣고 참조를 채운 뒤, 기존 VFX_Beam/VFX_Orbit을 끄고 LootItem의 참조를 비운다(코드는 null을 처리한다).
 ///     아웃라인·스텐실 머티리얼을 본체(NoSnap)와 짝인 Outline_LogItem_NoSnap / OutlineStencilWriter_LogItem_NoSnap으로 바꾼다
 /// </summary>
@@ -29,6 +32,8 @@ public static class RareLootAppearBuilder
     private const string GlowCoreName = "T_RareLootGlowCore";
     private const string BeamName = "T_RareLootBeam";
     private const string StreakName = "T_RareLootStreak";
+    private const string GaussName = "T_RareLootGauss";
+    private const string SkyBeamName = "T_RareLootSkyBeam";
 
     private const int TextureSize = 64;
     // 빛기둥: 위쪽 기둥은 +-2.6 시그마, 밑동은 BeamFlare배까지 넓어지는 나팔 모양. 텍스처 가로는 밑동 기준(+-2.6 x BeamFlare 시그마)이라
@@ -42,6 +47,16 @@ public static class RareLootAppearBuilder
     private const float BeamHeightPx = 150.0f * 1.3f;
     private const float BeamFootFrac = BeamFootDepthPx / (BeamHeightPx + BeamFootDepthPx);
 
+    // 하늘 빛기둥(T_RareLootSkyBeam): 스프라이트 높이 = 460 + 14px. 밑동은 피벗 아래 SkyFootPx 구간에서 시그마 SkyFootSigmaPx로 사라진다.
+    // VFX_RareLootAppear.SkyBeamHeight / SkyFootDepth와 같은 값이어야 한다.
+    private const float SkyBeamHeightPx = 460.0f;
+    private const float SkyFootPx = 14.0f;
+    private const float SkyFootSigmaPx = 4.5f;
+    private const float SkyTotalPx = SkyBeamHeightPx + SkyFootPx;
+    private const float SkyFootFrac = SkyFootPx / SkyTotalPx;
+    private const float SkyTopFadeFrac = 0.04f;
+    private const float SkyTopAlpha = 0.72f;
+
     // 둘레 빛 글로우: 실루엣 둘레 여백(px), 블러 시그마(px), 번진 알파에 곱하는 배율
     private const int RimGlowPad = 16;
     private const float RimGlowSigma = 1.8f;
@@ -49,6 +64,8 @@ public static class RareLootAppearBuilder
 
     private const float SoftGlow = 1.1f;
     private const float AdditiveGlow = 2.0f;
+    private const float AdditiveHotGlow = 4.0f;
+    private const float CometTrailIntensity = 1.0f;
 
     private static readonly string[] SoftNames =
     {
@@ -56,13 +73,15 @@ public static class RareLootAppearBuilder
         "StreakH", "StreakV", "LandStreak", "Glint0", "Glint1", "Glint2", "Glint3",
         "TrailGlow0", "TrailGlow1", "TrailGlow2", "TrailGlow3", "TrailGlow4", "TrailGlow5", "TrailGlow6", "TrailGlow7",
         "ImpactFlash",
-        "StarH0", "StarH1", "StarH2", "StarH3", "StarH4", "StarV0", "StarV1", "StarV2", "StarV3", "StarV4",
         "RimGlow", "BeamJoint", "ItemCore",
+        "SkyHalo", "SkyGlow", "SkyCore", "SkyBase", "PopRim", "LandFlareOuter", "LandFlareCore",
     };
 
-    // 슬롯별 (텍스처, 가산 여부). RimGlow의 스프라이트는 이펙트가 재생 시작 때 아이템별 둘레 빛으로 바꾼다.
-    private static readonly int[] SoftTexture = { 0, 1, 2, 2, 0, 1, 0, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 1, 1 };
-    private static readonly bool[] SoftAdditive = { false, true, false, true, false, true, false, true, true, true, true, true, true, true, false, false, false, false, false, false, false, false, true, true, true, true, true, true, true, true, true, true, true, false, true, true };
+    // 슬롯별 (텍스처, 가산 여부, 밝은 가산 여부). RimGlow·PopRim의 스프라이트는 이펙트가 재생 시작 때 아이템별 둘레 빛으로 바꾼다.
+    // 텍스처 번호: 0 GlowSoft, 1 GlowCore, 2 Beam, 3 Streak, 4 Gauss, 5 SkyBeam (슬롯 26~32: SkyHalo/Glow/Core = SkyBeam, SkyBase = Gauss, PopRim = GlowSoft 자리표시, LandFlare 둘 = Gauss)
+    private static readonly int[] SoftTexture = { 0, 1, 2, 2, 0, 1, 0, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 5, 5, 5, 4, 0, 4, 4 };
+    private static readonly bool[] SoftAdditive = { false, true, false, true, false, true, false, true, true, true, true, true, true, true, false, false, false, false, false, false, false, false, true, false, true, true, true, true, true, true, true, true, true };
+    private static readonly bool[] SoftHot = { false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, false, true };
 
     [MenuItem("LumberBoy/VFX/Build Rare Loot Appear")]
     public static void Build()
@@ -75,6 +94,8 @@ public static class RareLootAppearBuilder
             BuildTexture(GlowCoreName, 1, SpriteAlignment.Center, Vector2.zero),
             BuildTexture(BeamName, 2, SpriteAlignment.Custom, new Vector2(0.5f, BeamFootFrac)),
             BuildTexture(StreakName, 3, SpriteAlignment.Center, Vector2.zero),
+            BuildTexture(GaussName, 5, SpriteAlignment.Center, Vector2.zero),
+            BuildTexture(SkyBeamName, 4, SpriteAlignment.Custom, new Vector2(0.5f, SkyFootFrac)),
         };
 
         for (int i = 0; i < textures.Length; i++)
@@ -90,14 +111,16 @@ public static class RareLootAppearBuilder
         Material additive = BuildMaterial("M_RareLootAdd", "Custom/VFX/SpriteGlowAdditive", AdditiveGlow, -1.0f, -1.0f);
         Material addPixel = BuildMaterial("M_RareLootAddPixel", "Custom/VFX/PixelQuadAdditive", -1.0f, -1.0f, -1.0f);
         Material particles = BuildMaterial("M_RareLootParticles", "Custom/VFX/BrandWrapGlow", -1.0f, 1.3f, 4.2f);
-        if (null == soft || null == additive || null == addPixel || null == particles) return;
+        Material additiveHot = BuildMaterial("M_RareLootAddHot", "Custom/VFX/SpriteGlowAdditive", AdditiveHotGlow, -1.0f, -1.0f);
+        Material cometTrail = BuildMaterial("M_RareLootCometTrail", "Custom/VFX/EmberTrailAdditive", -1.0f, -1.0f, -1.0f, CometTrailIntensity);
+        if (null == soft || null == additive || null == addPixel || null == particles || null == additiveHot || null == cometTrail) return;
 
         RareLootVfxData data = BuildData();
         if (null == data) return;
 
         AssetDatabase.SaveAssets();
 
-        GameObject prefab = BuildPrefab(textures, soft, additive, addPixel, particles, data);
+        GameObject prefab = BuildPrefab(textures, soft, additive, additiveHot, addPixel, particles, cometTrail, data);
         if (null == prefab) return;
 
         WireLootItem(prefab, data);
@@ -150,6 +173,33 @@ public static class RareLootAppearBuilder
                             alpha = Mathf.Exp(-u * u) * Mathf.Pow(Mathf.Max(0.0f, 1.0f - vb), 1.4f);
                         }
                         break;
+                    case 4:
+                        {
+                            // 하늘 빛기둥: 가로 exp(-(nx x 3)^2). 세로는 피벗 아래(밑동)와 위(살짝 가늘고 옅어짐 + 꼭대기 4% 사라짐)
+                            float horizontal = Mathf.Exp(-(nx * 3.0f) * (nx * 3.0f));
+                            float vertical;
+                            if (SkyFootFrac > v)
+                            {
+                                float below = (SkyFootFrac - v) * SkyTotalPx;   // 피벗 아래 px
+                                vertical = Mathf.Exp(-below * below / (2.0f * SkyFootSigmaPx * SkyFootSigmaPx));
+                            }
+                            else
+                            {
+                                float vb = (v - SkyFootFrac) / (1.0f - SkyFootFrac);   // 0 = 피벗, 1 = 꼭대기
+                                vertical = Mathf.Lerp(1.0f, SkyTopAlpha, vb);
+                                vertical *= 1.0f - Mathf.SmoothStep(0.0f, 1.0f, Mathf.InverseLerp(1.0f - SkyTopFadeFrac, 1.0f, v));
+                            }
+
+                            alpha = horizontal * vertical;
+                        }
+                        break;
+                    case 5:
+                        {
+                            // 가우시안 원판: exp(-(r x 3)^2), r = 중심 거리(가장자리 1). 스프라이트 폭(px) = 8.485 x 시그마(px)
+                            float r2 = nx * nx + ny * ny;
+                            alpha = Mathf.Exp(-9.0f * r2);
+                        }
+                        break;
                     default:
                         float a = Mathf.Max(0.0f, 1.0f - Mathf.Abs(nx));
                         float b = Mathf.Max(0.0f, 1.0f - Mathf.Abs(ny));
@@ -192,7 +242,7 @@ public static class RareLootAppearBuilder
 
     // ---------- 머티리얼 ----------
 
-    private static Material BuildMaterial(string _name, string _shaderName, float _glow, float _glowMin, float _glowMax)
+    private static Material BuildMaterial(string _name, string _shaderName, float _glow, float _glowMin, float _glowMax, float _intensity = -1.0f)
     {
         Shader shader = Shader.Find(_shaderName);
         if (null == shader)
@@ -216,6 +266,7 @@ public static class RareLootAppearBuilder
         if (0.0f <= _glow) material.SetFloat("_Glow", _glow);
         if (0.0f <= _glowMin) material.SetFloat("_GlowMin", _glowMin);
         if (0.0f <= _glowMax) material.SetFloat("_GlowMax", _glowMax);
+        if (0.0f <= _intensity) material.SetFloat("_Intensity", _intensity);
         EditorUtility.SetDirty(material);
         return material;
     }
@@ -422,7 +473,7 @@ public static class RareLootAppearBuilder
 
     // ---------- 프리팹 ----------
 
-    private static GameObject BuildPrefab(Sprite[] _textures, Material _soft, Material _additive, Material _addPixel, Material _particles, RareLootVfxData _data)
+    private static GameObject BuildPrefab(Sprite[] _textures, Material _soft, Material _additive, Material _additiveHot, Material _addPixel, Material _particles, Material _cometTrail, RareLootVfxData _data)
     {
         GameObject root = new GameObject("VFX_RareLootAppear");
 
@@ -437,7 +488,7 @@ public static class RareLootAppearBuilder
                 child.transform.SetParent(root.transform, false);
                 SpriteRenderer sr = child.AddComponent<SpriteRenderer>();
                 sr.sprite = _textures[SoftTexture[i]];
-                sr.sharedMaterial = true == SoftAdditive[i] ? _additive : _soft;
+                sr.sharedMaterial = true == SoftHot[i] ? _additiveHot : (true == SoftAdditive[i] ? _additive : _soft);
                 sr.enabled = false;
                 softRenderers[i] = sr;
             }
@@ -445,6 +496,8 @@ public static class RareLootAppearBuilder
             MeshRenderer addFrontRenderer = CreateMeshChild(root.transform, "PixelAddFront", _addPixel);
             MeshRenderer glowRenderer = CreateMeshChild(root.transform, "PixelGlow", _particles);
             MeshRenderer trailLineRenderer = CreateMeshChild(root.transform, "PixelTrailLine", _addPixel);
+            MeshRenderer popRenderer = CreateMeshChild(root.transform, "PopPixel", _addPixel);
+            MeshRenderer cometRenderer = CreateMeshChild(root.transform, "CometTrail", _cometTrail);
 
             SerializedObject so = new SerializedObject(effect);
             so.FindProperty("data").objectReferenceValue = _data;
@@ -454,8 +507,11 @@ public static class RareLootAppearBuilder
             so.FindProperty("addFrontRenderer").objectReferenceValue = addFrontRenderer;
             so.FindProperty("glowRenderer").objectReferenceValue = glowRenderer;
             so.FindProperty("trailLineRenderer").objectReferenceValue = trailLineRenderer;
+            so.FindProperty("popRenderer").objectReferenceValue = popRenderer;
+            so.FindProperty("cometRenderer").objectReferenceValue = cometRenderer;
             so.FindProperty("glowScale").floatValue = 1.0f;
             so.FindProperty("additiveGlow").floatValue = AdditiveGlow;
+            so.FindProperty("additiveHotGlow").floatValue = AdditiveHotGlow;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);

@@ -5,7 +5,7 @@ namespace PresentationLayer.VFX
     /// <summary>
     /// 희귀 전리품(LootItem) 등장 이펙트. 승인된 시뮬레이션 시안 G3를 그대로 옮겼다.
     ///  ① 등장(0~1.2초): 아이템 백열 섬광, 큰 오라, 가로/세로 렌즈 줄, 계속 돌며 긴 빛살이 길어졌다 짧아지는 4갈래 별빛,
-    ///     아이템 둘레 5곳에서 차례로 회전하며 커졌다 작아지는 주변 별, 가장자리 반짝임 입자, 선택 요소 A 섬광 원반(0.08초)·C 파편 분사(0.25초).
+    ///     아이템 둘레 5곳에서 차례로 켜졌다 꺼지는 픽셀 반짝임(주변 별), 가장자리 반짝임 입자, 선택 요소 A 섬광 원반(0.08초)·C 파편 분사(0.25초).
     ///     오라·렌즈 줄·별빛·백열은 0 / 0.18 / 0.36초에 세 번 번쩍이는 리듬을 타고, 전체는 0.15초 최대 밝기 유지 후 줄어든다.
     ///     빛기둥은 이 순간부터 켜져 밝고 굵게 솟았다가 유지 세기로 내려온다. 아이템 아우라(반지름 약 47px)와 아우라 심도 이때부터 켜진다.
     ///  ② 비행: 빛기둥은 아이템 중심에서 위로 솟고(아래 끝은 둥근 밑동으로 부드럽게 사라진다) 아이템과 같이 움직인다.
@@ -28,10 +28,10 @@ namespace PresentationLayer.VFX
     ///   기둥을 타는 입자·반짝임·파편·유지 알갱이(BrandWrapGlow, 맨 앞).
     ///
     /// 위치 기준(지터 방지): 카메라가 픽셀 그리드에 스냅하지 않아 아이템 스프라이트는 소수 위치로 부드럽게 움직인다.
-    /// - 빛(오라, 빛기둥, 렌즈 줄, 별빛, 주변 별, 꼬리 빛, 웅덩이, 둘레 빛)은 반올림 없이 소수 위치를 그대로 따라간다.
+    /// - 빛(오라, 빛기둥, 렌즈 줄, 별빛, 꼬리 빛, 웅덩이, 둘레 빛)은 반올림 없이 소수 위치를 그대로 따라간다.
     /// - 아이템 그림에 겹치는 백열은 메쉬를 스프라이트 원점에 두고 스프라이트 픽셀 격자 기준 로컬 px로 그린다.
     ///   스프라이트와 한 몸으로 움직이고, 흡입 때 같이 작아진다.
-    /// - 입자(기둥을 타는 입자, 반짝임, 파편, 유지 알갱이)와 꼬리 심선은 다른 절차적 이펙트처럼 월드 px 격자에 스냅한다.
+    /// - 입자(기둥을 타는 입자, 반짝임, 주변 별, 파편, 유지 알갱이)와 꼬리 심선은 다른 절차적 이펙트처럼 월드 px 격자에 스냅한다.
     /// - 아이템 아웃라인은 LootItem 프리팹의 NoSnap 아웃라인 머티리얼(빌더가 교체)로 아이템 그림과 같은 위치에 그린다.
     ///
     /// 픽셀 규칙
@@ -41,6 +41,14 @@ namespace PresentationLayer.VFX
     ///   (반짝임·파편의 `+` `x`만 가운데 한 칸을 한 단계 밝게).
     ///
     /// 위치·난수: 모든 입자 위치는 경과 시간만으로 정하는 닫힌 식이다. 난수는 재생 시작 때만 뽑는다. 힙 할당은 초기화 때 한 번뿐이다.
+    ///
+    /// 등장 임팩트 + 흡입 트레일(승인 시안 1, 시뮬레이션 engine.js의 식과 수치를 옮겼다)
+    /// - A 하늘 빛기둥 분출(bSkyBeam, 0.8초): 아이템 중심에서 위로 460px 솟는 세 겹 기둥 + 꽂힌 자리 백열. 아이템 뒤.
+    /// - B 실루엣 팝(bSilhouettePop, 0.24초): 아이템 실루엣을 core 색으로 부풀려 덧그리고 둘레 빛을 1.25배로 키운다(popRenderer, transform 크기로 부풀림).
+    /// - C 파편 강화(bImpactShards): 10개, 수명 0.65초, 모양 5종. 출발점은 첫 프레임의 아이템 중심에 고정한다.
+    /// - D 착지 임팩트(bLandImpact): 바닥 가로 섬광 두 겹 + 흰 실루엣 팝 + 먼지 6개.
+    /// - T 흡입 / T2 낙하 비행 트레일(bSuckTrail / bDropTrail): OverheatEmberTrail을 금빛 스타일로 재사용한 빛 꼬리 리본(cometRenderer) + 심선 + 흩날리는 조각.
+    /// - E 도착 반짝임 + 꼬리 잔상: 획득 순간 이펙트가 꺼지므로 RareLootResidue 드라이버가 이어 그린다.
     /// </summary>
     [DisallowMultipleComponent]
     public class VFX_RareLootAppear : MonoBehaviour
@@ -53,11 +61,13 @@ namespace PresentationLayer.VFX
         private SpriteRenderer itemRenderer;
         [SerializeField, Tooltip("LootItem 아웃라인 렌더러. _OutlineColor를 이펙트 색으로 바꾼다.")]
         private SpriteRenderer outlineRenderer;
-        [SerializeField, Tooltip("부드러운 빛 스프라이트 36개. 순서는 SoftPoolOuter ~ SoftItemCore 상수와 같다.")]
+        [SerializeField, Tooltip("부드러운 빛 스프라이트 33개. 순서는 SoftPoolOuter ~ SoftLandFlareCore 상수와 같다.")]
         private SpriteRenderer[] softRenderers = new SpriteRenderer[SoftCount];
         [SerializeField] private MeshRenderer addFrontRenderer;
         [SerializeField, Tooltip("입자: 기둥을 타는 입자·반짝임·파편·유지 알갱이(월드 px 격자)")] private MeshRenderer glowRenderer;
         [SerializeField, Tooltip("꼬리 심선(가산, 월드 px 격자)")] private MeshRenderer trailLineRenderer;
+        [SerializeField, Tooltip("B/D 실루엣 팝 픽셀(가산, 아이템 기준 로컬 px, transform 크기로 부풀린다)")] private MeshRenderer popRenderer;
+        [SerializeField, Tooltip("T/T2 혜성 빛 꼬리 리본(EmberTrailAdditive, 월드 좌표 정점)")] private MeshRenderer cometRenderer;
 
         [Header("색 (모든 전리품 공통 황금빛, sRGB)")]
         [SerializeField, Tooltip("밝은 색. 심·흰 섬광 바로 아래 단계.")]
@@ -78,8 +88,30 @@ namespace PresentationLayer.VFX
         [Header("등장 임팩트")]
         [SerializeField, Tooltip("A. 섬광 원반: 등장 첫 0.08초 동안 아이템 중심에 큰 흰 원 섬광. 비교 결과 기본은 끔(C 파편 분사만 사용).")]
         private bool bImpactFlash = false;
-        [SerializeField, Tooltip("C. 파편 분사: 등장 순간 픽셀 조각 8개가 짧게 튀었다가 사라진다.")]
+        [SerializeField, Tooltip("C. 파편 분사: 등장 순간 픽셀 조각 10개(모양 5종)가 튀었다가 0.65초 안에 사라진다.")]
         private bool bImpactShards = true;
+        [SerializeField, Tooltip("A. 하늘 빛기둥 분출: 등장 0.8초 동안 아이템 중심에서 하늘로 솟는 세 겹 빛기둥.")]
+        private bool bSkyBeam = true;
+        [SerializeField, Tooltip("B. 실루엣 팝: 등장 0.24초 동안 아이템 실루엣이 부풀며 번쩍인다.")]
+        private bool bSilhouettePop = true;
+        [SerializeField, Tooltip("D. 착지 임팩트: 바닥 가로 섬광, 흰 실루엣 팝, 먼지 6개.")]
+        private bool bLandImpact = true;
+        [SerializeField, Tooltip("T. 흡입 트레일: 흡입 비행 중 금빛 혜성 꼬리와 흩날리는 조각.")]
+        private bool bSuckTrail = true;
+        [SerializeField, Tooltip("T2. 낙하 비행 트레일: 등장 후 낙하하는 동안의 금빛 꼬리.")]
+        private bool bDropTrail = true;
+        [SerializeField, Tooltip("E. 도착 반짝임: 획득 순간 몸통 자리의 반짝임(RareLootResidue가 그린다).")]
+        private bool bArriveFlash = true;
+        [SerializeField, Tooltip("흡입 꼬리 세기 배율")]
+        private float suckTrailIntensity = 1.0f;
+        [SerializeField, Tooltip("흡입 꼬리 폭 배율")]
+        private float suckTrailWidth = 1.0f;
+        [SerializeField, Tooltip("낙하 꼬리 세기 배율")]
+        private float dropTrailIntensity = 0.9f;
+        [SerializeField, Tooltip("낙하 꼬리 폭 배율")]
+        private float dropTrailWidth = 0.85f;
+        [SerializeField, Tooltip("M_RareLootAddHot(밝은 가산)의 _Glow 값. 빌더가 머티리얼과 같은 값으로 맞춘다.")]
+        private float additiveHotGlow = 4.0f;
 
         private const float PixelsPerUnit = 32.0f;
         private const float PixelUnit = 1.0f / 32.0f;
@@ -100,21 +132,28 @@ namespace PresentationLayer.VFX
         private const int SoftGlint = 10;     // 4개
         private const int SoftTrailGlow = 14; // 8개
         private const int SoftImpactFlash = 22;
-        private const int SoftStarH = 23;     // 5개(주변 별 가로 빛살)
-        private const int SoftStarV = 28;     // 5개(주변 별 세로 빛살)
-        private const int SoftRimGlow = 33;   // 둘레 빛(아이템 실루엣 모양 블러, 스프라이트는 아이템별로 바꿔 끼운다)
-        private const int SoftBeamJoint = 34; // 빛기둥과 아이템 이음부 빛(아이템 앞, 가산)
-        private const int SoftItemCore = 35;  // 아우라 심(아이템 뒤, 가산): 아이템 자체가 빛을 내는 것처럼 밝힌다
+        private const int SoftRimGlow = 23;   // 둘레 빛(아이템 실루엣 모양 블러, 스프라이트는 아이템별로 바꿔 끼운다)
+        private const int SoftBeamJoint = 24; // 빛기둥과 아이템 이음부 빛(아이템 앞, 가산)
+        private const int SoftItemCore = 25;  // 아우라 심(아이템 뒤, 가산): 아이템 자체가 빛을 내는 것처럼 밝힌다
+        private const int SoftSkyHalo = 26;   // A 하늘 빛기둥 바깥 후광(SkyBeam, 가산)
+        private const int SoftSkyGlow = 27;   // A 하늘 빛기둥 본체(SkyBeam, 가산)
+        private const int SoftSkyCore = 28;   // A 하늘 빛기둥 심(SkyBeam, 밝은 가산)
+        private const int SoftSkyBase = 29;   // A 꽂힌 자리 백열(Gauss, 가산)
+        private const int SoftPopRim = 30;    // B 팝 둘레 빛(재생 때 아이템 둘레 빛 스프라이트로 교체, 가산)
+        private const int SoftLandFlareOuter = 31;  // D 착지 가로 섬광 바깥(Gauss, 가산)
+        private const int SoftLandFlareCore = 32;   // D 착지 가로 섬광 심(Gauss, 밝은 가산)
         private const int GlintCount = 4;
         private const int TrailGlowCount = 8;
         private const int StarCount = 5;
-        public const int SoftCount = 36;
+        public const int SoftCount = 33;
 
         // 슬롯별 정렬 오프셋(아이템 스프라이트 기준). 시뮬레이션의 그리는 순서와 같다.
-        private static readonly int[] SoftOrderOffset = { -10, -9, -8, -7, -3, -2, -3, 2, 2, 2, 2, 2, 2, 2, -6, -6, -6, -6, -6, -6, -6, -6, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, -4, 1, -1 };
+        private static readonly int[] SoftOrderOffset = { -10, -9, -8, -7, -3, -2, -3, 2, 2, 2, 2, 2, 2, 2, -6, -6, -6, -6, -6, -6, -6, -6, 2, -4, 1, -1, -8, -8, -7, -1, 2, -6, -6 };
         private const int TrailLineOrderOffset = -5;
         private const int AddFrontOrderOffset = 1;
         private const int GlowOrderOffset = 3;
+        private const int PopOrderOffset = 2;
+        private const int CometOrderOffset = -6;
 
         // 타임라인(초)
         // 등장·착지 번쩍은 최대 밝기를 잠시 유지한 뒤 감쇠한다(바로 줄어들면 너무 빨리 지나가 느낌이 나지 않는다).
@@ -127,7 +166,7 @@ namespace PresentationLayer.VFX
         private const float LandBurnTime = 0.3f;
         private const float LandStreakTime = 0.5f;
         private const float ImpactFlashTime = 0.08f;
-        private const float ShardLife = 0.25f;
+        private const float ShardLife = 0.65f;
         private const float RimIntroTime = 0.6f;
         private const float TrailFadeTime = 0.25f;
         private const float LeaveFadeTime = 0.15f;
@@ -166,18 +205,65 @@ namespace PresentationLayer.VFX
         private const float GlintSpinSpeed = 120.0f;   // 도/초
         private const float GlintBreathHz = 3.0f;      // 긴 빛살이 길어졌다 짧아지는 빈도
 
-        // 주변 별: 아이템 중심 기준 고정 위치(px, y 위쪽), 차례로 회전하며 커졌다 작아진다
+        // 주변 별: 아이템 중심 기준 고정 위치(px, y 위쪽)에서 차례로 픽셀 반짝임(`.` `+` 5칸 `+` `x` `.`)이 켜졌다 꺼진다
         private static readonly float[] StarOffsetX = { -17.0f, 16.0f, 19.0f, -14.0f, 3.0f };
         private static readonly float[] StarOffsetY = { 9.0f, 15.0f, -5.0f, -11.0f, 21.0f };
-        private static readonly float[] StarHalfLength = { 11.0f, 9.0f, 12.0f, 8.0f, 10.0f };
         private const float StarFirstDelay = 0.06f;
         private const float StarInterval = 0.09f;
         private const float StarLife = 0.36f;
 
-        // 파편 분사: 손으로 정한 방향(도, 화면 반시계)·거리(px)·지연(초). 대칭이 되지 않게 각도와 거리를 어긋나게 둔다.
-        private static readonly float[] ShardAngle = { 12.0f, 58.0f, 101.0f, 147.0f, 196.0f, 231.0f, 284.0f, 326.0f };
-        private static readonly float[] ShardDistance = { 11.0f, 9.0f, 12.0f, 8.0f, 10.0f, 7.0f, 12.0f, 9.0f };
-        private static readonly float[] ShardDelay = { 0.0f, 0.01f, 0.0f, 0.02f, 0.01f, 0.03f, 0.0f, 0.02f };
+        // 파편 분사: 손으로 정한 방향(도, 화면 반시계)·거리(px)·모양·지연(초). 대칭이 되지 않게 각도와 거리를 어긋나게 둔다.
+        private static readonly float[] ShardAngle = { -82.0f, -38.0f, 8.0f, 48.0f, 96.0f, 138.0f, 182.0f, 224.0f, 262.0f, 306.0f };
+        private static readonly float[] ShardDistance = { 56.0f, 46.0f, 60.0f, 44.0f, 40.0f, 52.0f, 55.0f, 38.0f, 46.0f, 43.0f };
+        private static readonly int[] ShardShape =
+        {
+            PixelPainter.ShapeDiamond, PixelPainter.ShapePlus, PixelPainter.ShapeCircle, PixelPainter.ShapeCross, PixelPainter.ShapePlus,
+            PixelPainter.ShapeDiamond, PixelPainter.ShapeCross, PixelPainter.ShapeDot, PixelPainter.ShapeCircle, PixelPainter.ShapePlus,
+        };
+        private static readonly float[] ShardDelay = { 0.0f, 0.02f, 0.0f, 0.03f, 0.01f, 0.02f, 0.0f, 0.04f, 0.01f, 0.03f };
+        private const float ShardSpreadTime = 0.3f;     // 거리 곡선(EaseOutCubic)이 끝나는 시간
+        private const float ShardGravity = 34.0f;       // y -= 34 x 시간^2 (px)
+
+        // A 하늘 빛기둥
+        private const float SkyBeamTime = 0.8f;
+        private const float SkyBeamHeight = 460.0f;
+        private const float SkyFootDepth = 14.0f;       // 아이템 중심 아래 둥근 밑동(빌더 SkyFootFrac = 14 / (460 + 14)와 같다)
+        private const float GaussWidthPerSigma = 8.485f; // Gauss/SkyBeam 텍스처 가로 exp(-(nx x 3)^2) 기준: 스프라이트 폭(px) = 8.485 x 시그마(px)
+
+        // B 실루엣 팝 / D 착지 임팩트
+        private const float PopAppearTime = 0.24f;
+        private const float PopLandTime = 0.16f;
+        private const float LandFlareTime = 0.6f;
+        private const float LandDustLife = 0.42f;
+        // 팝 픽셀 머티리얼 _Intensity(MaterialPropertyBlock). 착지 팝 세기 2.6을 정점 알파(0~1)에 담으려면 2.6 이상이어야 한다.
+        private const float PopMaterialIntensity = 2.6f;
+        private static readonly int[] LandDustDirection = { -1, -1, -1, 1, 1, 1 };
+        private static readonly float[] LandDustDistance = { 14.0f, 22.0f, 9.0f, 13.0f, 21.0f, 8.0f };
+        private static readonly int[] LandDustShape =
+        {
+            PixelPainter.ShapePlus, PixelPainter.ShapeDot, PixelPainter.ShapeDot, PixelPainter.ShapePlus, PixelPainter.ShapeDot, PixelPainter.ShapeCross,
+        };
+
+        // T/T2 혜성 꼬리(60Hz 고정 스텝, 불씨와 같다)
+        private const float CometStepInterval = 1.0f / 60.0f;
+        private const float CometDuration = 0.3f;
+        private const float CometMaterialIntensity = 1.0f;   // M_RareLootCometTrail의 _Intensity
+        private const float CometMaxFrameTime = 0.1f;
+        private const int CometMaxSteps = 8;
+        private const float SuckRecordSpeed = 30.0f;
+        private const float DropRecordSpeed = 8.0f;
+        private const float SuckShedSpeed = 48.0f;
+        private const float DropShedSpeed = 26.0f;
+        private const float ShedSpacing = 3.0f;
+        private const float DropShedWeight = 0.8f;
+        private static readonly int[] ShedShapeCycle = { PixelPainter.ShapeCross, PixelPainter.ShapePlus, PixelPainter.ShapeDot, PixelPainter.ShapeCross, PixelPainter.ShapeDot };
+        // 빛 꼬리 팔레트(sRGB): 흰 금 -> 금 -> 진한 금 -> 주황. 반지름 5.0 - 3.8u, 최소 크기 배율 0.35
+        private static readonly byte[] CometR = { 255, 255, 255, 255 };
+        private static readonly byte[] CometG = { 246, 214, 190, 117 };
+        private static readonly byte[] CometB = { 216, 120, 61, 20 };
+        private const float CometRadiusStart = 5.0f;
+        private const float CometRadiusDrop = 3.8f;
+        private const float CometRadiusMinScale = 0.35f;
 
         // 꼬리
         private const int HistoryCapacity = 48;
@@ -221,9 +307,19 @@ namespace PresentationLayer.VFX
 
         // 쿼드 버퍼는 인스턴스끼리 공유한다(메인 스레드 단일 실행, 레이어마다 채우고 바로 올린다).
         private static readonly PixelQuadBuffer buffer = new PixelQuadBuffer(QuadBudget);
+        // 혜성 빛 꼬리 정점 작업 버퍼(메인 스레드 단일, 매 프레임 Clear 후 채우고 바로 올린다)
+        private static readonly OverheatEmberTrail.RibbonScratch ribbonScratch = new OverheatEmberTrail.RibbonScratch();
+        private static readonly int PopIntensityId = Shader.PropertyToID("_Intensity");
 
         //내부 의존성
         private readonly PixelPainter painter = new PixelPainter();
+        private readonly OverheatEmberTrail cometTrail = new OverheatEmberTrail();
+        private readonly RareLootResidue.ShedPiece[] shedPieces = new RareLootResidue.ShedPiece[RareLootResidue.ShedCapacity];
+        private readonly Color32[] cometCoreTones = new Color32[6];
+        private Mesh popMesh;
+        private Mesh cometMesh;
+        private Transform popTransform;
+        private MaterialPropertyBlock popBlock;
         private Transform rootTransform;      // LootItem 루트
         private Transform vfxRootTransform;   // LootItem.vfxRoot (비주얼 높이를 따라감)
         private Mesh addFrontMesh;
@@ -272,6 +368,27 @@ namespace PresentationLayer.VFX
         private int glowVertexCount = -1;
         private ulong trailLineHash;
         private int trailLineVertexCount = -1;
+        private ulong popHash;
+        private int popVertexCount = -1;
+        private float popScaleApplied = 1.0f;
+        // C 파편 출발점(첫 프레임의 아이템 중심, 월드 px)과 D 착지 기준점(착지 순간의 아이템 중심 x, 실루엣 아래끝 y)
+        private bool bShardOriginSet;
+        private float shardOriginX;
+        private float shardOriginY;
+        private bool bLandAnchorSet;
+        private float landAnchorX;
+        private float landAnchorY;
+        // T/T2 혜성 꼬리: 60Hz 스텝 누적과 직전 값, 흩날리는 조각 생성 상태
+        private float cometAccumulator;
+        private bool bHasPreviousCenter;
+        private float previousCenterX;
+        private float previousCenterY;
+        private bool bHasLastStep;
+        private float lastStepX;
+        private float lastStepY;
+        private float shedDistance;
+        private int shedNext;
+        private int shedCycle;
 
         // 일반 비즈니스 로직 및 내부 메서드
 
@@ -287,6 +404,38 @@ namespace PresentationLayer.VFX
             addFrontMesh = CreateMesh(addFrontRenderer, "RareLoot_AddFront");
             glowMesh = CreateMesh(glowRenderer, "RareLoot_Glow");
             trailLineMesh = CreateMesh(trailLineRenderer, "RareLoot_TrailLine");
+            popMesh = CreateMesh(popRenderer, "RareLoot_Pop");
+            cometMesh = CreateCometMesh();
+
+            // 팝 픽셀은 머티리얼(PixelQuadAdditive) _Intensity를 PopMaterialIntensity로 올려 쓴다(정점 알파 = 세기 / PopMaterialIntensity)
+            if (null != popRenderer)
+            {
+                popTransform = popRenderer.transform;
+                popBlock = new MaterialPropertyBlock();
+                popBlock.SetFloat(PopIntensityId, PopMaterialIntensity);
+                popRenderer.SetPropertyBlock(popBlock);
+            }
+
+            // 혜성 꼬리는 불씨 꼬리(OverheatEmberTrail)를 금빛 스타일로 재사용한다
+            cometTrail.SetStyle(CometR, CometG, CometB, CometRadiusStart, CometRadiusDrop, CometRadiusMinScale);
+        }
+
+        // 혜성 꼬리 리본 메쉬: 정점 버퍼는 OverheatEmberTrail.UploadRibbon이 처음 올릴 때 직접 잡는다
+        private Mesh CreateCometMesh()
+        {
+            if (null == cometRenderer) return null;
+
+            MeshFilter filter = cometRenderer.GetComponent<MeshFilter>();
+            if (null == filter) return null;
+
+            Mesh mesh = new Mesh { name = "RareLoot_CometTrail" };
+            mesh.MarkDynamic();
+            filter.sharedMesh = mesh;
+
+            cometRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            cometRenderer.receiveShadows = false;
+            cometRenderer.enabled = false;
+            return mesh;
         }
 
         private static Mesh CreateMesh(MeshRenderer _renderer, string _name)
@@ -324,6 +473,7 @@ namespace PresentationLayer.VFX
             // 둘레 빛: 아이템별로 구워 둔 실루엣 블러 스프라이트를 끼운다(피벗이 아이템 스프라이트 피벗과 같다)
             rimGlowSizePx = 0.0f;
             SpriteRenderer rimGlow = SoftRimGlow < softRenderers.Length ? softRenderers[SoftRimGlow] : null;
+            SpriteRenderer popRim = SoftPopRim < softRenderers.Length ? softRenderers[SoftPopRim] : null;
             if (0 <= entryIndex && null != rimGlow)
             {
                 Sprite glow = data.Get(entryIndex).rimGlow;
@@ -331,8 +481,14 @@ namespace PresentationLayer.VFX
                 {
                     if (rimGlow.sprite != glow) rimGlow.sprite = glow;
                     rimGlowSizePx = glow.texture.width;
+
+                    // B 팝 둘레 빛도 같은 둘레 빛 스프라이트를 쓴다(없으면 rimGlowSizePx가 0이라 숨긴다)
+                    if (null != popRim && popRim.sprite != glow) popRim.sprite = glow;
                 }
             }
+
+            // 첫 LateUpdate에서 아이템 중심을 파편 출발점으로 저장한다
+            bShardOriginSet = false;
 
             Vector3 pos = transform.position;
             randomState = unchecked((uint)(Time.frameCount * 2654435761u) ^ (uint)Mathf.FloorToInt(pos.x * 97.0f) ^ ((uint)Mathf.FloorToInt(pos.y * 57.0f) << 7));
@@ -365,6 +521,15 @@ namespace PresentationLayer.VFX
             beamMoteColors[2] = ToVertex(deepColor, beamMoteGlow.z * glowScale, bLinear);
             coreAdd = ToVertex(coreColor, 1.0f, bLinear);
             whiteAdd = new Color32(255, 255, 255, 255);
+
+            // 혜성 꼬리: 빛 꼬리 정점 색 표 + 심선 6색(나이 구간별: [5] 가장 새것 ~ [2] 가장 오래된 것, [0][1]은 쓰지 않는다)
+            cometTrail.BuildPalette();
+            cometCoreTones[5] = ToVertex(coreColor, 1.0f, bLinear);
+            cometCoreTones[4] = ToVertex(coreColor, 0.75f, bLinear);
+            cometCoreTones[3] = ToVertex(mainColor, 0.5f, bLinear);
+            cometCoreTones[2] = ToVertex(deepColor, 0.3f, bLinear);
+            cometCoreTones[1] = cometCoreTones[2];
+            cometCoreTones[0] = cometCoreTones[2];
         }
 
         // 정점 색은 셰이더가 그대로 출력하므로 선형 색 공간에서는 sRGB 목표 색을 선형으로 바꿔 넣는다
@@ -407,6 +572,12 @@ namespace PresentationLayer.VFX
         {
             float inv = 1.0f - _x;
             return 1.0f - inv * inv * inv;
+        }
+
+        // 입력을 0~1로 자른 EaseOutCubic(시안 easeOut). 기간이 끝난 뒤에도 값이 1을 넘지 않는다.
+        private static float EaseOutClamped(float _x)
+        {
+            return EaseOutCubic(Mathf.Clamp01(_x));
         }
 
         // ---------- 상태 ----------
@@ -533,6 +704,8 @@ namespace PresentationLayer.VFX
             SetMeshSorting(addFrontRenderer, layer, order + AddFrontOrderOffset);
             SetMeshSorting(glowRenderer, layer, order + GlowOrderOffset);
             SetMeshSorting(trailLineRenderer, layer, order + TrailLineOrderOffset);
+            SetMeshSorting(popRenderer, layer, order + PopOrderOffset);
+            SetMeshSorting(cometRenderer, layer, order + CometOrderOffset);
         }
 
         private static void SetMeshSorting(MeshRenderer _renderer, int _layer, int _order)
@@ -547,6 +720,9 @@ namespace PresentationLayer.VFX
         // 슬롯 하나를 켜고 월드 위치(px)·크기(px)·각도·색을 쓴다. 지난번과 같으면 쓰지 않는다.
         private void SetSoft(int _slot, float _xPx, float _yPx, float _widthPx, float _heightPx, float _angle, Color _color)
         {
+            // 빌더를 다시 돌리기 전의 옛 프리팹(슬롯이 SoftCount보다 적은 경우)에서는 새 슬롯을 건너뛴다
+            if (_slot >= softRenderers.Length) return;
+
             SpriteRenderer sr = softRenderers[_slot];
             if (null == sr) return;
 
@@ -595,7 +771,7 @@ namespace PresentationLayer.VFX
         {
             if (false == softStates[_slot].bOn) return;
             softStates[_slot].bOn = false;
-            if (null != softRenderers[_slot]) softRenderers[_slot].enabled = false;
+            if (_slot < softRenderers.Length && null != softRenderers[_slot]) softRenderers[_slot].enabled = false;
         }
 
         private void HideAll()
@@ -610,6 +786,8 @@ namespace PresentationLayer.VFX
             if (null != addFrontRenderer) addFrontRenderer.enabled = false;
             if (null != glowRenderer) glowRenderer.enabled = false;
             if (null != trailLineRenderer) trailLineRenderer.enabled = false;
+            if (null != popRenderer) popRenderer.enabled = false;
+            if (null != cometRenderer) cometRenderer.enabled = false;
         }
 
         // 반투명 덮기 색(SpriteGlowTint): 색 그대로, 알파 = 덮는 정도
@@ -624,6 +802,42 @@ namespace PresentationLayer.VFX
         {
             _color.a = Mathf.Clamp01(_intensity / Mathf.Max(0.01f, additiveGlow));
             return _color;
+        }
+
+        // 밝은 가산 색(M_RareLootAddHot): Add와 같되 additiveHotGlow로 나눈다
+        private Color AddHot(Color _color, float _intensity)
+        {
+            _color.a = Mathf.Clamp01(_intensity / Mathf.Max(0.01f, additiveHotGlow));
+            return _color;
+        }
+
+        // 실루엣 팝 상태. 등장 팝(core 색)과 착지 팝(흰색)은 시간이 겹치지 않는다(착지는 0.75초 이후). 세기 0이면 그리지 않는다.
+        // _scale: 팝 크기 배율, _intensity: 가산 세기(HDR), _bLanding: 착지 팝 여부
+        private void GetPopState(out float _scale, out float _intensity, out bool _bLanding)
+        {
+            _scale = 1.0f;
+            _intensity = 0.0f;
+            _bLanding = false;
+
+            float t = elapsed;
+            if (true == bSilhouettePop && PopAppearTime >= t)
+            {
+                _scale = 1.0f + 1.3f * (1.0f - EaseOutClamped(t / 0.16f));
+                float i = 0.07f > t ? 1.0f : Mathf.Max(0.0f, 1.0f - (t - 0.07f) / 0.17f);
+                _intensity = 1.9f * i;
+                return;
+            }
+
+            if (true == bLandImpact && 0.0f <= landTime)
+            {
+                float x = t - landTime;
+                if (PopLandTime >= x)
+                {
+                    _scale = 1.0f + 0.35f * (1.0f - EaseOutClamped(x / 0.096f));
+                    _intensity = 0.048f > x ? 2.6f : 2.6f * (1.0f - (x - 0.048f) / 0.112f);
+                    _bLanding = true;
+                }
+            }
         }
 
         private void UpdateSoftLights(float _pivotX, float _pivotY, float _centerX, float _centerY, float _groundX, float _groundY)
@@ -696,28 +910,6 @@ namespace PresentationLayer.VFX
             else
             {
                 HideSoft(SoftImpactFlash);
-            }
-
-            // ① 주변 별: 아이템 둘레 고정 자리에서 차례로 회전하며 커졌다 작아진다(가로·세로 빛살 두 개가 4갈래 별 하나)
-            for (int i = 0; i < StarCount; i++)
-            {
-                float a = t - (StarFirstDelay + i * StarInterval);
-                if (0.0f > a || StarLife <= a)
-                {
-                    HideSoft(SoftStarH + i);
-                    HideSoft(SoftStarV + i);
-                    continue;
-                }
-
-                float u = a / StarLife;
-                float size = Mathf.Sin(u * Mathf.PI);
-                float half = StarHalfLength[i] * Scale * size;
-                float angle = 45.0f + u * 120.0f;
-                float x = _centerX + StarOffsetX[i];
-                float y = _centerY + StarOffsetY[i];
-                Color color = Add(coreColor, 1.8f * size);
-                SetSoft(SoftStarH + i, x, y, half * 2.0f, 2.0f, angle, color);
-                SetSoft(SoftStarV + i, x, y, half * 1.4f, 2.0f, angle + 90.0f, color);
             }
 
             // ② 꼬리 빛(지난 위치를 따라 작아지는 반투명 원)
@@ -798,6 +990,61 @@ namespace PresentationLayer.VFX
             {
                 HideSoft(SoftLandStreak);
             }
+
+            UpdateImpactLights(_pivotX, _pivotY, _centerX, _centerY, k);
+        }
+
+        // A 하늘 빛기둥 분출 + B 팝 둘레 빛 + D 착지 가로 섬광. LeaveFade는 곱하지 않는다(모두 흡입 전에 끝난다).
+        private void UpdateImpactLights(float _pivotX, float _pivotY, float _centerX, float _centerY, float _k)
+        {
+            float t = elapsed;
+
+            // A. 하늘 빛기둥: 높이 460px 고정, 피벗(둥근 밑동 위)이 아이템 중심. 위쪽은 살짝 가늘고 옅어지는 결은 텍스처가 가진다.
+            if (true == bSkyBeam && SkyBeamTime > t)
+            {
+                float env = PeakDecay(t, 0.15f, SkyBeamTime) + (0.6f > t ? 0.3f * Pulse(t) : 0.0f);
+                float w = Mathf.Lerp(1.0f, 0.35f, EaseOutClamped(t / SkyBeamTime));
+                float height = SkyBeamHeight + SkyFootDepth;
+
+                SetSoft(SoftSkyHalo, _centerX, _centerY, GaussWidthPerSigma * 17.0f * w, height, 0.0f, Add(deepColor, 0.45f * env));
+                SetSoft(SoftSkyGlow, _centerX, _centerY, GaussWidthPerSigma * 6.5f * w, height, 0.0f, Add(mainColor, 0.9f * env));
+                SetSoft(SoftSkyCore, _centerX, _centerY, GaussWidthPerSigma * 1.4f * w, height, 0.0f, AddHot(Color.white, 2.8f * env));
+
+                float baseSize = GaussWidthPerSigma * (6.0f * w + 3.0f);
+                SetSoft(SoftSkyBase, _centerX, _centerY, baseSize, baseSize, 0.0f, Add(coreColor, 1.3f * env));
+            }
+            else
+            {
+                HideSoft(SoftSkyHalo);
+                HideSoft(SoftSkyGlow);
+                HideSoft(SoftSkyCore);
+                HideSoft(SoftSkyBase);
+            }
+
+            // B. 팝 둘레 빛: 등장 팝(착지 팝은 쓰지 않는다)과 같은 크기 곡선에 맞춰 둘레 빛 스프라이트를 1.25배로 키운다
+            GetPopState(out float popScale, out float popIntensity, out bool bLandingPop);
+            if (false == bLandingPop && 0.0f < popIntensity && 0.0f < rimGlowSizePx)
+            {
+                float size = rimGlowSizePx * 1.25f * popScale;
+                SetSoft(SoftPopRim, _pivotX, _pivotY, size, size, 0.0f, Add(mainColor, 0.55f * (popIntensity / 1.9f)));
+            }
+            else
+            {
+                HideSoft(SoftPopRim);
+            }
+
+            // D. 착지 가로 섬광: 착지 순간 아이템 중심 x, 실루엣 아래끝 y에 고정
+            if (true == bLandImpact && true == bLandAnchorSet && 0.0f <= _k && LandFlareTime >= _k)
+            {
+                float env = PeakDecay(_k, 0.08f, 0.5f);
+                SetSoft(SoftLandFlareOuter, landAnchorX, landAnchorY, GaussWidthPerSigma * 30.0f, GaussWidthPerSigma * 3.2f, 0.0f, Add(mainColor, 1.6f * env));
+                SetSoft(SoftLandFlareCore, landAnchorX, landAnchorY, GaussWidthPerSigma * 12.0f, GaussWidthPerSigma * 2.0f, 0.0f, AddHot(coreColor, 2.2f * env));
+            }
+            else
+            {
+                HideSoft(SoftLandFlareOuter);
+                HideSoft(SoftLandFlareCore);
+            }
         }
 
         // ---------- 정수 픽셀 ----------
@@ -827,11 +1074,15 @@ namespace PresentationLayer.VFX
 
             int centerX = 0;
             int centerY = 0;
+            float centerXf = 0.0f;   // 아이템 원점 기준 실루엣 중심(소수 px). UpdateSoftLights의 중심과 같은 식
+            float centerYf = 0.0f;
             if (true == bHasEntry)
             {
                 Vector4 b = data.Get(entryIndex).bounds;
-                centerX = Mathf.RoundToInt((b.x + b.z + 1.0f) * 0.5f);
-                centerY = Mathf.RoundToInt((b.y + b.w + 1.0f) * 0.5f);
+                centerXf = (b.x + b.z + 1.0f) * 0.5f;
+                centerYf = (b.y + b.w + 1.0f) * 0.5f;
+                centerX = Mathf.RoundToInt(centerXf);
+                centerY = Mathf.RoundToInt(centerYf);
             }
 
             // 입자를 월드 격자에 둘 때 쓰는 아이템 원점(월드 px 정수)
@@ -867,7 +1118,36 @@ namespace PresentationLayer.VFX
                     }
                 }
 
+                // 혜성 꼬리 심선(최근 0.16초 위치에 1px 점)
+                if (true == cometTrail.bHasPoints) cometTrail.DrawCore(painter, cometCoreTones);
+
                 painter.Commit(trailLineMesh, trailLineRenderer, ref trailLineHash, ref trailLineVertexCount);
+            }
+
+            // 혜성 빛 꼬리 리본(가산, 아이템 뒤). 정점은 월드 좌표라 루트를 따라가지 않는다.
+            RebuildCometRibbon();
+
+            // 실루엣 팝(가산, 아이템 앞, 아이템 기준): 등장 팝 = core 색, 착지 팝 = 흰색. 크기는 transform으로 부풀린다.
+            if (null != popMesh)
+            {
+                PlaceAtItem(popRenderer);
+                painter.Begin(buffer, local, 0.0f);
+
+                GetPopState(out float popScale, out float popIntensity, out bool bLandingPop);
+                if (true == bHasEntry && 0.0f < popIntensity)
+                {
+                    Vector2Int[] silhouette = data.Get(entryIndex).silhouette;
+                    Color32 color = WithAlpha(true == bLandingPop ? whiteAdd : coreAdd, popIntensity / PopMaterialIntensity);
+                    for (int i = 0; i < silhouette.Length; i++) painter.Dot(silhouette[i].x, silhouette[i].y, color);
+                }
+
+                if (popScale != popScaleApplied)
+                {
+                    popScaleApplied = popScale;
+                    popTransform.localScale = new Vector3(popScale, popScale, 1.0f);
+                }
+
+                painter.Commit(popMesh, popRenderer, ref popHash, ref popVertexCount);
             }
 
             // 백열 섬광(가산, 아이템 앞, 아이템 기준)
@@ -893,8 +1173,10 @@ namespace PresentationLayer.VFX
             {
                 painter.Begin(buffer, glowRenderer.transform.worldToLocalMatrix, 0.0f);
                 if (0.5f < leave) DrawBeamMotes(worldPivotX + centerX, worldPivotY + centerY);
-                if (true == bImpactShards) DrawShards(_pivotPxX, _pivotPxY);
-                if (true == bHasEntry) DrawTwinkles(worldPivotX, worldPivotY, k, leave);
+                if (true == bImpactShards) DrawShards();
+                if (true == bLandImpact) DrawLandDust(k);
+                RareLootResidue.DrawShed(painter, shedPieces, toneColors);
+                if (true == bHasEntry) DrawTwinkles(worldPivotX, worldPivotY, _pivotPxX + centerXf, _pivotPxY + centerYf, k, leave);
                 DrawHoldMotes(worldPivotX + centerX, worldPivotY + centerY, k, leave);
                 painter.Commit(glowMesh, glowRenderer, ref glowHash, ref glowVertexCount);
             }
@@ -935,33 +1217,200 @@ namespace PresentationLayer.VFX
             }
         }
 
-        private void DrawShards(float _pivotPxX, float _pivotPxY)
+        // C. 파편 분사: 첫 프레임의 아이템 중심(shardOriginX/Y)에서 10개가 튀어 나가며 중력으로 처진다. 모양은 ◆●+x. 순으로 작아지고 톤이 식는다.
+        // 위치 = 출발점 + (cos, sin) x 거리 x EaseOutCubic(x / 0.3), y에 -34 x 시간^2. 월드 격자에 반올림한다.
+        private void DrawShards()
         {
-            if (0 > entryIndex) return;
-
-            Vector4 b = data.Get(entryIndex).bounds;
-            float centerX = _pivotPxX + (b.x + b.z + 1.0f) * 0.5f;
-            float centerY = _pivotPxY + (b.y + b.w + 1.0f) * 0.5f;
+            if (false == bShardOriginSet) return;
 
             for (int i = 0; i < ShardAngle.Length; i++)
             {
-                float a = elapsed - ShardDelay[i];
-                if (0.0f > a || ShardLife <= a) continue;
+                float x = elapsed - ShardDelay[i];
+                if (0.0f > x || ShardLife < x) continue;
 
-                float u = a / ShardLife;
-                float inv = 1.0f - u;
-                float travel = ShardDistance[i] * (1.0f - inv * inv * inv * inv);
+                float a = x / ShardLife;
+                float r = ShardDistance[i] * EaseOutClamped(x / ShardSpreadTime);
                 float radians = ShardAngle[i] * Mathf.Deg2Rad;
-                int x = Mathf.RoundToInt(centerX + Mathf.Cos(radians) * travel);
-                int y = Mathf.RoundToInt(centerY + Mathf.Sin(radians) * travel);
+                int px = Mathf.RoundToInt(shardOriginX + Mathf.Cos(radians) * r);
+                int py = Mathf.RoundToInt(shardOriginY + Mathf.Sin(radians) * r - ShardGravity * x * x);
 
-                int glyph = 0.4f > u ? GlyphPlus : (0.7f > u ? GlyphCross : GlyphDot);
-                int tone = 0.3f > u ? 0 : (0.7f > u ? 1 : 2);
-                DrawGlyph(glyph, x, y, tone);
+                int shape = ShardShape[i];
+                if (0.45f < a) shape = SmallerShape(shape);
+                if (0.75f < a) shape = PixelPainter.ShapeDot;
+
+                int tone = 0.3f > a ? 0 : (0.65f > a ? 1 : 2);
+                float fade = 0.85f < a ? (1.0f - a) / 0.15f : 1.0f;
+                if (RareLootResidue.ShedFadeCutoff > fade) continue;
+
+                RareLootResidue.DrawParticle(painter, shape, px, py, toneColors, tone, fade);
             }
         }
 
-        private void DrawTwinkles(int _pivotX, int _pivotY, float _k, float _leave)
+        // 한 단계 작은 입자 모양: ◆ -> +, ● -> x, + -> ., x -> .
+        private static int SmallerShape(int _shape)
+        {
+            switch (_shape)
+            {
+                case PixelPainter.ShapeDiamond:
+                    return PixelPainter.ShapePlus;
+                case PixelPainter.ShapeCircle:
+                    return PixelPainter.ShapeCross;
+                default:
+                    return PixelPainter.ShapeDot;
+            }
+        }
+
+        // D. 착지 먼지 6개: 착지 순간의 바닥 자리에서 좌우로 퍼진다. 수명 0.42초, a > 0.5면 `.`
+        private void DrawLandDust(float _k)
+        {
+            if (false == bLandAnchorSet || 0.0f > _k || LandDustLife < _k) return;
+
+            float a = _k / LandDustLife;
+            float spread = EaseOutClamped(_k / 0.3f);
+            float lift = 5.0f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(_k / 0.3f));
+            int tone = 0.35f > a ? 0 : (0.7f > a ? 1 : 2);
+            float fade = 0.8f < a ? (1.0f - a) / 0.2f : 1.0f;
+            if (RareLootResidue.ShedFadeCutoff > fade) return;
+
+            for (int i = 0; i < LandDustShape.Length; i++)
+            {
+                int x = Mathf.RoundToInt(landAnchorX + LandDustDirection[i] * LandDustDistance[i] * spread);
+                int y = Mathf.RoundToInt(landAnchorY + lift);
+                int shape = 0.5f < a ? PixelPainter.ShapeDot : LandDustShape[i];
+                RareLootResidue.DrawParticle(painter, shape, x, y, toneColors, tone, fade);
+            }
+        }
+
+        // ---------- T/T2 혜성 꼬리 ----------
+
+        // 60Hz 고정 스텝으로 아이템 중심을 기록한다(불씨와 같다). 스텝마다 지난 프레임 중심 -> 이번 프레임 중심을 보간한 위치를 쓰고,
+        // 흡입 중(leaveTime >= 0)은 속도 30px/s 초과, 낙하 비행 중(공중이고 착지 전)은 8px/s 초과일 때만 기록한다. 조각 나이는 프레임마다 늘린다.
+        private void StepComet(float _dt, float _centerX, float _centerY)
+        {
+            if (false == bHasPreviousCenter)
+            {
+                previousCenterX = _centerX;
+                previousCenterY = _centerY;
+                bHasPreviousCenter = true;
+            }
+
+            float frameTime = Mathf.Min(_dt, CometMaxFrameTime);
+            float accumulatedBefore = cometAccumulator;
+            cometAccumulator += frameTime;
+
+            bool bSuck = 0.0f <= leaveTime;
+            bool bDrop = false == bSuck && true == bAirborne && 0.0f > landTime;
+            float recordSpeed = true == bSuck ? SuckRecordSpeed : DropRecordSpeed;
+            float shedSpeed = true == bSuck ? SuckShedSpeed : DropShedSpeed;
+            bool bEnabled = (true == bSuck && true == bSuckTrail) || (true == bDrop && true == bDropTrail);
+            float rootScale = null != rootTransform ? rootTransform.localScale.x : 1.0f;
+
+            int steps = 0;
+            while (CometStepInterval <= cometAccumulator && CometMaxSteps > steps)
+            {
+                cometAccumulator -= CometStepInterval;
+                steps++;
+
+                float f = 0.0f < frameTime ? Mathf.Clamp01((steps * CometStepInterval - accumulatedBefore) / frameTime) : 1.0f;
+                float stepX = Mathf.Lerp(previousCenterX, _centerX, f);
+                float stepY = Mathf.Lerp(previousCenterY, _centerY, f);
+
+                float dx = 0.0f;
+                float dy = 0.0f;
+                float distance = 0.0f;
+                if (true == bHasLastStep)
+                {
+                    dx = stepX - lastStepX;
+                    dy = stepY - lastStepY;
+                    distance = Mathf.Sqrt(dx * dx + dy * dy);
+                }
+
+                float speed = distance / CometStepInterval;
+                cometTrail.Step(CometStepInterval, true == bEnabled && recordSpeed < speed, stepX, stepY, rootScale, CometDuration);
+
+                // 흩날리는 조각: 이동 거리를 누적해 3px마다 하나. 느리면 누적을 비운다.
+                if (true == bEnabled && shedSpeed < speed && 0.0f < distance)
+                {
+                    float dirX = dx / distance;
+                    float dirY = dy / distance;
+                    float s = ShedSpacing - shedDistance;
+                    while (s <= distance)
+                    {
+                        SpawnShed(lastStepX + dirX * s, lastStepY + dirY * s, dirX, dirY, true == bSuck ? 1.0f : DropShedWeight);
+                        s += ShedSpacing;
+                    }
+
+                    shedDistance = ShedSpacing - (s - distance);
+                }
+                else
+                {
+                    shedDistance = 0.0f;
+                }
+
+                lastStepX = stepX;
+                lastStepY = stepY;
+                bHasLastStep = true;
+            }
+
+            // 한 프레임에 소화하지 못한 시간은 버린다(긴 끊김 뒤 한꺼번에 몰아 돌지 않게)
+            if (CometMaxSteps <= steps) cometAccumulator = Mathf.Min(cometAccumulator, CometStepInterval);
+
+            previousCenterX = _centerX;
+            previousCenterY = _centerY;
+
+            RareLootResidue.StepShed(shedPieces, _dt);
+        }
+
+        // 조각 하나를 만든다(배열이 차면 가장 오래된 것을 덮어쓴다). 위치 = 머리 + 진행 방향의 수직으로 +-2.5px, 속도는 뒤로 밀리며 아래로 처진다(월드 y 위쪽).
+        private void SpawnShed(float _x, float _y, float _dirX, float _dirY, float _weight)
+        {
+            ref RareLootResidue.ShedPiece p = ref shedPieces[shedNext];
+            shedNext = (shedNext + 1) % shedPieces.Length;
+
+            float jitter = RandRange(-2.5f, 2.5f);
+            p.x = _x - _dirY * jitter;
+            p.y = _y + _dirX * jitter;
+            p.age = 0.0f;
+            p.life = 0.3f + 0.22f * Rand01();
+            p.shape = ShedShapeCycle[shedCycle];
+            shedCycle = (shedCycle + 1) % ShedShapeCycle.Length;
+            p.vx = -_dirX * 14.0f + (Rand01() - 0.5f) * 8.0f;
+            p.vy = -_dirY * 14.0f - (10.0f + Rand01() * 6.0f);
+            p.weight = _weight;
+        }
+
+        // 혜성 빛 꼬리 리본을 다시 만들어 올린다. 기록도 없고 직전까지 그리지도 않았으면 건너뛴다.
+        private void RebuildCometRibbon()
+        {
+            if (null == cometRenderer || null == cometMesh) return;
+            if (false == cometTrail.bHasPoints && false == cometRenderer.enabled) return;
+
+            bool bSuck = 0.0f <= leaveTime;
+            float intensity = true == bSuck ? suckTrailIntensity : dropTrailIntensity;
+            float width = true == bSuck ? suckTrailWidth : dropTrailWidth;
+
+            ribbonScratch.Clear();
+            cometTrail.ComputeRibbon(ribbonScratch, cometRenderer.transform.worldToLocalMatrix, CometDuration, intensity, width, CometMaterialIntensity);
+            cometTrail.UploadRibbon(cometMesh, cometRenderer);
+        }
+
+        // 흡입 중에 꺼질 때(획득) 꼬리 잔상·조각·도착 반짝임을 잔여 드라이버에 넘긴다.
+        // 풀에서 꺼낼 때의 OnEnable -> ResetItem -> OnDisable 경로는 bActive가 false라 여기까지 오지 않는다.
+        private void AdoptToResidue()
+        {
+            SpriteRenderer arriveSource = SoftSkyBase < softRenderers.Length ? softRenderers[SoftSkyBase] : null;
+            if (null == cometRenderer || null == trailLineRenderer || null == glowRenderer) return;
+
+            Vector3 rootPosition = null != rootTransform ? rootTransform.position : transform.position;
+            RareLootResidue.Adopt(cometTrail, shedPieces, rootPosition.x * PixelsPerUnit, rootPosition.y * PixelsPerUnit, bArriveFlash,
+                suckTrailIntensity, suckTrailWidth, additiveGlow, mainColor,
+                null != arriveSource ? arriveSource.sprite : null, null != arriveSource ? arriveSource.sharedMaterial : null,
+                toneColors, cometCoreTones, cometRenderer.sortingLayerID, cometRenderer.sortingOrder, trailLineRenderer.sortingOrder, glowRenderer.sortingOrder,
+                cometRenderer.sharedMaterial, trailLineRenderer.sharedMaterial, glowRenderer.sharedMaterial);
+        }
+
+        // _centerXf/_centerYf: 아이템 중심의 월드 px(소수). 주변 별 자리의 기준점
+        private void DrawTwinkles(int _pivotX, int _pivotY, float _centerXf, float _centerYf, float _k, float _leave)
         {
             Vector4 b = data.Get(entryIndex).bounds;
 
@@ -976,6 +1425,19 @@ namespace PresentationLayer.VFX
                 EdgePoint(b, TwinkleFx[i], TwinkleFy[i], out int x, out int y);
                 x += _pivotX;
                 y += _pivotY;
+                DrawGlyph(glyph, x, y, 1);
+            }
+
+            // 주변 별: 아이템 둘레 고정 자리에서 차례로 픽셀 반짝임이 켜졌다 꺼진다(시간으로만 정한다)
+            for (int i = 0; i < StarCount; i++)
+            {
+                float a = elapsed - (StarFirstDelay + i * StarInterval);
+                if (0.0f > a || StarLife <= a) continue;
+
+                float u = a / StarLife;
+                int glyph = 0.15f > u ? GlyphDot : (0.4f > u ? GlyphPlus : (0.6f > u ? GlyphPlus5 : (0.8f > u ? GlyphCross : GlyphDot)));
+                int x = Mathf.RoundToInt(_centerXf + StarOffsetX[i]);
+                int y = Mathf.RoundToInt(_centerYf + StarOffsetY[i]);
                 DrawGlyph(glyph, x, y, 1);
             }
 
@@ -1094,6 +1556,23 @@ namespace PresentationLayer.VFX
             addFrontVertexCount = -1;
             glowVertexCount = -1;
             trailLineVertexCount = -1;
+            popVertexCount = -1;
+
+            // 등장 임팩트·혜성 꼬리 상태 초기화(재생 중 할당 없음)
+            bShardOriginSet = false;
+            bLandAnchorSet = false;
+            cometTrail.Clear();
+            System.Array.Clear(shedPieces, 0, shedPieces.Length);
+            cometAccumulator = 0.0f;
+            bHasPreviousCenter = false;
+            bHasLastStep = false;
+            shedDistance = 0.0f;
+            shedNext = 0;
+            shedCycle = 0;
+            if (null != popTransform && 1.0f != popScaleApplied) popTransform.localScale = Vector3.one;
+            popScaleApplied = 1.0f;
+
+            RareLootResidue.Prepare();
 
             HideAll();
         }
@@ -1135,7 +1614,24 @@ namespace PresentationLayer.VFX
             float groundX = 0.0f <= landTime ? pivotX : ground.x * PixelsPerUnit;
             float groundY = 0.0f <= landTime ? pivotY : ground.y * PixelsPerUnit;
 
+            // C 파편 출발점: 첫 프레임의 아이템 중심을 저장해 고정한다(이후 아이템을 따라가지 않는다)
+            if (false == bShardOriginSet)
+            {
+                bShardOriginSet = true;
+                shardOriginX = centerX;
+                shardOriginY = centerY;
+            }
+
+            // D 착지 기준점: 착지 순간의 아이템 중심 x와 실루엣 아래끝 y를 저장해 고정한다
+            if (0.0f <= landTime && false == bLandAnchorSet)
+            {
+                bLandAnchorSet = true;
+                landAnchorX = centerX;
+                landAnchorY = 0 <= entryIndex ? pivotY + data.Get(entryIndex).bounds.y : pivotY;
+            }
+
             RecordHistory(centerX, centerY);
+            StepComet(dt, centerX, centerY);
 
             UpdateSoftLights(pivotX, pivotY, centerX, centerY, groundX, groundY);
 
@@ -1144,12 +1640,15 @@ namespace PresentationLayer.VFX
             Vector3 cullSize = new Vector3(160.0f * PixelUnit + 2.0f * PixelVfxCulling.MarginUnits, 300.0f * PixelUnit + 2.0f * PixelVfxCulling.MarginUnits, PixelVfxCulling.BoundsDepth);
             if (false == PixelVfxCulling.IsVisible(cullCenter, cullSize))
             {
-                        addFrontVertexCount = -1;
+                addFrontVertexCount = -1;
                 glowVertexCount = -1;
                 trailLineVertexCount = -1;
+                popVertexCount = -1;
                 if (null != addFrontRenderer && true == addFrontRenderer.enabled) addFrontRenderer.enabled = false;
                 if (null != glowRenderer && true == glowRenderer.enabled) glowRenderer.enabled = false;
                 if (null != trailLineRenderer && true == trailLineRenderer.enabled) trailLineRenderer.enabled = false;
+                if (null != popRenderer && true == popRenderer.enabled) popRenderer.enabled = false;
+                if (null != cometRenderer && true == cometRenderer.enabled) cometRenderer.enabled = false;
                 return;
             }
 
@@ -1158,6 +1657,9 @@ namespace PresentationLayer.VFX
 
         private void OnDisable()
         {
+            // 흡입 중(leaveTime >= 0)에 꺼지면 꼬리 잔상·조각·도착 반짝임을 잔여 드라이버가 이어 그린다
+            if (true == bActive && 0.0f <= leaveTime) AdoptToResidue();
+
             HideAll();
         }
 
@@ -1166,6 +1668,8 @@ namespace PresentationLayer.VFX
             DestroyMesh(ref addFrontMesh);
             DestroyMesh(ref glowMesh);
             DestroyMesh(ref trailLineMesh);
+            DestroyMesh(ref popMesh);
+            DestroyMesh(ref cometMesh);
         }
 
         private static void DestroyMesh(ref Mesh _mesh)
@@ -1181,6 +1685,11 @@ namespace PresentationLayer.VFX
             beamMoteGlow.x = Mathf.Clamp01(beamMoteGlow.x);
             beamMoteGlow.y = Mathf.Clamp01(beamMoteGlow.y);
             beamMoteGlow.z = Mathf.Clamp01(beamMoteGlow.z);
+            suckTrailIntensity = Mathf.Max(0.0f, suckTrailIntensity);
+            suckTrailWidth = Mathf.Max(0.0f, suckTrailWidth);
+            dropTrailIntensity = Mathf.Max(0.0f, dropTrailIntensity);
+            dropTrailWidth = Mathf.Max(0.0f, dropTrailWidth);
+            additiveHotGlow = Mathf.Max(0.01f, additiveHotGlow);
 
 #if UNITY_EDITOR
             if (true == bInitialized && true == bActive)
