@@ -56,8 +56,9 @@ public static class BuildInfo
     /// 이 빌드에서 새 게임+를 쓸 수 있는지입니다. 데모에는 엔딩이 없어 늘 false 입니다.
     ///
     /// BAOBAB_NGPLUS_LOCKED 는 새 게임+가 아직 공개 전일 때(예: 출시 전 지인 테스트 빌드) 빌드할 때만 켜는 디파인입니다.
-    /// 켜면 메인 메뉴 버튼·엔딩 해금 안내가 뜨지 않고 모드도 켜지지 않습니다(NewGamePlusMode, SaveManager.IsNewGamePlusUnlocked).
-    /// 엔딩 시청 기록과 해금 표식 파일은 평소처럼 남으므로, 디파인 없는 빌드로 바꾸면 그대로 해금됩니다.
+    /// 켜면 메인 메뉴 버튼·엔딩 해금 안내가 뜨지 않아 새 게임+를 새로 시작할 수 없습니다(SaveManager.IsNewGamePlusUnlocked).
+    /// 잠기지 않은 빌드에서 만든 새 게임+ 세이브는 이어하기로 그대로 열립니다(NewGamePlusMode).
+    /// 엔딩 시청 기록과 해금 표식 파일은 평소처럼 남으므로(새로하기로 세이브를 지울 때도 옮겨 둠), 디파인 없는 빌드로 바꾸면 그대로 해금됩니다.
     /// </summary>
 #if BAOBAB_NGPLUS_LOCKED
     public static bool IsNewGamePlusAvailable => false;
