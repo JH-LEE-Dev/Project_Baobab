@@ -629,8 +629,7 @@ public class UI_MainMenu : MonoBehaviour
     }
     
     /// <summary>
-    /// 새 게임+: 새로하기처럼 기존 세이브를 덮어쓴다는 경고를 띄우고, 그 아래 초록 글씨로 새 게임+가
-    /// 더 빠르고 크게 성장하는 모드라는 안내를 덧붙인다. 세이브가 없으면 덮어쓰기 경고 없이 안내만 띄운다.
+    /// 새 게임+ 확인 팝업에 기존 진행 상황 경고와 초록색 안내를 함께 표시한다.
     /// </summary>
     private void OnNewGamePlusClicked()
     {
@@ -649,9 +648,7 @@ public class UI_MainMenu : MonoBehaviour
         UnhoverAllButtons();
 
         string _modeMsg = viewCtx.localizationManager.GetText("NewGamePlusWarning");
-        string _warnMsg = true == parentView.HasSaveData()
-            ? viewCtx.localizationManager.GetText("NewGameWarning") + "\n\n" + _modeMsg
-            : _modeMsg;
+        string _warnMsg = viewCtx.localizationManager.GetText("NewGameWarning") + "\n\n" + _modeMsg;
 
         warningPopup.ShowWarning(
             _warnMsg,

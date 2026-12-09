@@ -6388,7 +6388,7 @@
         {
             "id": 406,
             "key": "BaseAttackIncrease_Name",
-            "kr": "<COLOR=7EEDBE,EDD87E><Wave>기본 데미지 증가</Wave></COLOR>",
+            "kr": "<COLOR=7EEDBE,EDD87E><Wave>전설의 나무꾼</Wave></COLOR>",
             "en": "",
             "zhHans": "",
             "zhHant": "",
@@ -9604,7 +9604,7 @@
         {
             "id": 9223,
             "key": "AbilityDescription_BaseAttackIncrease",
-            "kr": "<COLOR=7EEDBE,EDD87E><Wave>모든 데미지</Wave></COLOR>가 <COLOR=54D86A>50%</COLOR> 더 강해집니다.",
+            "kr": "",
             "en": "",
             "zhHans": "",
             "zhHant": "",
@@ -9624,6 +9624,30 @@
             "vi": "",
             "enumType": "SkillCommandType",
             "enumValue": "BaseAttackIncrease"
+        },
+        {
+            "id": 9224,
+            "key": "AbilityDescription_LegendaryLumberjack",
+            "kr": "<COLOR=7EEDBE,EDD87E><Wave>모든 데미지</Wave></COLOR> <COLOR=54D86A>50%</COLOR>, <COLOR=ff5d8f>이동 속도</COLOR> <COLOR=54D86A>30%</COLOR>\n<COLOR=8bbeff>원목 수납량</COLOR> <COLOR=54D86A>5</COLOR>가 증가합니다.",
+            "en": "",
+            "zhHans": "",
+            "zhHant": "",
+            "ja": "",
+            "de": "",
+            "fr": "",
+            "pt": "",
+            "es": "",
+            "ru": "",
+            "pl": "",
+            "tr": "",
+            "esLatam": "",
+            "it": "",
+            "uk": "",
+            "cs": "",
+            "ind": "",
+            "vi": "",
+            "enumType": "",
+            "enumValue": ""
         }
     ]
 }

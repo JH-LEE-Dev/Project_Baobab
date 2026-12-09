@@ -2059,7 +2059,7 @@ MonoBehaviour:
     - skillCommandType: 5
       amountCurve:
         type: 3
-        baseValue: 6
+        baseValue: 5
         manualValues: []
     prerequisiteSkills: da000000
   - skillType: 18
@@ -2113,7 +2113,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 15
+        baseValue: 20
         manualValues: []
       carrotCurve:
         type: 3
@@ -2123,7 +2123,7 @@ MonoBehaviour:
     - skillCommandType: 9
       amountCurve:
         type: 3
-        baseValue: 30
+        baseValue: 50
         manualValues: []
     prerequisiteSkills: da000000
   - skillType: 28
@@ -2149,7 +2149,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 25
+        baseValue: 20
         manualValues: []
       carrotCurve:
         type: 3
@@ -2249,7 +2249,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 20
+        baseValue: 50
         manualValues: []
       carrotCurve:
         type: 3
@@ -2339,7 +2339,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 20
+        baseValue: 50
         manualValues: []
       carrotCurve:
         type: 3
@@ -2429,7 +2429,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 200
+        baseValue: 400
         manualValues: []
       carrotCurve:
         type: 3
@@ -2439,7 +2439,7 @@ MonoBehaviour:
     - skillCommandType: 9
       amountCurve:
         type: 3
-        baseValue: 300
+        baseValue: 500
         manualValues: []
     prerequisiteSkills: 0a000000
   - skillType: 113
@@ -3715,7 +3715,7 @@ MonoBehaviour:
     - skillCommandType: 134
       amountCurve:
         type: 3
-        baseValue: 1
+        baseValue: 20
         manualValues: []
     prerequisiteSkills: da000000
   - skillType: 264
@@ -3766,6 +3766,16 @@ MonoBehaviour:
         baseValue: 0
         manualValues: []
     skillTypes:
+    - skillCommandType: 34
+      amountCurve:
+        type: 3
+        baseValue: 30
+        manualValues: []
+    - skillCommandType: 2
+      amountCurve:
+        type: 3
+        baseValue: 5
+        manualValues: []
     - skillCommandType: 133
       amountCurve:
         type: 3
