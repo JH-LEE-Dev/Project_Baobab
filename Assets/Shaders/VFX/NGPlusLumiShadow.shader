@@ -1,8 +1,9 @@
 Shader "Custom/VFX/NGPlusLumiShadow"
 {
-    // 루미(발광 구체) 아래 땅에 지는 작은 타원 그림자. 32PPU 격자에서 픽셀 중심이 타원 안이면 그림자색으로 칠한다.
-    // 색·블렌드·스텐실은 다른 그림자(IsometricShadowURP·CharacterShadowURP)와 같다 - 캐릭터 그림자와 겹쳐도 두 번 어두워지지 않는다.
-    // _Shadow = (중심 x, y [월드 픽셀], 가로 반지름, 세로 반지름 [픽셀]). LumiCompanion이 매 프레임 속성 블록으로 넣는다.
+    // 루미(발광 구체)와 루미 화살 머리 아래 땅에 지는 작은 타원 그림자. 32PPU 격자에서 픽셀 중심이 타원 안이면 그림자색으로 칠한다.
+    // 색·블렌드·스텐실은 다른 그림자(IsometricShadowURP·CharacterShadowURP)와 같다 - 캐릭터·나무 그림자와 겹쳐도 두 번 어두워지지 않는다.
+    // 타원 중심 = 쿼드 중심(C#이 픽셀 중심 또는 픽셀 경계에 맞춰 둔다), SpriteRenderer.color: r = 가로 반지름 / 4, g = 세로 반지름 / 4(픽셀).
+    // 렌더러별 값은 색과 쿼드로만 받아 속성 블록 없이 함께 그려진다.
     Properties
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
@@ -40,17 +41,20 @@ Shader "Custom/VFX/NGPlusLumiShadow"
                 float _Ppu;
             CBUFFER_END
 
-            // 렌더러별 값(MaterialPropertyBlock)
-            float4 _Shadow;
-
             #include "../Include/NGPlusPixelFx.hlsl"
 
             half4 frag(NGPlusVaryings input) : SV_Target
             {
+                float2 axisU, axisV;
+                NGPlusQuadAxes(input.uv, input.worldPos, axisU, axisV);
+                float2 center = input.worldPos - axisU * (input.uv.x - 0.5) - axisV * (input.uv.y - 0.5);
+                // C#이 중심을 픽셀 중심(홀수 폭) 또는 픽셀 경계(짝수 폭)에 맞춰 두므로 반 픽셀 단위로 되찾는다.
+                float2 centerPx = round(center * _Ppu * 2.0) * 0.5;
+                float2 radius = NGPlusDecodeParams(input.color.rgb).rg * 4.0;
                 float2 pixelCenter = floor(input.worldPos * _Ppu) + 0.5;
-                float2 d = (pixelCenter - _Shadow.xy) / max(_Shadow.zw, 0.001);
-                // 반지름이 0이면(값이 아직 안 들어옴) 아무것도 그리지 않는다.
-                clip(min(_Shadow.z, _Shadow.w) - 0.001);
+                float2 d = (pixelCenter - centerPx) / max(radius, 0.001);
+                // 반지름이 0이면 아무것도 그리지 않는다.
+                clip(min(radius.x, radius.y) - 0.001);
                 clip(1.0 - dot(d, d));
                 return _BaseColor;
             }
