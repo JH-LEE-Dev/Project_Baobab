@@ -9628,7 +9628,7 @@
         {
             "id": 9224,
             "key": "AbilityDescription_LegendaryLumberjack",
-            "kr": "<COLOR=7EEDBE,EDD87E><Wave>모든 데미지</Wave></COLOR> <COLOR=54D86A>50%</COLOR>, <COLOR=ff5d8f>이동 속도</COLOR> <COLOR=54D86A>30%</COLOR>\n<COLOR=8bbeff>원목 수납량</COLOR> <COLOR=54D86A>5</COLOR>가 증가합니다.",
+            "kr": "<COLOR=7EEDBE,EDD87E><Wave>모든 데미지</Wave></COLOR> <COLOR=54D86A>50%</COLOR>, <COLOR=ff5d8f>이동 속도</COLOR> <COLOR=54D86A>30%</COLOR>\n<COLOR=8bbeff>원목 가공 속도</COLOR> <COLOR=54D86A>100%</COLOR>, <COLOR=8bbeff>원목 수납량</COLOR> <COLOR=54D86A>5</COLOR>가 \n 한번에 증가합니다.",
             "en": "",
             "zhHans": "",
             "zhHant": "",

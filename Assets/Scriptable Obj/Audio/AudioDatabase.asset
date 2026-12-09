@@ -1602,7 +1602,7 @@ MonoBehaviour:
     clip: {fileID: 8300000, guid: 4432e61e4ccbed946b9d189808c5beb6, type: 3}
     cueData: {fileID: 0}
     mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
-    defaultVolume: 0.13
+    defaultVolume: 0.35
     is3D: 1
     loop: 0
     maxConcurrentVoices: 5
@@ -1613,7 +1613,7 @@ MonoBehaviour:
     clip: {fileID: 8300000, guid: 1a213eb739aae5b49b16db21000546de, type: 3}
     cueData: {fileID: 0}
     mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
-    defaultVolume: 0.13
+    defaultVolume: 0.35
     is3D: 1
     loop: 0
     maxConcurrentVoices: 5

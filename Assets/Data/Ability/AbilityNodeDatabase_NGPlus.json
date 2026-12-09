@@ -702,7 +702,7 @@
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
             "gridX": -2,
-            "gridY": 15,
+            "gridY": 17,
             "parents": [
                 {
                     "skillType": "AxeDamage6",
@@ -1025,7 +1025,7 @@
             "levelBadge": "VI",
             "requiredPrestigeLevel": 0,
             "gridX": 0,
-            "gridY": 15,
+            "gridY": 17,
             "parents": [
                 {
                     "skillType": "WhirlWind",
@@ -1059,7 +1059,7 @@
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
             "gridX": 2,
-            "gridY": 15,
+            "gridY": 17,
             "parents": [
                 {
                     "skillType": "AxeDamage6",
@@ -1564,15 +1564,9 @@
             "descriptionLocId": 9206,
             "levelBadge": "III",
             "requiredPrestigeLevel": 0,
-            "gridX": -10,
+            "gridX": -8,
             "gridY": 9,
             "parents": [
-                {
-                    "skillType": "ShockWavePlusEnforcement",
-                    "usePivot": false,
-                    "pivotX": 0,
-                    "pivotY": 0
-                },
                 {
                     "skillType": "ShockWavePlusDamage2",
                     "usePivot": false,
@@ -1735,12 +1729,6 @@
             "gridY": 13,
             "parents": [
                 {
-                    "skillType": "WhirlWind",
-                    "usePivot": false,
-                    "pivotX": 0,
-                    "pivotY": 0
-                },
-                {
                     "skillType": "AxeAttackSpeed2",
                     "usePivot": false,
                     "pivotX": 0,
@@ -1805,7 +1793,7 @@
             "descriptionLocId": 9211,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
-            "gridX": -8,
+            "gridX": -6,
             "gridY": 15,
             "parents": [
                 {
@@ -1822,11 +1810,11 @@
             "descriptionLocId": 9213,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
-            "gridX": -8,
+            "gridX": -6,
             "gridY": 17,
             "parents": [
                 {
-                    "skillType": "BoomerangPlusDamage1",
+                    "skillType": "BoomerangPlusAttackSpeed1",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -1839,8 +1827,8 @@
             "descriptionLocId": 9214,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
-            "gridX": -6,
-            "gridY": 17,
+            "gridX": -4,
+            "gridY": 15,
             "parents": [
                 {
                     "skillType": "BoomerangPlusDamage1",
@@ -1856,7 +1844,7 @@
             "descriptionLocId": 9215,
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
-            "gridX": -10,
+            "gridX": -8,
             "gridY": 17,
             "parents": [
                 {
@@ -2027,7 +2015,7 @@
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
             "gridX": 0,
-            "gridY": 13,
+            "gridY": 15,
             "parents": [
                 {
                     "skillType": "AxeDamage5",
@@ -2497,11 +2485,11 @@
             "descriptionLocId": 0,
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
-            "gridX": -2,
-            "gridY": 7,
+            "gridX": 0,
+            "gridY": 5,
             "parents": [
                 {
-                    "skillType": "AxeDamage2",
+                    "skillType": "AxeDamage1",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -2515,10 +2503,10 @@
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": 0,
-            "gridY": 5,
+            "gridY": 7,
             "parents": [
                 {
-                    "skillType": "AxeDamage1",
+                    "skillType": "ShockWavePlus1",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -2549,7 +2537,7 @@
             "levelBadge": "III",
             "requiredPrestigeLevel": 0,
             "gridX": 0,
-            "gridY": 7,
+            "gridY": 9,
             "parents": [
                 {
                     "skillType": "AxeDamage2",
@@ -2582,8 +2570,8 @@
             "descriptionLocId": 9206,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
-            "gridX": -4,
-            "gridY": 9,
+            "gridX": -2,
+            "gridY": 7,
             "parents": [
                 {
                     "skillType": "ShockWavePlus1",
@@ -2603,7 +2591,7 @@
             "gridY": 7,
             "parents": [
                 {
-                    "skillType": "ShockWavePlus1",
+                    "skillType": "ShockWavePlusDamage1",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -2633,7 +2621,7 @@
             "descriptionLocId": 9206,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
-            "gridX": -6,
+            "gridX": -4,
             "gridY": 9,
             "parents": [
                 {
@@ -2718,11 +2706,11 @@
             "descriptionLocId": 9209,
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
-            "gridX": -8,
+            "gridX": -10,
             "gridY": 11,
             "parents": [
                 {
-                    "skillType": "ShockWavePlusDamage2",
+                    "skillType": "ShockWavePlusDamage3",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -2739,7 +2727,7 @@
             "gridY": 11,
             "parents": [
                 {
-                    "skillType": "ShockWavePlusDamage1",
+                    "skillType": "ShockWavePlusDamage2",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -2821,7 +2809,7 @@
             "levelBadge": "IV",
             "requiredPrestigeLevel": 0,
             "gridX": 0,
-            "gridY": 9,
+            "gridY": 11,
             "parents": [
                 {
                     "skillType": "AxeDamage3",
@@ -2871,8 +2859,8 @@
             "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
-            "gridX": -4,
-            "gridY": 13,
+            "gridX": -2,
+            "gridY": 11,
             "parents": [
                 {
                     "skillType": "AxeDamage4",
@@ -2888,8 +2876,8 @@
             "descriptionLocId": 9211,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
-            "gridX": -6,
-            "gridY": 15,
+            "gridX": -4,
+            "gridY": 13,
             "parents": [
                 {
                     "skillType": "BoomerangPlus1",
@@ -2909,7 +2897,7 @@
             "gridY": 13,
             "parents": [
                 {
-                    "skillType": "BoomerangPlus1",
+                    "skillType": "BoomerangPlusDamage1",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -3372,7 +3360,7 @@
             "levelBadge": "V",
             "requiredPrestigeLevel": 0,
             "gridX": 0,
-            "gridY": 11,
+            "gridY": 13,
             "parents": [
                 {
                     "skillType": "AxeDamage4",
@@ -3445,7 +3433,7 @@
             "descriptionLocId": 0,
             "levelBadge": "III",
             "requiredPrestigeLevel": 0,
-            "gridX": -4,
+            "gridX": -2,
             "gridY": 15,
             "parents": [
                 {

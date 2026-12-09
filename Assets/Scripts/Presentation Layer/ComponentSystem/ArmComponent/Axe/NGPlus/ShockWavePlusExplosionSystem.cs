@@ -42,26 +42,20 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
     private struct ActiveFx
     {
         public SpriteRenderer renderer;
-        public Transform transform;
         public SpriteRenderer debris; // 바닥 고리·흙덩이·불티 층(재질이 없으면 null)
         public float startTime;
-        public float scale;
         public int shownFrame;
         public float seed;
     }
 
     private const float FrameRate = 24f;
+    private const float PlaybackSpeed = 1.5f;
     private const int SortingPrecision = 100;
     private const int SortingOffset = 100; // 포자 폭발과 같은 값 - 같은 줄의 나무보다 앞에 그린다
     private const float FlashDuration = 0.05f; // 처음 이 시간 동안 흰 섬광에서 충격파 색으로 풀린다
-    private const float PopDuration = 0.1f; // 처음에 크게 튀어나왔다가 제 크기로 돌아오는 시간
-    private const float PopScale = 0.45f;
-    // ShockWaveExplosion 시트는 16픽셀(PPU 32 = 0.5유닛)로 그려져 있다. 픽셀 격자가 다른 그림과 맞도록 원래 크기(1배)로 그린다.
-    // (튀어나오는 처음 0.1초만 잠깐 커진다)
-    private const float FxScale = 1f;
-    private const int MaxPending = 256;
     private const int MaxActiveFx = 128; // 넘치면 연출만 건너뛴다(피해는 그대로)
-    private const float MinSoundInterval = 0.03f; // 한꺼번에 터질 때 같은 소리가 한 프레임에 겹쳐 쌓이지 않게
+    private const float MinSoundInterval = 0.02f;
+    private const float MaxSoundInterval = 0.04f;
     private const float MinPitch = 0.9f;
     private const float MaxPitch = 1.15f;
     private const string SortingLayerName = "Objects";
@@ -73,7 +67,7 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
 
     private NGPlusVfxSet vfx;
     private int sortingLayerId;
-    private readonly List<Pending> pending = new List<Pending>(64);
+    private readonly List<Pending> pending = new List<Pending>(256);
     private readonly List<ActiveFx> activeFx = new List<ActiveFx>(64);
     private readonly Stack<SpriteRenderer> freeRenderers = new Stack<SpriteRenderer>(64);
     private readonly Stack<SpriteRenderer> freeDebris = new Stack<SpriteRenderer>(64);
@@ -81,7 +75,7 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
     private readonly TreeObj[] nearest = new TreeObj[NGPlusTuning.ExplosionMaxTrees];
     private readonly float[] nearestDistSq = new float[NGPlusTuning.ExplosionMaxTrees];
     private uint rng = 0x9E3779B9u;
-    private float lastSoundTime = float.NegativeInfinity;
+    private float nextSoundTime = float.NegativeInfinity;
     private int soundVariant; // 소형 폭발음 두 개를 번갈아 낸다(전역 Random을 건드리지 않게 난수 없이)
 
     /// <summary>새 게임+에서 충격파+ 소형 폭발이 켜진 충격파가 처음 나갈 때 만든다. 그림이 없으면(체험판 등) null.</summary>
@@ -109,14 +103,7 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
 
     public void Enqueue(Vector2 _position, float _delay, in HitParams _hit)
     {
-        Pending p = new Pending { position = _position, dueTime = Time.time + _delay, hit = _hit };
-        if (pending.Count >= MaxPending)
-        {
-            // 넘치면 기다리지 않고 바로 터뜨린다(피해가 사라지지 않게).
-            DetonateBatch(p);
-            return;
-        }
-        pending.Add(p);
+        pending.Add(new Pending { position = _position, dueTime = Time.time + _delay, hit = _hit });
     }
 
     private void OnEnable()
@@ -138,6 +125,7 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
     private void OnActiveSceneChanged(Scene _from, Scene _to)
     {
         pending.Clear();
+        nextSoundTime = float.NegativeInfinity;
         for (int i = activeFx.Count - 1; i >= 0; i--) ReleaseFx(i);
     }
 
@@ -181,28 +169,14 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
         UpdateFx(now);
     }
 
-    private void DetonateBatch(Pending _p)
-    {
-        TreeTileWriteBatch.Begin();
-        try
-        {
-            using var _playerAttackScope = PlayerAttackDamageScope.Enter();
-            Detonate(_p);
-        }
-        finally
-        {
-            TreeTileWriteBatch.End();
-        }
-    }
-
     private void Detonate(Pending _p)
     {
         SpawnFx(_p.position, _p.hit.bOverheat);
 
         float now = Time.time;
-        if (now - lastSoundTime >= MinSoundInterval)
+        if (now >= nextSoundTime)
         {
-            lastSoundTime = now;
+            nextSoundTime = now + Mathf.Lerp(MinSoundInterval, MaxSoundInterval, NextRandom01());
             Sound.Play(0 == soundVariant ? SoundID.ShockWaveSmallExplosion00 : SoundID.ShockWaveSmallExplosion01, _p.position, NGPlusTuning.ExplosionSoundVolume, true,
                 Mathf.Lerp(MinPitch, MaxPitch, NextRandom01()));
             soundVariant ^= 1;
@@ -276,13 +250,13 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
         if (sr.sharedMaterial != mat) sr.sharedMaterial = mat;
 
         Transform tr = sr.transform;
-        tr.position = new Vector3(_position.x, _position.y, 0f);
-        // 픽셀이 깨지지 않게 90도 단위 회전 + 뒤집기로만 모양을 섞는다.
+        Vector2 pixelPosition = new Vector2(Mathf.Round(_position.x * PixelsPerUnit), Mathf.Round(_position.y * PixelsPerUnit)) / PixelsPerUnit;
+        tr.position = pixelPosition;
+        // 32PPU 시트는 원본 배율로 재생하고, 폭발마다 고른 회전과 뒤집기를 끝까지 유지한다.
         uint r = (uint)(NextRandom01() * 8f);
         tr.localRotation = Quaternion.Euler(0f, 0f, 90f * (r & 3));
         sr.flipX = (r & 4) != 0;
-        float scale = FxScale;
-        tr.localScale = new Vector3(scale * (1f + PopScale), scale * (1f + PopScale), 1f);
+        tr.localScale = Vector3.one;
 
         sr.sprite = frames[0];
         sr.color = new Color(0f, 0f, 1f, 1f); // r = 0 → 흰 섬광으로 시작, g = 나이 0
@@ -290,13 +264,13 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
         sr.enabled = true;
 
         float seed = NextRandom01();
-        SpriteRenderer debris = SpawnDebris(_position, _bOverheat, sr.sortingOrder + 1, seed);
+        SpriteRenderer debris = SpawnDebris(pixelPosition, _bOverheat, sr.sortingOrder + 1, seed);
 
-        activeFx.Add(new ActiveFx { renderer = sr, transform = tr, debris = debris, startTime = Time.time, scale = scale, shownFrame = 0, seed = seed });
+        activeFx.Add(new ActiveFx { renderer = sr, debris = debris, startTime = Time.time, shownFrame = 0, seed = seed });
     }
 
     // 폭발 그림 위에 겹치는 바닥 고리·흙덩이·불티 층. 셰이더가 월드 픽셀 격자에 찍도록 중심을 1/32 격자에 둔다.
-    private SpriteRenderer SpawnDebris(Vector2 _position, bool _bOverheat, int _sortingOrder, float _seed)
+    private SpriteRenderer SpawnDebris(Vector2 _pixelPosition, bool _bOverheat, int _sortingOrder, float _seed)
     {
         Material mat = _bOverheat && null != vfx.debrisOverheatMaterial ? vfx.debrisOverheatMaterial : vfx.debrisMaterial;
         if (null == mat || null == vfx.quadSprite) return null;
@@ -306,7 +280,7 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
         sr.sprite = vfx.quadSprite;
         Vector2 size = vfx.quadSprite.bounds.size;
         Transform tr = sr.transform;
-        tr.position = new Vector3(Mathf.Round(_position.x * PixelsPerUnit) / PixelsPerUnit, Mathf.Round(_position.y * PixelsPerUnit) / PixelsPerUnit, 0f);
+        tr.position = _pixelPosition;
         tr.localRotation = Quaternion.identity;
         tr.localScale = new Vector3(DebrisSize / Mathf.Max(size.x, 0.0001f), DebrisSize / Mathf.Max(size.y, 0.0001f), 1f);
         sr.flipX = false;
@@ -336,7 +310,7 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
         for (int i = activeFx.Count - 1; i >= 0; i--)
         {
             ActiveFx fx = activeFx[i];
-            float t = _now - fx.startTime;
+            float t = (_now - fx.startTime) * PlaybackSpeed;
             int frame = (int)(t * FrameRate);
             if (null != fx.debris)
             {
@@ -368,17 +342,6 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
             {
                 fx.renderer.sprite = frames[frame];
                 fx.shownFrame = frame;
-            }
-
-            if (t < PopDuration)
-            {
-                float k = 1f - t / PopDuration;
-                float s = fx.scale * (1f + PopScale * k * k);
-                fx.transform.localScale = new Vector3(s, s, 1f);
-            }
-            else if (fx.transform.localScale.x != fx.scale)
-            {
-                fx.transform.localScale = new Vector3(fx.scale, fx.scale, 1f);
             }
 
             // 렌더러 색: r = 섬광이 풀리는 정도, g = 나이(프레임 단위로 식어 간다). 바뀔 때만 넣는다.
