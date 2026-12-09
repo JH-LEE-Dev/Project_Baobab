@@ -7,13 +7,13 @@
 ///   - 새로하기: false / 새 게임+: true / 이어하기: 디스크 세이브의 bNewGamePlus(SaveManager.ReadNewGamePlusFromDisk)
 /// 저장할 때는 SaveManager가 이 값을 세이브에 그대로 쓴다.
 ///
-/// 데모 빌드에는 엔딩이 없어 새 게임+도 없다. 데모에서는 늘 false다.
+/// 데모 빌드에는 엔딩이 없어 새 게임+도 없다. 데모와 새 게임+를 잠근 빌드(BuildInfo.IsNewGamePlusAvailable)에서는 늘 false다.
 /// </summary>
 public static class NewGamePlusMode
 {
     private static bool bActive;
 
-    public static bool IsActive => false == BuildInfo.IsDemo && bActive;
+    public static bool IsActive => true == BuildInfo.IsNewGamePlusAvailable && bActive;
 
     public static void SetActive(bool _bActive)
     {

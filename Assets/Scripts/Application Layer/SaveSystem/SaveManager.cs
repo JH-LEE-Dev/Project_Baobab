@@ -666,7 +666,7 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     /// </summary>
     public bool IsNewGamePlusUnlocked()
     {
-        if (true == BuildInfo.IsDemo) return false;
+        if (false == BuildInfo.IsNewGamePlusAvailable) return false;
         if (true == HasNewGamePlusUnlockFile()) return true;
 
         // 새 게임+ 회차 세이브도 해금으로 본다. 표식 파일은 PC마다 따로라, 다른 PC에서 클라우드로 받은 새 게임+ 세이브에는
