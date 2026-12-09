@@ -1429,11 +1429,16 @@ namespace LocalizationQA
             }
         }
 
-        private static readonly Regex TemplateKey = new Regex(@"\{key:([^}]+)\}", RegexOptions.Compiled);
+        // {key:파일/키} 또는 {key:파일/키|인자}. 인자에는 중괄호를 못 쓰고 {text}만 쓸 수 있다.
+        private static readonly Regex TemplateKey = new Regex(@"\{key:([^}|]+)(?:\|((?:[^{}]|\{text\})*))?\}", RegexOptions.Compiled);
 
         /// <summary>
         /// 표시 형식 안의 "{key:파일/키}"를 그 언어의 문구로 바꾼다. 코드가 다른 로컬라이징 문구를 덧붙이는 칸용.
         /// 예) 게임패드 자동: "{text} ({key:OptionUI/GamepadIconGeneric})" → 독일어면 "Automatisch (Standard)"
+        /// "{key:파일/키|인자}"면 끼운 문구의 {0} 자리에 인자를 넣는다. 코드가 이 칸 문구를 다른 문구의 {0}에 넣는 칸용.
+        /// 예) 엔딩 기록: "{key:EndingUI/EndingMostVisited|&lt;COLOR=FF833D&gt;{text}&lt;/COLOR&gt;}" → "가장 많이 간 숲: (이 칸 문구)"
+        /// 견본 값에 쓴 {key:…}도 같은 규칙으로 바꾼다. (견본 값이 언어마다 다른 숲 이름·모드 이름일 때)
+        /// 표에 없는 키는 그대로 둔다. (문구 속 {key:액션명}은 뒤에서 키 아이콘이 된다)
         /// </summary>
         private string FillTemplateKeys(string _template, Language _lang)
         {
@@ -1441,7 +1446,9 @@ namespace LocalizationQA
             return TemplateKey.Replace(_template, _m =>
             {
                 LocQAEntry _entry = table.Find(_m.Groups[1].Value.Trim());
-                return null != _entry ? LocQALanguages.Resolve(_entry.data, _lang) : _m.Value;
+                if (null == _entry) return _m.Value;
+                string _resolved = LocQALanguages.Resolve(_entry.data, _lang);
+                return true == _m.Groups[2].Success ? _resolved.Replace("{0}", _m.Groups[2].Value) : _resolved;
             });
         }
 
@@ -1549,7 +1556,9 @@ namespace LocalizationQA
                 // 문구별 견본 값과, 코드가 붙이는 숫자·태그(표시 형식)까지 실제 화면과 같은 모양으로 넣는다.
                 string _filled = LocQAStringTable.FillFormat(LocQALanguages.Resolve(_request.entry.data, _lang), _request.samples, settings.formatSample);
                 bool _hasTemplate = false == string.IsNullOrEmpty(_request.template) && _request.template.Contains("{text}");
-                _text.text = true == _hasTemplate ? FillTemplateKeys(_request.template, _lang).Replace("{text}", _filled) : _filled;
+                string _composed = true == _hasTemplate ? FillTemplateKeys(_request.template, _lang).Replace("{text}", _filled) : _filled;
+                // 견본 값 속 {key:파일/키}도 이 언어 문구로
+                _text.text = false == string.IsNullOrEmpty(_request.samples) ? FillTemplateKeys(_composed, _lang) : _composed;
             }
             // 문구 속 {key:액션명}은 게임처럼 키 아이콘으로 (TMPKeyIconFormatter)
             LocQAKeyIcons.Apply(_text);
