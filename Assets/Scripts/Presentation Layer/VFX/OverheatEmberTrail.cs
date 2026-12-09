@@ -110,6 +110,10 @@ namespace PresentationLayer.VFX
 
         // 내부 의존성
         private readonly Point[] points = new Point[HistoryCapacity];
+        // 빛 꼬리 스타일(기본값 = 불씨). 전리품 꼬리 등 다른 소유자는 SetStyle로 바꾼다.
+        private readonly byte[] paletteR = (byte[])RibbonR.Clone();
+        private readonly byte[] paletteG = (byte[])RibbonG.Clone();
+        private readonly byte[] paletteB = (byte[])RibbonB.Clone();
         // 쿼드 q(정점 4q ~ 4q+3)의 인덱스(4q, 4q+1, 4q+2, 4q, 4q+2, 4q+3). 메쉬의 인덱스 버퍼에 용량만큼 한 번 올려 두고 그리는 범위만 바꾼다.
         // UploadRibbon(주 스레드)만 읽고 늘린다.
         private static ushort[] indexPattern16 = new ushort[0];
@@ -120,6 +124,10 @@ namespace PresentationLayer.VFX
         // points는 오래된 것 -> 새것 순서로 [0, count)에 둔다(최대 24칸이라 앞을 지울 때 당겨도 비용이 작다).
         private int count;
         private int uploadedQuadCount = -1;
+        // 반지름 식: (radiusStart - radiusDrop x u) x max(radiusMinScale, 크기 배율). 기본값 = 불씨(3.8 - 2.9u, 최소 0.7배)
+        private float radiusStart = 3.8f;
+        private float radiusDrop = 2.9f;
+        private float radiusMinScale = 0.7f;
         // 정점/인덱스 버퍼를 잡아 둔 메쉬와 그 정점 용량(꼬리 하나는 메쉬 하나에만 그린다)
         private Mesh reservedMesh;
         private int reservedVertices;
@@ -206,10 +214,28 @@ namespace PresentationLayer.VFX
             bool bLinear = ColorSpace.Linear == QualitySettings.activeColorSpace;
             for (int i = 0; i < ribbonColors.Length; i++)
             {
-                Color color = new Color32(RibbonR[i], RibbonG[i], RibbonB[i], 255);
+                Color color = new Color32(paletteR[i], paletteG[i], paletteB[i], 255);
                 if (true == bLinear) color = color.linear;
                 ribbonColors[i] = color;
             }
+        }
+
+        /// <summary>
+        /// 빛 꼬리 스타일을 바꾼다(기본값은 불씨와 같다). 팔레트 sRGB 4색(r/g/b 배열의 앞 4칸)과 반지름 식을 정한다.
+        /// 팔레트는 BuildPalette를 다시 불러야 정점 색에 반영된다. 불씨는 부르지 않으므로 기본값 그대로 그린다.
+        /// </summary>
+        public void SetStyle(byte[] _r, byte[] _g, byte[] _b, float _radiusStart, float _radiusDrop, float _radiusMinScale)
+        {
+            for (int i = 0; i < paletteR.Length; i++)
+            {
+                paletteR[i] = _r[i];
+                paletteG[i] = _g[i];
+                paletteB[i] = _b[i];
+            }
+
+            radiusStart = _radiusStart;
+            radiusDrop = _radiusDrop;
+            radiusMinScale = _radiusMinScale;
         }
 
         public void Clear()
@@ -265,12 +291,19 @@ namespace PresentationLayer.VFX
             count++;
         }
 
-        /// <summary>기록을 _target에 그대로 복사한다(_target의 기존 기록은 지운다). 꺼진 불씨의 꼬리를 잔여 드라이버가 이어 그릴 때 쓴다.</summary>
+        /// <summary>
+        /// 기록을 _target에 그대로 복사한다(_target의 기존 기록은 지운다). 꺼진 불씨의 꼬리를 잔여 드라이버가 이어 그릴 때 쓴다.
+        /// 완성된 정점 색 표와 반지름 식도 함께 복사해, SetStyle로 스타일을 바꾼 꼬리(전리품 금빛 꼬리)를 받는 쪽이 같은 모양으로 이어 그린다.
+        /// </summary>
         public void CopyTo(OverheatEmberTrail _target)
         {
             System.Array.Copy(points, _target.points, count);
             _target.count = count;
             _target.uploadedQuadCount = -1;
+            System.Array.Copy(ribbonColors, _target.ribbonColors, ribbonColors.Length);
+            _target.radiusStart = radiusStart;
+            _target.radiusDrop = radiusDrop;
+            _target.radiusMinScale = radiusMinScale;
         }
 
         /// <summary>꼬리 심선: 최근 0.16초 위치에 1px 점을 새것부터 찍는다. 같은 칸이 이어지면 한 번만 찍는다.</summary>
@@ -334,7 +367,7 @@ namespace PresentationLayer.VFX
                     float intensity = 0.7f * Mathf.Pow(1.0f - u, 1.3f) * spread * _intensityScale;
                     if (0.002f > intensity) continue;
 
-                    float radius = (3.8f - 2.9f * u) * Mathf.Max(0.7f, s) * _widthScale;
+                    float radius = (radiusStart - radiusDrop * u) * Mathf.Max(radiusMinScale, s) * _widthScale;
                     int tone = u < 0.12f ? 0 : (u < 0.35f ? 1 : (u < 0.65f ? 2 : 3));
                     Color32 color = ribbonColors[tone];
                     color.a = (byte)Mathf.Clamp(Mathf.RoundToInt(intensity * invMaterial * 255.0f), 0, 255);
