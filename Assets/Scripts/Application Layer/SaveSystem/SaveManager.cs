@@ -365,7 +365,13 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         bool localExists = File.Exists(path);
         bool cloudIsNewer = !localExists || cloudTimeUtc > File.GetLastWriteTimeUtc(path);
 
-        if (!cloudIsNewer) return;
+        // 업로드는 로컬 쓰기 직후라 시각만 보면 로컬이 거의 늘 최신이다. 그래서 로컬 메인이 깨져도(정전 등) 클라우드의
+        // 멀쩡한 사본을 받지 않아, 백업까지 깨졌으면 이어하기가 사라지고 새로하기가 클라우드 사본까지 지웠다.
+        // 메인이 깨졌는지는 두 경우 모두 본다 - 클라우드로 덮을 때 손상본이 살아 있는 백업 자리를 차지하지 않게 하려고.
+        bool localCorrupted = localExists && IsLocalSaveCorrupted(path);
+        bool replaceCorruptedLocal = !cloudIsNewer && localCorrupted && IsBackupOlderThanCloud(cloudTimeUtc);
+
+        if (!cloudIsNewer && !replaceCorruptedLocal) return;
 
         if (!SteamCloudSaveService.TryDownload(out byte[] cloudData)) return;
 
@@ -384,10 +390,35 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
             return;
         }
 
-        if (WriteSaveFileWithBackup(cloudData, "CloudSync"))
+        // 손상된 메인 위에 평소처럼 쓰면 File.Replace가 그 손상본을 백업 자리로 밀어 넣어 살아 있는 백업을 덮는다.
+        // 백업은 건드리지 않고 메인만 원자적으로 교체한다(먼저 지우는 방식은 쓰기가 실패하면 메인이 사라진다).
+        if (WriteSaveFileWithBackup(cloudData, "CloudSync", localCorrupted))
         {
-            Debug.Log("[SaveManager] Cloud save applied to local (newer than local copy).");
+            Debug.Log(replaceCorruptedLocal
+                ? "[SaveManager] Local save was corrupted; cloud save applied to local."
+                : "[SaveManager] Cloud save applied to local (newer than local copy).");
         }
+    }
+
+    // 로컬 메인이 확실히 깨졌는지(Corrupted - 잠깐 못 읽은 Unreadable은 아님). 못 읽은 경우는 판단하지 않는다 -
+    // LoadGameData가 저장을 막아 파일을 지킨다.
+    private bool IsLocalSaveCorrupted(string _path)
+    {
+        return ESaveSlotState.Corrupted == ReadSaveSlot(_path, out _, out _, SafeFileIO.SINGLE_ATTEMPT, false);
+    }
+
+    // 메인이 깨졌을 때, 백업으로는 클라우드만큼 최신 상태를 되찾을 수 없으면 true. 백업이 클라우드 이후에 쓰였으면
+    // 기존처럼 LoadGameData가 백업으로 복구한다. 백업을 못 읽은 경우(잠금 등)는 판단하지 않는다.
+    private bool IsBackupOlderThanCloud(DateTime _cloudTimeUtc)
+    {
+        string backupPath = GamePaths.GameSaveBackupFile;
+        ESaveSlotState backupState = ReadSaveSlot(backupPath, out _, out _, SafeFileIO.SINGLE_ATTEMPT, false);
+
+        if (ESaveSlotState.Unreadable == backupState) return false;
+        if (ESaveSlotState.Usable == backupState && File.GetLastWriteTimeUtc(backupPath) >= _cloudTimeUtc) return false;
+
+        Debug.LogWarning($"[SaveManager] Local save is corrupted (backup={backupState}); using the cloud save instead.");
+        return true;
     }
 
     public void SaveGameData()
@@ -1244,13 +1275,14 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
 
     // 임시 파일에 먼저 쓰고 File.Replace(원자적 교체 + 기존 파일을 백업으로 자동 이동)로 반영한다.
     // 실패 시 기존 main/backup 파일은 전혀 건드려지지 않은 상태로 남는다.
-    private bool WriteSaveFileWithBackup(byte[] _data, string _context)
+    // _bKeepBackup: 기존 메인을 백업으로 옮기지 않고 백업을 그대로 둔다(기존 메인이 손상본일 때).
+    private bool WriteSaveFileWithBackup(byte[] _data, string _context, bool _bKeepBackup = false)
     {
         PreserveForeignSaveOnce();
 
         string path = GetSaveFilePath();
         string tempPath = GamePaths.GameSaveTempFile;
-        string backupPath = GamePaths.GameSaveBackupFile;
+        string backupPath = _bKeepBackup ? null : GamePaths.GameSaveBackupFile;
 
         if (!SafeFileIO.TryWriteAllBytes(tempPath, _data, out Exception writeError))
         {
