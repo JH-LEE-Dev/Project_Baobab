@@ -1362,7 +1362,85 @@ public class InputReader
     {
         if (true == HasAnyConflict()) return false;
 
-        KeyBindingRepository.Save(actions.asset.SaveBindingOverridesAsJson());
+        SaveKeyBindings();
+        return true;
+    }
+
+    // 시작할 때 키 배치 파일이 있었는데 읽지 못했다(잠금 등). 이번 실행은 기본 키로 진행 중이라, 그대로 저장하면
+    // 유저가 예전에 바꿔 둔 키가 모두 지워진다. 저장 전에 다시 읽어 합친다(RecoverUnreadableKeyBindingFile).
+    private bool bKeyBindingFileUnreadable = false;
+
+    // 아직 파일에 기록하지 못한 키 변경이 있다(파일을 계속 못 읽어 보류했거나 쓰기에 실패). 다음 확정 · 종료 때 다시 시도한다.
+    private bool bKeyBindingSavePending = false;
+
+    // 이번 실행에서 "전체 기본값으로"를 눌렀다. 이 경우 못 읽었던 파일의 예전 키를 되살리지 않는다.
+    private bool bResetAllBindingsThisSession = false;
+    // 겹침 정리에서 지우지 않을 바인딩(파일과 합칠 때 이번 실행에서 고른 키). 합치는 동안만 채운다.
+    private HashSet<Guid> conflictProtectedBindingIds;
+
+    private void SaveKeyBindings()
+    {
+        if (true == bKeyBindingFileUnreadable && false == RecoverUnreadableKeyBindingFile())
+        {
+            bKeyBindingSavePending = true;
+            return;
+        }
+
+        bKeyBindingSavePending = (false == KeyBindingRepository.Save(actions.asset.SaveBindingOverridesAsJson()));
+    }
+
+    /// <summary>보류된 키 배치 저장이 있으면 다시 시도합니다. 종료 직전에 InputManager가 부릅니다.</summary>
+    public void RetryPendingKeyBindingSave()
+    {
+        if (false == bKeyBindingSavePending || null == actions) return;
+        if (true == HasAnyConflict()) return;
+
+        SaveKeyBindings();
+    }
+
+    /// <summary>
+    /// 못 읽었던 키 배치 파일을 다시 읽습니다. 지금은 읽히면 파일의 키 위에 이번 실행에서 바꾼 키만 얹고 true,
+    /// 여전히 못 읽으면 파일을 지키기 위해 false(저장 보류). 파일이 없거나 못 쓰는 파일이면 그대로 저장해도 되므로 true.
+    /// </summary>
+    private bool RecoverUnreadableKeyBindingFile()
+    {
+        EKeyBindingLoadResult _result = KeyBindingRepository.TryLoad(out string _fileJson);
+
+        if (EKeyBindingLoadResult.Unreadable == _result)
+        {
+            Debug.LogWarning("[InputReader] The key binding file is still unreadable; the save is held so the file is not overwritten.");
+            return false;
+        }
+
+        bKeyBindingFileUnreadable = false;
+        if (EKeyBindingLoadResult.Loaded != _result || true == bResetAllBindingsThisSession) return true;
+
+        // 이번 실행은 기본 키에서 시작했으므로, 지금 들고 있는 오버라이드가 곧 이번 실행에서 바꾼 키다.
+        // 파일의 키를 먼저 깔고 그 위에 얹는다. 겹치는 키는 부팅 때와 같은 규칙으로 정리한다.
+        // 겹치면 이번 실행에서 고른 키를 지키고 파일 쪽 키를 기본값으로 되돌린다. 평소 규칙(액션 순서)대로면 방금 고른 키가
+        // 튕겨 나갈 수 있다. 이번 실행 키끼리는 확정 때 이미 겹침이 없으므로, 남는 겹침은 둘째 정리에서 평소 규칙으로 푼다.
+        string _sessionJson = actions.asset.SaveBindingOverridesAsJson();
+        HashSet<Guid> _sessionBindingIds = new HashSet<Guid>();
+        foreach (InputBinding _binding in actions.asset.bindings)
+        {
+            if (false == string.IsNullOrEmpty(_binding.overridePath)) _sessionBindingIds.Add(_binding.id);
+        }
+
+        actions.asset.LoadBindingOverridesFromJson(_fileJson);
+        actions.asset.LoadBindingOverridesFromJson(_sessionJson, false);
+
+        conflictProtectedBindingIds = _sessionBindingIds;
+        try
+        {
+            ResolveLoadedBindingConflicts();
+        }
+        finally
+        {
+            conflictProtectedBindingIds = null;
+        }
+        ResolveLoadedBindingConflicts();
+
+        KeyBindingsChangedEvent?.Invoke();
         return true;
     }
 
@@ -1589,6 +1667,7 @@ public class InputReader
     public void ResetAllBindings()
     {
         actions.asset.RemoveAllBindingOverrides();
+        bResetAllBindingsThisSession = true;
 
         KeyBindingsChangedEvent?.Invoke();
     }
@@ -1603,13 +1682,20 @@ public class InputReader
     /// </summary>
     private void LoadKeyBindings()
     {
-        if (false == KeyBindingRepository.TryLoad(out string _json)) return;
+        EKeyBindingLoadResult _result = KeyBindingRepository.TryLoad(out string _json);
+        if (EKeyBindingLoadResult.Unreadable == _result)
+        {
+            bKeyBindingFileUnreadable = true;
+            return;
+        }
+
+        if (EKeyBindingLoadResult.Loaded != _result) return;
 
         actions.asset.LoadBindingOverridesFromJson(_json);
 
         if (true == ResolveLoadedBindingConflicts())
         {
-            KeyBindingRepository.Save(actions.asset.SaveBindingOverridesAsJson());
+            bKeyBindingSavePending = (false == KeyBindingRepository.Save(actions.asset.SaveBindingOverridesAsJson()));
         }
     }
 
@@ -1651,6 +1737,7 @@ public class InputReader
             // 이미 기본값인 쪽은 지울 것이 없다. 상대편(오버라이드를 가진 쪽)이 같은 바퀴에서 되돌아간다.
             string _overridePath = _inputAction.bindings[_bindingIndex].overridePath;
             if (true == string.IsNullOrEmpty(_overridePath)) continue;
+            if (null != conflictProtectedBindingIds && conflictProtectedBindingIds.Contains(_inputAction.bindings[_bindingIndex].id)) continue;
 
             _inputAction.RemoveBindingOverride(_bindingIndex);
             _bReset = true;

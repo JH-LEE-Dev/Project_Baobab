@@ -163,6 +163,9 @@ public class InputManager : MonoBehaviour
         // 진동은 장치 쪽에 남는 상태라 게임이 꺼져도 스스로 멎지 않는다. 반드시 명시적으로 끈다.
         ReleaseHaptics();
 
+        // 키 배치 파일을 못 읽어 보류했거나 쓰기에 실패한 키 변경을 마지막으로 한 번 더 기록해 본다.
+        inputReader?.RetryPendingKeyBindingSave();
+
         // 에디터에서는 플레이 모드를 나가도 Cursor.visible이 그대로 남아, 패드로 플레이하다
         // 멈추면 에디터 전체에서 커서가 사라진 것처럼 보인다. 빌드에서는 프로세스가 끝나며
         // OS가 알아서 되돌리므로 무해하지만, 개발 중에 겪는 혼란이 크다.
