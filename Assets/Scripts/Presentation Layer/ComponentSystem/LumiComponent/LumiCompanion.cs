@@ -114,11 +114,14 @@ public class LumiCompanion : MonoBehaviour
     private const float FireflyFlareBoost = 1.2f;   // 쏠 때 본체 밝기 배율 추가분(블룸이 너무 번지지 않게 Dot보다 작게)
 
     // ── 그림자 고정 값 ──
-    // 타원 반지름(픽셀). 중심을 픽셀 중심에 고정해 늘 5 x 3(.XXX. / XXXXX / .XXX.) 납작한 타원이 된다.
+    // 루미 그림자 타원 반지름(픽셀). 중심을 픽셀 중심에 고정해 늘 7 x 3(.XXXXX. / XXXXXXX / .XXXXX.) 납작한 타원이 된다.
     // 높이에 따라 키우고 줄이면 이 크기에서는 모양이 한 칸씩 튀어 깜박여 보여서 크기는 고정한다.
-    private const float ShadowRadiusX = 2.3f;
-    private const float ShadowRadiusY = 1.25f;
-    // 화살 머리 그림자도 루미 그림자와 같은 5 x 3 타원(ShadowRadiusX·Y)을 쓴다. 빛줄기인 꼬리와 요정 가루에는 그림자를 두지 않는다.
+    private const float ShadowRadiusX = 3.3f;
+    private const float ShadowRadiusY = 1.35f;
+    // 화살 머리 그림자는 한 단계 작은 5 x 3(.XXX. / XXXXX / .XXX.) 타원 - 루미 그림자와 크기로 구별된다.
+    // 빛줄기인 꼬리와 요정 가루에는 그림자를 두지 않는다.
+    private const float TracerShadowRadiusX = 2.3f;
+    private const float TracerShadowRadiusY = 1.25f;
     // NGPlusLumiTracer.shader의 FlightPoint·frag와 같은 곡선 값
     private const float TracerCurveEnd = 0.64f;
     private const float TracerArcWidthScale = 0.56f;
@@ -512,9 +515,9 @@ public class LumiCompanion : MonoBehaviour
     private SpriteRenderer CreateTracerShadow()
     {
         SpriteRenderer sr = CreateFxRenderer("LumiTracerShadow", shadowMaterial, 0);
-        sr.color = ShadowRadiusColor(ShadowRadiusX, ShadowRadiusY);
-        float w = (Mathf.Ceil(ShadowRadiusX) + 1f) * 2f / PixelsPerUnit;
-        float h = (Mathf.Ceil(ShadowRadiusY) + 1f) * 2f / PixelsPerUnit;
+        sr.color = ShadowRadiusColor(TracerShadowRadiusX, TracerShadowRadiusY);
+        float w = (Mathf.Ceil(TracerShadowRadiusX) + 1f) * 2f / PixelsPerUnit;
+        float h = (Mathf.Ceil(TracerShadowRadiusY) + 1f) * 2f / PixelsPerUnit;
         sr.transform.localScale = new Vector3(w, h, 1f);
         return sr;
     }
