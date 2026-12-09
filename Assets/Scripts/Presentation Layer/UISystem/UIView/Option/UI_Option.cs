@@ -202,6 +202,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private Action<bool> cachedOnGamepadConnectionChanged;
     private Action<EOptionLanguage> onSettingsLanguageChanged;
     private Action<EWindowMode> onSettingsWindowModeChanged;
+    private Action<EWindowMode> onSettingsWindowModeSyncedFromScreen;
 
     private bool isInitialized = false;
     private bool isResetAllConfirmationOpen = false;
@@ -256,6 +257,24 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             virtualCursorSensitivity = _data.virtualCursorSensitivity;
             gamepadIconPreference = _data.gamepadIconPreference;
             dataConsent = _data.dataConsent;
+        }
+
+        private ApplyTargetSettingsSnapshot(in ApplyTargetSettingsSnapshot _source, EWindowMode _windowMode)
+        {
+            windowMode = _windowMode;
+            resolution = _source.resolution;
+            pauseOnUnfocus = _source.pauseOnUnfocus;
+            cameraShake = _source.cameraShake;
+            crosshairBrightness = _source.crosshairBrightness;
+            hapticStrength = _source.hapticStrength;
+            virtualCursorSensitivity = _source.virtualCursorSensitivity;
+            gamepadIconPreference = _source.gamepadIconPreference;
+            dataConsent = _source.dataConsent;
+        }
+
+        public ApplyTargetSettingsSnapshot WithWindowMode(EWindowMode _windowMode)
+        {
+            return new ApplyTargetSettingsSnapshot(this, _windowMode);
         }
 
         public bool Equals(in SettingsData _current)
@@ -355,6 +374,8 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         settings.OnLanguageChangedEvent += onSettingsLanguageChanged;
         settings.OnWindowModeChangedEvent -= onSettingsWindowModeChanged;
         settings.OnWindowModeChangedEvent += onSettingsWindowModeChanged;
+        settings.OnWindowModeSyncedFromScreenEvent -= onSettingsWindowModeSyncedFromScreen;
+        settings.OnWindowModeSyncedFromScreenEvent += onSettingsWindowModeSyncedFromScreen;
 
         if (null == hideAction) hideAction = Hide;
 
@@ -1240,6 +1261,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         cachedOnGamepadConnectionChanged = OnGamepadConnectionChanged;
         onSettingsLanguageChanged = HandleLanguageChanged;
         onSettingsWindowModeChanged = HandleWindowModeChanged;
+        onSettingsWindowModeSyncedFromScreen = HandleWindowModeSyncedFromScreen;
     }
 
     private void CacheControlDelegates()
@@ -2510,6 +2532,15 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         RefreshResolutionSelector();
     }
 
+    // Alt+Enter로 화면의 창 모드가 이미 바뀌었다(SettingsManager가 설정값을 맞춤). 되돌리기 기준(마지막 적용 값)도
+    // 같이 옮긴다. 그대로 두면 "저장 안 하고 닫기"·종료 때 되돌리기가 창 모드를 Alt+Enter 이전으로 다시 뒤집는다.
+    // 창이 닫혀 있을 때는 다음에 열 때 스냅샷을 새로 뜨므로 옮겨도 영향이 없다.
+    private void HandleWindowModeSyncedFromScreen(EWindowMode _mode)
+    {
+        savedSnapshot = savedSnapshot.WithWindowMode(_mode);
+        UpdateApplyButtonState();
+    }
+
     /// <summary>전체화면 여부에 따라 해상도 셀렉터의 조작 가능 여부와 표기를 갱신합니다.</summary>
     private void RefreshResolutionSelector()
     {
@@ -3299,7 +3330,10 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     // 꺼지는 중이라 화면 적용(Screen.SetResolution 등)은 하지 않고 저장될 값만 맞춘다. 동의 항목은 적용 전까지 설정 값에 들어가지 않는다.
     private void RevertApplyTargetsForQuit()
     {
-        if (null == settings || false == IsDirty()) return;
+        // IsDirty는 둘 다 전체 화면이면 해상도를 비교하지 않는다(적용 버튼용). 창 모드가 Alt+Enter로 전체 화면으로 옮겨진 뒤
+        // 적용하지 않은 해상도가 남아 있을 수 있으므로, 종료 저장에서는 해상도가 다르면 따로 되돌린다.
+        if (null == settings) return;
+        if (false == IsDirty() && savedSnapshot.resolution == settings.Current.resolution) return;
 
         settings.SetWindowMode(savedSnapshot.windowMode);
         settings.SetResolution(savedSnapshot.resolution);
@@ -3350,6 +3384,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             ClearQuitRevert();
             settings.OnLanguageChangedEvent -= onSettingsLanguageChanged;
             settings.OnWindowModeChangedEvent -= onSettingsWindowModeChanged;
+            settings.OnWindowModeSyncedFromScreenEvent -= onSettingsWindowModeSyncedFromScreen;
             settings = null;
         }
 
@@ -3376,6 +3411,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         cachedOnGamepadConnectionChanged = null;
         onSettingsLanguageChanged = null;
         onSettingsWindowModeChanged = null;
+        onSettingsWindowModeSyncedFromScreen = null;
 
         if (null != inputManager)
         {

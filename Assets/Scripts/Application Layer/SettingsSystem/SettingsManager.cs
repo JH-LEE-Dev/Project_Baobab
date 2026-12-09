@@ -681,23 +681,41 @@ public class SettingsManager : MonoBehaviour
     {
         EnsureLoaded();
 
-        if (EWindowMode.Fullscreen == current.windowMode)
+        GetScreenTarget(current.windowMode, current.resolution, out _width, out _height);
+    }
+
+    private static void GetScreenTarget(EWindowMode _windowMode, EResolution _resolution, out int _width, out int _height)
+    {
+        if (EWindowMode.Fullscreen == _windowMode)
         {
             // 전체화면 시 현재 모니터 해상도로 덮어쓰기 (기획 의도에 따라 다를 수 있음)
             DisplayUtil.GetMainDisplaySize(out _width, out _height);
         }
         else
         {
-            // 저장된 값은 그대로 두고, 표시 불가능한 경우에만 적용 시점에 낮춘다.
-            SettingsData.GetResolutionSize(EffectiveResolution, out _width, out _height);
+            // 저장된 값은 그대로 두고, 표시 불가능한 경우에만 적용 시점에 낮춘다. (EffectiveResolution과 같은 계산)
+            DisplayUtil.GetMainDisplaySize(out int _maxWidth, out int _maxHeight);
+            SettingsData.GetResolutionSize(SettingsData.ClampResolution(_resolution, _maxWidth, _maxHeight), out _width, out _height);
         }
     }
 
     private void ApplyScreen()
     {
-        bool _isFullscreen = (EWindowMode.Fullscreen == current.windowMode);
+        ApplyScreen(current.windowMode, current.resolution);
+    }
 
-        GetCurrentScreenTarget(out int _width, out int _height);
+    private void ApplyScreen(EWindowMode _windowMode, EResolution _resolution)
+    {
+        bool _isFullscreen = (EWindowMode.Fullscreen == _windowMode);
+
+        // Alt+Enter 감지(CheckFullscreenToggledOutside)의 기준. 방금 건 전환이 엔진에 반영될 때까지는 어긋나도 기다린다.
+        bScreenApplied = true;
+        appliedWindowMode = _windowMode;
+        appliedResolution = _resolution;
+        fullscreenSettleDeadline = Time.unscaledTime + FULLSCREEN_SETTLE_SECONDS;
+        fullscreenSettleFrame = Time.frameCount + FULLSCREEN_SETTLE_FRAMES;
+
+        GetScreenTarget(_windowMode, _resolution, out int _width, out int _height);
 
         if (_width <= 0 || _height <= 0)
         {
@@ -932,7 +950,11 @@ public class SettingsManager : MonoBehaviour
         // 시작할 때 파일을 못 읽어 기본값으로 진행 중이면, 덮어쓰기 전에 파일을 다시 읽는다(아래 함수 참고).
         if (true == bLoadedUnreadable && false == RecoverUnreadableFileBeforeSave()) return;
 
-        SettingsRepository.Save(current);
+        // 기록에 실패하면 isDirty를 그대로 둔다. 내려버리면 이후 Save()(종료 저장 포함)가 "바뀐 게 없음"으로
+        // 건너뛰어, 파일에 예전 값이 남은 채 다음 실행이 그 값으로 켜진다(동의 철회가 기록되지 않아 수집이 다시 켜지는 등).
+        // 다음 저장 · 종료 저장 때 다시 시도한다.
+        if (false == SettingsRepository.Save(current)) return;
+
         isDirty = false;
     }
 
@@ -1027,11 +1049,89 @@ public class SettingsManager : MonoBehaviour
     private void Update()
     {
         CheckRefreshRateChanged();
+        CheckFullscreenToggledOutside();
 
         if (NO_PENDING_SAVE == pendingSaveTime) return;
         if (Time.unscaledTime < pendingSaveTime) return;
 
         Save();
+    }
+
+    // Alt+Enter(Player Settings의 allowFullscreenSwitch)는 엔진이 직접 창 모드를 뒤집어 설정값이 따라가지 않았다.
+    // 옵션에는 이전 창 모드가 남고, 창 모드 → 전체화면은 창 크기 그대로 늘려 그려 픽셀 크기가 고르지 않았다.
+    // ApplyScreen이 마지막으로 건 창 모드와 실제 화면이 어긋나면 바깥에서 바뀐 것으로 보고 설정을 그쪽으로 맞춘다.
+    private bool bScreenApplied = false;
+    private EWindowMode appliedWindowMode = EWindowMode.Fullscreen;
+    private EResolution appliedResolution;
+
+    // ApplyScreen 직후에는 전환이 아직 반영 전일 수 있어 어긋나도 기다린다. 시간(2초)과 프레임(10프레임)을 둘 다 넘겨야
+    // 바깥 전환으로 본다 - 포커스 없이 떠 플레이어 루프가 멈춰 있던 동안 시간만 흐른 경우(반영할 프레임이 없었음)에
+    // 유저가 방금 고른 모드를 엔진에 남은 예전 모드로 되돌리지 않도록. 한 번 맞으면 NOT_SETTLING.
+    private const float FULLSCREEN_SETTLE_SECONDS = 2f;
+    private const int FULLSCREEN_SETTLE_FRAMES = 10;
+    private const float NOT_SETTLING = -1f;
+    private float fullscreenSettleDeadline = NOT_SETTLING;
+    private int fullscreenSettleFrame;
+
+    // 옵션 창이 열려 있어 미룬 동기화 저장. 창이 닫히며 BeforeQuitSaveRevert가 비워질 때 기록한다.
+    private bool bWindowModeSyncSavePending = false;
+
+    /// <summary>
+    /// Alt+Enter처럼 설정 밖에서 바뀐 창 모드를 설정값에 맞췄을 때 알립니다. 옵션 창이 되돌리기 기준을 옮기는 데 씁니다.
+    /// (OnWindowModeChangedEvent도 함께 발행됩니다)
+    /// </summary>
+    public event Action<EWindowMode> OnWindowModeSyncedFromScreenEvent;
+
+    private void CheckFullscreenToggledOutside()
+    {
+        // 에디터 게임 뷰는 설정과 무관하게 늘 창 모드로 읽혀, 여기서 맞추면 설정 파일을 창 모드로 바꿔 버린다.
+        if (true == Application.isEditor) return;
+        if (false == bScreenApplied) return;
+        // Alt+Enter는 게임 창에 포커스가 있을 때만 일어난다. 최소화 · 다른 창 전환 중에는 창 상태가 잠깐 다르게 읽힐 수 있어
+        // (백그라운드 실행이 켜져 있다) 판단하지 않는다. 돌아온 뒤에도 어긋나 있으면 그때 맞춘다.
+        if (false == Application.isFocused) return;
+
+        bool _isFullscreenNow = Screen.fullScreen;
+        if (_isFullscreenNow == (EWindowMode.Fullscreen == appliedWindowMode))
+        {
+            fullscreenSettleDeadline = NOT_SETTLING;
+            return;
+        }
+
+        if (NOT_SETTLING != fullscreenSettleDeadline
+            && (Time.unscaledTime < fullscreenSettleDeadline || Time.frameCount < fullscreenSettleFrame)) return;
+
+        SyncWindowModeFromScreen(true == _isFullscreenNow ? EWindowMode.Fullscreen : EWindowMode.Windowed);
+    }
+
+    private void SyncWindowModeFromScreen(EWindowMode _mode)
+    {
+        EnsureLoaded();
+
+        Debug.Log($"[SettingsManager] Window mode changed outside the settings (Alt+Enter): {appliedWindowMode} -> {_mode}");
+
+        current.windowMode = _mode;
+        isDirty = true;
+
+        // 화면을 설정 규칙대로 다시 건다: 전체화면은 모니터 해상도, 창 모드는 설정 해상도.
+        // 옵션 창이 열려 있으면(BeforeQuitSaveRevert가 있으면) 바꾸기만 하고 적용하지 않은 해상도가 current에 있을 수 있어
+        // 마지막으로 적용한 해상도를 쓴다.
+        bool _optionsOpen = (null != beforeQuitSaveRevert);
+        ApplyScreen(_mode, true == _optionsOpen ? appliedResolution : current.resolution);
+
+        // 옵션 창이 열려 있으면 적용하지 않은 값까지 기록되지 않도록, 창이 닫혀(되돌리기 · 적용 뒤) BeforeQuitSaveRevert가
+        // 비워질 때 저장한다. 그 전에 꺼지면 isDirty가 서 있어 종료 저장이 기록한다.
+        if (true == _optionsOpen)
+        {
+            bWindowModeSyncSavePending = true;
+        }
+        else
+        {
+            Save();
+        }
+
+        OnWindowModeChangedEvent?.Invoke(current.windowMode);
+        OnWindowModeSyncedFromScreenEvent?.Invoke(current.windowMode);
     }
 
     // 유틸리티
@@ -1055,8 +1155,10 @@ public class SettingsManager : MonoBehaviour
     {
         // 옵션 창이 열린 채 꺼지면, 창이 "적용"을 눌러야 반영되는 항목(창 모드·해상도 등)의 바꾸기만 한 값을 먼저 되돌린다.
         // 그대로 저장하면 적용하지 않은 창 모드로 다음 실행이 켜진다. 바로 반영되는 항목(음량 등)은 그대로 저장한다.
-        Action revert = BeforeQuitSaveRevert;
-        BeforeQuitSaveRevert = null;
+        // 필드로 직접 비운다. 속성으로 비우면 미룬 동기화 저장(아래 setter)이 되돌리기 전에 먼저 기록해 버린다.
+        Action revert = beforeQuitSaveRevert;
+        beforeQuitSaveRevert = null;
+        bWindowModeSyncSavePending = false;
         revert?.Invoke();
 
         Save();
@@ -1065,12 +1167,29 @@ public class SettingsManager : MonoBehaviour
     /// <summary>
     /// 종료 저장 직전에 부를 되돌리기. 옵션 창이 열려 있는 동안만 창이 넣고, 닫을 때 비운다.
     /// </summary>
-    public Action BeforeQuitSaveRevert { get; set; }
+    public Action BeforeQuitSaveRevert
+    {
+        get { return beforeQuitSaveRevert; }
+        set
+        {
+            beforeQuitSaveRevert = value;
+
+            // 옵션 창이 닫혔다(UI_Option.ForceHide가 되돌리기 뒤에 비운다). 열려 있는 동안 미룬 Alt+Enter 동기화를 지금 기록한다.
+            if (null == value && true == bWindowModeSyncSavePending)
+            {
+                bWindowModeSyncSavePending = false;
+                Save();
+            }
+        }
+    }
+
+    private Action beforeQuitSaveRevert;
 
     private void OnDestroy()
     {
         OnLanguageChangedEvent = null;
         OnWindowModeChangedEvent = null;
+        OnWindowModeSyncedFromScreenEvent = null;
         OnAudioSettingsAppliedEvent = null;
         OnGraphicsSettingsAppliedEvent = null;
         OnInputSettingsAppliedEvent = null;
