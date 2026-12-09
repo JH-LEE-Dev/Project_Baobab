@@ -750,6 +750,8 @@ public class HUD_ShieldHPBar : HUD_ProgressBar
 
         shakeOffset = Vector3.zero;
         isSpecialRecovering = false;
+        // 상한에서 회수된 바는 같은 프레임에 다른 나무에 다시 붙을 수 있다. 앞 나무의 보석 변환 프레임이 남으면 새 나무의 이번 타격 갱신이 건너뛰어진다.
+        lastRevivalFrame = -1;
         pendingRecoveryHp = -1.0f;
         currentGemStage = 0;
 

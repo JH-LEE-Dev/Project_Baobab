@@ -630,6 +630,7 @@ public class UI_MainMenu : MonoBehaviour
     
     /// <summary>
     /// 새 게임+ 확인 팝업에 기존 진행 상황 경고와 초록색 안내를 함께 표시한다.
+    /// 세이브가 없으면(해금 표식만 남은 경우 등) 지울 진행 상황이 없으므로 경고 없이 안내만 띄운다.
     /// </summary>
     private void OnNewGamePlusClicked()
     {
@@ -648,7 +649,9 @@ public class UI_MainMenu : MonoBehaviour
         UnhoverAllButtons();
 
         string _modeMsg = viewCtx.localizationManager.GetText("NewGamePlusWarning");
-        string _warnMsg = viewCtx.localizationManager.GetText("NewGameWarning") + "\n\n" + _modeMsg;
+        string _warnMsg = true == parentView.HasSaveData()
+            ? viewCtx.localizationManager.GetText("NewGameWarning") + "\n\n" + _modeMsg
+            : _modeMsg;
 
         warningPopup.ShowWarning(
             _warnMsg,

@@ -9,9 +9,13 @@ using UnityEngine.SceneManagement;
 /// - 드론이 주 타겟을 향해 쏜 투사체는 화면 끝까지 곧게 날아가며 경로의 나무를 모두 꿰뚫는다(관통 100%).
 ///   화면 끝은 해상도와 무관한 기준 화면(1920×1080) 끝이다(GetScreenExitDistance).
 ///   감지 범위(주 타겟 고르기)는 일반 드론과 같다. 피해는 드론 피해 x 이번 발사 치명타 배율.
-/// - 감전 파동(특성): 투사체에 맞은 나무 둘레 바닥에 타원 파동이 터져, 반지름 안 나무에 드론 피해를 준다(맞은 나무 자신은 제외).
-///   한 발에서 여러 파동에 걸린 나무도 한 번만 맞는다. 반지름 = NGPlusTuning.RobotPulseIsoRadius x 범위 특성 배율(과열이면 x (1 + 과열 x 0.01)).
+/// - 감전 파동(특성): 투사체에 맞은 나무 둘레 바닥에 타원 파동이 터져, 반지름 안 나무에 드론 피해를 준다.
+///   한 발에 나무당 한 번만 맞는다: 투사체(관통)에 맞는 나무는 파동에서 빠지고, 여러 파동에 걸린 나무도 한 번만 맞는다. 반지름 = NGPlusTuning.RobotPulseIsoRadius x 범위 특성 배율(과열이면 x (1 + 과열 x 0.01)).
 /// - 과열 드론이면 투사체·파동 모두 화상을 건다(일반 드론과 같은 화상).
+///
+/// [그림자] 날아가는 탄두 아래 땅에 탄두 방향으로 길쭉한 작은 타원 그림자(NGPlusLumiShadow 재질)가 진다.
+/// 높이는 총구 높이(드론 그림자 위)에서 주 타겟 윗점 높이(밑동 위)로 겨눈 거리 비율만큼 바뀌고, 그 뒤로는 윗점 높이로 곧게 난다.
+/// 드론 그림자가 보일 때만 그 정렬 층에 그리고, 탄두가 화면 끝에 닿으면 사라진다. 빛인 레일·나선·불꽃에는 그림자가 없다.
 ///
 /// [성능] 맞을 나무 목록은 발사 순간 한 번만 만든다(선분이 지나가는 충돌 칸만 훑음). 투사체가 날아가는 동안에는 지나간 나무만 차례로 친다.
 /// 발사·연출 오브젝트는 풀로 돌려 써서 매 프레임 할당이 없고, 연출은 이 한 곳의 Update가 전부 돌린다.
@@ -56,6 +60,11 @@ public class RobotPierceSystem : MonoBehaviour
         public float seed;
         public ShotParams p;
         public SpriteRenderer bolt;
+        // 탄두 그림자(그림자 재질이 없거나 드론 그림자가 안 보이면 null)
+        public SpriteRenderer shadow;
+        public float launchAltitude;    // 총구의 땅 위 높이(월드)
+        public float aimAltitude;       // 주 타겟 윗점의 땅 위 높이(월드)
+        public float aimAlong;          // 발사 지점에서 주 타겟 윗점까지 진행 거리
         public readonly List<HitEntry> hits = new List<HitEntry>(16);
         public readonly HashSet<TreeObj> pulseHit = new HashSet<TreeObj>();
     }
@@ -79,6 +88,11 @@ public class RobotPierceSystem : MonoBehaviour
     private const int MaxPulseFx = 48;              // 넘치면 연출만 건너뛴다(피해는 그대로)
     private const float MinPulseSoundInterval = 0.05f;
     private const float PulseSoundVolume = 0.45f;
+    // 탄두 그림자 타원 반지름(픽셀). 진행 방향 4.4, 옆 1.25 - 가로로 날 때 9 x 3(..XXXXX.. / XXXXXXXXX / ..XXXXX..)이 된다.
+    // 탄두(앞 끝 ~ 9픽셀 뒤, 가운데 3픽셀 두께)와 같은 길쭉한 꼴. 중심은 탄두 앞 끝에서 BoltShadowBehindPx 뒤.
+    private const float BoltShadowRadiusAlong = 4.4f;
+    private const float BoltShadowRadiusAcross = 1.25f;
+    private const float BoltShadowBehindPx = 4f;
     private const string BoltSortingLayer = "FlyingItem";
     private const string PulseSortingLayer = "ShockWave"; // 충격파와 같은 바닥 층(나무 밑)
 
@@ -90,6 +104,7 @@ public class RobotPierceSystem : MonoBehaviour
     private readonly List<Shot> shots = new List<Shot>(8);
     private readonly Stack<Shot> freeShots = new Stack<Shot>(8);
     private readonly Stack<SpriteRenderer> freeBolts = new Stack<SpriteRenderer>(8);
+    private readonly Stack<SpriteRenderer> freeBoltShadows = new Stack<SpriteRenderer>(8);
     private readonly List<PulseFx> pulses = new List<PulseFx>(16);
     private readonly Stack<SpriteRenderer> freePulses = new Stack<SpriteRenderer>(16);
     private readonly List<IStaticCollidable> query = new List<IStaticCollidable>(64);
@@ -148,6 +163,7 @@ public class RobotPierceSystem : MonoBehaviour
 
         CollectHits(collision, shot, end, _primary as TreeObj);
         shot.bolt = SpawnBolt(shot);
+        shot.shadow = SpawnBoltShadow(shot, _drone, _primary as TreeObj, _aimPoint, aimDist);
         shots.Add(shot);
     }
 
@@ -193,6 +209,8 @@ public class RobotPierceSystem : MonoBehaviour
         // 선분 끝 근처에서 윗점·밑동만 닿은 나무는 중간점이 끝보다 멀 수 있다. 머리는 length에서 멈추므로 잘라 두어야 도착할 때 맞는다.
         float along = Mathf.Clamp(Vector2.Dot(mid - _shot.origin, _shot.dir), 0f, _shot.length);
         HitEntry e = new HitEntry { tree = _tree, reuseCount = _tree.ReuseCount, along = along, topPos = _top, basePos = _basePos };
+        // 관통에 맞을 나무는 이 발의 감전 파동에서 뺀다(한 발에 나무당 한 번). 안 그러면 선 위에 붙어 선 나무는 관통 + 이웃 파동으로 두 번 맞는다.
+        _shot.pulseHit.Add(_tree);
 
         // 삽입 정렬(한 발에 맞는 나무는 많아야 수십 그루).
         List<HitEntry> hits = _shot.hits;
@@ -270,6 +288,7 @@ public class RobotPierceSystem : MonoBehaviour
                     {
                         shot.bolt.color = new Color(shot.head / shot.length, Mathf.Clamp01(shot.fade), shot.seed, 1f);
                     }
+                    if (null != shot.shadow) UpdateBoltShadow(shot);
                 }
             }
             finally
@@ -388,6 +407,68 @@ public class RobotPierceSystem : MonoBehaviour
         return sr;
     }
 
+    // 드론 그림자가 보일 때만 탄두 그림자를 낸다. 높이는 총구(드론 그림자 위) → 주 타겟 윗점(밑동 위)으로 정한다.
+    private SpriteRenderer SpawnBoltShadow(Shot _shot, Drone _drone, TreeObj _primary, Vector3 _aimPoint, float _aimDist)
+    {
+        if (null == vfx || null == vfx.quadSprite || null == vfx.lumiShadowMaterial || null == _drone) return null;
+        SpriteRenderer droneShadow = _drone.ShadowRenderer;
+        if (null == droneShadow || !droneShadow.enabled || !droneShadow.gameObject.activeInHierarchy) return null;
+
+        SpriteRenderer sr = freeBoltShadows.Count > 0 ? freeBoltShadows.Pop() : CreateBoltShadow(droneShadow.sortingLayerID);
+        if (sr.sortingLayerID != droneShadow.sortingLayerID) sr.sortingLayerID = droneShadow.sortingLayerID;
+        if (sr.sortingOrder != droneShadow.sortingOrder) sr.sortingOrder = droneShadow.sortingOrder;
+
+        _shot.launchAltitude = Mathf.Max(_shot.origin.y - droneShadow.transform.position.y, 0f);
+        _shot.aimAltitude = null != _primary ? Mathf.Max(_aimPoint.y - (_primary.Position.y + _primary.Offset.y), 0f) : _shot.launchAltitude;
+        _shot.aimAlong = Mathf.Max(_aimDist, 0.0001f);
+        _shot.shadow = sr;
+        UpdateBoltShadow(_shot);
+        sr.enabled = true;
+        return sr;
+    }
+
+    private SpriteRenderer CreateBoltShadow(int _layerId)
+    {
+        SpriteRenderer sr = CreateRenderer("BoltShadow", _layerId);
+        sr.sprite = vfx.quadSprite;
+        sr.sharedMaterial = vfx.lumiShadowMaterial;
+        // 쿼드는 돌리지 않고 어느 방향으로 돌린 타원이든 덮는 정사각으로 둔다(회전은 셰이더가 색 b로 받는다).
+        float side = (Mathf.Ceil(BoltShadowRadiusAlong) + 1f) * 2f / PixelsPerUnit;
+        Vector2 size = vfx.quadSprite.bounds.size;
+        sr.transform.localScale = new Vector3(side / Mathf.Max(size.x, 0.0001f), side / Mathf.Max(size.y, 0.0001f), 1f);
+        return sr;
+    }
+
+    // 탄두 바로 아래 땅에 그림자를 둔다. 날아가는 동안만 보이고 화면 끝에 닿으면(사라짐 단계) 숨긴다.
+    private void UpdateBoltShadow(Shot _shot)
+    {
+        SpriteRenderer sr = _shot.shadow;
+        if (_shot.bArrived)
+        {
+            if (sr.enabled) sr.enabled = false;
+            return;
+        }
+
+        float along = Mathf.Max(_shot.head - BoltShadowBehindPx / PixelsPerUnit, 0f);
+        float k = along / _shot.aimAlong;
+        float altitude = Mathf.LerpUnclamped(_shot.launchAltitude, _shot.aimAltitude, Mathf.Min(k, 1f));
+        Vector2 ground = _shot.origin + _shot.dir * along;
+        ground.y -= altitude;
+
+        // 땅 위 진행 방향(높이가 바뀌는 구간은 그만큼 기울어진다)으로 타원을 돌린다. 타원은 180도 대칭이라 0 ~ 1(0 ~ 180도)로 접는다.
+        Vector2 groundDir = _shot.dir;
+        if (k < 1f) groundDir.y -= (_shot.aimAltitude - _shot.launchAltitude) / _shot.aimAlong;
+        float turn = Mathf.Atan2(groundDir.y, groundDir.x) / Mathf.PI;
+        if (turn < 0f) turn += 1f;
+        if (turn >= 1f) turn -= 1f;
+        sr.color = new Color(BoltShadowRadiusAlong / 4f, BoltShadowRadiusAcross / 4f, turn, 1f);
+
+        // 모양이 깜박이지 않게 중심을 픽셀 중심에 고정한다(홀수 폭·홀수 높이).
+        float x = (Mathf.Floor(ground.x * PixelsPerUnit) + 0.5f) / PixelsPerUnit;
+        float y = (Mathf.Floor(ground.y * PixelsPerUnit) + 0.5f) / PixelsPerUnit;
+        sr.transform.position = new Vector3(x, y, 0f);
+    }
+
     private void SpawnPulse(Vector2 _center, float _isoRadius, bool _bOverheat)
     {
         if (pulses.Count >= MaxPulseFx || null == vfx || null == vfx.quadSprite || null == vfx.pulseMaterial) return;
@@ -453,6 +534,12 @@ public class RobotPierceSystem : MonoBehaviour
             shot.bolt.enabled = false;
             freeBolts.Push(shot.bolt);
             shot.bolt = null;
+        }
+        if (null != shot.shadow)
+        {
+            shot.shadow.enabled = false;
+            freeBoltShadows.Push(shot.shadow);
+            shot.shadow = null;
         }
         shot.drone = null;
         shot.hits.Clear();

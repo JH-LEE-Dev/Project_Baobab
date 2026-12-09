@@ -255,29 +255,22 @@ MonoBehaviour:
     toTier: 2
     locKey: growth_change_meteor_count
     hasValues: 1
-    fromValue: 15
-    toValue: 20
+    fromValue: 30
+    toValue: 45
   - lootType: 4
     fromTier: 1
     toTier: 2
     locKey: growth_change_meteor_duration
     hasValues: 1
-    fromValue: 3
-    toValue: 4
+    fromValue: 4
+    toValue: 5
   - lootType: 4
     fromTier: 2
     toTier: 3
     locKey: growth_change_meteor_count
     hasValues: 1
-    fromValue: 20
-    toValue: 25
-  - lootType: 4
-    fromTier: 2
-    toTier: 3
-    locKey: growth_change_meteor_duration
-    hasValues: 1
-    fromValue: 4
-    toValue: 5
+    fromValue: 45
+    toValue: 55
   - lootType: 5
     fromTier: 1
     toTier: 3
@@ -290,5 +283,5 @@ MonoBehaviour:
     toTier: 3
     locKey: growth_change_quake_damage
     hasValues: 1
-    fromValue: 10
-    toValue: 15
+    fromValue: 5
+    toValue: 7.5

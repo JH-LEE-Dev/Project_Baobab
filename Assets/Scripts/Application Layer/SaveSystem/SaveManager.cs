@@ -666,7 +666,13 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     /// </summary>
     public bool IsNewGamePlusUnlocked()
     {
-        if (true == BuildInfo.IsDemo) return false;
+        if (false == BuildInfo.IsNewGamePlusAvailable) return false;
+        return HasNewGamePlusUnlockRecord();
+    }
+
+    // 이 PC에 새 게임+ 해금 기록이 있는지(빌드가 새 게임+를 잠갔는지와 무관). 새로하기로 세이브를 지우기 전에 표식으로 옮길지 정하는 데도 쓴다.
+    private bool HasNewGamePlusUnlockRecord()
+    {
         if (true == HasNewGamePlusUnlockFile()) return true;
 
         // 새 게임+ 회차 세이브도 해금으로 본다. 표식 파일은 PC마다 따로라, 다른 PC에서 클라우드로 받은 새 게임+ 세이브에는
@@ -928,8 +934,8 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
         PreserveForeignSaveOnce();
 
         // 새 게임+ 해금은 새로하기·새 게임+로 지우지 않는다. 표식이 생기기 전 세이브(세이브 안에만 엔딩 시청 기록)도
-        // 지우기 전에 읽어 표식으로 옮겨 둔다.
-        if (true == bEndingSeen || true == IsNewGamePlusUnlocked()) WriteNewGamePlusUnlockFile();
+        // 지우기 전에 읽어 표식으로 옮겨 둔다. 새 게임+를 잠근 빌드에서도 옮긴다(잠금을 푼 빌드에서 그대로 해금되도록).
+        if (false == BuildInfo.IsDemo && (true == bEndingSeen || true == HasNewGamePlusUnlockRecord())) WriteNewGamePlusUnlockFile();
 
         TryDeleteFile(GetSaveFilePath());
         TryDeleteFile(GamePaths.GameSaveBackupFile);
