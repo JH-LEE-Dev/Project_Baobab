@@ -411,10 +411,11 @@ public class UI_DashCharaGauge : MonoBehaviour
         if (true == IsTargetHidden())
             return;
 
-        // 발 밑 중앙. 1/32 월드 격자에 맞춰 캐릭터가 움직여도 도트가 흔들리지 않게 한다.
-        Vector2 _p = (Vector2)followTarget.position + followOffset;
-        float _x = Mathf.Round(_p.x * 32f) / 32f;
-        float _y = Mathf.Round(_p.y * 32f) / 32f;
+        // 발 밑 중앙. 몸통 스프라이트가 스냅 없이 연속 좌표로 그려지므로 위치는 그대로 따라가고,
+        // 오프셋만 정수 아트px로 맞춰 게이지 도트가 몸통 도트 격자와 같은 위상에 놓이게 한다.
+        Vector2 _p = followTarget.position;
+        float _x = _p.x + Mathf.Round(followOffset.x * 32f) / 32f;
+        float _y = _p.y + Mathf.Round(followOffset.y * 32f) / 32f;
         rootRect.position = new Vector3(_x, _y, 0f);
     }
 
