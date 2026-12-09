@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 using TMPro;
 using UnityEditor;
@@ -291,8 +293,9 @@ namespace LocalizationQA
 
         private readonly Dictionary<string, LocQAEntry> byId = new Dictionary<string, LocQAEntry>(512, StringComparer.Ordinal);
         private readonly Dictionary<string, List<LocQAEntry>> byAnyText = new Dictionary<string, List<LocQAEntry>>(2048, StringComparer.Ordinal);
-        private readonly Dictionary<Language, Dictionary<string, LocQAEntry>> byLangText = new Dictionary<Language, Dictionary<string, LocQAEntry>>();
-        private readonly Dictionary<Language, List<KeyValuePair<Regex, LocQAEntry>>> byLangFormat = new Dictionary<Language, List<KeyValuePair<Regex, LocQAEntry>>>();
+        // 같은 문구가 여러 항목에 있을 수 있어(예: EscapeMenuUI/Option과 MainMenuUI/Options의 "옵션") 문구마다 후보를 모두 둔다.
+        private readonly Dictionary<Language, Dictionary<string, List<LocQAEntry>>> byLangText = new Dictionary<Language, Dictionary<string, List<LocQAEntry>>>();
+        private readonly Dictionary<Language, List<KeyValuePair<Regex, List<LocQAEntry>>>> byLangFormat = new Dictionary<Language, List<KeyValuePair<Regex, List<LocQAEntry>>>>();
 
         private static readonly List<LocQAEntry> EmptyList = new List<LocQAEntry>(0);
 
@@ -383,19 +386,29 @@ namespace LocalizationQA
         /// </summary>
         public LocQAEntry MatchDisplayed(string _text, Language _lang)
         {
+            List<LocQAEntry> _candidates = MatchDisplayedAll(_text, _lang);
+            return _candidates.Count > 0 ? _candidates[0] : null;
+        }
+
+        /// <summary>
+        /// MatchDisplayed의 후보 전부. 같은 문구를 가진 항목이 여럿이면 모두 돌려준다. (하나뿐이면 1개, 없으면 빈 목록)
+        /// 돌려준 목록은 내부 색인이므로 고치지 않는다.
+        /// </summary>
+        public List<LocQAEntry> MatchDisplayedAll(string _text, Language _lang)
+        {
             string _key = Normalize(_text);
-            if (0 == _key.Length) return null;
+            if (0 == _key.Length) return EmptyList;
 
             EnsureLanguageIndex(_lang);
 
-            if (true == byLangText[_lang].TryGetValue(_key, out LocQAEntry _entry)) return _entry;
+            if (true == byLangText[_lang].TryGetValue(_key, out List<LocQAEntry> _entries)) return _entries;
 
-            List<KeyValuePair<Regex, LocQAEntry>> _patterns = byLangFormat[_lang];
+            List<KeyValuePair<Regex, List<LocQAEntry>>> _patterns = byLangFormat[_lang];
             for (int i = 0; i < _patterns.Count; i++)
             {
                 if (true == _patterns[i].Key.IsMatch(_key)) return _patterns[i].Value;
             }
-            return null;
+            return EmptyList;
         }
 
         /// <summary>
@@ -405,16 +418,23 @@ namespace LocalizationQA
         /// </summary>
         public LocQAEntry MatchContained(string _text, Language _lang, out string _template)
         {
+            List<LocQAEntry> _candidates = MatchContainedAll(_text, _lang, out _template);
+            return _candidates.Count > 0 ? _candidates[0] : null;
+        }
+
+        /// <summary>MatchContained의 후보 전부. 들어 있는 문구가 여러 항목에 있으면 모두 돌려준다. 돌려준 목록은 고치지 않는다.</summary>
+        public List<LocQAEntry> MatchContainedAll(string _text, Language _lang, out string _template)
+        {
             _template = null;
             string _key = Normalize(_text);
-            if (_key.Length < 2) return null;
+            if (_key.Length < 2) return EmptyList;
 
             EnsureLanguageIndex(_lang);
 
-            LocQAEntry _best = null;
+            List<LocQAEntry> _best = null;
             string _bestText = null;
             int _bestIndex = -1;
-            foreach (KeyValuePair<string, LocQAEntry> _pair in byLangText[_lang])
+            foreach (KeyValuePair<string, List<LocQAEntry>> _pair in byLangText[_lang])
             {
                 string _candidate = _pair.Key;
                 if (_candidate.Length < 2 || _candidate.Length >= _key.Length) continue;
@@ -433,7 +453,7 @@ namespace LocalizationQA
                 _bestIndex = _index;
             }
 
-            if (null == _best) return null;
+            if (null == _best) return EmptyList;
             _template = _key.Substring(0, _bestIndex) + "{text}" + _key.Substring(_bestIndex + _bestText.Length);
             return _best;
         }
@@ -442,8 +462,9 @@ namespace LocalizationQA
         {
             if (true == byLangText.ContainsKey(_lang)) return;
 
-            Dictionary<string, LocQAEntry> _texts = new Dictionary<string, LocQAEntry>(Entries.Count, StringComparer.Ordinal);
-            List<KeyValuePair<Regex, LocQAEntry>> _patterns = new List<KeyValuePair<Regex, LocQAEntry>>(32);
+            Dictionary<string, List<LocQAEntry>> _texts = new Dictionary<string, List<LocQAEntry>>(Entries.Count, StringComparer.Ordinal);
+            List<KeyValuePair<Regex, List<LocQAEntry>>> _patterns = new List<KeyValuePair<Regex, List<LocQAEntry>>>(32);
+            Dictionary<string, List<LocQAEntry>> _patternsByText = new Dictionary<string, List<LocQAEntry>>(32, StringComparer.Ordinal);
 
             for (int i = 0; i < Entries.Count; i++)
             {
@@ -453,14 +474,27 @@ namespace LocalizationQA
 
                 if (true == FormatRegex.IsMatch(_text))
                 {
+                    // 자리표시자 모양까지 똑같은 항목은 한 패턴의 후보로 묶는다. (패턴 순서는 처음 나온 항목 순서 그대로)
+                    if (true == _patternsByText.TryGetValue(_text, out List<LocQAEntry> _same))
+                    {
+                        _same.Add(_entry);
+                        continue;
+                    }
                     string[] _parts = FormatRegex.Split(_text);
                     for (int p = 0; p < _parts.Length; p++) _parts[p] = Regex.Escape(_parts[p]);
                     Regex _regex = new Regex("^" + string.Join("(.*?)", _parts) + "$", RegexOptions.Singleline);
-                    _patterns.Add(new KeyValuePair<Regex, LocQAEntry>(_regex, _entry));
+                    List<LocQAEntry> _list = new List<LocQAEntry>(1) { _entry };
+                    _patternsByText.Add(_text, _list);
+                    _patterns.Add(new KeyValuePair<Regex, List<LocQAEntry>>(_regex, _list));
                 }
-                else if (false == _texts.ContainsKey(_text))
+                else
                 {
-                    _texts.Add(_text, _entry);
+                    if (false == _texts.TryGetValue(_text, out List<LocQAEntry> _list))
+                    {
+                        _list = new List<LocQAEntry>(1);
+                        _texts.Add(_text, _list);
+                    }
+                    _list.Add(_entry);
                 }
             }
 
@@ -479,7 +513,9 @@ namespace LocalizationQA
         public static string FillFormat(string _text, string _sample)
         {
             if (string.IsNullOrEmpty(_text)) return _text ?? string.Empty;
-            return FormatRegex.Replace(_text, _sample ?? string.Empty);
+            // 문자열 대체를 쓰면 견본의 "$1", "$$" 같은 글자를 치환 문법으로 읽는다. 견본을 글자 그대로 넣는다.
+            string _literal = _sample ?? string.Empty;
+            return FormatRegex.Replace(_text, _m => _literal);
         }
 
         /// <summary>{0}, {1} … 자리에 문구별 견본 값("|" 구분)을 넣는다. 값이 모자란 자리는 기본 견본 값으로 채운다.</summary>
@@ -488,18 +524,49 @@ namespace LocalizationQA
             if (string.IsNullOrEmpty(_samples)) return FillFormat(_text, _fallback);
             if (string.IsNullOrEmpty(_text)) return _text ?? string.Empty;
 
-            string[] _values = _samples.Split('|');
+            List<string> _values = SplitSamples(_samples);
             return FormatRegex.Replace(_text, _m =>
             {
                 string _token = _m.Value;
                 int _end = _token.IndexOf(':');
                 if (_end < 0) _end = _token.Length - 1;
-                if (true == int.TryParse(_token.Substring(1, _end - 1), out int _index) && _index >= 0 && _index < _values.Length)
+                if (true == int.TryParse(_token.Substring(1, _end - 1), out int _index) && _index >= 0 && _index < _values.Count)
                 {
                     return _values[_index];
                 }
                 return _fallback ?? string.Empty;
             });
+        }
+
+        /// <summary>
+        /// 견본 값들을 "|"로 나눈다. 중괄호 안의 "|"는 나누지 않는다. ({key:File/Key|arg} 같은 토큰이 한 값에 통째로 들어가야 한다)
+        /// </summary>
+        public static List<string> SplitSamples(string _samples)
+        {
+            List<string> _values = new List<string>(4);
+            if (null == _samples) return _values;
+
+            int _depth = 0;
+            int _start = 0;
+            for (int i = 0; i < _samples.Length; i++)
+            {
+                char _c = _samples[i];
+                if ('{' == _c)
+                {
+                    _depth++;
+                }
+                else if ('}' == _c)
+                {
+                    if (_depth > 0) _depth--;
+                }
+                else if ('|' == _c && 0 == _depth)
+                {
+                    _values.Add(_samples.Substring(_start, i - _start));
+                    _start = i + 1;
+                }
+            }
+            _values.Add(_samples.Substring(_start));
+            return _values;
         }
 
         /// <summary>글리프 검사용. 리치 텍스트 태그와 자리표시자를 걷어낸다.</summary>
@@ -771,8 +838,32 @@ namespace LocalizationQA
         public Rect boxUv;          // 0~1, 좌하단 원점
         public Rect glyphUv;
 
+        [NonSerialized] private string knownKey;
+
         public LocQASeverity Severity => LocQAKinds.Severity(kind);
         public string ObjectKey => location + "|" + objectPath;
+
+        /// <summary>
+        /// "알고 있음" 표시에 쓰는 키. 다시 검사해도 같은 문제면 같은 값이 나오도록 바뀌지 않는 필드만 쓴다.
+        /// (출처·종류·언어는 이름으로 적어 enum 순서가 바뀌어도 유지된다. 문구는 숫자가 바뀌므로 넣지 않는다)
+        /// </summary>
+        public string KnownKey
+        {
+            get
+            {
+                if (null == knownKey) knownKey = $"{source}|{kind}|{language}|{location}|{objectPath}|{key}";
+                return knownKey;
+            }
+        }
+    }
+
+    /// <summary>같은 문구가 여러 키에 있어 어느 키인지 정하지 못한 플레이 검사 텍스트. (검수 목록 연결·확인 범위에서 뺐다)</summary>
+    [Serializable]
+    internal sealed class LocQAAmbiguous
+    {
+        public string text;
+        public string candidates;   // "파일/키, 파일/키"
+        public string location;     // 처음 본 곳 "씬 @해상도 › 경로"
     }
 
     [Serializable]
@@ -800,28 +891,261 @@ namespace LocalizationQA
         }
     }
 
+    /// <summary>LastResults.json 내용. (LocQAStore를 디스크에 남길 때)</summary>
+    [Serializable]
+    internal sealed class LocQAStoreFile
+    {
+        public int format = 1;
+        public string savedAt;
+        public int droppedIssues;   // 개수 상한을 넘어 저장하지 못한 결과 수
+        public List<LocQAIssue> issues = new List<LocQAIssue>();
+        public List<LocQAUnbound> unbound = new List<LocQAUnbound>();
+        public List<string> coveredKeys = new List<string>();
+        public List<LocQACapture> captures = new List<LocQACapture>();
+        public List<LocQAAmbiguous> ambiguous = new List<LocQAAmbiguous>();
+        public string prefabSummary = string.Empty;
+        public string stringSummary = string.Empty;
+        public string playSummary = string.Empty;
+        public int playLanguageMask;
+        public int prefabLanguageMask;
+        public int stringLanguageMask;
+    }
+
     /// <summary>
     /// 검사 결과 저장소. 플레이 모드 진입 시의 도메인 리로드에도 살아남아야 해서
-    /// ScriptableSingleton으로 둔다. (디스크에는 쓰지 않는다)
+    /// ScriptableSingleton으로 둔다.
+    /// 모든 해상도 순회처럼 오래 걸린 결과가 에디터를 껐다 켜도 남도록 Library/LocalizationQA/LastResults.json에도 쓴다.
+    /// (결과가 바뀌면 잠시 뒤에, 도메인 리로드·에디터 종료 직전에. 검사 창을 열 때 메모리에 결과가 없으면 읽어 온다)
+    /// 스크린샷 자체는 Captures 폴더의 파일이라 따로 저장하지 않는다. 파일이 지워졌으면 미리보기에서 알려 준다.
     /// </summary>
     internal sealed class LocQAStore : ScriptableSingleton<LocQAStore>
     {
+        public const string SAVE_FOLDER = "Library/LocalizationQA";
+        public const string SAVE_FILE = SAVE_FOLDER + "/LastResults.json";
+
+        // 파일이 끝없이 커지지 않게 묶는다. (결과는 그 수까지만, 스크린샷 묶음은 최근 것만, 모호한 문구 기록도 상한까지만)
+        private const int MAX_SAVED_ISSUES = 20000;
+        private const int MAX_SAVED_CAPTURES = 100;
+        public const int MAX_AMBIGUOUS = 200;
+
+        // 플레이 자동 수집은 0.5초마다 결과를 바꾸므로, 1초 조용해지면 쓰고 계속 바뀌어도 10초마다는 쓴다.
+        private const double SAVE_IDLE = 1.0;
+        private const double SAVE_MAX_WAIT = 10.0;
+
         public List<LocQAIssue> issues = new List<LocQAIssue>(1024);
         public List<LocQAUnbound> unbound = new List<LocQAUnbound>(256);
         public List<string> coveredKeys = new List<string>(512);
         public List<LocQACapture> captures = new List<LocQACapture>();
+        public List<LocQAAmbiguous> ambiguous = new List<LocQAAmbiguous>();
         public string prefabSummary = string.Empty;
         public string stringSummary = string.Empty;
         public string playSummary = string.Empty;
+
+        // 출처별로 검사한 언어 (Language 값의 비트). 문제 0건인 언어가 "통과"인지 "검사 안 함"인지 가르는 데 쓴다.
+        public int playLanguageMask;
+        public int prefabLanguageMask;
+        public int stringLanguageMask;
+
+        // 이번 에디터 실행에서 디스크 결과를 읽어 보았는지. 도메인 리로드에도 유지되어야 메모리 결과를 디스크 것으로 덮지 않는다.
+        [SerializeField] private bool diskLoaded;
 
         [NonSerialized] private HashSet<string> coveredSet;
         [NonSerialized] private Dictionary<string, int> sourceIssueLines;
         [NonSerialized] private int version;
 
+        private static bool saveDirty;
+        private static double firstDirtyTime;
+        private static double lastDirtyTime;
+
         public static event Action Changed;
 
         public int Version => version;
         public int CoveredCount => CoveredSet.Count;
+
+        // //디스크 저장
+        [InitializeOnLoadMethod]
+        private static void RegisterAutoSave()
+        {
+            EditorApplication.update -= AutoSave;
+            EditorApplication.update += AutoSave;
+            AssemblyReloadEvents.beforeAssemblyReload -= SaveIfDirty;
+            AssemblyReloadEvents.beforeAssemblyReload += SaveIfDirty;
+            EditorApplication.quitting -= SaveIfDirty;
+            EditorApplication.quitting += SaveIfDirty;
+        }
+
+        private static void AutoSave()
+        {
+            if (false == saveDirty) return;
+            double _now = EditorApplication.timeSinceStartup;
+            if (_now - lastDirtyTime < SAVE_IDLE && _now - firstDirtyTime < SAVE_MAX_WAIT) return;
+            instance.SaveNow();
+        }
+
+        private static void SaveIfDirty()
+        {
+            if (true == saveDirty) instance.SaveNow();
+        }
+
+        private static void MarkDirty()
+        {
+            double _now = EditorApplication.timeSinceStartup;
+            if (false == saveDirty) firstDirtyTime = _now;
+            lastDirtyTime = _now;
+            saveDirty = true;
+        }
+
+        /// <summary>지금 결과를 LastResults.json에 쓴다.</summary>
+        public void SaveNow()
+        {
+            saveDirty = false;
+
+            int _issueCount = Mathf.Min(issues.Count, MAX_SAVED_ISSUES);
+            int _captureStart = Mathf.Max(0, captures.Count - MAX_SAVED_CAPTURES);
+            LocQAStoreFile _file = new LocQAStoreFile
+            {
+                savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                droppedIssues = issues.Count - _issueCount,
+                issues = issues.GetRange(0, _issueCount),
+                unbound = unbound,
+                coveredKeys = coveredKeys,
+                captures = captures.GetRange(_captureStart, captures.Count - _captureStart),
+                ambiguous = ambiguous,
+                prefabSummary = prefabSummary,
+                stringSummary = stringSummary,
+                playSummary = playSummary,
+                playLanguageMask = playLanguageMask,
+                prefabLanguageMask = prefabLanguageMask,
+                stringLanguageMask = stringLanguageMask
+            };
+
+            // 플레이 중 오브젝트 참조는 이번 실행에서만 맞는 값(instanceID)으로 적히므로, 쓰는 동안 비워 둔다.
+            UnityEngine.Object[] _targets = new UnityEngine.Object[_issueCount];
+            string _json;
+            try
+            {
+                for (int i = 0; i < _issueCount; i++)
+                {
+                    _targets[i] = issues[i].target;
+                    issues[i].target = null;
+                }
+                _json = JsonUtility.ToJson(_file);
+            }
+            finally
+            {
+                for (int i = 0; i < _issueCount; i++) issues[i].target = _targets[i];
+            }
+
+            try
+            {
+                Directory.CreateDirectory(SAVE_FOLDER);
+                string _temp = SAVE_FILE + ".tmp";
+                File.WriteAllText(_temp, _json, new UTF8Encoding(false));
+                if (true == File.Exists(SAVE_FILE)) File.Delete(SAVE_FILE);
+                File.Move(_temp, SAVE_FILE);
+            }
+            catch (Exception _e)
+            {
+                Debug.LogWarning($"[LocalizationQA] 검사 결과 저장 실패 ({SAVE_FILE}): {_e.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 이번 에디터 실행에서 처음 부르면, 메모리에 결과가 없을 때 마지막으로 저장한 결과를 읽어 온다.
+        /// (검사 창을 열 때 부른다. 도메인 리로드 뒤에는 메모리 결과가 그대로 있으므로 읽지 않는다)
+        /// </summary>
+        public void EnsureLoaded()
+        {
+            if (true == diskLoaded) return;
+            diskLoaded = true;
+
+            if (issues.Count > 0 || unbound.Count > 0 || coveredKeys.Count > 0 || captures.Count > 0) return;
+            if (false == File.Exists(SAVE_FILE)) return;
+
+            LocQAStoreFile _file = null;
+            try
+            {
+                _file = JsonUtility.FromJson<LocQAStoreFile>(File.ReadAllText(SAVE_FILE, Encoding.UTF8));
+            }
+            catch (Exception _e)
+            {
+                Debug.LogWarning($"[LocalizationQA] 지난 검사 결과를 읽지 못했습니다 ({SAVE_FILE}): {_e.Message}");
+            }
+            if (null == _file) return;
+
+            issues = null != _file.issues ? _file.issues : new List<LocQAIssue>();
+            issues.RemoveAll(i => null == i);
+            for (int i = 0; i < issues.Count; i++) issues[i].target = null;
+            unbound = null != _file.unbound ? _file.unbound : new List<LocQAUnbound>();
+            coveredKeys = null != _file.coveredKeys ? _file.coveredKeys : new List<string>();
+            captures = null != _file.captures ? _file.captures : new List<LocQACapture>();
+            ambiguous = null != _file.ambiguous ? _file.ambiguous : new List<LocQAAmbiguous>();
+            prefabSummary = _file.prefabSummary ?? string.Empty;
+            stringSummary = _file.stringSummary ?? string.Empty;
+            playSummary = _file.playSummary ?? string.Empty;
+            playLanguageMask = _file.playLanguageMask;
+            prefabLanguageMask = _file.prefabLanguageMask;
+            stringLanguageMask = _file.stringLanguageMask;
+
+            if (_file.droppedIssues > 0)
+            {
+                Debug.LogWarning($"[LocalizationQA] 지난 검사 결과가 상한({MAX_SAVED_ISSUES}건)을 넘어 {_file.droppedIssues}건은 저장되지 않았습니다.");
+            }
+
+            coveredSet = null;
+            sourceIssueLines = null;
+            version++;
+            Changed?.Invoke();
+        }
+
+        // //검사한 언어
+        public void MarkChecked(LocQASource _source, Language _lang)
+        {
+            SetCheckedMask(_source, CheckedMaskOf(_source) | (1 << (int)_lang));
+        }
+
+        public void SetCheckedMask(LocQASource _source, int _mask)
+        {
+            switch (_source)
+            {
+                case LocQASource.Play: playLanguageMask = _mask; break;
+                case LocQASource.Prefab: prefabLanguageMask = _mask; break;
+                default: stringLanguageMask = _mask; break;
+            }
+        }
+
+        public int CheckedMaskOf(LocQASource _source)
+        {
+            switch (_source)
+            {
+                case LocQASource.Play: return playLanguageMask;
+                case LocQASource.Prefab: return prefabLanguageMask;
+                default: return stringLanguageMask;
+            }
+        }
+
+        /// <summary>출처 필터(-1이면 전부)에 해당하는 출처들에서 한 번이라도 검사한 언어</summary>
+        public int CheckedMask(int _sourceFilter)
+        {
+            if (_sourceFilter >= 0) return CheckedMaskOf((LocQASource)_sourceFilter);
+            return playLanguageMask | prefabLanguageMask | stringLanguageMask;
+        }
+
+        // //모호한 문구
+        /// <summary>같은 문구가 여러 키에 있어 연결하지 못한 텍스트를 한 번만 기록한다. 새로 기록했으면 true.</summary>
+        public bool AddAmbiguous(string _text, List<LocQAEntry> _candidates, string _location)
+        {
+            for (int i = 0; i < ambiguous.Count; i++)
+            {
+                if (ambiguous[i].text == _text) return false;
+            }
+            if (ambiguous.Count >= MAX_AMBIGUOUS) return false;
+
+            List<string> _ids = new List<string>(_candidates.Count);
+            for (int i = 0; i < _candidates.Count; i++) _ids.Add(_candidates[i].id);
+            ambiguous.Add(new LocQAAmbiguous { text = _text, candidates = string.Join(", ", _ids), location = _location });
+            return true;
+        }
 
         private HashSet<string> CoveredSet
         {
@@ -836,6 +1160,7 @@ namespace LocalizationQA
         {
             version++;
             sourceIssueLines = null;
+            MarkDirty();
             Changed?.Invoke();
         }
 
@@ -887,14 +1212,17 @@ namespace LocalizationQA
             issues.Clear();
             unbound.Clear();
             captures.Clear();
+            ambiguous.Clear();
             ClearCoverage();
             prefabSummary = stringSummary = playSummary = string.Empty;
+            playLanguageMask = prefabLanguageMask = stringLanguageMask = 0;
             NotifyChanged();
         }
 
         public void Clear(LocQASource _source)
         {
             issues.RemoveAll(i => i.source == _source);
+            SetCheckedMask(_source, 0);
             if (LocQASource.Prefab == _source)
             {
                 unbound.Clear();
@@ -903,6 +1231,7 @@ namespace LocalizationQA
             else if (LocQASource.Play == _source)
             {
                 captures.Clear();
+                ambiguous.Clear();
                 playSummary = string.Empty;
             }
             else
@@ -910,6 +1239,100 @@ namespace LocalizationQA
                 stringSummary = string.Empty;
             }
             NotifyChanged();
+        }
+    }
+
+    // //알고 있는 문제
+    [Serializable]
+    internal sealed class LocQAKnownIssuesFile
+    {
+        public List<string> keys = new List<string>();
+    }
+
+    /// <summary>
+    /// 사람이 "알고 있음"(오탐이거나 일부러 그렇게 둔 것)으로 표시한 자동 검사 결과. 팀이 함께 쓰도록 저장소의 JSON에 둔다.
+    /// 키는 LocQAIssue.KnownKey라 다시 검사해도 같은 문제는 같은 키로 나와 표시가 유지된다.
+    /// </summary>
+    internal static class LocQAKnownIssues
+    {
+        public const string FILE = "Assets/Scripts/Editor/Localization/LocalizationQA/Review/KnownIssues.json";
+
+        private static HashSet<string> keys;
+        private static DateTime loadedStamp;
+
+        /// <summary>표시가 바뀔 때마다 오른다. (목록 필터를 다시 만들 때 비교)</summary>
+        public static int Version { get; private set; }
+
+        public static int Count => Keys.Count;
+
+        private static HashSet<string> Keys
+        {
+            get
+            {
+                if (null == keys) Load();
+                return keys;
+            }
+        }
+
+        public static bool IsKnown(LocQAIssue _issue) => null != _issue && Keys.Contains(_issue.KnownKey);
+
+        public static void SetKnown(LocQAIssue _issue, bool _known)
+        {
+            if (null == _issue) return;
+            bool _changed = true == _known ? Keys.Add(_issue.KnownKey) : Keys.Remove(_issue.KnownKey);
+            if (false == _changed) return;
+            Save();
+            Version++;
+        }
+
+        /// <summary>디스크의 파일이 바뀌었으면(git pull 등) 다시 읽는다.</summary>
+        public static void Refresh()
+        {
+            if (null == keys) return;
+            if (Stamp() == loadedStamp) return;
+            Load();
+            Version++;
+        }
+
+        private static DateTime Stamp() => true == File.Exists(FILE) ? File.GetLastWriteTimeUtc(FILE) : DateTime.MinValue;
+
+        private static void Load()
+        {
+            keys = new HashSet<string>(StringComparer.Ordinal);
+            loadedStamp = Stamp();
+            if (false == File.Exists(FILE)) return;
+
+            try
+            {
+                LocQAKnownIssuesFile _file = JsonUtility.FromJson<LocQAKnownIssuesFile>(File.ReadAllText(FILE, Encoding.UTF8));
+                if (null != _file && null != _file.keys)
+                {
+                    for (int i = 0; i < _file.keys.Count; i++)
+                    {
+                        if (false == string.IsNullOrEmpty(_file.keys[i])) keys.Add(_file.keys[i]);
+                    }
+                }
+            }
+            catch (Exception _e)
+            {
+                Debug.LogError($"[LocalizationQA] {FILE} 읽기 실패: {_e.Message}");
+            }
+        }
+
+        private static void Save()
+        {
+            LocQAKnownIssuesFile _file = new LocQAKnownIssuesFile { keys = new List<string>(keys) };
+            _file.keys.Sort(StringComparer.Ordinal);   // 병합 충돌이 덜 나도록 순서를 고정한다.
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FILE));
+                File.WriteAllText(FILE, JsonUtility.ToJson(_file, true), new UTF8Encoding(false));
+                loadedStamp = Stamp();
+            }
+            catch (Exception _e)
+            {
+                Debug.LogError($"[LocalizationQA] {FILE} 저장 실패: {_e.Message}");
+            }
         }
     }
 

@@ -47,6 +47,18 @@ public class UI_MainMenuBackground : MonoBehaviour
     [SerializeField, Tooltip("패럴랙스 보간 속도 (부드러운 카메라 무빙 느낌)")] 
     private float parallaxLerpSpeed = 5f;
 
+    [SerializeField, Tooltip("화면을 끝까지 덮어야 하는 바탕 그림(섬 지도). 기준보다 세로로 긴 화면(1600×900 등)에서 위가 비면 모자란 만큼만 위로 올린다.")]
+    private RectTransform coverImage;
+
+    // 바탕 그림 덮기 상태. 위·아래 끝은 이 오브젝트(배경 루트) 로컬 좌표, 패럴랙스가 없는 쉬는 자리 기준이다.
+    private RectTransform rootRect;
+    private float coverBaseY;
+    private float coverTopAtRest;
+    private float coverBottomAtRest;
+    private float coverMoveMargin;   // 바탕 그림을 함께 움직이는 레이어의 최대 세로 이동량(패럴랙스 + 부유)
+    private float coverUnitScale = 1f; // 배경 루트 단위 → 바탕 그림 부모 단위
+    private float appliedCoverLift;
+
     // 내부 상태 및 의존성
     private Vector2 currentMousePos;
     private Vector2 targetParallaxOffset;
@@ -93,13 +105,66 @@ public class UI_MainMenuBackground : MonoBehaviour
             }
         }
 
+        InitializeCover();
+
         isInitialized = true;
+    }
+
+    /// <summary>
+    /// 바탕 그림이 쉬는 자리에서 차지하는 위·아래 끝과, 그림을 함께 움직이는 레이어의 최대 이동량을 기록한다.
+    /// Initialize 시점은 패럴랙스·부유가 아직 적용되기 전이라 지금 자리가 곧 쉬는 자리다.
+    /// </summary>
+    private void InitializeCover()
+    {
+        rootRect = transform as RectTransform;
+        if (null == coverImage || null == rootRect) return;
+
+        coverBaseY = coverImage.anchoredPosition.y;
+        appliedCoverLift = 0f;
+
+        Vector3[] _corners = new Vector3[4];
+        coverImage.GetWorldCorners(_corners);
+        coverBottomAtRest = rootRect.InverseTransformPoint(_corners[0]).y;
+        coverTopAtRest = rootRect.InverseTransformPoint(_corners[1]).y;
+
+        coverMoveMargin = 0f;
+        for (int i = 0; i < backgroundLayers.Length; i++)
+        {
+            RectTransform _layer = backgroundLayers[i].layerTransform;
+            if (null == _layer || false == coverImage.IsChildOf(_layer)) continue;
+            coverMoveMargin += Mathf.Abs(backgroundLayers[i].parallaxMultiplier.y);
+            if (backgroundLayers[i].enableFloating)
+                coverMoveMargin += Mathf.Abs(backgroundLayers[i].floatingAmplitude.y);
+        }
+
+        float _parentScale = (null != coverImage.parent) ? coverImage.parent.lossyScale.y : 1f;
+        coverUnitScale = (0f != _parentScale) ? rootRect.lossyScale.y / _parentScale : 1f;
+    }
+
+    /// <summary>
+    /// 배경 루트는 화면 전체로 늘어나 있으므로 그 높이가 곧 보이는 화면 높이다. 바탕 그림 위 끝이
+    /// (화면 위 끝 + 최대 이동량)에 못 미치면 모자란 만큼 올리되, 아래 끝도 덮은 채로 남는 만큼까지만 올린다.
+    /// 기준(640×360)과 16:10(640×400)은 원래 자리로 충분해 0이며, 이때는 아무것도 쓰지 않는다.
+    /// </summary>
+    private void UpdateCoverLift()
+    {
+        if (null == coverImage || null == rootRect) return;
+
+        Rect _view = rootRect.rect;
+        float _need = Mathf.Ceil(_view.yMax + coverMoveMargin - coverTopAtRest);
+        float _room = Mathf.Floor((_view.yMin - coverMoveMargin) - coverBottomAtRest);
+        float _lift = Mathf.Max(0f, Mathf.Min(_need, _room));
+
+        if (_lift == appliedCoverLift) return;
+        appliedCoverLift = _lift;
+        coverImage.anchoredPosition = new Vector2(coverImage.anchoredPosition.x, coverBaseY + _lift * coverUnitScale);
     }
 
     private void Update()
     {
         if (false == isInitialized) return;
 
+        UpdateCoverLift();
         UpdateMousePosition();
         CalculateParallaxOffset();
         ApplyLayerMovements();

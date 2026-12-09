@@ -365,6 +365,11 @@ namespace LocalizationQA
                 }
             }
 
+            // 검사한 언어를 기록한다. (문제 0건인 언어를 "통과"로 보일지 "검사 안 함"으로 보일지 가른다)
+            int _langMask = 0;
+            for (int l = 0; l < _langs.Count; l++) _langMask |= 1 << (int)_langs[l];
+            _store.SetCheckedMask(LocQASource.Prefab, (true == _isFullScan ? 0 : _store.CheckedMaskOf(LocQASource.Prefab)) | _langMask);
+
             if (true == _isFullScan)
             {
                 _store.prefabSummary = $"{DateTime.Now:HH:mm:ss} · {_settings.Resolution.label} · 프리팹 {_prefabCount}개 · 텍스트 {_textCount}개 " +
@@ -752,6 +757,10 @@ namespace LocalizationQA
                     }
                 }
             }
+
+            int _langMask = 0;
+            for (int l = 0; l < _langs.Count; l++) _langMask |= 1 << (int)_langs[l];
+            _store.SetCheckedMask(LocQASource.String, _langMask);
 
             _store.stringSummary = $"{DateTime.Now:HH:mm:ss} · 문구 {_table.Entries.Count}개 × {_langs.Count}개 언어 · 빈 문구 {_empty} / 글리프 없음 {_glyph} / 번역 없음 {_fallback}";
             _store.NotifyChanged();

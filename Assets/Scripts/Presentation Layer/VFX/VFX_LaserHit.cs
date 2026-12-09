@@ -105,9 +105,13 @@ namespace PresentationLayer.VFX
         private const int ToneLight = 2;
         // 블룸 세기 비율(1이면 예전 그대로). 픽셀마다 블룸이 이 비율이 되도록 정점 알파를 낮춘다(BloomGlowAlpha).
         private const float BloomScale = 0.8f;
+        // 과열(SetOverheat)일 때 BloomScale 대신 쓰는 블룸 세기 비율. 스텔라 조합 파랑만 켜진 경우는 BloomScale 그대로
+        private const float OverheatBloomScale = 0.95f;
+        private const int OverheatPalette = 1;
         private static readonly int GlowMinId = Shader.PropertyToID("_GlowMin");
         private static readonly int GlowMaxId = Shader.PropertyToID("_GlowMax");
         private byte[][][] bloomAlpha;
+        private byte[][] overheatBloomAlpha; // 과열 파랑 팔레트 전용 알파 표[톤][원래 알파](OverheatBloomScale)
         private static readonly Color32[][] Palettes =
         {
             new Color32[] { new Color32(120, 52, 2, 255), new Color32(190, 112, 6, 255), new Color32(240, 190, 90, 255) },
@@ -382,6 +386,12 @@ namespace PresentationLayer.VFX
                     bloomAlpha[p][t] = BloomGlowAlpha.Build(Palettes[p][t], glowMin, glowMax, BloomScale);
                 }
             }
+
+            overheatBloomAlpha = new byte[Palettes[OverheatPalette].Length][];
+            for (int t = 0; t < Palettes[OverheatPalette].Length; t++)
+            {
+                overheatBloomAlpha[t] = BloomGlowAlpha.Build(Palettes[OverheatPalette][t], glowMin, glowMax, OverheatBloomScale);
+            }
         }
 
         private byte GlowAlpha(float _glow)
@@ -391,10 +401,10 @@ namespace PresentationLayer.VFX
 
         private Color32 Tint(int _tone, float _glow)
         {
-            int palette = true == bOverheat || true == bStellaTint ? 1 : 0;
+            int palette = true == bOverheat || true == bStellaTint ? OverheatPalette : 0;
             Color32 color = Palettes[palette][_tone];
             byte alpha = GlowAlpha(_glow);
-            if (null != bloomAlpha) alpha = bloomAlpha[palette][_tone][alpha];
+            if (null != bloomAlpha) alpha = true == bOverheat ? overheatBloomAlpha[_tone][alpha] : bloomAlpha[palette][_tone][alpha];
             return new Color32(color.r, color.g, color.b, alpha);
         }
 

@@ -206,6 +206,10 @@ namespace LocalizationQA
             List<LocQAIssue> _found = new List<LocQAIssue>(32);
             Vector2 _screenSize = new Vector2(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));
 
+            // 같은 문구가 여러 키에 있는 텍스트는 화면을 다 훑은 뒤 정한다. (주변 텍스트의 키 파일을 근거로 쓰므로)
+            List<KeyValuePair<TMP_Text, string>> _evidence = new List<KeyValuePair<TMP_Text, string>>(64);
+            List<AmbiguousText> _ambiguous = null;
+
             BeginOverlay();
 
             for (int i = 0; i < _texts.Length; i++)
@@ -220,11 +224,31 @@ namespace LocalizationQA
                 string _path = LocQAPaths.GetPath(_text.transform, null);
                 _scanned.Add(_location + "|" + _path);
 
-                LocQAEntry _entry = table.MatchDisplayed(_text.text, _lang);
                 string _template = null;
-                if (null == _entry) _entry = table.MatchContained(_text.text, _lang, out _template);
+                List<LocQAEntry> _candidates = table.MatchDisplayedAll(_text.text, _lang);
+                if (0 == _candidates.Count) _candidates = table.MatchContainedAll(_text.text, _lang, out _template);
+
+                LocQAEntry _entry = null;
+                AmbiguousText _pending = null;
+                if (1 == _candidates.Count)
+                {
+                    _entry = _candidates[0];
+                }
+                else if (_candidates.Count > 1)
+                {
+                    // 검수 목록에서 이 칸에 이미 연결된 후보가 하나뿐이면 그것이다.
+                    _entry = ResolveByReviewList(_path, _candidates);
+                    if (null == _entry)
+                    {
+                        _pending = new AmbiguousText { text = _text, path = _path, location = _location, candidates = _candidates, template = _template, firstIssue = _found.Count };
+                        if (null == _ambiguous) _ambiguous = new List<AmbiguousText>(4);
+                        _ambiguous.Add(_pending);
+                    }
+                }
+
                 if (null != _entry)
                 {
+                    _evidence.Add(new KeyValuePair<TMP_Text, string>(_text, _entry.file));
                     _store.Cover(_entry.id);
                     // 사람 검수 목록에도 "이 칸에 이 문구가 나온다"를 기록한다. (숫자·태그를 붙인 모양까지)
                     LocQAReviewCollector.Observe(_text, _entry, settings.prefabFolder, _template);
@@ -257,6 +281,7 @@ namespace LocalizationQA
                         glyphUv = ToUv(_glyphScreen, _screenSize)
                     });
                 }
+                if (null != _pending) _pending.issueCount = _found.Count - _pending.firstIssue;
 
                 LocQASeverity _worst = _m.WorstSeverity;
                 if (true == _hasUv && LocQASeverity.Info != _worst && true == settings.showOverlay)
@@ -268,11 +293,152 @@ namespace LocalizationQA
 
             EndOverlay();
 
+            int _unresolved = 0;
+            if (null != _ambiguous)
+            {
+                for (int a = 0; a < _ambiguous.Count; a++)
+                {
+                    if (false == ResolveAmbiguous(_ambiguous[a], _evidence, _found, _store)) _unresolved++;
+                }
+            }
+
             _store.issues.RemoveAll(i => LocQASource.Play == i.source && i.language == _lang && _scanned.Contains(i.ObjectKey));
             _store.issues.AddRange(_found);
-            _store.playSummary = $"{DateTime.Now:HH:mm:ss} · {LocQALanguages.Name(_lang)} · 텍스트 {_scanned.Count}개 검사 · 문제 {_found.Count}건";
+            _store.MarkChecked(LocQASource.Play, _lang);
+            _store.playSummary = $"{DateTime.Now:HH:mm:ss} · {LocQALanguages.Name(_lang)} · 텍스트 {_scanned.Count}개 검사 · 문제 {_found.Count}건"
+                + (_unresolved > 0 ? $" · 키를 정하지 못한 같은 문구 {_unresolved}개" : string.Empty);
             _store.NotifyChanged();
             return _found.Count;
+        }
+
+        // //같은 문구가 여러 키에 있는 텍스트
+        private sealed class AmbiguousText
+        {
+            public TMP_Text text;
+            public string path;
+            public string location;
+            public List<LocQAEntry> candidates;
+            public string template;
+            public int firstIssue;
+            public int issueCount;
+        }
+
+        /// <summary>
+        /// 같은 문구의 후보 중 키를 정한다. 정하면 확인 범위·검수 목록에 기록하고 이 텍스트의 문제에 키를 적는다.
+        /// 정하지 못하면 아무 데도 연결하지 않고(엉뚱한 키에 연결하지 않도록) 결과 창에 한 번만 알린다.
+        /// </summary>
+        private bool ResolveAmbiguous(AmbiguousText _item, List<KeyValuePair<TMP_Text, string>> _evidence, List<LocQAIssue> _found, LocQAStore _store)
+        {
+            // 같은 화면 묶음(가까운 조상부터) 안에서 키가 정해진 다른 텍스트들의 파일과 맞는 후보가 하나뿐이면 그것이다.
+            LocQAEntry _entry = null != _item.text ? ResolveByNeighbours(_item.text, _item.candidates, _evidence) : null;
+            if (null == _entry)
+            {
+                _store.AddAmbiguous(_item.text.text, _item.candidates, _item.location + " › " + _item.path);
+                return false;
+            }
+
+            _store.Cover(_entry.id);
+            LocQAReviewCollector.Observe(_item.text, _entry, settings.prefabFolder, _item.template);
+            for (int i = _item.firstIssue; i < _item.firstIssue + _item.issueCount && i < _found.Count; i++) _found[i].key = _entry.id;
+            return true;
+        }
+
+        /// <summary>
+        /// 사람 검수 목록에 이 칸(원본 프리팹 이름 + 그 안의 경로가 런타임 경로 끝과 같은 칸)에 이미 연결된 후보가 하나뿐이면 그 후보.
+        /// LocQAReviewCollector.Observe가 칸을 찾는 방식(조상 이름 = 프리팹 이름, 나머지 = 프리팹 안 경로)을 경로 비교로 따라 한다.
+        /// </summary>
+        private static LocQAEntry ResolveByReviewList(string _runtimePath, List<LocQAEntry> _candidates)
+        {
+            List<LocQAReviewItem> _items = LocQAReviewData.Shared.Items;
+            LocQAEntry _match = null;
+            for (int c = 0; c < _candidates.Count; c++)
+            {
+                LocQAEntry _candidate = _candidates[c];
+                bool _linked = false;
+                for (int i = 0; i < _items.Count && false == _linked; i++)
+                {
+                    LocQAReviewItem _item = _items[i];
+                    if (_item.entryId != _candidate.id) continue;
+                    _linked = true == PathMatches(_runtimePath, _item.contextGuid, _item.contextPath)
+                        || true == PathMatches(_runtimePath, _item.slotGuid, _item.slotPath);
+                }
+                if (false == _linked) continue;
+                if (null != _match) return null;   // 둘 이상 연결되어 있으면 이 방법으로는 못 정한다.
+                _match = _candidate;
+            }
+            return _match;
+        }
+
+        private static readonly Dictionary<string, string> prefabNames = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>런타임 경로가 "…/프리팹 이름(Clone)/프리팹 안 경로"로 끝나는지</summary>
+        private static bool PathMatches(string _runtimePath, string _prefabGuid, string _assetPath)
+        {
+            if (string.IsNullOrEmpty(_prefabGuid) || string.IsNullOrEmpty(_runtimePath)) return false;
+
+            if (false == prefabNames.TryGetValue(_prefabGuid, out string _prefabName))
+            {
+                string _file = AssetDatabase.GUIDToAssetPath(_prefabGuid);
+                _prefabName = string.IsNullOrEmpty(_file) ? string.Empty : Path.GetFileNameWithoutExtension(_file);
+                prefabNames[_prefabGuid] = _prefabName;
+            }
+            if (0 == _prefabName.Length) return false;
+
+            string _head = _runtimePath;
+            if (false == string.IsNullOrEmpty(_assetPath))
+            {
+                string _suffix = "/" + _assetPath;
+                if (false == _runtimePath.EndsWith(_suffix, StringComparison.Ordinal)) return false;
+                _head = _runtimePath.Substring(0, _runtimePath.Length - _suffix.Length);
+            }
+            int _slash = _head.LastIndexOf('/');
+            return CleanName(_slash >= 0 ? _head.Substring(_slash + 1) : _head) == _prefabName;
+        }
+
+        /// <summary>런타임 오브젝트 이름에서 복제 표시를 뗀다. (LocQAReviewCollector의 이름 정리 + 경로의 "[n]" 형제 번호)</summary>
+        private static string CleanName(string _name)
+        {
+            string _clean = _name;
+            if (_clean.EndsWith("]", StringComparison.Ordinal))
+            {
+                int _open = _clean.LastIndexOf('[');
+                if (_open > 0 && true == int.TryParse(_clean.Substring(_open + 1, _clean.Length - _open - 2), out int _)) _clean = _clean.Substring(0, _open);
+            }
+            _clean = _clean.Replace("(Clone)", string.Empty).Trim();
+            if (_clean.EndsWith("_Instance", StringComparison.Ordinal)) _clean = _clean.Substring(0, _clean.Length - 9);
+            return _clean;
+        }
+
+        /// <summary>
+        /// 가까운 조상부터 올라가며, 그 아래에서 키가 정해진 텍스트들의 파일(키의 "/" 앞부분) 중 후보의 파일이 하나만 있으면 그 후보.
+        /// 후보끼리 파일이 같거나(MessageHUD "None" 셋) 둘 이상 섞여 있으면 정하지 않는다.
+        /// </summary>
+        private static LocQAEntry ResolveByNeighbours(TMP_Text _text, List<LocQAEntry> _candidates, List<KeyValuePair<TMP_Text, string>> _evidence)
+        {
+            HashSet<string> _files = new HashSet<string>(StringComparer.Ordinal);
+            for (Transform _ancestor = _text.transform.parent; null != _ancestor; _ancestor = _ancestor.parent)
+            {
+                _files.Clear();
+                for (int i = 0; i < _evidence.Count; i++)
+                {
+                    TMP_Text _other = _evidence[i].Key;
+                    if (null != _other && _other != _text && true == _other.transform.IsChildOf(_ancestor)) _files.Add(_evidence[i].Value);
+                }
+                if (0 == _files.Count) continue;
+
+                LocQAEntry _match = null;
+                int _matches = 0;
+                for (int c = 0; c < _candidates.Count; c++)
+                {
+                    if (false == _files.Contains(_candidates[c].file)) continue;
+                    _matches++;
+                    _match = _candidates[c];
+                }
+                if (1 == _matches) return _match;
+                if (_matches > 1) return null;
+                // 이 묶음에는 후보 파일이 없다. 한 단계 위로.
+            }
+            return null;
         }
 
         private static bool IsVisible(TMP_Text _text)

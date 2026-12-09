@@ -442,6 +442,7 @@ public class HUD_LootReveal : MonoBehaviour
             return;
 
         SetDescText(revealLootType, revealLocManager);
+        FitNarrowHeight();
         RefreshGrowthTexts();
     }
 
@@ -490,13 +491,423 @@ public class HUD_LootReveal : MonoBehaviour
         }
 
         revealLootType = _lootType;
+        FitToVisibleWidth();
         SetLocalizedTexts(_lootType, _locManager);
+        FitNarrowHeight();
         SetLootSprite(_lootType, lootDataBase);
         
         // 렌더 및 트윈 완벽 초기화
         ResetState();
 
         revealCoroutine = StartCoroutine(PlayRevealSequence());
+    }
+
+    // ─── 좁은 화면 맞춤 ───────────────────────────────────────────────────────
+    // 기둥 왼쪽 끝과 화면 사이 최소 여백. 기둥보다 20px씩 넓게 퍼지는 빛(CoreTint 120px)이 화면에 걸리지 않을 만큼.
+    private const float NarrowMinLeftMargin = 20f;
+    // 글 칸 오른쪽 끝과 화면 사이 최소 여백.
+    private const float NarrowMinRightMargin = 8f;
+
+    private RectTransform[] narrowWidthRects;   // 줄일 때 왼쪽 끝을 지키며 폭을 함께 줄이는 글 칸들
+    private Vector2[] narrowBaseWidthAndX;      // 위 칸들의 원래 (폭, X)
+    private float narrowBaseBgX;
+    private bool hasNarrowBase;
+    private float narrowAppliedShift;
+    private float narrowAppliedCut;
+
+    /// <summary>
+    /// 좁은 화면(보이는 가로 640 미만)에서 기둥 + 글 묶음이 화면에 잘릴 때만 화면 안에 들어오게 맞춥니다.
+    /// 원래 자리에서 잘리지 않으면 좁은 화면이라도 아무것도 바꾸지 않습니다.
+    ///  1) 묶음(DimBG 아래 전체: 기둥·빛·파티클·글)을 옮겨, 기준 화면의 좌우 여백 비율(왼쪽 110 : 오른쪽 60)을 그대로 나눠 갖게 합니다.
+    ///  2) 여백을 최소(왼쪽 20, 오른쪽 8)까지 줄여도 모자라면 글 칸의 폭만 줄여 줄바꿈으로 받습니다. 글자 크기는 그대로입니다.
+    /// 옮기는 양과 줄이는 폭은 정수 픽셀이고, 기준 화면(16:9·16:10·울트라와이드)에서는 둘 다 0이라 아무것도 쓰지 않습니다.
+    /// </summary>
+    public void FitToVisibleWidth()
+    {
+        if (null == bgRoot || null == pillarRect || null == descMaskRoot)
+            return;
+
+        if (false == hasNarrowBase)
+        {
+            CacheNarrowBase();
+        }
+
+        RectTransform _rootRect = NarrowScreenLayout.FindRootCanvasRect(transform);
+        float _shift = 0f;
+        float _cut = 0f;
+
+        if (0f < NarrowScreenLayout.GetShortfall(_rootRect))
+        {
+            // 지금 적용된 이동·축소를 빼서 프리팹 원래 상태의 가로 범위를 구한다.
+            float _contentLeft = NarrowScreenLayout.GetHorizontalExtent(pillarRect, _rootRect).x - narrowAppliedShift;
+            float _contentRight = NarrowScreenLayout.GetHorizontalExtent(descMaskRoot, _rootRect).y - narrowAppliedShift + narrowAppliedCut;
+
+            Rect _visible = NarrowScreenLayout.GetVisibleRect(_rootRect);
+
+            // 원래 자리에서 화면에 잘리지 않으면(기둥 빛이 왼쪽 끝 안, 글 칸이 오른쪽 끝 안) 옮기지 않는다.
+            // 좁은 화면이라도 원래 정상이던 해상도(16:10 2880×1800, 3:2, 1680×1050 등)는 기준 화면과 똑같이 둔다.
+            bool _bClipped = _contentLeft < _visible.xMin + NarrowMinLeftMargin || _contentRight > _visible.xMax;
+            if (false == _bClipped)
+            {
+                ApplyNarrowLayout(0f, 0f);
+                FitNarrowHeight();
+                return;
+            }
+
+            float _referenceLeft = _visible.center.x - (NarrowScreenLayout.ReferenceWidth * 0.5f);
+            float _referenceRight = _visible.center.x + (NarrowScreenLayout.ReferenceWidth * 0.5f);
+            float _baseLeftMargin = Mathf.Max(0f, _contentLeft - _referenceLeft);
+            float _baseRightMargin = Mathf.Max(0f, _referenceRight - _contentRight);
+
+            float _slack = _visible.width - (_contentRight - _contentLeft);
+            if (_slack >= NarrowMinLeftMargin + NarrowMinRightMargin)
+            {
+                float _ratio = (0f < _baseLeftMargin + _baseRightMargin) ? _baseLeftMargin / (_baseLeftMargin + _baseRightMargin) : 0.5f;
+                float _leftMargin = Mathf.Clamp(_slack * _ratio, NarrowMinLeftMargin, _slack - NarrowMinRightMargin);
+                _shift = Mathf.Round(_visible.xMin + _leftMargin - _contentLeft);
+            }
+            else
+            {
+                _shift = Mathf.Round(_visible.xMin + NarrowMinLeftMargin - _contentLeft);
+                float _over = (_contentRight + _shift) - (_visible.xMax - NarrowMinRightMargin);
+                // 가운데 피벗 칸의 양 끝이 반 픽셀에 걸리지 않게 짝수로 줄인다.
+                _cut = Mathf.Max(0f, Mathf.Ceil(_over / 2f) * 2f);
+            }
+        }
+
+        ApplyNarrowLayout(_shift, _cut);
+        FitNarrowHeight();
+    }
+
+    // 떠 있는 동안 화면 크기가 바뀌면(Alt+Enter로 창모드 ↔ 전체화면 등) 다시 맞춘다. 이 창은 캔버스 전체로 늘어나 있어
+    // 캔버스 크기가 바뀔 때 불린다. 맞춤은 지금 적용된 이동·축소를 빼고 다시 계산하므로 몇 번 불러도 결과가 같고,
+    // 기준 화면에서는 아무 값도 쓰지 않는다. 글은 이미 채워져 있으므로 Show의 배치 단계(폭 → 세로)만 다시 한다.
+    private void OnRectTransformDimensionsChange()
+    {
+        if (false == isShowing || true == isHiding || false == hasNarrowBase || false == gameObject.activeInHierarchy)
+            return;
+
+        FitToVisibleWidth();
+    }
+
+    // ─── 좁은 화면 세로 맞춤 ──────────────────────────────────────────────────
+    private RectTransform narrowTopStrip;       // 가로 띠 중 맨 위 / 맨 아래 조각. 이 둘의 높이만 늘려 띠 전체를 키운다.
+    private RectTransform narrowBottomStrip;
+    private RectTransform[] narrowMaskRects;    // 이름·설명 마스크(같은 칸이면 하나)
+    private Vector2[] narrowBaseMaskHeightAndY;
+    private Vector2 narrowBaseTopStrip;         // (높이, Y)
+    private Vector2 narrowBaseBottomStrip;
+    private Vector2 narrowBaseName;             // (높이, Y)
+    private Vector2 narrowBaseDesc;
+    private float narrowBaseGrowthMaskY;
+    private float narrowBaseGrowthMaskHeight;
+    private float narrowAppliedGrowthExtra;
+    private float narrowGrowthChangeExtra;      // 마지막으로 조립한 증가량 묶음이 원래 두 칸보다 아래로 늘어난 높이
+    private bool narrowGrowthRecomposed;        // 좁은 화면 폭으로 성장 줄을 다시 조립한 적이 있음(기준 화면으로 돌아오면 되돌린다)
+    private float[] narrowBaseRowWidth;         // 증가량 줄 글자 칸의 원래 폭·줄바꿈·줄 간격
+    private TextWrappingModes[] narrowBaseRowWrap;
+    private float[] narrowBaseRowLineSpacing;
+    private float narrowBaseBgHeight;
+    private float narrowBaseSliceBgHeight;
+    private bool hasNarrowHeightBase;
+    private float narrowAppliedGrow;
+    private float narrowAppliedNameExtra;
+    private float narrowAppliedDescExtra;
+
+    /// <summary>
+    /// 좁은 화면에서 글 칸 폭을 줄여(FitToVisibleWidth) 이름·설명이 기준 화면보다 줄이 늘면, 늘어난 높이만큼 띠를 위아래로 키우고
+    /// 이름 → 설명 → 성장 줄 순서를 그대로 아래로 풀어 놓는다. 글자 크기와 줄 간격은 그대로다.
+    /// 띠의 위·아래 여백과 기둥의 세로 위치(띠 가운데)는 기준 화면과 같다. 줄이 늘지 않으면(기준 화면 포함) 아무것도 쓰지 않는다.
+    /// 글자가 바뀐 뒤(Show, 설명 다시 채우기)에 부른다.
+    /// </summary>
+    public void FitNarrowHeight()
+    {
+        if (false == hasNarrowBase || null == bgRoot || null == lootNameText || null == lootDescText)
+            return;
+
+        if (false == hasNarrowHeightBase)
+        {
+            CacheNarrowHeightBase();
+        }
+
+        float _nameExtra = 0f;
+        float _descExtra = 0f;
+        float _growthExtra = 0f;
+        if (0f < narrowAppliedCut)
+        {
+            _nameExtra = GetNarrowExtraHeight(lootNameText, narrowBaseWidthAndX[2].x);
+            _descExtra = GetNarrowExtraHeight(lootDescText, narrowBaseWidthAndX[3].x);
+            _growthExtra = MeasureNarrowGrowthExtra();
+            narrowGrowthRecomposed = true;
+        }
+        else if (true == narrowGrowthRecomposed)
+        {
+            // 좁은 화면에서 접어 둔 증가량 줄을 기준 화면 값(줄바꿈 없음·원래 폭·원래 위치)으로 되돌린다. 기준 화면에서만 연 경우는 오지 않는다.
+            narrowGrowthRecomposed = false;
+            for (int i = 0; null != lootGrowthChangeRowTexts && i < lootGrowthChangeRowTexts.Length && i < narrowBaseRowWidth.Length; i++)
+            {
+                if (null != lootGrowthChangeRowTexts[i])
+                    SetRowLayout(lootGrowthChangeRowTexts[i], narrowBaseRowWidth[i], narrowBaseRowWrap[i], narrowBaseRowLineSpacing[i]);
+            }
+            ComposeGrowthTexts(revealLocManager);
+        }
+
+        // 띠는 위아래로 같은 양(짝수: 맨 위·아래 조각의 중심이 정수 픽셀에 남도록)만큼 늘린다.
+        float _grow = 0f;
+        if (0f < _nameExtra + _descExtra + _growthExtra)
+        {
+            _grow = Mathf.Ceil(((_nameExtra + _descExtra + _growthExtra) * 0.5f) / 2f) * 2f;
+        }
+
+        if (_grow == narrowAppliedGrow && _nameExtra == narrowAppliedNameExtra && _descExtra == narrowAppliedDescExtra
+            && _growthExtra == narrowAppliedGrowthExtra)
+            return;
+
+        narrowAppliedGrow = _grow;
+        narrowAppliedNameExtra = _nameExtra;
+        narrowAppliedDescExtra = _descExtra;
+        narrowAppliedGrowthExtra = _growthExtra;
+
+        SetHeight(bgRoot, narrowBaseBgHeight + (2f * _grow));
+        if (null != sliceBgRoot)
+        {
+            SetHeight(sliceBgRoot, narrowBaseSliceBgHeight + (2f * _grow));
+        }
+
+        if (null != narrowTopStrip && null != narrowBottomStrip && narrowTopStrip != narrowBottomStrip)
+        {
+            SetHeightAndY(narrowTopStrip, narrowBaseTopStrip.x + _grow, narrowBaseTopStrip.y + (_grow * 0.5f));
+            SetHeightAndY(narrowBottomStrip, narrowBaseBottomStrip.x + _grow, narrowBaseBottomStrip.y - (_grow * 0.5f));
+        }
+
+        for (int i = 0; i < narrowMaskRects.Length; i++)
+        {
+            if (null != narrowMaskRects[i])
+                SetHeightAndY(narrowMaskRects[i], narrowBaseMaskHeightAndY[i].x + (2f * _grow), narrowBaseMaskHeightAndY[i].y);
+        }
+
+        // 이름 위끝은 띠 위끝과 함께 _grow만큼 올라가고, 설명은 이름 아래끝에 붙어 내려오며, 성장 줄은 띠 아래끝과 함께 내려간다.
+        SetHeightAndY(lootNameText.rectTransform, narrowBaseName.x + _nameExtra, narrowBaseName.y + _grow - (_nameExtra * 0.5f));
+        SetHeightAndY(lootDescText.rectTransform, narrowBaseDesc.x + _descExtra, narrowBaseDesc.y + _grow - _nameExtra - (_descExtra * 0.5f));
+
+        // 성장 묶음은 띠 아래끝과 함께 내려가되, 접혀 아래로 늘어난 줄(_growthExtra)만큼 위로 올려 띠 아래 여백을 지킨다.
+        // 마스크는 가운데 기준이라 자식(성장 줄·증가량 묶음)이 함께 올라가고, 늘어난 줄이 잘리지 않게 위아래로 _growthExtra씩 넓힌다
+        // (위로 넓힌 자리에는 그릴 것이 없다).
+        RectTransform _growthMask = null != lootGrowthText ? lootGrowthText.rectTransform.parent as RectTransform : null;
+        if (null != _growthMask)
+        {
+            SetHeightAndY(_growthMask, narrowBaseGrowthMaskHeight + (2f * _growthExtra), narrowBaseGrowthMaskY - _grow + _growthExtra);
+        }
+
+        lootNameText.ForceMeshUpdate(true);
+        lootDescText.ForceMeshUpdate(true);
+    }
+
+    // 좁은 화면에서 성장 줄이 원래 두 칸(위·아래 기준선)보다 아래로 늘어난 높이(px). 지금 폭으로 다시 조립해 잰다.
+    // 평소 상태에서 미리보기가 가능하면 키를 누를 때 띠가 출렁이지 않도록 미리보기 줄도 미리 조립해(알파 0 쪽) 큰 쪽에 맞춘다.
+    private float MeasureNarrowGrowthExtra()
+    {
+        if (GrowthDisplayState.Hidden == growthState || null == revealLocManager || null == lootGrowthText
+            || false == lootGrowthText.gameObject.activeSelf)
+            return 0f;
+
+        switch (growthState)
+        {
+            case GrowthDisplayState.Normal:
+            case GrowthDisplayState.Preview:
+                ComposeNormalText(revealLocManager, true);
+                float _extra = GetNormalTextExtra();
+                if (true == hasPreviewRows)
+                {
+                    ComposeChangeTexts(previewRows, true, revealLocManager);
+                    _extra = Mathf.Max(_extra, narrowGrowthChangeExtra);
+                }
+                return _extra;
+            case GrowthDisplayState.Max:
+                ComposeNormalText(revealLocManager, false);
+                return GetNormalTextExtra();
+            case GrowthDisplayState.JustGrown:
+                ComposeChangeTexts(justGrownRows, false, revealLocManager);
+                return narrowGrowthChangeExtra;
+        }
+
+        return 0f;
+    }
+
+    // 평소·최대 성장 줄(줄바꿈 칸)이 아래 기준선(growthChangeBottomRowY)보다 내려간 양
+    private float GetNormalTextExtra()
+    {
+        float _lastBaselineY = lootGrowthText.rectTransform.anchoredPosition.y - GetWrapDrop(lootGrowthText);
+        return Mathf.Max(0f, growthChangeBottomRowY - _lastBaselineY);
+    }
+
+    private void CacheNarrowHeightBase()
+    {
+        hasNarrowHeightBase = true;
+        narrowBaseBgHeight = bgRoot.sizeDelta.y;
+        narrowBaseSliceBgHeight = null != sliceBgRoot ? sliceBgRoot.sizeDelta.y : 0f;
+
+        if (null != sliceBgRoot)
+        {
+            for (int i = 0; i < sliceBgRoot.childCount; i++)
+            {
+                RectTransform _rt = sliceBgRoot.GetChild(i) as RectTransform;
+                if (null == _rt || false == _rt.name.StartsWith("BG_", StringComparison.Ordinal))
+                    continue;
+
+                if (null == narrowTopStrip || _rt.anchoredPosition.y > narrowTopStrip.anchoredPosition.y)
+                    narrowTopStrip = _rt;
+                if (null == narrowBottomStrip || _rt.anchoredPosition.y < narrowBottomStrip.anchoredPosition.y)
+                    narrowBottomStrip = _rt;
+            }
+        }
+
+        if (null != narrowTopStrip)
+            narrowBaseTopStrip = new Vector2(narrowTopStrip.sizeDelta.y, narrowTopStrip.anchoredPosition.y);
+        if (null != narrowBottomStrip)
+            narrowBaseBottomStrip = new Vector2(narrowBottomStrip.sizeDelta.y, narrowBottomStrip.anchoredPosition.y);
+
+        narrowMaskRects = new RectTransform[] { nameMaskRoot, descMaskRoot != nameMaskRoot ? descMaskRoot : null };
+        narrowBaseMaskHeightAndY = new Vector2[narrowMaskRects.Length];
+        for (int i = 0; i < narrowMaskRects.Length; i++)
+        {
+            if (null != narrowMaskRects[i])
+                narrowBaseMaskHeightAndY[i] = new Vector2(narrowMaskRects[i].sizeDelta.y, narrowMaskRects[i].anchoredPosition.y);
+        }
+
+        narrowBaseName = new Vector2(lootNameText.rectTransform.sizeDelta.y, lootNameText.rectTransform.anchoredPosition.y);
+        narrowBaseDesc = new Vector2(lootDescText.rectTransform.sizeDelta.y, lootDescText.rectTransform.anchoredPosition.y);
+
+        RectTransform _growthMask = null != lootGrowthText ? lootGrowthText.rectTransform.parent as RectTransform : null;
+        narrowBaseGrowthMaskY = null != _growthMask ? _growthMask.anchoredPosition.y : 0f;
+        narrowBaseGrowthMaskHeight = null != _growthMask ? _growthMask.sizeDelta.y : 0f;
+    }
+
+    // 줄인 폭에서 늘어난 줄 수 × 줄 간격(px). 가운데 피벗 칸이 정수 픽셀에 남도록 짝수로 올린다.
+    // TMP의 선호 높이(GetPreferredValues)는 이 글꼴들에서 줄 수와 맞지 않아(이름 1줄·2줄 모두 같은 값) 실제 줄 배치로 센다.
+    // 원래 폭으로 한 번 배치해 줄 수를 세고 줄인 폭으로 되돌린다(좁은 화면에서만 불린다).
+    private static float GetNarrowExtraHeight(TMP_Text _text, float _baseWidth)
+    {
+        if (string.IsNullOrEmpty(_text.text))
+            return 0f;
+
+        RectTransform _rect = _text.rectTransform;
+        Vector2 _narrowSize = _rect.sizeDelta;
+
+        _rect.sizeDelta = new Vector2(_baseWidth, _narrowSize.y);
+        _text.ForceMeshUpdate(true);
+        int _baseLines = _text.textInfo.lineCount;
+
+        _rect.sizeDelta = _narrowSize;
+        _text.ForceMeshUpdate(true);
+        TMP_TextInfo _info = _text.textInfo;
+        int _narrowLines = _info.lineCount;
+
+        if (_narrowLines <= _baseLines || 2 > _narrowLines)
+            return 0f;
+
+        float _lineStep = _info.lineInfo[0].baseline - _info.lineInfo[1].baseline;
+        float _extra = (_narrowLines - _baseLines) * _lineStep;
+        if (0.5f >= _extra)
+            return 0f;
+
+        return Mathf.Ceil(_extra / 2f) * 2f;
+    }
+
+    private static void SetHeight(RectTransform _rect, float _height)
+    {
+        Vector2 _size = _rect.sizeDelta;
+        if (_size.y == _height)
+            return;
+
+        _size.y = _height;
+        _rect.sizeDelta = _size;
+    }
+
+    private static void SetHeightAndY(RectTransform _rect, float _height, float _y)
+    {
+        SetHeight(_rect, _height);
+        Vector2 _position = _rect.anchoredPosition;
+        if (_position.y == _y)
+            return;
+
+        _position.y = _y;
+        _rect.anchoredPosition = _position;
+    }
+
+    private void CacheNarrowBase()
+    {
+        hasNarrowBase = true;
+        narrowBaseBgX = bgRoot.anchoredPosition.x;
+
+        RectTransform _growthMask = null != lootGrowthText ? lootGrowthText.rectTransform.parent as RectTransform : null;
+        narrowWidthRects = new RectTransform[]
+        {
+            nameMaskRoot,
+            descMaskRoot != nameMaskRoot ? descMaskRoot : null,
+            null != lootNameText ? lootNameText.rectTransform : null,
+            null != lootDescText ? lootDescText.rectTransform : null,
+            _growthMask,
+            null != lootGrowthText ? lootGrowthText.rectTransform : null,
+            lootGrowthChangeRoot,
+        };
+
+        narrowBaseWidthAndX = new Vector2[narrowWidthRects.Length];
+        for (int i = 0; i < narrowWidthRects.Length; i++)
+        {
+            RectTransform _rect = narrowWidthRects[i];
+            if (null != _rect)
+                narrowBaseWidthAndX[i] = new Vector2(_rect.sizeDelta.x, _rect.anchoredPosition.x);
+        }
+
+        int _rowCount = null != lootGrowthChangeRowTexts ? lootGrowthChangeRowTexts.Length : 0;
+        narrowBaseRowWidth = new float[_rowCount];
+        narrowBaseRowWrap = new TextWrappingModes[_rowCount];
+        narrowBaseRowLineSpacing = new float[_rowCount];
+        for (int i = 0; i < _rowCount; i++)
+        {
+            TMP_Text _rowText = lootGrowthChangeRowTexts[i];
+            if (null == _rowText)
+                continue;
+
+            narrowBaseRowWidth[i] = _rowText.rectTransform.sizeDelta.x;
+            narrowBaseRowWrap[i] = _rowText.textWrappingMode;
+            narrowBaseRowLineSpacing[i] = _rowText.lineSpacing;
+        }
+    }
+
+    private void ApplyNarrowLayout(float _shift, float _cut)
+    {
+        if (_shift == narrowAppliedShift && _cut == narrowAppliedCut)
+            return;
+
+        Vector2 _bgPosition = bgRoot.anchoredPosition;
+        _bgPosition.x = narrowBaseBgX + _shift;
+        bgRoot.anchoredPosition = _bgPosition;
+
+        bool _cutChanged = _cut != narrowAppliedCut;
+        for (int i = 0; true == _cutChanged && i < narrowWidthRects.Length; i++)
+        {
+            RectTransform _rect = narrowWidthRects[i];
+            if (null == _rect)
+                continue;
+
+            Vector2 _size = _rect.sizeDelta;
+            _size.x = narrowBaseWidthAndX[i].x - _cut;
+            _rect.sizeDelta = _size;
+
+            // 글자는 왼쪽 정렬이므로 왼쪽 끝을 지킨다. 피벗이 0(왼쪽)인 칸은 X가 그대로이고(슬라이드 연출의 도착 X도 그대로),
+            // 가운데 피벗인 마스크 칸만 줄어든 폭의 절반만큼 X를 옮긴다.
+            if (0f != _rect.pivot.x)
+            {
+                Vector2 _position = _rect.anchoredPosition;
+                _position.x = narrowBaseWidthAndX[i].y - (_cut * _rect.pivot.x);
+                _rect.anchoredPosition = _position;
+            }
+        }
+
+        narrowAppliedShift = _shift;
+        narrowAppliedCut = _cut;
     }
 
     public void Hide()
@@ -614,7 +1025,7 @@ public class HUD_LootReveal : MonoBehaviour
         if (null != pillarRect)
         {
             pillarRect.DOKill();
-            pillarRect.anchoredPosition = new Vector2(pillarRect.anchoredPosition.x, pillarStartY);
+            pillarRect.anchoredPosition = new Vector2(pillarRect.anchoredPosition.x, GetPillarStartY());
             
             if (null != particlesRoot)
             {
@@ -928,13 +1339,21 @@ public class HUD_LootReveal : MonoBehaviour
         }
     }
 
+    // 기둥은 띠(마스크) 아래끝 바로 밖에서 출발해 올라온다. 좁은 화면에서 줄이 늘어 띠를 위아래로 _grow만큼 키웠으면
+    // 아래끝도 그만큼 내려가므로 출발점도 같이 내린다. 그러지 않으면 출발 순간 기둥 윗부분이 띠 안에 이미 보인다.
+    // 기준 화면(늘린 양 0)에서는 원래 출발점 그대로다. 도착점·이동 시간은 그대로다.
+    private float GetPillarStartY()
+    {
+        return pillarStartY - narrowAppliedGrow;
+    }
+
     private IEnumerator PlayPillarReveal()
     {
         if (null == pillarRect)
             yield break;
 
         Sound.PlayUI(SoundID.LootUIShelfUp);
-        pillarRect.anchoredPosition = new Vector2(pillarRect.anchoredPosition.x, pillarStartY);
+        pillarRect.anchoredPosition = new Vector2(pillarRect.anchoredPosition.x, GetPillarStartY());
 
         Sequence _pillarSeq = DOTween.Sequence();
         _pillarSeq.Append(
@@ -1270,6 +1689,8 @@ public class HUD_LootReveal : MonoBehaviour
         int _rowCount = Mathf.Min(_rows.Count, null != lootGrowthChangeRowTexts ? lootGrowthChangeRowTexts.Length : 0);
         float _headWidth = true == _bPreview ? growthHeadWidthPreview : growthHeadWidthJustGrown;
         float _topY = 2 <= _rowCount ? growthChangeTopRowY : growthChangeSingleRowY;
+        float _pushDown = 0f;
+        float _lowestBaselineY = growthChangeBottomRowY;
 
         if (null != lootGrowthChangeHeadText)
         {
@@ -1311,9 +1732,91 @@ public class HUD_LootReveal : MonoBehaviour
             }
 
             _rowText.text = BuildChangeRowText(_rows[i], _locManager);
-            _rowText.rectTransform.anchoredPosition = new Vector2(_headWidth, 0 == i ? _topY : growthChangeBottomRowY);
+            FitChangeRowToMask(i, _rowText, _headWidth);
+
+            // 좁은 화면에서 윗줄이 두 줄로 접히면 아랫줄을 그만큼 내린다(기준 화면은 접히지 않아 _pushDown = 0, 원래 위치 그대로).
+            float _rowY = 0 == i ? _topY : growthChangeBottomRowY - _pushDown;
+            _rowText.rectTransform.anchoredPosition = new Vector2(_headWidth, _rowY);
             _rowText.ForceMeshUpdate(true);
+
+            float _wrapDrop = GetWrapDrop(_rowText);
+            _pushDown += _wrapDrop;
+            _lowestBaselineY = Mathf.Min(_lowestBaselineY, _rowY - _wrapDrop);
         }
+
+        // 증가량 묶음이 원래 두 칸(윗줄·아랫줄 기준선)보다 아래로 내려간 양. 좁은 화면 세로 맞춤(FitNarrowHeight)이 띠를 키울 때 쓴다.
+        narrowGrowthChangeExtra = Mathf.Max(0f, growthChangeBottomRowY - _lowestBaselineY);
+    }
+
+    // 좁은 화면(글 칸을 줄인 화면)에서 줄 글자가 줄어든 증가량 묶음 오른쪽 끝(= 성장 마스크 끝)을 넘어 잘릴 때만,
+    // 그 줄 폭을 묶음 안으로 줄이고 줄바꿈으로 받는다. 글자 크기·X는 그대로다. 잘리지 않으면(기준 화면 포함) 프리팹 원래 값(줄바꿈 없음)으로 둔다.
+    private void FitChangeRowToMask(int _index, TMP_Text _rowText, float _headWidth)
+    {
+        if (null == narrowBaseRowWidth || _index >= narrowBaseRowWidth.Length)
+            return;
+
+        // 먼저 프리팹 원래 값(줄바꿈 없음)으로 둔다. 원래 값 그대로면 아무것도 쓰지 않는다.
+        float _baseWidth = narrowBaseRowWidth[_index];
+        TextWrappingModes _baseWrap = narrowBaseRowWrap[_index];
+        float _baseLineSpacing = narrowBaseRowLineSpacing[_index];
+        SetRowLayout(_rowText, _baseWidth, _baseWrap, _baseLineSpacing);
+
+        if (0f >= narrowAppliedCut || null == lootGrowthChangeRoot)
+            return;
+
+        // 한 줄 폭은 색 태그를 뺀 실제 배치 폭으로 잰다(GetPreferredValues(string)은 태그까지 글자로 세어 훨씬 넓게 나온다).
+        float _available = Mathf.Floor(lootGrowthChangeRoot.sizeDelta.x - _headWidth);
+        if (_rowText.preferredWidth <= _available || 0f >= _available)
+            return;
+
+        SetRowLayout(_rowText, _available, TextWrappingModes.Normal, _baseLineSpacing);
+        _rowText.ForceMeshUpdate(true);
+
+        TMP_TextInfo _info = _rowText.textInfo;
+        if (2 > _info.lineCount)
+        {
+            // 줄여도 한 줄로 들어가면(선호 폭이 실제 배치보다 조금 넓게 나온 경우) 원래 값으로 둔다.
+            SetRowLayout(_rowText, _baseWidth, _baseWrap, _baseLineSpacing);
+            return;
+        }
+
+        // 접힌 줄도 증가량 줄 사이 간격(윗줄·아랫줄 기준선 거리)과 같은 간격으로 놓는다. 글꼴 기본 줄 간격은 이보다 넓어
+        // 그대로 두면 접힌 줄이 다음 줄에 붙어 보인다. 줄 간격(lineSpacing)은 em/100 단위라 글자 크기로 환산한다.
+        float _pitch = growthChangeTopRowY - growthChangeBottomRowY;
+        float _naturalStep = _info.lineInfo[0].baseline - _info.lineInfo[1].baseline;
+        if (_naturalStep > _pitch && 0f < _rowText.fontSize)
+        {
+            SetRowLayout(_rowText, _available, TextWrappingModes.Normal, _baseLineSpacing + ((_pitch - _naturalStep) / (_rowText.fontSize * 0.01f)));
+        }
+    }
+
+    private static void SetRowLayout(TMP_Text _rowText, float _width, TextWrappingModes _wrap, float _lineSpacing)
+    {
+        RectTransform _rect = _rowText.rectTransform;
+        if (_rect.sizeDelta.x != _width)
+        {
+            _rect.sizeDelta = new Vector2(_width, _rect.sizeDelta.y);
+        }
+
+        if (_rowText.textWrappingMode != _wrap)
+        {
+            _rowText.textWrappingMode = _wrap;
+        }
+
+        if (_rowText.lineSpacing != _lineSpacing)
+        {
+            _rowText.lineSpacing = _lineSpacing;
+        }
+    }
+
+    // 줄바꿈으로 늘어난 줄이 첫 줄 기준선보다 내려간 거리(정수 px). 한 줄이면 0. 실수 오차(0.01 미만)는 올림하지 않는다.
+    private static float GetWrapDrop(TMP_Text _text)
+    {
+        TMP_TextInfo _info = _text.textInfo;
+        if (null == _info || 2 > _info.lineCount)
+            return 0f;
+
+        return Mathf.Ceil(_info.lineInfo[0].baseline - _info.lineInfo[_info.lineCount - 1].baseline - 0.01f);
     }
 
     // 문구의 {0} = 이전 값, {1} = 새 값. 색·화살표·▲는 문구(현지화 JSON) 쪽에 있다. 수치는 2.5처럼 최소 자릿수로 쓴다.

@@ -48,6 +48,15 @@ public class UIView_Unit : UIView
     private Dictionary<object, HUD_ShieldHPBar> activeHpBars = new Dictionary<object, HUD_ShieldHPBar>(64);
     private List<HUD_ShieldHPBar> hpBarPool = new List<HUD_ShieldHPBar>(32);
     private System.Action<HUD_ShieldHPBar> returnToPoolAction;
+    // 상한이 찼을 때 자리를 넘겨받을 바 후보(TryReclaimBar가 프레임마다 한 번 화면 밖·화면 안으로 나눠 모은다).
+    private readonly List<HUD_ShieldHPBar> offViewBarCandidates = new List<HUD_ShieldHPBar>(64);
+    private readonly List<HUD_ShieldHPBar> visibleBarCandidates = new List<HUD_ShieldHPBar>(64);
+    private int reclaimScanFrame = -1;
+    private int visibleReclaimsThisFrame = 0;
+    // 화면 안 바는 마지막 갱신에서 이 시간(초)이 지나야 넘겨준다(방금 맞은 바를 지키고, 같은 나무들끼리 바를 빼앗는 반복을 막는다).
+    private const float HP_BAR_VISIBLE_RECLAIM_MIN_AGE = 0.5f;
+    // 한 프레임에 화면 안 바를 넘겨주는 최대 횟수(광역 피격 프레임에 바를 대량으로 갈아 끼우는 비용을 막는다).
+    private const int HP_BAR_VISIBLE_RECLAIM_PER_FRAME = 2;
 
 
     private UI_InteractionUnit interactionUnit;
@@ -118,7 +127,7 @@ public class UIView_Unit : UIView
         if (null == _treeObj)
             return;
 
-        ProcessUnitHit(_treeObj, _treeObj.health, _treeObj.bDead, _treeObj.GetTransform(), treesYOffset);
+        ProcessUnitHit(_treeObj, _treeObj.health, _treeObj.bDead, _treeObj.GetTransform(), treesYOffset, true);
 
         // Compare this hit's actual HP loss, including the first hit before a bar existed.
         // Shield-only damage and accumulated small hits do not trigger the shake.
@@ -149,7 +158,7 @@ public class UIView_Unit : UIView
             if (null == _treeTf || false == IsInsideCameraView(_treeTf.position))
                 return;
 
-            if (activeHpBars.Count >= maxActiveHpBars)
+            if (activeHpBars.Count >= maxActiveHpBars && false == TryReclaimBar(true))
                 return;
 
             _bar = GetHPBarFromPool();
@@ -183,7 +192,7 @@ public class UIView_Unit : UIView
         if (null == _animalObj)
             return;
 
-        ProcessUnitHit(_animalObj, _animalObj.health, _animalObj.bDead, _animalObj.GetTransform(), animalsYOffset);
+        ProcessUnitHit(_animalObj, _animalObj.health, _animalObj.bDead, _animalObj.GetTransform(), animalsYOffset, true);
     }
 
     /// <summary>
@@ -194,7 +203,8 @@ public class UIView_Unit : UIView
         if (null == _treeObj)
             return;
 
-        ProcessUnitHit(_treeObj, _treeObj.health, false, _treeObj.GetTransform(), treesYOffset);
+        // 보호막 회복은 맞은 것이 아니므로 화면 안 다른 바를 넘겨받지 않는다(회복 중인 나무가 많으면 매 프레임 바를 빼앗는 반복이 된다).
+        ProcessUnitHit(_treeObj, _treeObj.health, false, _treeObj.GetTransform(), treesYOffset, false);
     }
 
     public void WeaponModeChanged(WeaponMode _currentWeaponMode)
@@ -279,7 +289,8 @@ public class UIView_Unit : UIView
         return _bar;
     }
 
-    private void ProcessUnitHit(object _owner, IHealthComponent _health, bool _bDead, Transform _tf, float _yOffset)
+    // _bRealHit: 진짜 피격이면 true. 상한이 찼을 때 화면 안의 오래된 바까지 넘겨받을 수 있다(보호막 회복 갱신은 false).
+    private void ProcessUnitHit(object _owner, IHealthComponent _health, bool _bDead, Transform _tf, float _yOffset, bool _bRealHit)
     {
         if (null == _owner || null == _health || null == _tf)
             return;
@@ -307,7 +318,8 @@ public class UIView_Unit : UIView
 
             // 화면 안이라도 이미 상한만큼 떠 있으면 새 바를 만들지 않는다. 기존 바는 위 분기에서 계속 갱신되고,
             // 숨김이 끝나 풀로 돌아간 만큼 자리가 비면 다음 피격부터 다시 만든다.
-            if (activeHpBars.Count >= maxActiveHpBars)
+            // 단, 상한을 채운 바 중 화면 밖으로 나간 바나 화면 안에서 오래 안 맞은 바가 있으면 그 자리를 넘겨받는다(아래 TryReclaimBar).
+            if (activeHpBars.Count >= maxActiveHpBars && false == TryReclaimBar(_bRealHit))
                 return;
 
             HUD_ShieldHPBar _newBar = GetHPBarFromPool();
@@ -370,6 +382,97 @@ public class UIView_Unit : UIView
         float _min = -hpBarViewportMargin;
         float _max = 1.0f + hpBarViewportMargin;
         return 0.0f < _viewport.z && _min <= _viewport.x && _viewport.x <= _max && _min <= _viewport.y && _viewport.y <= _max;
+    }
+
+    // 상한(maxActiveHpBars)이 찼을 때 떠 있는 바 하나를 풀로 돌려 자리를 비운다. 비웠으면 true.
+    //
+    // [왜] 마그마 숲처럼 광역 피격이 잦으면 바가 상한을 채운 채로 계속 연장되어, 그동안 새로 맞은 나무에는 바가 안 떴다
+    //   (3단계 최대 부하 실측: 30초에 화면 안 피격 252번이 바 없이 지나감). 상한은 그대로 두고 덜 중요한 바의 자리를 넘겨준다.
+    // [순서] 1) 화면 밖으로 나간 바(보이지 않음. 상한에 닿은 프레임에서 바의 약 29%) 2) 화면 안에서 가장 오래 안 맞은 바
+    //   (숨김 예정 시각이 가장 이른 바 - 원래도 곧 사라질 바가 조금 일찍 사라진다). 2)는 진짜 피격일 때만 한다(_bAllowVisible).
+    // [지키는 바] 숨는 중인 바(끝나면 스스로 돌아가고, 숨김 모션 중간에 다시 쓰면 반환 콜백이 꼬일 수 있음), 보석 변환 연출 중인 바,
+    //   숨김 타이머가 멈춘 바, 그리고 화면 안 바 중 마지막 갱신이 HP_BAR_VISIBLE_RECLAIM_MIN_AGE초 안인 바.
+    // [반복 막기] 화면 안 바 넘기기는 프레임당 HP_BAR_VISIBLE_RECLAIM_PER_FRAME번까지. 화면 안 나무 수십 그루가 계속 맞는 동안
+    //   바를 서로 빼앗아 프레임마다 대량으로 갈아 끼우는 일이 없도록, 최근에 갱신된 바를 지키는 조건과 함께 횟수를 묶는다.
+    // [기준] 화면 판정은 바 자체의 위치(나무 위 yOffset 자리)로, 새 바를 만들 때와 같은 함수(IsInsideCameraView)를 쓴다.
+    // [비용] 상한이 찬 상태에서 새 바가 필요할 때만, 프레임마다 한 번 떠 있는 바(최대 64개)를 훑어 후보를 나눠 둔다.
+    private bool TryReclaimBar(bool _bAllowVisible)
+    {
+        if (reclaimScanFrame != Time.frameCount)
+        {
+            reclaimScanFrame = Time.frameCount;
+            visibleReclaimsThisFrame = 0;
+            offViewBarCandidates.Clear();
+            visibleBarCandidates.Clear();
+
+            foreach (KeyValuePair<object, HUD_ShieldHPBar> _pair in activeHpBars)
+            {
+                HUD_ShieldHPBar _candidate = _pair.Value;
+                if (null == _candidate || true == _candidate.IsHiding)
+                    continue;
+
+                if (false == IsInsideCameraView(_candidate.transform.position))
+                    offViewBarCandidates.Add(_candidate);
+                else
+                    visibleBarCandidates.Add(_candidate);
+            }
+        }
+
+        // 1) 화면 밖 바
+        while (0 < offViewBarCandidates.Count)
+        {
+            int _last = offViewBarCandidates.Count - 1;
+            HUD_ShieldHPBar _candidate = offViewBarCandidates[_last];
+            offViewBarCandidates.RemoveAt(_last);
+
+            // 같은 프레임 안에서 이미 돌아갔거나 다른 나무에 다시 쓰였거나(그러면 화면 안 새 나무 자리로 옮겨 있다) 숨기 시작한 바는 건너뛴다.
+            if (false == IsLiveBar(_candidate) || true == IsInsideCameraView(_candidate.transform.position))
+                continue;
+
+            ReturnHPBarToPool(_candidate);
+            return true;
+        }
+
+        // 2) 화면 안에서 가장 오래 안 맞은 바
+        if (false == _bAllowVisible || HP_BAR_VISIBLE_RECLAIM_PER_FRAME <= visibleReclaimsThisFrame)
+            return false;
+
+        // 숨김 예정 시각이 이 값보다 늦으면 최근 MIN_AGE초 안에 갱신된 바다(갱신 때 hideAt = 그 시각 + hpBarShowDuration).
+        float _latestHideAt = Time.time + hpBarShowDuration - HP_BAR_VISIBLE_RECLAIM_MIN_AGE;
+        int _bestIndex = -1;
+        float _bestHideAt = float.MaxValue;
+
+        for (int _i = 0; _i < visibleBarCandidates.Count; _i++)
+        {
+            HUD_ShieldHPBar _candidate = visibleBarCandidates[_i];
+            if (false == IsLiveBar(_candidate) || true == _candidate.IsSpecialRecovering || false == _candidate.IsHideTimerActive)
+                continue;
+
+            float _hideAt = _candidate.HideAtTime;
+            if (_hideAt > _latestHideAt || _hideAt >= _bestHideAt)
+                continue;
+
+            _bestIndex = _i;
+            _bestHideAt = _hideAt;
+        }
+
+        if (0 > _bestIndex)
+            return false;
+
+        HUD_ShieldHPBar _victim = visibleBarCandidates[_bestIndex];
+        visibleBarCandidates.RemoveAt(_bestIndex);
+        visibleReclaimsThisFrame++;
+        ReturnHPBarToPool(_victim);
+        return true;
+    }
+
+    // 아직 자기 주인 자리에 떠 있고 숨는 중이 아닌 바인지(같은 프레임에 풀로 돌아갔거나 다른 주인에게 다시 쓰인 경우를 거른다 -
+    // 다시 쓰인 바는 새 주인 키로 등록되어 있어 이 검사는 통과하므로, 호출하는 쪽이 위치·갱신 시각으로 한 번 더 거른다).
+    private bool IsLiveBar(HUD_ShieldHPBar _bar)
+    {
+        return null != _bar && null != _bar.Owner && false == _bar.IsHiding
+            && true == activeHpBars.TryGetValue(_bar.Owner, out HUD_ShieldHPBar _current)
+            && true == ReferenceEquals(_current, _bar);
     }
 
     private HUD_ShieldHPBar GetHPBarFromPool()

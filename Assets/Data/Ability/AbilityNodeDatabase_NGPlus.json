@@ -3669,7 +3669,7 @@
         {
             "skillType": "BaseAttackIncrease",
             "nameLocId": 406,
-            "descriptionLocId": 0,
+            "descriptionLocId": 9224,
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
             "gridX": 0,

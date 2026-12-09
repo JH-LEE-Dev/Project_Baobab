@@ -630,13 +630,28 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
     }
 
     // ── 루미 (새 게임+ 특성) ──
-    // 특성을 찍은 뒤 다음 원정부터 함께 간다(드론과 같이 던전에 들어설 때 정한다). 마을에서는 숨는다.
+    // 특성이 있으면 던전·마을 모두에서 곁을 맴돈다(씬에 들어설 때 SetWhereIsCharacter가 정한다).
+    // 마을에서 특성을 찍거나 되돌리면 LumiDamageRatioChangedEvent로 그 자리에서 켜고 끈다.
     private LumiCompanion lumi;
+    // 이번 씬에서 SetWhereIsCharacter가 루미 상태를 한 번 정했는지. 그 전(세이브 로드 중 특성 재적용 등)에 오는 비율 변경 알림은
+    // 무시한다 - 곧 SetWhereIsCharacter가 정하고, 씬 준비 전에 루미를 켜지 않게.
+    private bool bLumiPlacementReady;
     private const string LumiDotSpriteResourcePath = "Basic/Dot"; // Assets/Graphics/VFX/Resources/Basic/Dot.png(전리품 기둥 위성과 같은 그림)
+
+    private void LumiDamageRatioChanged()
+    {
+        if (false == bLumiPlacementReady) return;
+
+        bool bWantLumi = null != statComponent && statComponent.lumiDamageRatio > 0f;
+        // 이미 같은 상태면 그대로 둔다(단계를 올려 비율만 바뀐 경우 - 자리를 다시 잡지 않게).
+        if (bWantLumi == (null != lumi && lumi.IsRunning)) return;
+        UpdateLumi();
+    }
 
     private void UpdateLumi()
     {
-        bool bWantLumi = bInDungeon && null != statComponent && statComponent.lumiDamageRatio > 0f;
+        bLumiPlacementReady = true;
+        bool bWantLumi = null != statComponent && statComponent.lumiDamageRatio > 0f;
 
         if (false == bWantLumi)
         {
@@ -743,6 +758,9 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         statComponent.HasteStartedEvent -= HasteStarted;
         statComponent.HasteStartedEvent += HasteStarted;
 
+        statComponent.LumiDamageRatioChangedEvent -= LumiDamageRatioChanged;
+        statComponent.LumiDamageRatioChangedEvent += LumiDamageRatioChanged;
+
         statComponent.HasteEndedEvent -= HasteEnded;
         statComponent.HasteEndedEvent += HasteEnded;
 
@@ -804,6 +822,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         if (statComponent != null)
         {
             statComponent.HasteStartedEvent -= HasteStarted;
+            statComponent.LumiDamageRatioChangedEvent -= LumiDamageRatioChanged;
             statComponent.HasteEndedEvent -= HasteEnded;
             statComponent.SourceOfSpeedActivatedEvent -= SourceOfSpeedActivated;
             statComponent.SourceOfSpeedForceEndedEvent -= SourceOfSpeedForceEnded;

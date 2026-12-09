@@ -67,6 +67,8 @@ namespace PresentationLayer.VFX
         // 발광 배율(2^Intensity)에 곱하는 값. 몸통·흰 코어 픽셀의 블룸을 예전의 80%로 낮춘다
         // (URP 블룸 프리필터: 임계 = Mathf.GammaToLinearSpace(1.345) ≈ 1.9195, 무릎 = 임계 × 0.5, 실제 쓰는 Intensity 1.35 기준 2.549 -> 2.381).
         private const float BloomBoostScale = 0.9342f;
+        // 과열 색(SetColor의 _isOverheat)일 때 BloomBoostScale 대신 쓰는 값. 몸통·흰 코어 픽셀의 블룸을 예전의 95%로 둔다(같은 기준 2.549 -> 2.509).
+        private const float OverheatBloomBoostScale = 0.9842f;
         private const int MaxVertices = 60000; // UInt16 인덱스로 담는 정점 한도. 넘으면 버리지 않고 메쉬만 UInt32 인덱스로 바꾼다
 
         private const int KindMain = 0;
@@ -114,20 +116,23 @@ namespace PresentationLayer.VFX
         private EDroneLaserTint currentTint = EDroneLaserTint.Default;
         private Color baseColor; // 외부에서 마지막으로 들어온 SetColor 값(Stella 중에도 보관, Default 복귀 시 복원)
         private float baseIntensity;
+        private bool bBaseOverheat; // 마지막 SetColor가 과열 색이었는지(블룸 배율 선택용, Default 복귀 시 함께 복원)
 
         /// <summary>
         /// 색상과 HDR Intensity(노출값)를 지정한다. VFX_LightningZap.SetColor(Color, float)와 같은 규약으로
         /// RGB 발광 배율은 2^_intensity다(색 자체는 정점 색으로, 발광 배율은 머티리얼 _Boost로 나눠 전달).
+        /// _isOverheat면 블룸을 줄이는 배율로 OverheatBloomBoostScale을 쓴다.
         /// </summary>
-        public void SetColor(Color _baseColor, float _intensity)
+        public void SetColor(Color _baseColor, float _intensity, bool _isOverheat = false)
         {
             baseColor = _baseColor;
             baseIntensity = _intensity;
+            bBaseOverheat = _isOverheat;
             bColorAssigned = true;
 
             if (EDroneLaserTint.Stella == currentTint) return; // 조합 색 중에는 값만 보관하고 Stella 색을 유지한다
 
-            ApplyColor(_baseColor, _intensity);
+            ApplyColor(_baseColor, _intensity, true == _isOverheat ? OverheatBloomBoostScale : BloomBoostScale);
         }
 
         /// <summary>
@@ -142,11 +147,11 @@ namespace PresentationLayer.VFX
             currentTint = _tint;
             if (EDroneLaserTint.Stella == _tint)
             {
-                ApplyColor(stellaColor, stellaIntensity);
+                ApplyColor(stellaColor, stellaIntensity, BloomBoostScale);
             }
             else
             {
-                ApplyColor(baseColor, baseIntensity);
+                ApplyColor(baseColor, baseIntensity, true == bBaseOverheat ? OverheatBloomBoostScale : BloomBoostScale);
             }
         }
 
@@ -231,9 +236,9 @@ namespace PresentationLayer.VFX
             }
         }
 
-        private void ApplyColor(Color _baseColor, float _intensity)
+        private void ApplyColor(Color _baseColor, float _intensity, float _bloomBoostScale)
         {
-            boost = Mathf.Pow(2f, _intensity) * BloomBoostScale;
+            boost = Mathf.Pow(2f, _intensity) * _bloomBoostScale;
             ComputeColors(_baseColor);
         }
 

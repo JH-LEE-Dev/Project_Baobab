@@ -7,6 +7,7 @@ using UnityEngine.SceneManagement;
 ///
 /// [규칙] (기획 시트 ★ NewGame+)
 /// - 드론이 주 타겟을 향해 쏜 투사체는 화면 끝까지 곧게 날아가며 경로의 나무를 모두 꿰뚫는다(관통 100%).
+///   화면 끝은 해상도와 무관한 기준 화면(1920×1080) 끝이다(GetScreenExitDistance).
 ///   감지 범위(주 타겟 고르기)는 일반 드론과 같다. 피해는 드론 피해 x 이번 발사 치명타 배율.
 /// - 감전 파동(특성): 투사체에 맞은 나무 둘레 바닥에 타원 파동이 터져, 반지름 안 나무에 드론 피해를 준다(맞은 나무 자신은 제외).
 ///   한 발에서 여러 파동에 걸린 나무도 한 번만 맞는다. 반지름 = NGPlusTuning.RobotPulseIsoRadius x 범위 특성 배율(과열이면 x (1 + 과열 x 0.01)).
@@ -342,14 +343,18 @@ public class RobotPierceSystem : MonoBehaviour
 
     // ── 연출 ──
 
-    // 발사 지점에서 화면(메인 카메라 시야) 끝까지의 거리. 화면 밖으로 살짝 더 나가 끝에서 끊겨 보이지 않게 한다.
+    // 발사 지점에서 화면 끝까지의 거리(+여유). 사거리이자 판정 길이다(맞을 나무 목록·감전 파동 자리가 여기서 정해진다).
+    // "화면"은 실제 카메라 시야가 아니라 카메라 중심에 놓은 기준 화면(1920×1080 = 640×360) 직사각형이다.
+    // 실제 시야는 세로가 해상도마다 350~450, 4:3·5:4는 가로도 좁아서, 그대로 쓰면 해상도에 따라 사거리가 달라졌다
+    // (스팀덱 1280×800 세로 +11%, 1600×900 세로 +25%, 1280×1024 가로 -33%). 그림도 같은 길이를 써서 보이는 것과 맞는 것이 같다.
     private static float GetScreenExitDistance(Vector2 _origin, Vector2 _dir)
     {
         Camera cam = null != CameraFinder.Instance ? CameraFinder.Instance.PPMainCamera : null;
         if (null == cam || !cam.orthographic) return 0f;
 
-        float halfH = cam.orthographicSize;
-        float halfW = halfH * cam.aspect;
+        Vector2 refHalf = CameraBoundsUtil.GetReferenceViewHalfExtents();
+        float halfH = refHalf.y;
+        float halfW = refHalf.x;
         Vector2 c = cam.transform.position;
         float tx = float.PositiveInfinity;
         float ty = float.PositiveInfinity;

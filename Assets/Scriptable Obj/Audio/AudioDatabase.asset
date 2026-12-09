@@ -1575,6 +1575,50 @@ MonoBehaviour:
     maxConcurrentVoices: 0
     polyphonyAttenuationStrength: 0
     priority: 128
+  - id: -974572501
+    mixerId: 0
+    clip: {fileID: 8300000, guid: 7b5f1036f23485147966da4023503338, type: 3}
+    cueData: {fileID: 0}
+    mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
+    defaultVolume: 0.11
+    is3D: 1
+    loop: 0
+    maxConcurrentVoices: 4
+    polyphonyAttenuationStrength: 0.6
+    priority: 128
+  - id: 1388794048
+    mixerId: 0
+    clip: {fileID: 8300000, guid: c9a35b2df08b7114196fb6d63c215899, type: 3}
+    cueData: {fileID: 0}
+    mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
+    defaultVolume: 0.16
+    is3D: 1
+    loop: 0
+    maxConcurrentVoices: 4
+    polyphonyAttenuationStrength: 0.6
+    priority: 128
+  - id: 271980296
+    mixerId: 0
+    clip: {fileID: 8300000, guid: 4432e61e4ccbed946b9d189808c5beb6, type: 3}
+    cueData: {fileID: 0}
+    mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
+    defaultVolume: 0.13
+    is3D: 1
+    loop: 0
+    maxConcurrentVoices: 5
+    polyphonyAttenuationStrength: 0.6
+    priority: 128
+  - id: 1838064237
+    mixerId: 0
+    clip: {fileID: 8300000, guid: 1a213eb739aae5b49b16db21000546de, type: 3}
+    cueData: {fileID: 0}
+    mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
+    defaultVolume: 0.13
+    is3D: 1
+    loop: 0
+    maxConcurrentVoices: 5
+    polyphonyAttenuationStrength: 0.6
+    priority: 128
   mixers:
   - id: -235980376
     group: {fileID: 24300002, guid: 865ed13951834138be11bea38be7fea0, type: 2}

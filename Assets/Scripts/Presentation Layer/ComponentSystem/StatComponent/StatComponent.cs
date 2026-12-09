@@ -17,6 +17,8 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public event Action StarPathSpeedBoostForceEndedEvent;
     // 과열 수치 최대치(overheatMaxValue)가 IncreaseOverheatMaxValue로 바뀔 때. 인자는 새 최대치.
     public event Action<float> OverheatMaxValueChangedEvent;
+    // 루미(새 게임+) 비율이 바뀌었다(특성을 찍거나 되돌림). 마을에서 곧바로 루미를 켜고 끄는 데 쓴다.
+    public event Action LumiDamageRatioChangedEvent;
 
     [Header("For Debugging")]
     // 에디터에서 플레이를 누르기 전에 캐릭터 소지금을 원하는 값으로 맞춰두기 위한 치트 값이다.
@@ -881,6 +883,7 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public void IncreaseLumiDamageRatio(float _amount)
     {
         lumiDamageRatio = lumiDamageRatioAccum.Add(lumiDamageRatio, _amount);
+        LumiDamageRatioChangedEvent?.Invoke();
     }
 
     // ── 새 게임+ 전용 무기 ──

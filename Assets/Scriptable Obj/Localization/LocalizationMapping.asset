@@ -405,6 +405,50 @@ MonoBehaviour:
     enumValueName: PicnicBasket
     enumIntValue: 128
     compositeKey: 4203501
+  - enumTypeName: SkillCommandType
+    enumValueName: AutoLoadAnywhere
+    enumIntValue: 131
+    compositeKey: 4203502
+  - enumTypeName: SkillCommandType
+    enumValueName: SimultaneousProcessing
+    enumIntValue: 132
+    compositeKey: 4203503
+  - enumTypeName: SkillCommandType
+    enumValueName: Lumi
+    enumIntValue: 134
+    compositeKey: 4203504
+  - enumTypeName: SkillCommandType
+    enumValueName: ShockWavePlus
+    enumIntValue: 135
+    compositeKey: 4203505
+  - enumTypeName: SkillCommandType
+    enumValueName: BoomerangPlus
+    enumIntValue: 138
+    compositeKey: 4203506
+  - enumTypeName: SkillCommandType
+    enumValueName: DronePlus
+    enumIntValue: 139
+    compositeKey: 4203507
+  - enumTypeName: SkillCommandType
+    enumValueName: DronePlusShockPulse
+    enumIntValue: 140
+    compositeKey: 4203508
+  - enumTypeName: SkillCommandType
+    enumValueName: DronePlusShockPulseRange
+    enumIntValue: 141
+    compositeKey: 4203509
+  - enumTypeName: SkillCommandType
+    enumValueName: ShockWavePlusExplosion
+    enumIntValue: 136
+    compositeKey: 4203525
+  - enumTypeName: SkillCommandType
+    enumValueName: ShockWavePlusExplosionDensity
+    enumIntValue: 137
+    compositeKey: 4203526
+  - enumTypeName: SkillCommandType
+    enumValueName: BaseAttackIncrease
+    enumIntValue: 133
+    compositeKey: 4203527
   - enumTypeName: MapType
     enumValueName: None
     enumIntValue: 0
@@ -589,31 +633,3 @@ MonoBehaviour:
     enumValueName: ObsidianTree
     enumIntValue: 12
     compositeKey: 14680076
-  - enumTypeName: SkillCommandType
-    enumValueName: AutoLoadAnywhere
-    enumIntValue: 131
-    compositeKey: 4203502
-  - enumTypeName: SkillCommandType
-    enumValueName: SimultaneousProcessing
-    enumIntValue: 132
-    compositeKey: 4203503
-  - enumTypeName: SkillCommandType
-    enumValueName: ShockWavePlus
-    enumIntValue: 135
-    compositeKey: 4203505
-  - enumTypeName: SkillCommandType
-    enumValueName: BoomerangPlus
-    enumIntValue: 138
-    compositeKey: 4203506
-  - enumTypeName: SkillCommandType
-    enumValueName: DronePlus
-    enumIntValue: 139
-    compositeKey: 4203507
-  - enumTypeName: SkillCommandType
-    enumValueName: DronePlusShockPulse
-    enumIntValue: 140
-    compositeKey: 4203508
-  - enumTypeName: SkillCommandType
-    enumValueName: DronePlusShockPulseRange
-    enumIntValue: 141
-    compositeKey: 4203509

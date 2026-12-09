@@ -222,6 +222,86 @@ public class AudioManager : MonoBehaviour
         CreateBGMSources();
         ResetMixerToDefaults();
         CacheUIMixerGroup();
+
+        AudioSettings.OnAudioConfigurationChanged -= HandleAudioConfigurationChanged;
+        AudioSettings.OnAudioConfigurationChanged += HandleAudioConfigurationChanged;
+    }
+
+    // // 오디오 출력 장치 변경
+    // 헤드셋을 꽂거나 빼거나 윈도우 기본 출력 장치가 바뀌면 엔진이 오디오를 다시 초기화하며 재생 중이던 소스를 모두
+    // 멈춘다. BGM은 다음 PlayBGM(씬 전환)까지, 루프 효과음은 발음체가 끌 때까지 무음으로 남았다(핸들은 그대로라
+    // 발음체는 아직 재생 중인 줄 안다). 프레임 끝(LateUpdate)에 재생 중이던 BGM · 루프 소스와 재생 위치를 기억했다가
+    // 그 자리에서 다시 튼다(루프는 같은 클립끼리 위치를 흩어 두었으므로 0부터 틀면 겹쳐 커진다). 원샷은 짧아 되살리지 않는다.
+    // 명시적으로 끈 소스(StopTracked · StopAll3DSounds · StopBGM)는 기록에서 바로 뺀다 - 같은 프레임에 장치 변경이
+    // 겹쳐도 되살아나지 않게.
+    private readonly bool[] bgmPlayingLastFrame = new bool[2];
+    private readonly int[] bgmTimeSamplesLastFrame = new int[2];
+    private bool[] sourceIsLoop;
+    private bool[] loopPlayingLastFrame;
+    private int[] loopTimeSamplesLastFrame;
+    private volatile bool bAudioConfigurationChanged;
+
+    // 엔진이 부르는 스레드를 가정하지 않고 표시만 해 두고, 다음 Update에서 처리한다.
+    private void HandleAudioConfigurationChanged(bool _deviceWasChanged)
+    {
+        bAudioConfigurationChanged = true;
+    }
+
+    private void RestartSourcesStoppedByAudioReset()
+    {
+        int restarted = 0;
+
+        for (int i = 0; i < bgmSources.Length; i++)
+        {
+            AudioSource src = bgmSources[i];
+            if (false == bgmPlayingLastFrame[i] || null == src || src.isPlaying || null == src.clip) continue;
+
+            RestartAt(src, bgmTimeSamplesLastFrame[i]);
+            restarted++;
+        }
+
+        int count = sourcePool.Count;
+        for (int i = 0; i < count; i++)
+        {
+            if (false == loopPlayingLastFrame[i]) continue;
+
+            AudioSource src = sourcePool[i];
+            if (null == src || src.isPlaying || false == src.loop || null == src.clip) continue;
+
+            RestartAt(src, loopTimeSamplesLastFrame[i]);
+            restarted++;
+        }
+
+        Debug.Log($"[AudioManager] Audio configuration changed; restarted {restarted} BGM/loop source(s).");
+    }
+
+    private static void RestartAt(AudioSource _src, int _timeSamples)
+    {
+        _src.Play();
+        int samples = _src.clip.samples;
+        if (samples > 0) _src.timeSamples = Mathf.Clamp(_timeSamples, 0, samples - 1);
+    }
+
+    // 다음 프레임에 장치 변경이 오면 되살릴 대상. BGM 두 개와 루프로 재생한 슬롯만 본다.
+    // 이 프레임의 Update · 코루틴 · 재생 큐가 끄고 켠 결과까지 반영되도록 LateUpdate 끝에서 부른다.
+    private void RecordPlayingSourcesForAudioReset()
+    {
+        for (int i = 0; i < bgmSources.Length; i++)
+        {
+            AudioSource src = bgmSources[i];
+            bool bPlaying = null != src && src.isPlaying && null != src.clip;
+            bgmPlayingLastFrame[i] = bPlaying;
+            if (bPlaying) bgmTimeSamplesLastFrame[i] = src.timeSamples;
+        }
+
+        int count = sourcePool.Count;
+        for (int i = 0; i < count; i++)
+        {
+            AudioSource src = sourcePool[i];
+            bool bPlaying = sourceIsLoop[i] && null != src && src.isPlaying;
+            loopPlayingLastFrame[i] = bPlaying;
+            if (bPlaying) loopTimeSamplesLastFrame[i] = src.timeSamples;
+        }
     }
 
     // bypassDucking으로 재생되는 소리를 보낼 그룹. UI 그룹은 Duckable/Gameplay 바깥(Master 직속)이라
@@ -280,6 +360,8 @@ public class AudioManager : MonoBehaviour
     private void OnDestroy()
     {
         if (Instance != this) return;
+
+        AudioSettings.OnAudioConfigurationChanged -= HandleAudioConfigurationChanged;
 
         // 종료 중에 Instance 게터를 쓰면 싱글턴이 되살아나므로 HasInstance로 확인한다.
         if (SettingsManager.HasInstance)
@@ -412,6 +494,7 @@ public class AudioManager : MonoBehaviour
             if (src != null && src.spatialBlend > 0f)
             {
                 src.Stop();
+                loopPlayingLastFrame[i] = false;
 
                 // 여기서 끊은 소리를 가리키던 기존 핸들은 전부 무효화한다. playId를 그대로 두면
                 // IsHandleValid()가 계속 true를 반환해서, 루프 사운드를 유지해야 하는 발음체가
@@ -752,6 +835,9 @@ public class AudioManager : MonoBehaviour
         sourceStartFrame = new int[maxPoolSize];
         sourceStartDsp = new double[maxPoolSize];
         sourceCoherentAmplitude = new float[maxPoolSize];
+        sourceIsLoop = new bool[maxPoolSize];
+        loopPlayingLastFrame = new bool[maxPoolSize];
+        loopTimeSamplesLastFrame = new int[maxPoolSize];
         for (int i = 0; i < maxPoolSize; i++)
         {
             sourceStartFrame[i] = -1;
@@ -879,6 +965,8 @@ public class AudioManager : MonoBehaviour
         if (statRequestsThisFrame > statPeakRequests) statPeakRequests = statRequestsThisFrame;
         statRequestsLastFrame = statRequestsThisFrame;
         statRequestsThisFrame = 0;
+
+        RecordPlayingSourcesForAudioReset();
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -906,6 +994,12 @@ public class AudioManager : MonoBehaviour
 
     private void Update()
     {
+        if (bAudioConfigurationChanged)
+        {
+            bAudioConfigurationChanged = false;
+            RestartSourcesStoppedByAudioReset();
+        }
+
 #if UNITY_EDITOR
         if (enableDebugSound && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.backquoteKey.wasPressedThisFrame)
         {
@@ -956,6 +1050,7 @@ public class AudioManager : MonoBehaviour
     {
         if (!IsHandleValid(handle)) return;
         sourcePool[handle.sourceIndex].Stop();
+        loopPlayingLastFrame[handle.sourceIndex] = false;
     }
 
     // 다른 트랙 사운드로 전환할 때 현재 피치를 이어받기 위해(예: 파워업 도중 끊겨도 그 자리에서
@@ -1372,6 +1467,8 @@ public class AudioManager : MonoBehaviour
         // AudioSource 상태 완전 초기화 (풀링 부작용 방지)
         src.Stop();
         src.loop = data.loop;
+        sourceIsLoop[index] = data.loop;
+        loopPlayingLastFrame[index] = false;
         src.mute = false;
         src.bypassEffects = false;
         src.bypassListenerEffects = false;
@@ -1915,6 +2012,7 @@ public class AudioManager : MonoBehaviour
         {
             if (bgmSources[i].isPlaying)
                 bgmSources[i].Stop();
+            bgmPlayingLastFrame[i] = false;
         }
     }
 

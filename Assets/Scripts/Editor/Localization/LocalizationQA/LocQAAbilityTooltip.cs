@@ -28,6 +28,7 @@ namespace LocalizationQA
             public SkillType type;
             public Skill skill;
             public LocQAEntry name;
+            public LocQAEntry description;  // 노드에 직접 지정한 설명 (descriptionLocId). 없으면 명령(SkillCommandType) 설명을 쓴다.
             public List<Skill> skills;  // 이 노드가 속한 데이터 세트(데모 / 정식)의 스킬 전체. 누적값 계산용
         }
 
@@ -52,8 +53,7 @@ namespace LocalizationQA
             }
             else if (null != _entryId && true == _entryId.StartsWith("AbilityUI/AbilityDescription_", StringComparison.Ordinal))
             {
-                string _command = _entryId.Substring("AbilityUI/AbilityDescription_".Length);
-                _node = _nodes.Find(n => LastCommand(n.skill).ToString() == _command);
+                _node = _nodes.Find(n => DescriptionId(n, _table) == _entryId);
             }
             else if ("AbilityUI/Common_MaxLevel" == _entryId)
             {
@@ -110,7 +110,7 @@ namespace LocalizationQA
                 float _x = _accumulated + _base;
                 float _z = _accumulated + _y + _base;
 
-                string _format = Text(_table, "AbilityUI/AbilityDescription_" + _type, _lang);
+                string _format = Text(_table, DescriptionId(_node, _table), _lang);
                 if (false == string.IsNullOrEmpty(_format))
                 {
                     try { _description = string.Format(_format, Format(_ability, _y), Format(_ability, _x), Format(_ability, _z)); }
@@ -199,7 +199,7 @@ namespace LocalizationQA
         // //데이터
 
         /// <summary>
-        /// 데모 · 정식 두 데이터 세트의 노드. 지금 빌드 쪽 세트를 먼저 넣는다. (같은 문구를 쓰는 노드는 지금 빌드 쪽으로 그린다)
+        /// 데모 · 정식 · 새 게임+ 데이터 세트의 노드. 지금 빌드 쪽 세트를 먼저, NG+ 세트를 마지막에 넣는다. (같은 문구를 쓰는 노드는 지금 빌드 쪽으로 그린다)
         /// 다른 쪽 세트에만 있는 노드도 그 세트의 스킬 값으로 그린다.
         /// </summary>
         private static List<Node> LoadNodes(LocQAStringTable _table)
@@ -214,6 +214,8 @@ namespace LocalizationQA
             bool _demoFirst = BuildInfo.IsDemo;
             AddNodes(_nodes, _table, _demoFirst ? _variant.DemoAbilityNodeDatabase : _variant.FullAbilityNodeDatabase, _demoFirst ? _variant.DemoSkillDataBase : _variant.FullSkillDataBase);
             AddNodes(_nodes, _table, _demoFirst ? _variant.FullAbilityNodeDatabase : _variant.DemoAbilityNodeDatabase, _demoFirst ? _variant.FullSkillDataBase : _variant.DemoSkillDataBase);
+            // 새 게임+ 트리. 정식 트리와 겹치는 노드는 앞 세트로 그리고, NG+에만 있는 노드(루미·○○+ 등)는 NG+ 스킬 값으로 그린다.
+            AddNodes(_nodes, _table, _variant.NewGamePlusAbilityNodeDatabase, _variant.NewGamePlusSkillDataBase);
             return _nodes;
         }
 
@@ -233,7 +235,14 @@ namespace LocalizationQA
                 AbilityNodeDefinitionJson _definition = _json.nodes[i];
                 if (false == Enum.TryParse(_definition.skillType, out SkillType _type)) continue;
                 if (false == _skillMap.TryGetValue(_type, out Skill _skill)) continue;
-                _nodes.Add(new Node { type = _type, skill = _skill, name = FindAbilityEntry(_table, _definition.nameLocId), skills = _skills });
+                _nodes.Add(new Node
+                {
+                    type = _type,
+                    skill = _skill,
+                    name = FindAbilityEntry(_table, _definition.nameLocId),
+                    description = _definition.descriptionLocId > 0 ? FindAbilityEntry(_table, _definition.descriptionLocId) : null,
+                    skills = _skills
+                });
             }
         }
 
@@ -273,10 +282,8 @@ namespace LocalizationQA
                 if (null != _node.name) _names.Add(_node.name.id);
                 else if (false == _report.missingNames.Contains(_node.type.ToString())) _report.missingNames.Add(_node.type.ToString());
 
-                SkillCommandType _command = LastCommand(_node.skill);
-                if (SkillCommandType.None == _command) continue;
-                string _descriptionId = DescriptionPrefix + _command;
-                if (null != _table.Find(_descriptionId)) _descriptions.Add(_descriptionId);
+                string _descriptionId = DescriptionId(_node, _table);
+                if (null != _descriptionId) _descriptions.Add(_descriptionId);
             }
 
             _report.added += Bind(_data, _tooltipPrefab, _tooltipGuid, _titleText, _names);
@@ -339,6 +346,16 @@ namespace LocalizationQA
                 if ("AbilityUI" == _entry.file && _entryId == _entry.data.id) return _entry;
             }
             return null;
+        }
+
+        // UI_TentAbilityComponent.GetToolTipDescriptionFormat: 노드에 지정한 설명이 있으면 그것, 없으면 명령 설명.
+        private static string DescriptionId(Node _node, LocQAStringTable _table)
+        {
+            if (null != _node.description) return _node.description.id;
+            SkillCommandType _command = LastCommand(_node.skill);
+            if (SkillCommandType.None == _command) return null;
+            string _id = DescriptionPrefix + _command;
+            return null != _table.Find(_id) ? _id : null;
         }
 
         // 미리보기 값은 명령마다 오고 마지막 것이 남는다. (SkillAccumulatedValuePreviewProvided가 덮어씀)

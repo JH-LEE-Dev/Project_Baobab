@@ -130,8 +130,9 @@ public static class SettingsRepository
     /// <summary>
     /// 설정을 저장합니다. 임시 파일에 먼저 쓰고 교체하므로,
     /// 저장 도중 강제 종료되어도 기존 파일이 손상되지 않습니다.
+    /// 파일에 실제로 기록했으면 true, 쓰기·교체에 실패했으면 false를 돌려줍니다.
     /// </summary>
-    public static void Save(in SettingsData _data)
+    public static bool Save(in SettingsData _data)
     {
         string _path = GamePaths.SettingsFile;
         string _tempPath = _path + TEMP_SUFFIX;
@@ -145,12 +146,13 @@ public static class SettingsRepository
         if (SafeFileIO.TryWriteAllText(_tempPath, JsonUtility.ToJson(_model, true), out Exception _error)
          && SafeFileIO.TryReplaceOrMove(_tempPath, _path, null, out _error))
         {
-            return;
+            return true;
         }
 
         Debug.LogError(GamePaths.Redact($"[SettingsRepository] Save failed: {_error.Message}"));
 
         // 교체에 실패한 임시 파일은 남겨두지 않는다.
         SafeFileIO.CleanUpTempFile(_tempPath);
+        return false;
     }
 }

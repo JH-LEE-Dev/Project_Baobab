@@ -470,8 +470,127 @@ public class HUD_PopupNav_Main : MonoBehaviour
         }
     }
 
+    // ─── 좁은 화면 맞춤 ───────────────────────────────────────────────────────
+    // 팝업 테두리와 화면 끝 사이 최소 여백, 팝업 배경(BG.png) 안쪽 무늬의 반복 주기(이 배수로만 폭을 줄여야 이음매가 없다).
+    private const float NavNarrowEdgeMargin = 4f;
+    private const float NavPopupWidthStep = 8f;
+    private bool hasNavNarrowBase;
+    private float navPopupBaseWidth;
+    private float navSubFieldBaseWidth;
+    private Image navPopupImage;
+    private Image.Type navPopupBaseImageType;
+    private Image[] navSubFieldImages;
+    private Image.Type[] navSubFieldBaseImageTypes;
+
+    /// <summary>
+    /// 좁은 화면(5:4 1280×1024 등 보이는 가로 488 미만)에서 팝업(480)이 화면 밖으로 나가지 않게 줄입니다.
+    ///  - 팝업 폭을 8의 배수만큼 줄이고, 배경은 그때만 타일(양 끝 4px 고정, 안쪽 8px 주기 무늬 반복)로 그려 픽셀을 늘이지 않습니다.
+    ///  - 대지역 버튼은 팝업 왼쪽에 붙어 있어 그대로 따라옵니다. 하위 지역 칸은 같은 폭만큼 줄이되 중심은 그대로라
+    ///    왼쪽 대지역 버튼과의 간격, 팝업 오른쪽 테두리와의 간격, 열림 연출(원래 X로 미끄러져 들어옴)이 모두 유지됩니다.
+    ///    칸 그림은 그때만 9분할(왼쪽 사선 50px·오른쪽 4px 고정, 가운데는 모두 같은 열)로 그려 픽셀을 늘이지 않습니다.
+    ///  - 하위 지역 버튼은 줄어든 칸 안에 실제 폭대로 같은 간격을 두고 놓입니다. (HUD_PopupNav_SubRegionGroup.SetNarrowLayout)
+    /// 원래 크기가 화면에 들어가면(기준 화면 16:9·16:10·울트라와이드 포함) 아무것도 바꾸지 않습니다.
+    /// </summary>
+    public void FitToVisibleWidth()
+    {
+        if (null == interactiveUIPanel || null == subRegionFieldTransform)
+            return;
+
+        if (false == hasNavNarrowBase)
+        {
+            CacheNavNarrowBase();
+        }
+
+        RectTransform _rootRect = NarrowScreenLayout.FindRootCanvasRect(transform);
+        float _visibleWidth = NarrowScreenLayout.GetVisibleRect(_rootRect).width;
+        float _cut = 0f;
+        if (0f < NarrowScreenLayout.GetShortfall(_rootRect) && navPopupBaseWidth + (NavNarrowEdgeMargin * 2f) > _visibleWidth)
+        {
+            float _over = navPopupBaseWidth + (NavNarrowEdgeMargin * 2f) - _visibleWidth;
+            _cut = Mathf.Ceil(_over / NavPopupWidthStep) * NavPopupWidthStep;
+        }
+
+        bool _bNarrow = 0f < _cut;
+        SetWidth(interactiveUIPanel, navPopupBaseWidth - _cut);
+        SetWidth(subRegionFieldTransform, navSubFieldBaseWidth - _cut);
+        SetImageType(navPopupImage, true == _bNarrow ? Image.Type.Tiled : navPopupBaseImageType);
+        for (int i = 0; null != navSubFieldImages && i < navSubFieldImages.Length; i++)
+        {
+            SetImageType(navSubFieldImages[i], true == _bNarrow ? Image.Type.Sliced : navSubFieldBaseImageTypes[i]);
+        }
+
+        if (null != subRegionGroup)
+        {
+            subRegionGroup.SetNarrowLayout(_bNarrow);
+        }
+    }
+
+    // 떠 있는 동안 화면 크기가 바뀌면(Alt+Enter로 창모드 ↔ 전체화면 등) 다시 맞춘다. 이 창은 캔버스 전체로 늘어나 있어
+    // 캔버스 크기가 바뀔 때 불린다. 팝업 폭이 바뀌었으면 이미 놓인 하위 지역 버튼도 새 칸 폭에 다시 놓는다.
+    // 기준 화면에서는 맞춤이 아무 값도 쓰지 않아 폭이 그대로이므로 다시 놓지 않는다.
+    private void OnRectTransformDimensionsChange()
+    {
+        if (false == hasNavNarrowBase || true == isClosing || false == gameObject.activeInHierarchy || null == interactiveUIPanel)
+            return;
+
+        float _widthBefore = interactiveUIPanel.sizeDelta.x;
+        FitToVisibleWidth();
+        if (_widthBefore != interactiveUIPanel.sizeDelta.x && null != subRegionGroup)
+        {
+            subRegionGroup.RelayoutForWidthChange();
+        }
+    }
+
+    private void CacheNavNarrowBase()
+    {
+        hasNavNarrowBase = true;
+        navPopupBaseWidth = interactiveUIPanel.sizeDelta.x;
+        navSubFieldBaseWidth = subRegionFieldTransform.sizeDelta.x;
+
+        navPopupImage = interactiveUIPanel.GetComponent<Image>();
+        navPopupBaseImageType = null != navPopupImage ? navPopupImage.type : Image.Type.Simple;
+
+        // 하위 지역 칸의 바탕(BG)과 테두리(Frame). 칸을 꽉 채우는(늘어나는) 그림만 대상이다.
+        List<Image> _images = new List<Image>(2);
+        for (int i = 0; i < subRegionFieldTransform.childCount; i++)
+        {
+            RectTransform _child = subRegionFieldTransform.GetChild(i) as RectTransform;
+            Image _image = null != _child ? _child.GetComponent<Image>() : null;
+            if (null == _image || null == _image.sprite) continue;
+            if (Vector2.zero != _child.anchorMin || Vector2.one != _child.anchorMax) continue;
+            _images.Add(_image);
+        }
+
+        navSubFieldImages = _images.ToArray();
+        navSubFieldBaseImageTypes = new Image.Type[navSubFieldImages.Length];
+        for (int i = 0; i < navSubFieldImages.Length; i++)
+        {
+            navSubFieldBaseImageTypes[i] = navSubFieldImages[i].type;
+        }
+    }
+
+    private static void SetWidth(RectTransform _rect, float _width)
+    {
+        Vector2 _size = _rect.sizeDelta;
+        if (_size.x == _width)
+            return;
+
+        _size.x = _width;
+        _rect.sizeDelta = _size;
+    }
+
+    private static void SetImageType(Image _image, Image.Type _type)
+    {
+        if (null == _image || _image.type == _type)
+            return;
+
+        _image.type = _type;
+    }
+
     private void PlayAppearSequence()
     {
+        FitToVisibleWidth();
+
         if (null != navImageContainer)
         {
             navImageContainer.anchoredPosition = new Vector2(navImageContainer.anchoredPosition.x, -200f);

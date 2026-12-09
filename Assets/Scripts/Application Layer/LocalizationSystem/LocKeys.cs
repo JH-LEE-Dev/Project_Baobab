@@ -221,9 +221,8 @@ public static class LocKeys
         public const int treeHeatResistance2Name = 4194659;
         public const int picnicBasketName = 4194660;
         public const int autoLoadAnywhereName = 4194661;
-        public const int abilityDescriptionAutoLoadAnywhere = 4203502;
         public const int simultaneousProcessingName = 4194662;
-        public const int abilityDescriptionSimultaneousProcessing = 4203503;
+        public const int lumiName = 4194663;
         public const int shockWavePlusDamage4Name = 4194664;
         public const int boomerangPlusOverheatBoostName = 4194665;
         public const int boomerangPlusDamage4Name = 4194666;
@@ -268,11 +267,9 @@ public static class LocKeys
         public const int boomerangPlus1Name = 4194705;
         public const int boomerangPlusDamage1Name = 4194706;
         public const int boomerangPlusRange1Name = 4194707;
-        public const int abilityDescriptionShockWavePlus = 4203505;
-        public const int abilityDescriptionBoomerangPlus = 4203506;
-        public const int abilityDescriptionDronePlus = 4203507;
-        public const int abilityDescriptionDronePlusShockPulse = 4203508;
-        public const int abilityDescriptionDronePlusShockPulseRange = 4203509;
+        public const int shockWavePlusExplosionName = 4194708;
+        public const int shockWavePlusExplosionDensityName = 4194709;
+        public const int baseAttackIncreaseName = 4194710;
         public const int commonLevel = 4203304;
         public const int commonFree = 4203305;
         public const int commonMaxLevel = 4203306;
@@ -381,6 +378,33 @@ public static class LocKeys
         public const int abilityDescriptionOverheatMaxIncrease = 4203499;
         public const int abilityDescriptionOverheatEfficiency = 4203500;
         public const int abilityDescriptionPicnicBasket = 4203501;
+        public const int abilityDescriptionAutoLoadAnywhere = 4203502;
+        public const int abilityDescriptionSimultaneousProcessing = 4203503;
+        public const int abilityDescriptionLumi = 4203504;
+        public const int abilityDescriptionShockWavePlus = 4203505;
+        public const int abilityDescriptionBoomerangPlus = 4203506;
+        public const int abilityDescriptionDronePlus = 4203507;
+        public const int abilityDescriptionDronePlusShockPulse = 4203508;
+        public const int abilityDescriptionDronePlusShockPulseRange = 4203509;
+        public const int abilityDescriptionShockWavePlusDamage = 4203510;
+        public const int abilityDescriptionShockWavePlusRange = 4203511;
+        public const int abilityDescriptionShockWavePlusCritical = 4203512;
+        public const int abilityDescriptionShockWavePlusEnforcement = 4203513;
+        public const int abilityDescriptionShockWavePlusOverheatBoost = 4203514;
+        public const int abilityDescriptionBoomerangPlusDamage = 4203515;
+        public const int abilityDescriptionBoomerangPlusRange = 4203516;
+        public const int abilityDescriptionBoomerangPlusCooldownReduction = 4203517;
+        public const int abilityDescriptionBoomerangPlusAttackSpeed = 4203518;
+        public const int abilityDescriptionBoomerangPlusCritical = 4203519;
+        public const int abilityDescriptionBoomerangPlusOverheatBoost = 4203520;
+        public const int abilityDescriptionDronePlusDamage = 4203521;
+        public const int abilityDescriptionDronePlusAttackSpeed = 4203522;
+        public const int abilityDescriptionDronePlusCritical = 4203523;
+        public const int abilityDescriptionDronePlusOverheatBoost = 4203524;
+        public const int abilityDescriptionShockWavePlusExplosion = 4203525;
+        public const int abilityDescriptionShockWavePlusExplosionDensity = 4203526;
+        public const int abilityDescriptionBaseAttackIncrease = 4203527;
+        public const int abilityDescriptionLegendaryLumberjack = 4203528;
     }
 
     public static class DemoNoticeUI
@@ -388,6 +412,19 @@ public static class LocKeys
         public const int title = 29360129;
         public const int description = 29360130;
         public const int descriptionStove = 29360131;
+    }
+
+    public static class EndingUI
+    {
+        public const int endingThanks = 37748737;
+        public const int endingPlayTime = 37748738;
+        public const int endingExhaustCount = 37748739;
+        public const int endingTreesFelled = 37748740;
+        public const int endingGemTrees = 37748741;
+        public const int endingMostVisited = 37748742;
+        public const int endingVisitDetail = 37748743;
+        public const int endingNewGamePlusAvailable = 37748744;
+        public const int endingPressAnyKey = 37748745;
     }
 
     public static class EscapeMenuUI
@@ -428,6 +465,15 @@ public static class LocKeys
         public const int descObsidiancharmT3 = 20971551;
         public const int growthNext = 20971528;
         public const int growthMax = 20971529;
+        public const int growthPreviewHint = 20971552;
+        public const int growthChangeDashCooldown = 20971553;
+        public const int growthChangeDashCharges = 20971554;
+        public const int growthChangeSporeAmplify = 20971555;
+        public const int growthChangeDamageUp = 20971556;
+        public const int growthChangeMeteorCount = 20971557;
+        public const int growthChangeMeteorDuration = 20971558;
+        public const int growthChangeQuakeRange = 20971559;
+        public const int growthChangeQuakeDamage = 20971560;
     }
 
     public static class MainMenuUI
@@ -441,6 +487,7 @@ public static class LocKeys
         public const int newGameWarning = 16777222;
         public const int dotText = 16777223;
         public const int newGamePlus = 16777224;
+        public const int newGamePlusWarning = 16777225;
         public const int languageSelectTitle = 16777316;
         public const int consentTitle = 16777317;
         public const int consentDesc = 16777318;
@@ -636,19 +683,6 @@ public static class LocKeys
     {
         public const int mainText = 8388609;
         public const int subText = 8388610;
-    }
-
-    public static class EndingUI
-    {
-        public const int endingThanks = 37748737;
-        public const int endingPlayTime = 37748738;
-        public const int endingExhaustCount = 37748739;
-        public const int endingTreesFelled = 37748740;
-        public const int endingGemTrees = 37748741;
-        public const int endingMostVisited = 37748742;
-        public const int endingVisitDetail = 37748743;
-        public const int endingNewGamePlusAvailable = 37748744;
-        public const int endingPressAnyKey = 37748745;
     }
 
 }
