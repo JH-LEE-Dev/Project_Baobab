@@ -17,6 +17,7 @@ using UnityEngine;
 ///
 /// [모습] 캐릭터 곁을 도는 작은 발광 구체. 픽셀 격자에서 가장자리 농도와 명암을 계산하고, 지나온 자리에는 빛 잔상이 짧게 남는다.
 /// 전용 재질이 없으면 Dot 스프라이트를 HDR 색으로 띄운다.
+/// 바로 아래 땅에는 작은 타원 그림자(NGPlusLumiShadow)가 지고, 위아래로 흔들려도 땅 위 자리를 지킨다. 캐릭터 그림자가 보일 때만 보인다.
 ///
 /// [타격 연출] 루미는 화살을 쏘며 캐릭터 후방으로 이동하고, 3초간 추가 공격이 없으면 다시 주변을 돈다.
 /// 쏠 때 도트가 번쩍이며 살짝 반동하고, 금빛 꼬리 화살(NGPlusLumiTracer)이 뒤로 빠져 휘었다가 직선으로 가속한다.
@@ -101,6 +102,12 @@ public class LumiCompanion : MonoBehaviour
     private const float FireflyQuadPadding = 3f;    // 본체와 잔상의 반투명 가장자리까지 덮는 픽셀 여백
     private const float FireflyFlareBoost = 1.2f;   // 쏠 때 본체 밝기 배율 추가분(블룸이 너무 번지지 않게 Dot보다 작게)
 
+    // ── 그림자 고정 값 ──
+    // 타원 반지름(픽셀). 중심을 픽셀 중심에 고정해 늘 5 x 3(.XXX. / XXXXX / .XXX.) 납작한 타원이 된다.
+    // 높이에 따라 키우고 줄이면 이 크기에서는 모양이 한 칸씩 튀어 깜박여 보여서 크기는 고정한다.
+    private const float ShadowRadiusX = 2.3f;
+    private const float ShadowRadiusY = 1.25f;
+
     // 지금 원정에서 활동 중인 루미. 평타·충격파 쪽이 ReportHit으로 부른다(없으면 아무 일도 없다).
     private static LumiCompanion active;
 
@@ -172,6 +179,14 @@ public class LumiCompanion : MonoBehaviour
     private static readonly int CellsID = Shader.PropertyToID("_Cells");
     private static readonly int CellCountID = Shader.PropertyToID("_CellCount");
 
+    // 그림자(재질이 있을 때만). 루미 바로 아래 땅에 진다. 위아래 흔들림(wobbleY)은 땅 위 자리가 아니라 높이로 보고,
+    // 본체와 같은 SmoothDamp로 따라가 본체가 오르내릴 때 그림자는 땅에서 제자리를 지킨다.
+    private SpriteRenderer shadowRenderer;
+    private MaterialPropertyBlock shadowBlock;
+    private float shadowLift;
+    private float shadowLiftVelocity;
+    private static readonly int ShadowID = Shader.PropertyToID("_Shadow");
+
     /// <summary>평타·충격파가 나무에 피해를 준 직후 부른다. 루미가 없거나 비율이 0이면 아무 일도 없다.</summary>
     public static void ReportHit(TreeObj _tree, float _damage)
     {
@@ -208,6 +223,18 @@ public class LumiCompanion : MonoBehaviour
             lumi.dotRenderer.sharedMaterial = _vfx.lumiFireflyMaterial;
             lumi.dotRenderer.color = Color.white;
             lumi.fireflyBlock = new MaterialPropertyBlock();
+        }
+
+        if (null != _vfx && null != _vfx.quadSprite && null != _vfx.lumiShadowMaterial)
+        {
+            // 루미의 자식이라 루미가 꺼지면(특성 해제·차량 탑승) 함께 숨는다. 정렬 층·순서는 LateUpdate가 캐릭터 그림자를 따라 맞춘다.
+            GameObject shadow = new GameObject("LumiShadow");
+            shadow.transform.SetParent(go.transform, false);
+            lumi.shadowRenderer = shadow.AddComponent<SpriteRenderer>();
+            lumi.shadowRenderer.sprite = _vfx.quadSprite;
+            lumi.shadowRenderer.sharedMaterial = _vfx.lumiShadowMaterial;
+            lumi.shadowRenderer.enabled = false;
+            lumi.shadowBlock = new MaterialPropertyBlock();
         }
 
         if (null != _vfx && null != _vfx.quadSprite && null != _vfx.lumiTracerMaterial && null != _vfx.lumiSparkMaterial)
@@ -248,6 +275,8 @@ public class LumiCompanion : MonoBehaviour
             velocity = Vector3.zero;
             orbitAngle = NextRandom01() * (Mathf.PI * 2f); // 전역 Random을 건드리지 않게 자체 난수(마을 진입·특성 구매 때도 불린다)
             cachedTransform.position = GetOrbitPosition();
+            shadowLift = GetWobbleY();
+            shadowLiftVelocity = 0f;
             ResetTrail();
         }
     }
@@ -553,6 +582,8 @@ public class LumiCompanion : MonoBehaviour
             Vector3 desired = GetOrbitPosition();
             desired.z = pos.z;
             pos = Vector3.SmoothDamp(pos, desired, ref velocity, followSmoothTime);
+            // 본체 위치에 섞인 위아래 흔들림을 같은 방식으로 따라가 그림자 높이 계산에 쓴다.
+            shadowLift = Mathf.SmoothDamp(shadowLift, GetWobbleY(), ref shadowLiftVelocity, followSmoothTime);
         }
         // 궤도 중심(몸 중심)은 발밑보다 위에 있다. 그만큼과 궤도 높이를 빼야 발밑 기준 앞뒤가 맞는다.
         float centerLift = null != followTarget && null != groundTarget ? followTarget.position.y - groundTarget.position.y : 0f;
@@ -585,6 +616,44 @@ public class LumiCompanion : MonoBehaviour
             float groundY = pos.y - heightAboveGround;
             dotRenderer.sortingOrder = -Mathf.RoundToInt(groundY * 100f);
         }
+
+        // 반동은 가로만 그림자에 옮긴다(세로 반동은 높이 변화로 본다).
+        UpdateShadow(renderedPosition.x, pos.y, heightAboveGround);
+    }
+
+    // ── 그림자 ──
+
+    // 루미 바로 아래 땅(본체 높이 = 궤도 높이 + 흔들림만큼 아래)에 작은 타원을 그린다.
+    // 캐릭터 그림자가 보일 때만 보이고(해 그림자 꺼짐·사망·DisableShadow를 그대로 따름), 같은 정렬 층에 그린다.
+    private void UpdateShadow(float _x, float _bodyY, float _heightAboveGround)
+    {
+        if (null == shadowRenderer) return;
+
+        SpriteRenderer source = null != characterVisual ? characterVisual.ShadowRenderer : null;
+        bool bShow = null != source && source.enabled && source.gameObject.activeInHierarchy;
+        if (shadowRenderer.enabled != bShow) shadowRenderer.enabled = bShow;
+        if (false == bShow) return;
+
+        if (shadowRenderer.sortingLayerID != source.sortingLayerID) shadowRenderer.sortingLayerID = source.sortingLayerID;
+        if (shadowRenderer.sortingOrder != source.sortingOrder) shadowRenderer.sortingOrder = source.sortingOrder;
+
+        float altitude = _heightAboveGround + shadowLift;
+        const float rx = ShadowRadiusX;
+        const float ry = ShadowRadiusY;
+
+        // 움직이는 동안 모양이 픽셀 하나씩 깜박이지 않게 중심을 픽셀 중심에 고정한다(홀수 폭·홀수 높이).
+        float cx = Mathf.Floor(_x * PixelsPerUnit) + 0.5f;
+        float cy = Mathf.Floor((_bodyY - altitude) * PixelsPerUnit) + 0.5f;
+        shadowBlock.SetVector(ShadowID, new Vector4(cx, cy, rx, ry));
+        shadowRenderer.SetPropertyBlock(shadowBlock);
+
+        // 쿼드는 타원을 덮는 크기로만 둔다.
+        Transform tr = shadowRenderer.transform;
+        float w = (Mathf.Ceil(rx) + 1f) * 2f / PixelsPerUnit;
+        float h = (Mathf.Ceil(ry) + 1f) * 2f / PixelsPerUnit;
+        tr.position = new Vector3(cx / PixelsPerUnit, cy / PixelsPerUnit, tr.position.z);
+        Vector3 parentScale = cachedTransform.lossyScale;
+        tr.localScale = new Vector3(w / NonZero(parentScale.x), h / NonZero(parentScale.y), 1f);
     }
 
     // ── 반딧불이 본체 ──
@@ -698,5 +767,11 @@ public class LumiCompanion : MonoBehaviour
         }
 
         return center + new Vector3(orbit.x + wobbleX, orbitHeight + orbit.y + wobbleY, 0f);
+    }
+
+    // 그림자 높이용 - GetOrbitPosition의 wobbleY와 같은 식(본체 위치 계산은 건드리지 않게 따로 둔다).
+    private float GetWobbleY()
+    {
+        return Mathf.Sin(time * 4.7f + 1.3f) * wobbleAmount + Mathf.Sin(time * 9.3f + 2.1f) * wobbleAmount * 0.4f;
     }
 }

@@ -691,6 +691,9 @@ public class CharacterVisualComponent : MonoBehaviour
 
     #endregion
 
+    // 캐릭터 그림자 렌더러. 루미 그림자가 표시 여부(해 그림자 꺼짐·사망·DisableShadow)와 정렬 층을 그대로 따른다.
+    public SpriteRenderer ShadowRenderer => shadowSR;
+
     public void CharacterIsDead(bool _boolean)
     {
         if (onWaterSR != null) onWaterSR.enabled = !_boolean;

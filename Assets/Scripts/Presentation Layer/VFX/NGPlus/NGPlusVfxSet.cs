@@ -29,4 +29,6 @@ public class NGPlusVfxSet : ScriptableObject
     public Material lumiSparkMaterial;
     // 루미 본체(반딧불이: 1 ~ 2픽셀 도트 + 블룸 + 1픽셀 꼬리). 없으면 예전 Dot 스프라이트로 그린다.
     public Material lumiFireflyMaterial;
+    // 루미 아래 땅에 지는 작은 타원 그림자(다른 그림자와 같은 색·스텐실). 없으면 그림자 없이 그린다.
+    public Material lumiShadowMaterial;
 }
