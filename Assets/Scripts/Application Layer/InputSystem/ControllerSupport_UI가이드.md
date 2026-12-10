@@ -31,6 +31,7 @@
 | 10 | `UI_PressAnyKey` 이관 | [3-4](#3-4-ui_pressanykey-이관-권장) |
 | 11 | 마우스 좌표를 직접 읽는 UI 4곳 가드 | [3-10](#3-10-마우스-좌표를-직접-읽는-곳-패드에서-오작동) |
 | 12 | ~~특성 UI 패드 커서~~ | **완료** → [3-12](#3-12-특성-ui-패드-커서) |
+| 13 | 내비 소지역에서 B → 대지역 복귀 | **시스템 작업 대기** → [3-13](#3-13-시스템-쪽-요청--미구현-b가-창을-닫기-전에-뷰가-먼저-뒤로-가기를-처리하는-통로) |
 
 기획 결정이 필요한 것 하나: **무엇이 언제 진동할지.** 진동 시스템은 완료되어 호출 지점만 비어 있습니다.
 
@@ -484,6 +485,47 @@ SettingsManager.Instance.SetVirtualCursorSensitivity(_value);
 > 시스템은 **좌표 하나만** 책임집니다. 커서 위치를 마우스로 흘려보내거나 클릭을 대신 만들어 주지 않습니다. 그렇게 하면 캐릭터 조준이 커서를 따라 도는 등 게임플레이가 함께 끌려가기 때문입니다.
 
 속도·데드존·반응 곡선은 [`InputDeviceSettings`](InputDevice/InputDeviceSettings.cs)의 `Gamepad Virtual Cursor` 항목에서 조절합니다. 속도는 픽셀/초가 아니라 **초당 화면 높이 배수**라, 스팀덱(1280x800)과 울트라와이드에서 체감이 같습니다.
+
+### 3-13. (시스템 쪽 요청 · 미구현) B가 창을 닫기 전에 뷰가 먼저 "뒤로 가기"를 처리하는 통로
+
+> 2026-12-10 UI 작업자 요청. **시스템 담당자 작업 대기 중**이며, UI 쪽(내비 소지역 B 복귀)은 이 작업이 끝날 때까지 보류합니다.
+
+**하고 싶은 것**: 차량 내비게이션(`HUD_PopupNav_Main`)에서 패드 커서가 **소지역 칸에 있을 때 B를 누르면 창을 닫지 말고 대지역 칸으로 커서를 돌려보내기.** 대지역 칸에서 B를 누르면 지금처럼 닫습니다. (인벤토리 → 상세처럼 "창 안에 단계가 있는" 화면이 앞으로 같은 요구를 갖게 됩니다)
+
+**지금 막히는 이유**: B 한 번이 두 구독자에게 동시에 갑니다.
+
+| 순서 보장 없음 | 경로 | 결과 |
+|---|---|---|
+| ① | `HUD_PopupNav_Main.OnUICancelPressed` (`UICancelEvent` 직접 구독) | 내비 자체 처리 (`IsInputBlocked`면 무시) |
+| ② | `GameplayUICoordinator.OnUICancelPressed` → `UIDepthController.TryCloseTopView()` → `UIView_MenuPopup.Hide()` | 팝업 전체 닫힘 → `OnHide`의 `SetInputMode(Gameplay)`·`TeleportUIClosedEvent`(하차)까지 |
+
+`MenuPopupUI.prefab`은 `bCloseableByESC: 1`이라 뎁스 스택에 올라가 있고, `IUIDepthCloseable`에는 `IsActive`/`Hide()`만 있어 **뷰가 "이 B는 내가 처리했으니 닫지 마라"고 답할 방법이 없습니다.** 그래서 ①에서 커서를 돌려보내도 ②가 창을 닫습니다.
+
+같은 원인의 기존 증상(코드상 추정, 플레이 확인 필요):
+- 내비의 **데모 안내 창**이 떠 있을 때 B → ①은 안내만 닫으려 하지만 ②가 내비 전체를 닫습니다.
+- 소지역 등장 연출 중 B → ①은 막히지만 ②로 닫힙니다(이건 의도대로 닫혀도 무방).
+
+**제안 (담당자 판단으로 바꿔도 됩니다)**
+
+```csharp
+// 새 인터페이스 (IUIDepthCloseable 옆)
+public interface IUIDepthBackHandler
+{
+    // 창을 닫기 전에 뷰 안쪽 단계를 한 칸 되돌렸으면 true(= 닫지 않음).
+    bool TryHandleBack();
+}
+
+// UIDepthController.TryCloseTopView() — 맨 위 살아 있는 뷰를 찾은 직후
+if (view is IUIDepthBackHandler _backHandler && true == _backHandler.TryHandleBack())
+{
+    return true;   // 처리됨: ESC 메뉴도 열리지 않게 true 유지
+}
+view.Hide();
+return true;
+```
+
+- 키보드 ESC도 같은 `TryCloseTopView`를 타므로 함께 적용됩니다. 내비 기준으로는 마우스/키보드 모드에서 소지역 포커스가 없으니(`ENavFocusArea.None`) 그대로 닫혀 문제 없습니다.
+- 시스템이 이 통로를 열면 UI 쪽 할 일: `UIView_MenuPopup`이 `IUIDepthBackHandler`를 구현해 `HUD_PopupNav_Main`에 위임하고(소지역 포커스면 대지역 복귀, 데모 안내면 안내 닫기), 내비의 `UICancelEvent` 직접 구독에서 닫기 처리를 빼서 B가 두 번 처리되지 않게 합니다. (3-7 "한 화면에서 둘을 같이 쓰면 취소가 두 번 처리" 규칙)
 
 ---
 

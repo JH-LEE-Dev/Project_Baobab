@@ -150,7 +150,10 @@ public class HUD_PopupNav_SubRegionGroup : MonoBehaviour
     {
         mapDataProvider = _provider;
         
-        if (_mapType == currentDisplayedMapType && 0 < activeSubRegionButtons.Count)
+        // 퇴장 중(pendingDisappearComplete)이면 "이미 표시 중"이 아니다. A→B→A처럼 퇴장 도중 원래 지역으로 돌아오면
+        // 여기서 즉시 완료하는 대신 아래 분기에서 예약 대상만 바꿔, 퇴장이 끝난 뒤 다시 등장시킨다.
+        // (즉시 완료하면 퇴장 완료 후 예약돼 있던 B가 등장해 선택(A)과 표시가 어긋난다)
+        if (_mapType == currentDisplayedMapType && 0 < activeSubRegionButtons.Count && null == pendingDisappearComplete)
         {
             _onComplete?.Invoke();
             return;
