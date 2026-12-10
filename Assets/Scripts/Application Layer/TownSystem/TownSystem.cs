@@ -220,6 +220,14 @@ public class TownSystem : MonoBehaviour
         if (logProcessingManager.logContainer != null)
             puppyManager.AddPriorityZone(logProcessingManager.logContainer.GetComponent<Collider2D>());
 
+        // 강아지가 웬만하면 들어가 머물지 않을 영역: 집·상점·원목 상자. 상점은 자동 입금으로 잠겨도 그 앞은 피한다.
+        puppyManager.ClearAvoidZones();
+        puppyManager.AddAvoidZone(tentManager.Tent != null ? tentManager.Tent.InteractionCollider : null);
+        if (logProcessingManager.shopNPC != null)
+            puppyManager.AddAvoidZone(logProcessingManager.shopNPC.GetComponent<Collider2D>());
+        if (logProcessingManager.logContainer != null)
+            puppyManager.AddAvoidZone(logProcessingManager.logContainer.GetComponent<Collider2D>());
+
         if (offroadContainer != null)
             puppyManager.AddPriorityZone(offroadContainer.col);
 
