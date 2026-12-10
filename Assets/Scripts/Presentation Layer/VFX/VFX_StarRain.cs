@@ -160,6 +160,9 @@ namespace PresentationLayer.VFX
         private const int WaveSparkleCount = 12;
         // 착지: 첫 섬광 배율, 큰 유성 두 번째 폭발 시작 틱, 별 조각(흩어지는 거리 픽셀·부채꼴 반각 라디안), 미끄러진 빛줄기(틱·길이 픽셀)
         private const float WavePopScale = 1.25f;
+        // 착지 충격파 고리 시작·퍼지는 반지름(픽셀, 유성 크기 배율 전). 일반 착지(6 + 34)보다 작게.
+        private const float WaveRingStart = 4.0f;
+        private const float WaveRingReach = 18.0f;
         private const int WaveSecondBurstTick = 6;
         private const float WaveShardReach = 34.0f;
         private const float WaveShardSpread = 0.75f;
@@ -1338,7 +1341,7 @@ namespace PresentationLayer.VFX
         // [PlayImpacts] 별빛 물결 착지. 첫 흰 섬광 덩어리(바닥 타원 + 별 섬광)는 일반 착지와 같고(조금 더 크게), 그 뒤는 앞으로 흩어지는 별 조각이다.
         //   별 조각 흩뿌림: 유성이 날아온 힘 그대로 앞쪽(물결이 가는 쪽) 부채꼴로 별 조각이 땅을 미끄러지듯 흩어졌다가 멈춰서 반짝이고 사라진다.
         //   작은 유성 4개, 중간 7개(+ 미끄러진 빛줄기), 큰 유성 11개(+ 두꺼운 빛줄기, 잠시 뒤 한 번 더 터짐).
-        //   조준선처럼 보이던 고리(충격파·잔물결)·방사 줄기·빛기둥은 그리지 않는다.
+        //   충격파 고리는 일반 착지와 같은 모양으로 한 겹만(유성 색). 2차 고리·방사 줄기·빛기둥은 그리지 않는다.
         private void DrawWaveLanding(Layer _g, Layer _a, in Unit _m, int _tick, float _dt, int _dti, uint _s)
         {
             float sc = _m.scale;
@@ -1369,6 +1372,18 @@ namespace PresentationLayer.VFX
                 int arm2 = (int)(FlashArms[dti2] * sc * 0.85f);
                 DotStar(_a, x, y - 1, arm2, ToneWhite, accHi);
                 DiagArms(_a, x, y - 1, (int)(arm2 * 0.6f), 0 == dti2 ? ToneWhite : accHi);
+            }
+
+            // 충격파 고리(바닥): 일반 유성우 착지 고리와 같은 퍼짐·토막 흩어짐을 유성 색으로 한 겹만, 크기는 작게(WaveRingStart + WaveRingReach) 그린다.
+            // 큰 유성만 안쪽에 옅은 고리를 붙여 두껍게(낙하가 몰릴 때는 생략). 일반의 2차 고리·방사 줄기는 그리지 않는다.
+            if (_dt < RingTicks)
+            {
+                float u = _dt / RingTicks;
+                float r = (WaveRingStart + WaveRingReach * EaseOutQuart(u)) * sc;
+                float keep = u < 0.45f ? 1.0f : 1.0f - (u - 0.45f) / 0.55f;
+                byte lead = u < 0.15f ? ToneWhite : (u < 0.6f ? accHi : acc);
+                Ring(_g, x, y, r, r * 0.5f, lead, keep, _s, 61u);
+                if (StyleBig == style && u < 0.6f && false == bDense) Ring(_g, x, y, r - 1.5f, (r - 1.5f) * 0.5f, acc, keep, _s, 61u);
             }
 
             // 땅 방향(물결이 가는 쪽). 화면에서는 세로가 절반이다.
