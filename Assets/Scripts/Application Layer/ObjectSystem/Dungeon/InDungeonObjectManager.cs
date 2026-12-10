@@ -617,7 +617,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     // 별자리(Constellation) 관련 스킬 스탯 - StarrootForest 전용
     private const float BaseConstellationDamage = 200f;
-    private const float ConstellationHitInterval = 0.2f;
+    // 별자리 잔상 간격 - 잔상마다 노바 마법진이 다시 터지므로 앞 폭발과 구분되게 1초를 둔다.
+    private const float ConstellationHitInterval = 1.0f;
     private static readonly WaitForSeconds constellationHitWait = new WaitForSeconds(ConstellationHitInterval);
 
     // 별자리 발현 폭발 기본 범위 - 별자리 중심의 바닥 타원(가로 반지름, 세로는 절반).
@@ -4075,13 +4076,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         for (int i = 0; i < path.Count; i++) constellationCenter += path[i];
         constellationCenter /= path.Count;
 
-        // 별자리 발현음은 발현 1회당 한 번, 별자리 중심에서 울린다. 별자리 잔상으로 0.2초 간격으로
-        // 여러 번 터져도 긴(약 2.8초) 발현음을 겹쳐 틀지 않는다.
-        Sound.Play(SoundID.StarExplosion, constellationCenter);
-
-        // 별자리 중심에서 마법진 + 별 폭발 연출을 재생한다. 반지름을 폭발 판정과 같은 값으로 넘겨 보이는 범위와 피격 범위를 맞춘다.
+        // 발현음과 마법진 + 별 폭발 연출(노바)은 잔상마다 ConstellationManifestRoutine이 폭발과 함께 재생한다.
         float blastRadius = CurrentConstellationBlastRadius;
-        inDungeonVFXManager.PlayConstellationNovaVFX(constellationCenter, blastRadius);
 
         StartCoroutine(ConstellationManifestRoutine(_starPositions, path, constellationCenter, blastRadius, damage, hitCount, cluster));
 
@@ -4115,9 +4111,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         return sorted;
     }
 
-    // 별자리 잔상(hitCount)만큼 인터벌을 두고 레이저 연출과 폭발을 함께 반복한다. 데미지는 레이저 선이 아니라
+    // 별자리 잔상(hitCount)만큼 인터벌을 두고 레이저 연출, 노바 마법진, 폭발을 함께 반복한다. 데미지는 레이저 선이 아니라
     // 별자리 중심의 바닥 타원 폭발(ConstellationBlastRoutine)이 준다. 레이저는 외곽선을 그리는 연출만 한다.
-    // 잔상의 모든 폭발은 노바 마법진과 같은 발현 시점의 반지름(_blastRadius)을 쓴다.
+    // 잔상의 모든 폭발과 노바는 발현 시점의 반지름(_blastRadius)을 써서 보이는 범위와 피격 범위를 맞춘다.
     // 범위 밖 군집 나무의 배리어 깨기(_cluster)는 첫 폭발에서 한 번만 한다(깨진 배리어는 다시 생기지 않는다).
     private IEnumerator ConstellationManifestRoutine(List<Vector3> _groupKey, List<Vector3> _path, Vector3 _center, float _blastRadius, float _damagePerHit, int _hitCount, ConstellationCluster _cluster)
     {
@@ -4127,6 +4123,11 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         {
             for (int hit = 0; hit < _hitCount; hit++)
             {
+                // 발현음은 별자리 중심에서 잔상마다 울린다(긴 소리라 앞 잔상의 소리와 겹친다).
+                Sound.Play(SoundID.StarExplosion, _center);
+
+                // 노바를 레이저보다 먼저 꺼내 첫 발현의 재생 순서(같은 소팅 순서끼리의 앞뒤)를 예전과 같게 둔다.
+                inDungeonVFXManager.PlayConstellationNovaVFX(_center, _blastRadius);
                 FireConstellationLaser(_path);
                 StartCoroutine(ConstellationBlastRoutine(_center, _blastRadius, _damagePerHit, 0 == hit ? _cluster : default));
 
