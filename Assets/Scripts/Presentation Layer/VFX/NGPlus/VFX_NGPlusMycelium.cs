@@ -10,7 +10,8 @@ namespace PresentationLayer.VFX
     /// 흐름(발동 순간 0초)
     ///  1. 대폭발이 터지는 순간(뿌리 시각) 대폭발을 일으킨 나무 밑동에서 균사가 사방으로 퍼져 나온다.
     ///  2. 뻗기: 균사 본줄기(한쪽으로 완만하게 휜 곡선)가 나무뿌리처럼 바닥을 기어 다음 나무로 자란다. 군데군데 땅 위로 들떠
-    ///     아치를 그렸다 파고들고(줄기와 오른쪽 아래 그림자 사이로 땅이 보인다), 부모 쪽은 윗면 하이라이트가 있는 2px로 굵다.
+    ///     아치를 그렸다 파고들고(들뜬 곳은 줄기와 체커 그림자 사이로 땅이 보인다), 부모 쪽은 같은 색 2px로 굵다가 1px로 가늘어진다.
+    ///     줄기 곡선과 잔가지(자리·쪽·각도·길이)는 가지마다 따로 정해 규칙적인 무늬가 생기지 않게 한다. 색은 단계의 밝은 색 한 계열에 발광 세기로만 강약을 둔다.
     ///     자라는 끝에는 작은 빛 망울이 기어가고, 지나간 자리 양옆으로 잔가지가 돋아 자랐다가(일부는 한 번 더 갈라짐)
     ///     잠깐 머문 뒤 끝부터 거둬들여 사라진다.
     ///     나무 밑동에 닿으면 작은 반원 매듭으로 감는다. 나무를 못 찾은 가지는 땅을 조금 기다 멈춘다(막다른 끝 - 매듭·터짐 없음).
@@ -107,28 +108,35 @@ namespace PresentationLayer.VFX
             private const string AirSortingLayer = "FlyingItem";
             private const int AirSortingOrder = 10;
 
-            // 균사 본줄기 모양(픽셀). 부모에서 자식까지 한쪽으로 휜 완만한 곡선에 잔물결을 얹는다(곧은 꺾은선의 번개 같은 느낌을 피한다).
+            // 균사 본줄기 모양(픽셀). 줄기마다 다른 곡선이다: 한쪽으로 휜 정도, 휘는 마루의 자리(앞/뒤로 쏠림), 느린 S자 굽이, 잔물결을
+            // 각각 따로 정해 섞는다(모든 줄기가 같은 활 모양으로 휘어 복사한 것처럼 보이지 않게). 양끝은 곧게 밑동에서 빠져나와 곧장 닿는다.
             private const float BendRatio = 0.16f;
-            private const float BendMin = 3f;
+            private const float BendMin = 2f;
             private const float BendMax = 12f;
-            private const float RippleMax = 1.3f;
+            private const float SwayRatio = 0.6f;
+            private const float RippleMax = 1.6f;
             private const int KnotRadiusX = 4;
             private const int KnotRadiusY = 2;
 
             // 입체감(아이소메트릭): 본줄기는 군데군데 땅 위로 들떠 아치를 그렸다가 다시 땅으로 파고든다(나무뿌리처럼).
-            // 줄기는 들뜬 높이만큼 위에 그리고, 그림자는 땅 자리에서 오른쪽 아래로 한 칸 비켜 깐다 - 들뜬 곳은 줄기와 그림자 사이로 땅이 보인다.
-            // 부모 쪽 굵은 부분은 윗면 하이라이트 한 줄을 더해 2px 굵기(밝은 윗면 + 기본색 몸통)로, 자식 쪽으로 갈수록 1px로 가늘어진다.
-            private const float ArchHeight = 2.4f;
+            // 줄기는 들뜬 높이만큼 위에 그리고, 그림자는 ShadowMinLift 이상 들뜬 곳에만 땅 자리에 체커로 옅게 깐다 - 줄기와 그림자 사이로 땅이 보여야
+            // 들뜬 것으로 읽힌다(땅에 붙은 곳에 붙여 깔면 어두운 테두리로만 보인다).
+            // 부모 쪽은 같은 색 한 줄을 위에 더해 2px로 굵고, 자식 쪽으로 가며 한 칸 걸러 찍다가(체커로 가늘어짐) 1px이 된다.
+            private const float ArchHeight = 3.4f;
             private const float ArchLength = 26f;
-            private const float ThickPart = 0.5f;
+            private const int ShadowMinLift = 2;
+            private const float ThickPart = 0.42f;
+            private const float ThickTaper = 0.16f;
             private const float ThickMinLength = 28f;
 
             // 잔가지: 본줄기 끝이 지나간 뒤 옆으로 돋아 자랐다가(끝이 늘어남), 잠깐 머문 뒤 끝부터 거둬들여 사라진다.
-            // 일부는 중간에서 한 번 더 갈라진다. 뿌리 쪽은 본줄기 높이에서 시작해 끝으로 갈수록 땅으로 파고든다.
-            private const float TwigSpacing = 11f;
+            // 자리·쪽·각도·길이를 가지마다 따로 정한다(고른 간격으로 좌우를 번갈아 돋으면 생선뼈처럼 보인다). 간격은 들쭉날쭉하고
+            // 자식 쪽으로 갈수록 촘촘해진다(뿌리 끝이 더 잘게 갈라지는 것처럼). 일부는 중간에서 한 번 더 갈라진다.
+            // 뿌리 쪽은 본줄기 높이에서 시작해 끝으로 갈수록 땅으로 파고든다.
+            private const float TwigSpacing = 15f;
             private const int TwigMaxPerLink = 11;
-            private const float TwigLengthMin = 7f;
-            private const float TwigLengthSpread = 9f;
+            private const float TwigLengthMin = 6f;
+            private const float TwigLengthSpread = 10f;
             private const float TwigDelay = 0.04f;
             private const float TwigGrowSpeed = 70f;
             private const float TwigHoldMin = 0.22f;
@@ -153,15 +161,28 @@ namespace PresentationLayer.VFX
             private const float RingStartRadius = 3f;
             private const float RingReach = 9f;
 
-            // 포자 분출
-            private const float BurstGravity = 170f;
-            private const float BurstDrag = 4f;
-            private const float BurstLift = 6f;
+            // 포자 내쉼: 균사에 맞은 나무가 수관 곳곳에서 포자를 훅 내쉰다. 한 점에서 쏘아 올려 떨어뜨리면 불티처럼 보이므로,
+            // 수관 타원 안 여러 자리에서 바깥쪽으로 짧게 밀려 나온 뒤(항력으로 금방 멈춤) 가볍게 떠 흔들리며 반짝이다 사라진다.
+            // 색은 밝은 단계 색에 발광만 줄여 가고 어두운 색으로 식지 않는다(끝은 깜빡이며 사라진다).
+            private const float PuffDrag = 6f;
+            private const float PuffSpeedMin = 32f;
+            private const float PuffSpeedSpread = 46f;
+            private const float PuffEmitSpread = 0.12f;
+            private const float PuffLifeMin = 0.55f;
+            private const float PuffLifeSpread = 0.55f;
+            private const float PuffRiseMin = 5f;
+            private const float PuffRiseSpread = 10f;
+            private const float PuffSinkChance = 0.3f;
+            private const float PuffSink = 5f;
+            private const float PuffSwayMax = 3.5f;
             private const float MoteLife = 1.15f;
-            // 터질 때 포자가 퍼져 나오는 수관 높이(밑동에서 px)
-            private const int CanopyLift = 20;
+            // 수관 타원(밑동에서 높이, 가로·세로 반지름, px) - 포자가 나오는 자리
+            private const int CanopyLift = 21;
+            private const float CanopyRadiusX = 11f;
+            private const float CanopyRadiusY = 9f;
 
             // 마지막 터짐 뒤 입자·균사가 다 사라질 때까지
+            // (내쉰 포자는 길어야 PuffEmitSpread + PuffLifeMin + PuffLifeSpread = 1.22초라 이 안에 다 사라진다)
             private const float TailTime = MoteLife + 0.5f;
 
             private static readonly int[] BurstCountByTier = { 12, 12, 16, 20 };
@@ -176,7 +197,10 @@ namespace PresentationLayer.VFX
                 128, 86, 34,   226, 172, 78,   255, 212, 120,   255, 250, 236,
             };
 
-            // 그리는 순서 = 종류 번호 순서(그림자 → 잔가지 → 본줄기 몸통 → 윗면 하이라이트 → 매듭). 같은 칸이면 뒤에 그린 것이 보인다.
+            // 들뜬 줄기 그림자 색(sRGB). 단계 색이 아니라 땅을 어둡게 누른 중립색이고, 체커로 찍어 반투명한 땅 그림자처럼 보이게 한다.
+            private static readonly Color ShadowColor = new Color(40f / 255f, 72f / 255f, 74f / 255f, 1f);
+
+            // 그리는 순서 = 종류 번호 순서(그림자 → 잔가지 → 본줄기 몸통 → 굵은 부분 윗줄 → 매듭). 같은 칸이면 뒤에 그린 것이 보인다.
             private const byte KindShadow = 0;
             private const byte KindTwig = 1;
             private const byte KindThread = 2;
@@ -203,7 +227,7 @@ namespace PresentationLayer.VFX
                 // 마디로 오는 균사 본줄기 픽셀 범위(자라는 끝 찾기용)
                 public readonly int[] threadFirst = new int[NGPlusMyceliumNetwork.MaxNodes];
                 public readonly int[] threadEnd = new int[NGPlusMyceliumNetwork.MaxNodes];
-                // 부모 쪽이 굵은(윗면 하이라이트가 있는) 균사인지
+                // 부모 쪽이 굵은(윗줄이 더해진 2px) 균사인지
                 public readonly bool[] thick = new bool[NGPlusMyceliumNetwork.MaxNodes];
 
                 // 미리 래스터한 균사 픽셀: 자리, 나타나는 시각, 사라지는 시각, 속한 마디, 종류
@@ -228,6 +252,7 @@ namespace PresentationLayer.VFX
             private readonly PixelPainter airPainter = new PixelPainter();
             // 단계 x 색(4) - 정점 알파는 그릴 때 넣는다
             private readonly Color32[] palette = new Color32[4 * 4];
+            private Color32 shadowColor;
 
             // 래스터 작업 배열(주 스레드, Play에서만)
             private readonly int[] lineX = new int[512];
@@ -301,6 +326,11 @@ namespace PresentationLayer.VFX
                     if (ColorSpace.Linear == QualitySettings.activeColorSpace) color = color.linear;
                     palette[i] = (Color32)color;
                 }
+
+                Color shadow = ShadowColor;
+                if (ColorSpace.Linear == QualitySettings.activeColorSpace) shadow = shadow.linear;
+                shadowColor = (Color32)shadow;
+                shadowColor.a = 0;
             }
 
             public void SetMaterial(Material _material)
@@ -362,7 +392,7 @@ namespace PresentationLayer.VFX
                 bNeedsClear = true;
             }
             // 균사 래스터(주 스레드). 마디 i로 오는 균사 본줄기는 출발점에서 i까지 한쪽으로 완만하게 휜 곡선 + 잔물결이다(촘촘히 찍은 점을 Bresenham으로 잇는다).
-            // 본줄기 픽셀을 먼저 이어서 담고(자라는 끝을 찾을 수 있게), 윗면 하이라이트·그림자·잔가지·매듭을 뒤에 담는다.
+            // 본줄기 픽셀을 먼저 이어서 담고(자라는 끝을 찾을 수 있게), 굵은 부분 윗줄·그림자·잔가지·매듭을 뒤에 담는다.
             // 픽셀마다 나타나는 시각과 사라지는 시각을 미리 정해 두므로, 그릴 때는 시각만 비교한다.
             private void BuildPixels(Slot _slot)
             {
@@ -390,10 +420,14 @@ namespace PresentationLayer.VFX
                     float ty = dy / length;
                     float nx = -ty;
                     float ny = tx;
+                    // 줄기마다 따로: 한쪽으로 휜 정도(거의 곧은 것부터), 휘는 마루의 자리, 느린 S자 굽이, 잔물결의 세기·마디 수·위상.
                     float side = NGPlusMyceliumNetwork.Hash01(seed, i, 1) < 0.5f ? -1f : 1f;
-                    float bend = side * Mathf.Clamp(length * BendRatio, BendMin, BendMax) * (0.6f + 0.4f * NGPlusMyceliumNetwork.Hash01(seed, i, 2));
-                    float ripple = RippleMax * NGPlusMyceliumNetwork.Hash01(seed, i, 3);
-                    float waves = 1.5f + length / 40f;
+                    float bendScale = Mathf.Clamp(length * BendRatio, BendMin, BendMax);
+                    float bend = side * bendScale * (0.15f + 0.85f * NGPlusMyceliumNetwork.Hash01(seed, i, 2));
+                    float skew = Mathf.Lerp(0.6f, 1.6f, NGPlusMyceliumNetwork.Hash01(seed, i, 7));
+                    float sway = bendScale * SwayRatio * (2f * NGPlusMyceliumNetwork.Hash01(seed, i, 8) - 1f);
+                    float ripple = RippleMax * (0.3f + 0.7f * NGPlusMyceliumNetwork.Hash01(seed, i, 3));
+                    float waves = 1.2f + length / 45f * (0.6f + 0.8f * NGPlusMyceliumNetwork.Hash01(seed, i, 9));
                     float phase = NGPlusMyceliumNetwork.Hash01(seed, i, 4) * 6.2831853f;
                     int samples = Mathf.Clamp(Mathf.CeilToInt(length / 3f), 2, 120);
 
@@ -403,9 +437,9 @@ namespace PresentationLayer.VFX
                     for (int s = 1; s <= samples; s++)
                     {
                         float f = s / (float)samples;
-                        // 양끝은 곧게(밑동에서 곧장 빠져나와 곧장 닿는다), 가운데가 가장 많이 휜다.
-                        float envelope = Mathf.Sin(f * Mathf.PI);
-                        float offset = bend * envelope + ripple * envelope * Mathf.Sin(f * waves * 6.2831853f + phase);
+                        // 양끝은 곧게(밑동에서 곧장 빠져나와 곧장 닿는다). 휘는 마루는 skew만큼 앞뒤로 쏠리고, S자 굽이(sin 2πf)는 양끝에서 0이다.
+                        float envelope = Mathf.Sin(Mathf.Pow(f, skew) * Mathf.PI);
+                        float offset = bend * envelope + sway * Mathf.Sin(f * 6.2831853f) + ripple * envelope * Mathf.Sin(f * waves * 6.2831853f + phase);
                         int x = s == samples ? bx : Mathf.RoundToInt(ax + dx * f + nx * offset);
                         int y = s == samples ? by : Mathf.RoundToInt(ay + dy * f + ny * offset);
                         count = RasterLine(prevX, prevY, x, y, count);
@@ -435,33 +469,40 @@ namespace PresentationLayer.VFX
                     int threadCount = _slot.pixelCount - threadStart;
                     _slot.threadEnd[i] = _slot.pixelCount;
 
-                    // 윗면 하이라이트(부모 쪽 굵은 부분만, 끝은 들쭉날쭉하게 가늘어진다)와 그림자(땅 자리에서 오른쪽 아래로 한 칸)
+                    // 굵은 부분 윗줄(부모 쪽만, 몸통과 같은 색 - 명암을 넣지 않는다)과 들뜬 곳의 그림자
+                    float thickEnd = ThickPart * (0.75f + 0.5f * NGPlusMyceliumNetwork.Hash01(seed, i, 10));
                     for (int k = 0; k < threadCount; k++)
                     {
                         int p = threadStart + k;
                         float f = _slot.along[p] / 255f;
-                        if (_slot.thick[i] && f < ThickPart * (0.8f + 0.4f * NGPlusMyceliumNetwork.Hash01(seed, i, 2000 + k)))
+                        // 끝은 한 칸 걸러 찍어 가늘어진다.
+                        if (_slot.thick[i] && (f < thickEnd || (f < thickEnd + ThickTaper && 0 == (k & 1))))
                         {
                             AddPixel(_slot, _slot.px[p], _slot.py[p] + 1, _slot.appear[p], _slot.vanish[p], i, KindHighlight, f, _slot.lift[p]);
                         }
-                        AddPixel(_slot, _slot.px[p] + 1, _slot.py[p] - _slot.lift[p] - 1, _slot.appear[p], _slot.vanish[p], i, KindShadow, f, 0);
+                        AddShadow(_slot, p, i, f);
                     }
 
-                    // 잔가지: 본줄기를 따라 고르게(조금씩 어긋나게) 양옆으로 번갈아 돋는다.
+                    // 잔가지: 자리(들쭉날쭉한 간격, 자식 쪽으로 촘촘), 쪽(좌우 무작위), 각도, 길이를 가지마다 따로 정한다.
                     if (6 < threadCount)
                     {
-                        int twigCount = Mathf.Clamp(Mathf.RoundToInt(length / TwigSpacing), 1, TwigMaxPerLink);
-                        float firstSide = NGPlusMyceliumNetwork.Hash01(seed, i, 6) < 0.5f ? -1f : 1f;
-                        for (int r = 0; r < twigCount; r++)
+                        float f = 0.08f + 0.12f * NGPlusMyceliumNetwork.Hash01(seed, i, 6);
+                        for (int r = 0; r < TwigMaxPerLink && f < 0.94f; r++)
                         {
-                            float f = 0.1f + 0.82f * (r + 0.25f + 0.5f * NGPlusMyceliumNetwork.Hash01(seed, i, 40 + r)) / twigCount;
                             int anchor = threadStart + Mathf.Clamp(Mathf.RoundToInt(f * (threadCount - 1)), 0, threadCount - 1);
-                            float sideSign = (0 == (r & 1)) ? firstSide : -firstSide;
-                            float angle = (30f + 25f * NGPlusMyceliumNetwork.Hash01(seed, i, 50 + r)) * Mathf.Deg2Rad * sideSign;
+                            float sideSign = NGPlusMyceliumNetwork.Hash01(seed, i, 30 + r) < 0.5f ? -1f : 1f;
+                            float angle = (22f + 48f * NGPlusMyceliumNetwork.Hash01(seed, i, 50 + r)) * Mathf.Deg2Rad * sideSign;
                             float cos = Mathf.Cos(angle);
                             float sin = Mathf.Sin(angle);
-                            float twigLength = TwigLengthMin + TwigLengthSpread * NGPlusMyceliumNetwork.Hash01(seed, i, 60 + r);
+                            // 길이는 한쪽으로 몰린 분포(짧은 것이 많고 가끔 길다), 자식 쪽은 조금 짧다.
+                            float lengthRandom = NGPlusMyceliumNetwork.Hash01(seed, i, 60 + r);
+                            float twigLength = (TwigLengthMin + TwigLengthSpread * lengthRandom * Mathf.Sqrt(lengthRandom)) * (1.1f - 0.3f * f);
                             AddTwig(_slot, i, anchor, tx * cos - ty * sin, tx * sin + ty * cos, twigLength, 100 + r * 8, true);
+
+                            // 다음 자리: 간격이 들쭉날쭉하고(가끔 몰리거나 비고) 자식 쪽으로 갈수록 좁아진다.
+                            float gapRandom = NGPlusMyceliumNetwork.Hash01(seed, i, 40 + r);
+                            float gap = TwigSpacing * (0.35f + 1.9f * gapRandom * gapRandom) * (1.45f - 0.8f * f);
+                            f += gap / length;
                         }
                     }
 
@@ -513,7 +554,7 @@ namespace PresentationLayer.VFX
 
                 for (int p = first; p < last; p++)
                 {
-                    AddPixel(_slot, _slot.px[p] + 1, _slot.py[p] - _slot.lift[p] - 1, _slot.appear[p], _slot.vanish[p], _link, KindShadow, _slot.along[p] / 255f, 0);
+                    AddShadow(_slot, p, _link, _slot.along[p] / 255f);
                 }
 
                 if (_bCanFork && 4 < last - first && NGPlusMyceliumNetwork.Hash01(seed, _link, _key + 3) < ForkChance)
@@ -526,6 +567,20 @@ namespace PresentationLayer.VFX
                     float forkLength = 3f + 3f * NGPlusMyceliumNetwork.Hash01(seed, _link, _key + 6);
                     AddTwig(_slot, _link, forkAnchor, _dirX * cos - _dirY * sin, _dirX * sin + _dirY * cos, forkLength, _key + 7, false);
                 }
+            }
+
+            // 픽셀 _p가 ShadowMinLift 이상 들떴으면 땅 자리(오른쪽 아래로 한 칸)에 그림자를 깐다. 월드 픽셀 체커로 한 칸 걸러 찍어
+            // 반투명한 땅 그림자처럼 보이게 한다(자라는 동안에도 무늬가 흔들리지 않는다). 땅에 붙은 곳은 깔지 않는다.
+            private void AddShadow(Slot _slot, int _p, int _link, float _along)
+            {
+                int lift = _slot.lift[_p];
+                if (lift < ShadowMinLift) return;
+
+                int x = _slot.px[_p] + 1;
+                int y = _slot.py[_p] - lift - 1;
+                if (0 != ((x + y) & 1)) return;
+
+                AddPixel(_slot, x, y, _slot.appear[_p], _slot.vanish[_p], _link, KindShadow, _along, 0);
             }
 
             private void AddKnot(Slot _slot, int _cx, int _cy, float _appear, int _link)
@@ -773,26 +828,21 @@ namespace PresentationLayer.VFX
             }
 
             // 0 어두운 / 1 기본 / 2 밝은 / 3 뜨거운
-            // 종류 번호 순서대로 나눠 그린다(그림자 → 잔가지 → 본줄기 몸통 → 윗면 하이라이트 → 매듭, 같은 칸이면 뒤에 그린 것이 보인다).
+            // 종류 번호 순서대로 나눠 그린다(그림자 → 잔가지 → 본줄기 몸통 → 굵은 부분 윗줄 → 매듭, 같은 칸이면 뒤에 그린 것이 보인다).
             private void DrawThreads(Slot _slot, float _t)
             {
                 int tier = _slot.tier;
                 NGPlusMyceliumNetwork net = _slot.network;
 
-                // 그림자는 어두운 색을 한 번 더 눌러 채도를 낮춘다(몸통보다 땅 그림자에 가깝게).
-                Color32 shadow = Tone(tier, 0, 0f);
-                shadow.r = (byte)(shadow.r * 0.72f);
-                shadow.g = (byte)(shadow.g * 0.72f);
-                shadow.b = (byte)(shadow.b * 0.72f);
-                Color32 dim = Tone(tier, 1, 0.04f);
-                Color32 bodyThin = Tone(tier, 2, 0.16f);
-                Color32 bodyThick = Tone(tier, 1, 0.12f);
-                Color32 highlight = Tone(tier, 2, 0.32f);
-                Color32 twigColor = Tone(tier, 1, 0.1f);
+                // 색은 단계의 밝은 색 한 계열로만 쓰고 발광 세기로 강약을 둔다(어두운 단계 색은 줄기에 쓰지 않는다 - 테두리·명암처럼 보인다).
+                // 그림자만 땅을 누른 중립색이다.
+                Color32 shadow = shadowColor;
+                Color32 dim = Tone(tier, 2, 0f);
+                Color32 body = Tone(tier, 2, 0.28f);
+                Color32 twigColor = Tone(tier, 2, 0.18f);
                 Color32 twigFresh = Tone(tier, 2, 0.45f);
-                Color32 knotColor = Tone(tier, 2, 0.28f);
+                Color32 knotColor = Tone(tier, 2, 0.35f);
                 Color32 hot = Tone(tier, 3, 1f);
-                byte thickAlong = (byte)(ThickPart * 255f);
 
                 for (int pass = 0; pass < KindCount; pass++)
                 {
@@ -814,8 +864,8 @@ namespace PresentationLayer.VFX
                         }
                         else if (vanish - _t < DimLead)
                         {
-                            // 사라지기 직전 한 번 어두워진다.
-                            color = KindTwig == kind ? shadow : dim;
+                            // 사라지기 직전 한 번 식는다(발광만 줄고 색 계열은 그대로).
+                            color = dim;
                         }
                         else
                         {
@@ -838,11 +888,7 @@ namespace PresentationLayer.VFX
                                 }
                                 else if (age < TipLightTime)
                                 {
-                                    color = Tone(tier, 2, 0.7f + (0.16f - 0.7f) * (age / TipLightTime));
-                                }
-                                else if (KindHighlight == kind)
-                                {
-                                    color = highlight;
+                                    color = Tone(tier, 2, 0.7f + (0.28f - 0.7f) * (age / TipLightTime));
                                 }
                                 else if (KindKnot == kind)
                                 {
@@ -850,7 +896,7 @@ namespace PresentationLayer.VFX
                                 }
                                 else
                                 {
-                                    color = _slot.thick[link] && _slot.along[p] < thickAlong ? bodyThick : bodyThin;
+                                    color = body;
                                 }
                             }
                         }
@@ -974,13 +1020,14 @@ namespace PresentationLayer.VFX
                     int bx = _slot.nodeX[i];
                     int by = _slot.nodeY[i];
 
-                    DrawBurst(seed, i, bx, by + CanopyLift - (int)BurstLift, lt, tier);
+                    DrawPuff(seed, i, bx, by + CanopyLift, lt, tier);
                     DrawMotes(seed, i, bx, by + CanopyLift - 10, lt, tier);
                 }
             }
 
-            // 밑동에서 위로 뿜어 오르는 포자(항력 + 중력의 닫힌 식)
-            private void DrawBurst(uint _seed, int _node, int _bx, int _by, float _lt, int _tier)
+            // 수관 곳곳에서 훅 내쉬어지는 포자(닫힌 식: 바깥으로 밀려 나오는 항력 운동 + 느린 떠오름/가라앉음 + 흔들림).
+            // _cx, _cy는 수관 타원 중심이다.
+            private void DrawPuff(uint _seed, int _node, int _cx, int _cy, float _lt, int _tier)
             {
                 int count = BurstCountByTier[_tier];
                 for (int j = 0; j < count; j++)
@@ -988,22 +1035,40 @@ namespace PresentationLayer.VFX
                     float r0 = NGPlusMyceliumNetwork.Hash01(_seed, 1000 + _node, j);
                     float r1 = NGPlusMyceliumNetwork.Hash01(_seed, 2000 + _node, j);
                     float r2 = NGPlusMyceliumNetwork.Hash01(_seed, 3000 + _node, j);
-                    float life = 0.42f + 0.38f * r2;
-                    if (_lt >= life) continue;
+                    float r3 = NGPlusMyceliumNetwork.Hash01(_seed, 3500 + _node, j);
 
-                    float angle = (90f + (r0 - 0.5f) * 120f) * Mathf.Deg2Rad;
-                    float speed = 70f + 120f * r1;
-                    float e = (1f - Mathf.Exp(-BurstDrag * _lt)) / BurstDrag;
-                    int x = _bx + Mathf.RoundToInt(Mathf.Cos(angle) * speed * e);
-                    int y = _by + Mathf.RoundToInt(BurstLift + Mathf.Sin(angle) * speed * e - 0.5f * BurstGravity * _lt * _lt);
+                    // 한꺼번에가 아니라 조금씩 엇갈려 나온다.
+                    float age = _lt - PuffEmitSpread * r3 * r3;
+                    float life = PuffLifeMin + PuffLifeSpread * r2;
+                    if (age < 0f || age >= life) continue;
 
-                    float u = _lt / life;
-                    Color32 color = u < 0.15f ? Tone(_tier, 3, 1f)
-                        : u < 0.4f ? Tone(_tier, 2, 0.6f)
-                        : u < 0.75f ? Tone(_tier, 1, 0.2f)
-                        : Tone(_tier, 0, 0f);
+                    // 나오는 자리: 수관 타원 안(가장자리 쪽이 많게), 밀려 나가는 방향은 그 자리의 바깥쪽에 위쪽을 조금 더한다.
+                    float angle = r0 * 6.2831853f;
+                    float radius = Mathf.Sqrt(0.25f + 0.75f * r1);
+                    float ox = Mathf.Cos(angle);
+                    float oy = Mathf.Sin(angle);
+                    float sx = _cx + ox * CanopyRadiusX * radius;
+                    float sy = _cy + oy * CanopyRadiusY * radius;
+                    float speed = PuffSpeedMin + PuffSpeedSpread * r2;
+                    float vx = ox * speed;
+                    float vy = (oy * 0.8f + 0.35f) * speed;
 
-                    int shape = (0 == (j & 3) && u < 0.3f) ? PixelPainter.ShapePlus : PixelPainter.ShapeDot;
+                    // 밀려 나온 뒤에는 가볍게 떠오르거나(대부분) 천천히 가라앉고, 좌우로 흔들린다(흔들림은 서서히 붙는다).
+                    float drift = r3 < PuffSinkChance ? -PuffSink : PuffRiseMin + PuffRiseSpread * r1;
+                    float sway = PuffSwayMax * (0.4f + 0.6f * r0) * (1f - Mathf.Exp(-3f * age)) * Mathf.Sin(age * (4f + 3f * r2) + r3 * 6.2831853f);
+                    float e = (1f - Mathf.Exp(-PuffDrag * age)) / PuffDrag;
+                    int x = Mathf.RoundToInt(sx + vx * e + sway);
+                    int y = Mathf.RoundToInt(sy + vy * e + drift * age);
+
+                    // 처음엔 밝게 번쩍이고, 발광만 차츰 줄어든다. 마지막 4분의 1은 깜빡이며 사라진다(어두운 색으로 식지 않는다).
+                    float u = age / life;
+                    if (0.75f <= u && Mathf.Sin(age * 24f + r0 * 6.2831853f) < 0f) continue;
+                    Color32 color = age < 0.05f ? Tone(_tier, 3, 1f)
+                        : u < 0.35f ? Tone(_tier, 2, Mathf.Lerp(0.7f, 0.3f, u / 0.35f))
+                        : u < 0.75f ? Tone(_tier, 2, 0.2f)
+                        : Tone(_tier, 2, 0.05f);
+
+                    int shape = (0 == (j & 3) && age < 0.12f) ? PixelPainter.ShapePlus : PixelPainter.ShapeDot;
                     airPainter.Shape(shape, x, y, color);
                 }
             }
@@ -1026,11 +1091,12 @@ namespace PresentationLayer.VFX
                     int x = _bx + Mathf.RoundToInt((r0 - 0.5f) * 18f + Mathf.Sin(age * 5f + phase) * 3f);
                     int y = _by + Mathf.RoundToInt(10f + age * (16f + 14f * r1));
 
+                    // 끝은 어두운 색으로 식지 않고 옅어지며 깜빡여 사라진다.
                     float u = age / life;
                     float twinkle = 0.5f + 0.5f * Mathf.Sin(age * 15f + phase);
+                    if (0.7f <= u && twinkle < 0.5f) continue;
                     Color32 color = u < 0.7f ? Tone(_tier, 2, 0.3f + 0.7f * twinkle)
-                        : u < 0.88f ? Tone(_tier, 1, 0.2f)
-                        : Tone(_tier, 0, 0f);
+                        : Tone(_tier, 2, 0.05f);
 
                     airPainter.Dot(x, y, color);
                 }
