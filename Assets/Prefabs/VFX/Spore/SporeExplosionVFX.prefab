@@ -119,5 +119,3 @@ MonoBehaviour:
   - {fileID: 9083448639663706478, guid: 8750e7ebdd334a04699246440e575215, type: 3}
   - {fileID: 1248392021980708011, guid: 8750e7ebdd334a04699246440e575215, type: 3}
   - {fileID: 1272754485713083635, guid: 8750e7ebdd334a04699246440e575215, type: 3}
-  shadowMaterial: {fileID: 2100000, guid: f4ec9c413753ea0438bf1d0dc043a689, type: 2}
-  shadowDropPixels: 4
