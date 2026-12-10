@@ -1850,6 +1850,15 @@ public class TreeVisualComponent : MonoBehaviour
 
     // VFX 재생에 필요한 위치/회전/색상 데이터를 외부(InDungeonVFXManager)에 제공한다.
     public Vector3 GetTopRootPosition() => topRoot != null ? topRoot.position : transform.position;
+
+    /// <summary>윗부분 그림의 위 끝 높이(월드 y). 그림이 없으면 윗부분 루트 높이. 나무 위에 띄우는 안내 화살표 자리용.</summary>
+    public float GetTopSpriteTopWorldY()
+    {
+        if (topRenderer == null || topRenderer.sprite == null) return GetTopRootPosition().y;
+
+        Transform topTransform = topRenderer.transform;
+        return topTransform.position.y + topRenderer.sprite.bounds.max.y * topTransform.lossyScale.y;
+    }
     public Vector3 GetBottomRootPosition() => bottomRoot != null ? bottomRoot.position : transform.position;
     public Quaternion GetTopRootRotation() => topRoot != null ? topRoot.rotation : Quaternion.identity;
     public Quaternion GetBottomRootRotation() => bottomRoot != null ? bottomRoot.rotation : Quaternion.identity;

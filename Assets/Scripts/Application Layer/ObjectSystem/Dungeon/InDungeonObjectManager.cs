@@ -1355,6 +1355,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
             StopDelayedGrassOpen();
             ClearTrees();
 
+            // 별뿌리숲 기믹 안내 화살표는 캐릭터가 조작 가능해질 때(이 뒤) 안내가 다시 뜨면 켜진다.
+            SetStarMarkGuideActive(false);
+
             // 보석 사망 이펙트 공유 이미터를 던전이 공개되기 전에 만든다(이번 원정에서 나올 수 있는 단계만).
             // 계열·1스테이지 임팩트는 아래 초기 스폰에서 나무가 나올 때 만든다(OnGetTree).
             inDungeonVFXManager?.PrewarmGemTreeDeadVFX(GetMaxGemStageThisRun());
@@ -2510,6 +2513,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
             inDungeonVFXManager?.ReleaseBrandStarWrap(brandWrap);
         }
 
+        // 별뿌리숲 기믹 안내 중이면 이 나무 위 화살표를 내린다(쓰러짐·원정 정리 모두 여기를 지난다).
+        if (0 < starMarkGuideIndicators.Count) HideStarMarkGuideIndicator(_tree, true);
+
         // 나무는 스폰 뒤 이동하지 않으므로 스폰 때 기록한 셀(SetCellPos)을 그대로 쓴다 - Tilemap.WorldToCell 네이티브 호출 생략.
         // (ClearTrees는 반환 전에 위치를 맵 밖으로 옮겨 예전엔 음수 셀로 건너뛰었지만, 어차피 직후 treeGridMap 전체를 비우므로 결과는 같다)
         Vector3Int cellPos = _tree.CellPos;
@@ -2603,6 +2609,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         quakeTreeLaunch?.Tick(Time.deltaTime);
 
         TickQuakeCooldown();
+
+        // 별뿌리숲 기믹 안내 중에만 화면 근처 별 표식 나무에 화살표를 나눠 띄운다(안내 중이 아니면 바로 돌아간다).
+        TickStarMarkGuide();
     }
 
     private void OnDestroy()
@@ -2899,6 +2908,218 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     {
         if (itemManager != null) itemManager.CollectGuideEmbers(_results);
         else _results.Clear();
+    }
+
+    // ── 별뿌리숲 기믹 안내: 별 표식 나무 화살표 ──
+    // 안내(Quest UI)가 떠 있는 동안만 별 표식 나무에 화살표(용암숲 불씨 화살표와 같은 프리팹)를 띄운다.
+    // 숲 하나에 별 표식 나무가 500그루 넘게 있어(2026-11-29 실측 510~535) 전부 띄우면 안내가 켜지는 한 프레임에 화살표 생성이
+    // 몰리고(500개 생성만 에디터 7~8ms), 화면 밖 화살표까지 매 프레임 위치를 갱신한다. 그래서
+    // - 카메라 화면에 여유(starMarkGuideShowMargin)를 더한 범위 안의 나무에만 띄우고, 그보다 넓은 범위(starMarkGuideHideMargin) 밖으로
+    //   나가면 내린다(경계에서 깜빡이지 않게 두 범위를 둔다). 범위 밖 화살표는 화면에 안 보이므로 연출 없이 바로 내린다.
+    // - 새로 띄우는 화살표는 한 프레임에 starMarkGuideMaxShowsPerFrame개까지, 화면 가운데에 가까운 나무부터 띄운다.
+    // 쓰러진 나무는 풀로 돌아갈 때(OnReleaseTree) 화살표를 내리고, 안내가 끝나면(클리어·못 깸) 전부 내린다.
+    [Header("별뿌리숲 기믹 안내")]
+    [SerializeField, Tooltip("별 표식 나무 윗부분 그림의 위 끝에서 화살표를 더 띄우는 높이(월드 단위)")]
+    private float starMarkGuideIndicatorMargin = 0.5f;
+    [SerializeField, Tooltip("카메라 화면 가장자리에서 이만큼 바깥(월드 단위, 나무 밑동 기준)까지의 별 표식 나무에 화살표를 띄운다. 화살표가 밑동보다 2유닛쯤 위에 떠서 그보다 크게 잡는다")]
+    private float starMarkGuideShowMargin = 3f;
+    [SerializeField, Tooltip("화살표를 띄운 나무가 화면 가장자리에서 이만큼 바깥(월드 단위)으로 벗어나면 내린다. 띄우는 범위보다 커야 경계에서 깜빡이지 않는다")]
+    private float starMarkGuideHideMargin = 5f;
+    [SerializeField, Min(1), Tooltip("한 프레임에 새로 띄우는 화살표 수 상한(화면 가운데에 가까운 나무부터)")]
+    private int starMarkGuideMaxShowsPerFrame = 6;
+
+    // 안내 대상 나무 하나. 나무는 스폰 뒤 움직이지 않으므로(SpawnTreeAt·ClearTrees 때만 움직임) 밑동 위치는 안내가 켜질 때 한 번만 읽는다.
+    private struct StarMarkGuideCandidate
+    {
+        public TreeObj tree;
+        public Vector2 position;
+        public bool bShown;
+    }
+
+    private struct StarMarkGuidePending
+    {
+        public int candidateIndex;
+        public float sqrDistance;
+    }
+
+    private bool bStarMarkGuideActive;
+    private readonly List<StarMarkGuideCandidate> starMarkGuideCandidates = new List<StarMarkGuideCandidate>(64);
+    private readonly List<StarMarkGuidePending> starMarkGuidePending = new List<StarMarkGuidePending>(32);
+    private readonly Dictionary<TreeObj, QuestIndicator> starMarkGuideIndicators = new Dictionary<TreeObj, QuestIndicator>(16);
+    private readonly Stack<QuestIndicator> freeStarMarkGuideIndicators = new Stack<QuestIndicator>(16);
+    private readonly List<TreeObj> starMarkGuideCleanupList = new List<TreeObj>(16);
+    private Camera starMarkGuideCamera;
+    // 나무에는 반짝임을 넣지 않는다. 반짝임은 나무 피격 번쩍임과 같은 셰이더 값(_FlashAmount)을 매 프레임 덮어써 타격감을 지운다.
+    private static readonly SpriteRenderer[] NoShimmerRenderers = new SpriteRenderer[0];
+    // List.Sort(Comparison)은 정렬마다 비교 객체를 새로 만들어서 IComparer 하나를 두고 쓴다.
+    private sealed class StarMarkGuidePendingComparer : IComparer<StarMarkGuidePending>
+    {
+        public static readonly StarMarkGuidePendingComparer Instance = new StarMarkGuidePendingComparer();
+        public int Compare(StarMarkGuidePending _a, StarMarkGuidePending _b) => _a.sqrDistance.CompareTo(_b.sqrDistance);
+    }
+
+    /// <summary>
+    /// 별뿌리숲 기믹 안내(Quest UI)가 시작되거나(true) 끝날 때(false) InDungeonSystem이 부른다.
+    /// 켜지면 살아 있는 별 표식 나무를 후보로 모으고, 화살표는 TickStarMarkGuide가 화면 근처 나무에만 나눠 띄운다.
+    /// </summary>
+    public void SetStarMarkGuideActive(bool _bActive)
+    {
+        bStarMarkGuideActive = _bActive;
+        starMarkGuideCandidates.Clear();
+        starMarkGuidePending.Clear();
+        // 게임 카메라는 씬마다 새로 생긴다(CameraFinder가 씬을 불러올 때 다시 찾는다). 지난 씬의 카메라가 남아 있어도
+        // 그것을 계속 쓰지 않도록 안내가 켜지고 꺼질 때마다 다시 찾게 한다.
+        starMarkGuideCamera = null;
+
+        if (false == _bActive)
+        {
+            HideAllStarMarkGuideIndicators();
+            return;
+        }
+
+        for (int i = 0; i < activeTrees.Count; i++)
+        {
+            TreeObj tree = activeTrees[i];
+            if (tree == null || false == tree.bStarMarked || tree.bDead) continue;
+
+            starMarkGuideCandidates.Add(new StarMarkGuideCandidate
+            {
+                tree = tree,
+                position = tree.transform.position,
+                bShown = starMarkGuideIndicators.ContainsKey(tree),
+            });
+        }
+    }
+
+    // Update에서 부른다. 안내 중이 아니면 바로 돌아간다.
+    private void TickStarMarkGuide()
+    {
+        if (false == bStarMarkGuideActive || 0 == starMarkGuideCandidates.Count) return;
+
+        if (starMarkGuideCamera == null)
+        {
+            starMarkGuideCamera = CameraFinder.Instance != null ? CameraFinder.Instance.PPMainCamera : null;
+            if (starMarkGuideCamera == null) starMarkGuideCamera = Camera.main;
+            if (starMarkGuideCamera == null) return;
+        }
+
+        // 풀로 돌아갔거나 쓰러진 나무는 후보에서 뺀다(화살표는 OnReleaseTree가 이미 내렸다).
+        // 아래 범위 검사가 후보 번호를 기록하므로 빼기는 먼저 따로 한다.
+        for (int i = starMarkGuideCandidates.Count - 1; i >= 0; i--)
+        {
+            TreeObj tree = starMarkGuideCandidates[i].tree;
+            if (tree != null && false == tree.IsPooled && false == tree.bDead && tree.bStarMarked) continue;
+
+            if (tree != null) HideStarMarkGuideIndicator(tree, true);
+
+            int lastIdx = starMarkGuideCandidates.Count - 1;
+            if (i != lastIdx) starMarkGuideCandidates[i] = starMarkGuideCandidates[lastIdx];
+            starMarkGuideCandidates.RemoveAt(lastIdx);
+        }
+
+        Transform cameraTransform = starMarkGuideCamera.transform;
+        Vector3 cameraPos = cameraTransform.position;
+        float halfHeight = starMarkGuideCamera.orthographicSize;
+        float halfWidth = halfHeight * starMarkGuideCamera.aspect;
+        float showMargin = starMarkGuideShowMargin;
+        float hideMargin = Mathf.Max(starMarkGuideShowMargin, starMarkGuideHideMargin);
+
+        starMarkGuidePending.Clear();
+        for (int i = 0; i < starMarkGuideCandidates.Count; i++)
+        {
+            StarMarkGuideCandidate candidate = starMarkGuideCandidates[i];
+            float dx = Mathf.Abs(candidate.position.x - cameraPos.x) - halfWidth;
+            float dy = Mathf.Abs(candidate.position.y - cameraPos.y) - halfHeight;
+
+            if (candidate.bShown)
+            {
+                if (dx <= hideMargin && dy <= hideMargin) continue;
+
+                HideStarMarkGuideIndicator(candidate.tree, true);
+                candidate.bShown = false;
+                starMarkGuideCandidates[i] = candidate;
+            }
+            else if (dx <= showMargin && dy <= showMargin)
+            {
+                float cx = candidate.position.x - cameraPos.x;
+                float cy = candidate.position.y - cameraPos.y;
+                starMarkGuidePending.Add(new StarMarkGuidePending { candidateIndex = i, sqrDistance = cx * cx + cy * cy });
+            }
+        }
+
+        if (0 == starMarkGuidePending.Count) return;
+
+        int showCount = Mathf.Min(starMarkGuidePending.Count, Mathf.Max(1, starMarkGuideMaxShowsPerFrame));
+        if (showCount < starMarkGuidePending.Count) starMarkGuidePending.Sort(StarMarkGuidePendingComparer.Instance);
+
+        for (int k = 0; k < showCount; k++)
+        {
+            int index = starMarkGuidePending[k].candidateIndex;
+            StarMarkGuideCandidate candidate = starMarkGuideCandidates[index];
+            if (false == ShowStarMarkGuideIndicator(candidate.tree)) break;
+
+            candidate.bShown = true;
+            starMarkGuideCandidates[index] = candidate;
+        }
+
+        starMarkGuidePending.Clear();
+    }
+
+    // 화살표를 띄웠으면(이미 떠 있으면) true. 프리팹이 없으면 false.
+    private bool ShowStarMarkGuideIndicator(TreeObj _tree)
+    {
+        if (starMarkGuideIndicators.ContainsKey(_tree)) return true;
+
+        QuestIndicator indicator;
+        if (0 < freeStarMarkGuideIndicators.Count)
+        {
+            indicator = freeStarMarkGuideIndicators.Pop();
+        }
+        else
+        {
+            EmberItemController emberController = itemManager != null ? itemManager.emberItemController : null;
+            QuestIndicator prefab = emberController != null ? emberController.GuideIndicatorPrefab : null;
+            if (prefab == null) return false;
+
+            indicator = Instantiate(prefab, transform);
+            indicator.HideImmediately();
+        }
+
+        // 나무는 스폰 뒤 움직이지 않으므로 꼭대기 높이는 띄우는 순간 한 번만 잰다.
+        Vector3 treePos = _tree.transform.position;
+        float topY = _tree.treeVisualComponent != null ? _tree.treeVisualComponent.GetTopSpriteTopWorldY() : treePos.y;
+        Vector3 offset = new Vector3(0f, topY - treePos.y + starMarkGuideIndicatorMargin, 0f);
+
+        starMarkGuideIndicators.Add(_tree, indicator);
+        indicator.Show(_tree.transform, offset, NoShimmerRenderers);
+        return true;
+    }
+
+    // _bImmediately: 나무가 풀로 돌아갈 때. 퇴장 연출 중에도 화살표는 대상을 따라가므로, 그 사이 이 나무가 다른 자리로
+    // 재사용되면 화살표가 따라가 버린다. 나무가 사라지는 순간이라 연출 없이 바로 내린다.
+    private void HideStarMarkGuideIndicator(TreeObj _tree, bool _bImmediately)
+    {
+        if (false == starMarkGuideIndicators.TryGetValue(_tree, out QuestIndicator indicator)) return;
+
+        starMarkGuideIndicators.Remove(_tree);
+        if (indicator == null) return;
+
+        if (_bImmediately) indicator.HideImmediately();
+        else indicator.Hide();
+        freeStarMarkGuideIndicators.Push(indicator);
+    }
+
+    private void HideAllStarMarkGuideIndicators()
+    {
+        if (0 == starMarkGuideIndicators.Count) return;
+
+        starMarkGuideCleanupList.Clear();
+        starMarkGuideCleanupList.AddRange(starMarkGuideIndicators.Keys);
+        for (int i = 0; i < starMarkGuideCleanupList.Count; i++)
+        {
+            HideStarMarkGuideIndicator(starMarkGuideCleanupList[i], false);
+        }
+        starMarkGuideCleanupList.Clear();
     }
 
     /// <summary>

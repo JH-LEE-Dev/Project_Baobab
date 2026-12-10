@@ -149,6 +149,9 @@ public class EmberItemController : MonoBehaviour
 
     public bool bEnabled => bEnabledThisRun;
 
+    // 별뿌리숲 기믹 안내의 별 표식 나무 화살표도 같은 프리팹을 쓴다(InDungeonObjectManager.SetStarMarkGuideActive).
+    public QuestIndicator GuideIndicatorPrefab => guideIndicatorPrefab;
+
     public void Initialize(ICharacter _character, IEnvironmentProvider _environmentProvider)
     {
         character = _character;

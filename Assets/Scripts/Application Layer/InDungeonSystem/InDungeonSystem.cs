@@ -519,19 +519,23 @@ public class InDungeonSystem : MonoBehaviour
     }
 
     // 용암숲 기믹 안내가 떠 있는 동안만 불씨 화살표·첫 나무 불씨 추적을 켠다(클리어·원정 종료로 내려가면 끈다).
+    // 별뿌리숲 기믹 안내가 떠 있는 동안만 별 표식 나무 화살표를 켠다.
     private void RegionGuideStarted(RegionGuideStartedSignal _signal)
     {
         if (_signal.step == TutorialStep.MagmaForestGuide) inDungeonObjectManager.SetEmberGuideActive(true);
+        else if (_signal.step == TutorialStep.StarrootForestGuide) inDungeonObjectManager.SetStarMarkGuideActive(true);
     }
 
     private void RegionGuideCompleted(RegionGuideCompletedSignal _signal)
     {
         if (_signal.step == TutorialStep.MagmaForestGuide) inDungeonObjectManager.SetEmberGuideActive(false);
+        else if (_signal.step == TutorialStep.StarrootForestGuide) inDungeonObjectManager.SetStarMarkGuideActive(false);
     }
 
     private void RegionGuideAborted(RegionGuideAbortedSignal _signal)
     {
         if (_signal.step == TutorialStep.MagmaForestGuide) inDungeonObjectManager.SetEmberGuideActive(false);
+        else if (_signal.step == TutorialStep.StarrootForestGuide) inDungeonObjectManager.SetStarMarkGuideActive(false);
     }
 
     private void GoHome(GoHomeButtonClickedSignal goHomeButtonClickedSignal)
