@@ -1,4 +1,4 @@
-﻿{
+{
   "jsonId": 15,
   "entries": [
     {
@@ -340,24 +340,24 @@
     {
       "id": 15,
       "key": "StarrootForestGuide_Desc",
-      "kr": "별자리 발현은 나무의 방어막을 해제합니다.",
-      "en": "Constellation Strike then breaks the barriers it hits.",
-      "zhHans": "星座显现会解除被击中树木的屏障。",
-      "zhHant": "星座顯現會解除被擊中樹木的屏障。",
-      "ja": "星座発現が当たった木はバリアが解除される。",
-      "de": "Der Sternbildschlag bricht dann die Barrieren.",
+      "kr": "<COLOR=ff5d8f>별자리 발현</COLOR>은 나무의 방어막을 해제합니다.",
+      "en": "<COLOR=ff5d8f>Constellation Strike</COLOR> then breaks the barriers it hits.",
+      "zhHans": "<COLOR=ff5d8f>星座显现</COLOR>会解除被击中树木的屏障。",
+      "zhHant": "<COLOR=ff5d8f>星座顯現</COLOR>會解除被擊中樹木的屏障。",
+      "ja": "<COLOR=ff5d8f>星座発現</COLOR>が当たった木はバリアが解除される。",
+      "de": "Der <COLOR=ff5d8f>Sternbildschlag</COLOR> bricht dann die Barrieren.",
       "fr": "La <COLOR=ff5d8f>Frappe de la constellation</COLOR> brise alors les barrières.",
-      "pt": "O Golpe da constelação rompe então as barreiras.",
+      "pt": "O <COLOR=ff5d8f>Golpe da constelação</COLOR> rompe então as barreiras.",
       "es": "Así, el <COLOR=ff5d8f>Despertar de constelación</COLOR> rompe barreras.",
       "ru": "Так <COLOR=ff5d8f>Пробуждение созвездия</COLOR> снимет барьеры.",
       "pl": "<COLOR=ff5d8f>Przebudzenie konstelacji</COLOR> niszczy wtedy bariery.",
-      "tr": "Ardından Takımyıldızı Uyanışı bariyerleri kırar.",
+      "tr": "Ardından <COLOR=ff5d8f>Takımyıldızı Uyanışı</COLOR> bariyerleri kırar.",
       "esLatam": "Así, el <COLOR=ff5d8f>Despertar de constelación</COLOR> rompe barreras.",
       "it": "Il <COLOR=ff5d8f>Risveglio della costellazione</COLOR> rompe poi le barriere.",
       "uk": "Тоді <COLOR=ff5d8f>Пробудження сузір’я</COLOR> знімає бар’єри.",
       "cs": "<COLOR=ff5d8f>Probuzení souhvězdí</COLOR> pak ruší bariéry stromů.",
       "ind": "<COLOR=ff5d8f>Kebangkitan Rasi</COLOR> pun menghancurkan barier.",
-      "vi": "Khi đó, Thức tỉnh chòm sao sẽ phá rào chắn.",
+      "vi": "Khi đó, <COLOR=ff5d8f>Thức tỉnh chòm sao</COLOR> sẽ phá rào chắn.",
       "enumType": "",
       "enumValue": ""
     }
