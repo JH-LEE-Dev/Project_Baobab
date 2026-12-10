@@ -118,7 +118,7 @@ public class UI_InventorySlot : MonoBehaviour, IPointerEnterHandler, IPointerExi
         if (null != currencyFont)
         {
             currencyFont.Initialize();
-            currencyFont.SetMode(CurrencyFontAlignmentMode.Center);
+            currencyFont.SetMode(CurrencyFontAlignmentMode.Right);
 
             if (null != CameraFinder.Instance)
             {
