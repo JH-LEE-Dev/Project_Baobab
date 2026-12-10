@@ -1003,6 +1003,8 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         _n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeStatDataBase"));
         // 새 게임+ 별빛 물결 유성우의 땅 겹쳐 그리기 머티리얼(NGPlusStarWaveGround). 비면 땅 겹쳐 그리기 없이 돈다.
         _n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusMeteorWaveGroundMaterial"));
+        // 새 게임+ 균사망 연쇄 재질(M_NGPlusMycelium). 데모는 드라이버를 만들지 않는다.
+        _n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusMyceliumMaterial"));
         // 새 게임+ 원목 가치·가공량 표도 같은 이유로 끊는다.
         _n += EditComponents(_root, "LogProcessingManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusLogItemValueDataBase") + ClearRef(_so, "ngPlusLogDurabilityDataBase"));
         _n += EditComponents(_root, "InventoryManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusLogItemValueDataBase"));

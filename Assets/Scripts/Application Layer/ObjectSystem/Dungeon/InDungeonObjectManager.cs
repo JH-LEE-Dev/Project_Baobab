@@ -135,6 +135,35 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // 던전 정리 때 올라간다. 한 프레임 뒤에 터지려고 기다리던 대폭발이 다음 맵의 나무를 때리지 않게 한다.
     private int sporeBigExplosionVersion = 0;
 
+    // [새 게임+ 전용] 포자 대폭발에 "균사망 연쇄"를 덧붙인다. 대폭발(판정·이펙트·소리)은 그대로 두고, 대폭발이 터지면
+    // 그 나무 밑동에서 균사가 사방으로 퍼져 범위 밖 나무로 뻗어 닿는 나무마다 터지고, 터진 나무에서 다시 다음 나무로 뻗는다
+    // (대폭발과 같은 단계 피해 + 피해 증폭, NGPlusMyceliumBuilder, VFX_NGPlusMycelium). 대폭발 범위 안 나무는 잇지 않는다(이미 맞았다).
+    // 잇는 그루 수·거리·빠르기는 밸런스 작업 전 임시값이다. 일반 모드는 쓰지 않는다.
+    [Header("새 게임+ 균사망 연쇄")]
+    [SerializeField, Range(1, NGPlusMycelium_MaxLinks), Tooltip("I단계 균사가 잇는 나무 수")]
+    private int ngPlusMyceliumTier1Links = 6;
+    [SerializeField, Range(1, NGPlusMycelium_MaxLinks)] private int ngPlusMyceliumTier2Links = 9;
+    [SerializeField, Range(1, NGPlusMycelium_MaxLinks)] private int ngPlusMyceliumTier3Links = 12;
+    [SerializeField, Tooltip("I단계 대폭발 중심에서 균사가 닿을 수 있는 거리 - 등각 타원 장반경(대폭발 범위와 같은 단위)")]
+    private float ngPlusMyceliumTier1Reach = 6f;
+    [SerializeField] private float ngPlusMyceliumTier2Reach = 7f;
+    [SerializeField] private float ngPlusMyceliumTier3Reach = 8f;
+    [SerializeField, Tooltip("균사가 마디에서 다음 나무로 한 번에 건너는 최대 거리(등각, 첫 가지는 대폭발 가장자리부터 잰다)")]
+    private float ngPlusMyceliumHopMax = 3f;
+    [SerializeField, Tooltip("균사가 바닥을 기어 자라는 빠르기(월드/초) - 닿은 나무가 터지면 그 나무에서 다음 균사가 돋는다")]
+    private float ngPlusMyceliumGrowSpeed = 6f;
+    [SerializeField, Tooltip("균사망 연쇄 재질(BrandWrapGlow 셰이더)")]
+    private Material ngPlusMyceliumMaterial;
+    private const int NGPlusMycelium_MaxLinks = PresentationLayer.VFX.NGPlusMyceliumNetwork.MaxNodes - 4;
+    // 균사에 맞은 나무가 단계 색으로 번쩍이는 길이(기본 흰 번쩍임 0.15초보다 조금 길게)
+    private const float NGPlusMyceliumTreeFlashDuration = 0.24f;
+    // 대폭발이 터지는 순간 그 나무 밑동에서 균사가 뻗기 시작한다.
+    private static float NGPlusMyceliumRootStartTime => PresentationLayer.VFX.VFX_SporeBigExplosion.BurstDelay;
+    // 밑동에서 나는 가지 수(못 찾은 가지는 범위 밖까지 조금 기다 멈춘다), 마디마다 갈라지는 가지 수 - 한 덩어리로 뭉치지 않고 덩굴처럼 뻗는다.
+    private const int NGPlusMyceliumRootBranches = 3;
+    private const int NGPlusMyceliumBranches = 2;
+    private readonly Stack<NGPlusMyceliumChain> spareMyceliumChains = new Stack<NGPlusMyceliumChain>();
+
     // "별빛 나침반" - "3-2"(StarrootForest_2)에서 확률 드랍, "3-3"(StarrootForest_3) 이후 모든 숲에서 구제 보장.
     // 한 곳에서 획득하면 다른 숲에서는 더 이상 드랍되지 않는다(영구 플래그).
     // 효과: 플레이어 공격으로 나무를 벨 때마다 유성우 게이지가 차고, 가득 차면 지속시간 동안 발동 순간의 캐릭터 주변
@@ -990,6 +1019,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         bSporePotionSpawnedThisRun = false;
         sporePotionFluffyTreeKillCount = 0;
         sporePotionTierThisRun = GetLootGrowthTier(LootType.SporePotion);
+        // [새 게임+] 균사망 연쇄 드라이버를 첫 발동 전에 만들어 둔다(첫 발동 프레임에 메쉬를 만들지 않게).
+        if (NewGamePlusMode.IsActive && 0 < sporePotionTierThisRun) PresentationLayer.VFX.VFX_NGPlusMycelium.Prepare(ngPlusMyceliumMaterial);
 
         bStarCompassSpawnedThisRun = false;
         starCompassTreeKillCount = 0;
@@ -1730,6 +1761,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         bMeteorShowerActive = false;
         // 새 게임+ 별빛 물결도 바로 끝낸다(숲의 숨결 전역값을 돌려준다).
         NGPlusStarWave.End();
+        // 새 게임+ 균사망도 지운다(판정은 위 sporeBigExplosionVersion으로 멈춘다). 일반 모드에서는 드라이버가 없어 아무것도 하지 않는다.
+        PresentationLayer.VFX.VFX_NGPlusMycelium.StopAll();
         // 퍼지던 지진("흑요 부적" 효과)도 더 때리지 않는다. 바닥 물결 연출은 EnvironmentSystem이 맵을 바꿀 때 멈춘다.
         quakeVersion++;
         // 지진에 쓰러져 공중에 떠 있던 나무 대역은 터뜨리지 않고 숨긴다.
@@ -3701,6 +3734,112 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         inDungeonVFXManager?.PlaySporeBigExplosionVFX(_centerPos, sporeBigExplosionRange, _tier);
         StartCoroutine(SporeBigExplosionRoutine(_centerPos, _tier));
         StartCoroutine(SporeBigExplosionSoundRoutine(_centerPos));
+
+        // [새 게임+ 전용] 대폭발 나무 밑동에서 균사망 연쇄가 퍼져 나간다.
+        if (NewGamePlusMode.IsActive) StartCoroutine(NGPlusMyceliumRoutine(_centerPos, _tier));
+    }
+
+    /// <summary>
+    /// [새 게임+ 전용] 포자 대폭발에 덧붙는 균사망 연쇄. 대폭발 범위 밖에서 균사가 닿는 나무를 하나씩 찾아 이어 가고(그물은 발동 순간 한 번 정한다),
+    /// 균사가 닿아 밑동을 감은 나무마다 터지며 대폭발과 같은 단계 피해를 주고 피해 증폭을 건다(나무는 단계 색으로 번쩍인다).
+    /// 이펙트와 같은 시각표(NGPlusMyceliumNetwork)를 쓴다. 이을 때 있던 나무가 그 사이 쓰러지거나 다른 자리에 다시 쓰였으면 건너뛴다.
+    /// 대폭발 판정과 같은 이유로 한 프레임 뒤에 시작하고, 던전 정리(sporeBigExplosionVersion)에 멈춘다.
+    /// </summary>
+    private IEnumerator NGPlusMyceliumRoutine(Vector3 _rootPos, int _tier)
+    {
+        int version = sporeBigExplosionVersion;
+
+        yield return null;
+
+        if (version != sporeBigExplosionVersion || CollisionSystem.Instance == null) yield break;
+
+        int links = (3 == _tier) ? ngPlusMyceliumTier3Links : (2 == _tier) ? ngPlusMyceliumTier2Links : ngPlusMyceliumTier1Links;
+        float reach = Mathf.Max(0f, (3 == _tier) ? ngPlusMyceliumTier3Reach : (2 == _tier) ? ngPlusMyceliumTier2Reach : ngPlusMyceliumTier1Reach);
+        float damage = (3 == _tier) ? sporeBigExplosionTier3Damage : (2 == _tier) ? sporeBigExplosionTier2Damage : sporeBigExplosionTier1Damage;
+        float damageAmplify = (3 == _tier) ? sporeBigExplosionTier3DamageAmplify : (2 == _tier) ? sporeBigExplosionTier2DamageAmplify : sporeBigExplosionTier1DamageAmplify;
+        uint seed = (uint)UnityEngine.Random.Range(1, int.MaxValue);
+
+        NGPlusMyceliumChain chain = 0 < spareMyceliumChains.Count ? spareMyceliumChains.Pop() : new NGPlusMyceliumChain();
+        try
+        {
+            List<IStaticCollidable> scanResults = RentExplosionScanList();
+            try
+            {
+                CollisionSystem.Instance.GetCollidablesInRadius(_rootPos, reach, treeLayerForExplosion.value, scanResults);
+                NGPlusMyceliumBuilder.Build(chain, _rootPos, scanResults, links, sporeBigExplosionRange, reach, ngPlusMyceliumHopMax,
+                    NGPlusMyceliumRootBranches, NGPlusMyceliumBranches, seed, NGPlusMyceliumRootStartTime, ngPlusMyceliumGrowSpeed,
+                    environmentProvider?.tilemapDataProvider);
+            }
+            finally
+            {
+                ReturnExplosionScanList(scanResults);
+            }
+
+            PresentationLayer.VFX.NGPlusMyceliumNetwork network = chain.network;
+            PresentationLayer.VFX.VFX_NGPlusMycelium.Play(network, _tier, seed);
+
+            // 이펙트와 같은 시각(재생 시작 = 0초)으로 센다. 막다른 끝은 터질 나무가 없어 세지 않는다.
+            float elapsed = 0f;
+            int remaining = 0;
+            for (int i = 1; i < network.count; i++)
+            {
+                if (null != chain.trees[i]) remaining++;
+                else chain.popped[i] = true;
+            }
+            bool bHapticPlayed = false;
+            Color treeFlashColor = PresentationLayer.VFX.VFX_NGPlusMycelium.GetTreeFlashColor(_tier);
+
+            while (0 < remaining)
+            {
+                yield return null;
+                elapsed += Time.deltaTime;
+
+                // 기다리는 사이 던전을 떠났으면 다음 맵의 나무를 때리지 않는다.
+                if (version != sporeBigExplosionVersion) yield break;
+
+                bool bBatchOpen = false;
+                try
+                {
+                    for (int i = 1; i < network.count; i++)
+                    {
+                        if (chain.popped[i] || network.PopTime(i) > elapsed) continue;
+
+                        chain.popped[i] = true;
+                        remaining--;
+
+                        TreeObj tree = chain.trees[i];
+                        if (false == NGPlusMyceliumBuilder.IsSameLiveTree(tree, chain.treePositions[i])) continue;
+
+                        // 이번 프레임에 터지는 나무들의 타일맵 쓰기를 한 번에 반영한다(결과는 같다 - TreeTileWriteBatch 참고).
+                        if (false == bBatchOpen)
+                        {
+                            TreeTileWriteBatch.Begin();
+                            bBatchOpen = true;
+                        }
+
+                        // 진동은 연쇄 한 번에 한 번만 낸다.
+                        tree.TakeDamage(damage, false == bHapticPlayed);
+                        bHapticPlayed = true;
+                        tree.ApplySporeDamageAmplify(damageAmplify);
+
+                        // 균사에 맞은 나무는 흰색 대신 단계 색으로 번쩍인다(쓰러져 풀로 돌아갔으면 건너뛴다).
+                        if (NGPlusMyceliumBuilder.IsSameLiveTree(tree, chain.treePositions[i]) && null != tree.treeVisualComponent)
+                        {
+                            tree.treeVisualComponent.PlayTintFlash(treeFlashColor, NGPlusMyceliumTreeFlashDuration);
+                        }
+                    }
+                }
+                finally
+                {
+                    if (bBatchOpen) TreeTileWriteBatch.End();
+                }
+            }
+        }
+        finally
+        {
+            chain.Clear();
+            spareMyceliumChains.Push(chain);
+        }
     }
 
     // 포자 대폭발 음원(SporeBigExplosion 큐 3종)은 재생 후 약 0.1초에 터지는 소리가 시작된다.

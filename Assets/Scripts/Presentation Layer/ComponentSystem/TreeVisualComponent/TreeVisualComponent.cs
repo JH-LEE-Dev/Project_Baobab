@@ -1034,6 +1034,20 @@ public class TreeVisualComponent : MonoBehaviour
             StartFlash(hitFlashDuration, hitFlashCurve, hitFlashColor, false);
     }
 
+    /// <summary>
+    /// [새 게임+ 균사망 연쇄] 피격 번쩍임을 흰색 대신 _color로 _duration 동안 건다(맞은 직후 불러 흰 번쩍임을 덮는다).
+    /// 치명타 점멸 중이면 PlayHitFlash와 같이 건너뛴다. 일반 모드에서는 부르지 않는다.
+    /// </summary>
+    public void PlayTintFlash(Color _color, float _duration)
+    {
+        if (Time.time < criticalFlashEndTime)
+        {
+            return;
+        }
+
+        PlayFlash(_duration, hitFlashCurve, _color, false);
+    }
+
     // 묘목이 다 자라 스케일이 최대가 되는 순간, 피격 플래시와 같은 셰이더로 한 번 하얗게 반짝인다.
     public void PlayGrowUpFlash()
     {

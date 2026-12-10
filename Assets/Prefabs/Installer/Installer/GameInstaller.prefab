@@ -4057,6 +4057,15 @@ MonoBehaviour:
   sporeBigExplosionTier3Damage: 1000
   sporeBigExplosionTier3Chance: 0.1
   sporeBigExplosionTier3DamageAmplify: 0.5
+  ngPlusMyceliumTier1Links: 6
+  ngPlusMyceliumTier2Links: 9
+  ngPlusMyceliumTier3Links: 12
+  ngPlusMyceliumTier1Reach: 6
+  ngPlusMyceliumTier2Reach: 7
+  ngPlusMyceliumTier3Reach: 8
+  ngPlusMyceliumHopMax: 3
+  ngPlusMyceliumGrowSpeed: 6
+  ngPlusMyceliumMaterial: {fileID: 2100000, guid: c47fa973b770bc94d9f566fb1fa4054d, type: 2}
   starCompassDropChance: 0.05
   starCompassDropChanceIncreasePerKill: 0.005
   starCompassTier2PrestigeLevel: 9
@@ -4077,6 +4086,36 @@ MonoBehaviour:
   meteorShowerTier3FallRange: 6
   meteorShowerTier3Duration: 5
   meteorShowerTier3Count: 55
+  ngPlusMeteorShowerTier1Duration: 5
+  ngPlusMeteorShowerTier2Duration: 5.5
+  ngPlusMeteorShowerTier3Duration: 6
+  ngPlusMeteorShowerTier1Count: 80
+  ngPlusMeteorShowerTier2Count: 100
+  ngPlusMeteorShowerTier3Count: 120
+  ngPlusMeteorWaveLook:
+    enabled: 0
+    intervalRange: {x: 20, y: 30}
+    firstDelayRange: {x: 6, y: 10}
+    speed: 3
+    riseWidth: 1.2
+    fallWidth: 4
+    frontWobble: 1.5
+    frontWobbleSize: 4
+    flowerBrightness: 2.4
+    decoBrightness: 1.5
+    waterSparkleCoverage: 1
+    waterSparkleLength: 1
+    shoreGlow: 1
+    surfaceSheen: 0.18
+    treeStarBrightness: 9
+    treeBrightness: 0.9
+    groundMaterial: {fileID: 0}
+    groundGlowColor: {r: 0.7, g: 0.9, b: 1, a: 1}
+    groundSheen: 0.14
+    groundGlintCoverage: 0.7
+    groundGlintCellTexels: 10
+    groundGlintLength: 1
+    groundGlintBrightness: 2.6
   ngPlusMeteorWaveGroundMaterial: {fileID: 2100000, guid: 0a16a76b06ac4b638aa582fde3ccddf7, type: 2}
   starCompassPityMinKills: 4
   starCompassPityMaxKills: 5
@@ -4167,6 +4206,10 @@ MonoBehaviour:
     m_Bits: 1024
   baseShieldExplosionDamage: 8
   constellationLaserCreator: {fileID: 3643444765331575717}
+  starMarkGuideIndicatorMargin: 0.5
+  starMarkGuideShowMargin: 3
+  starMarkGuideHideMargin: 5
+  starMarkGuideMaxShowsPerFrame: 6
 --- !u!114 &3643444765331575717
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -5,11 +5,17 @@ using UnityEngine.Pool;
 /// SporeExplosion 스프라이트 시트를 프레임 단위로 재생하는 1회성 VFX 오브젝트.
 /// 프리팹(TreeStarMarkGroundAnimator와 동일한 패턴)으로 존재하며, InDungeonVFXManager가
 /// ObjectPool로 관리한다. 프레임은 인스펙터에서 직접 연결한다 (Resources.LoadAll 사용 안 함).
+/// 연막 바로 뒤에 같은 프레임 실루엣을 조금 아래로 내린 디더링 그림자(SporePuffShadow 셰이더)를 함께 그려 입체감을 준다.
+/// 그림자는 난수를 쓰지 않는다(재생마다 뽑는 난수 개수는 그대로다).
 /// </summary>
 [RequireComponent(typeof(SpriteRenderer))]
 public class SporeExplosionVFX : MonoBehaviour
 {
     [SerializeField] private Sprite[] frames;
+    [SerializeField, Tooltip("디더링 그림자 재질(SporePuffShadow 셰이더). 비우면 그림자를 그리지 않는다.")]
+    private Material shadowMaterial;
+    [SerializeField, Tooltip("그림자가 연막보다 내려가는 거리(픽셀)")]
+    private float shadowDropPixels = 4f;
 
     private const float FrameRate = 24f;
     private const int SortingPrecision = 100;
@@ -24,6 +30,9 @@ public class SporeExplosionVFX : MonoBehaviour
     private const string SortingLayerName = "Objects";
 
     private SpriteRenderer spriteRenderer;
+    // 연막 뒤 디더링 그림자(같은 프레임을 그대로 따라간다)
+    private SpriteRenderer shadowRenderer;
+    private Transform shadowTransform;
     private IObjectPool<SporeExplosionVFX> pool;
     private float frameTimer;
     private float elapsedTime;
@@ -35,6 +44,15 @@ public class SporeExplosionVFX : MonoBehaviour
     private void Awake()
     {
         spriteRenderer = GetComponent<SpriteRenderer>();
+
+        if (null != shadowMaterial)
+        {
+            GameObject shadow = new GameObject("Shadow");
+            shadowTransform = shadow.transform;
+            shadowTransform.SetParent(transform, false);
+            shadowRenderer = shadow.AddComponent<SpriteRenderer>();
+            shadowRenderer.sharedMaterial = shadowMaterial;
+        }
     }
 
     public void SetPool(IObjectPool<SporeExplosionVFX> _pool)
@@ -72,6 +90,21 @@ public class SporeExplosionVFX : MonoBehaviour
 
         // CustomSortable과 동일한 공식으로 1회성 정렬 순서를 계산한다 (매 프레임 갱신할 필요는 없음).
         spriteRenderer.sortingOrder = -Mathf.RoundToInt(transform.position.y * SortingPrecision) + _sortingOrderOffset;
+
+        if (null != shadowRenderer)
+        {
+            shadowRenderer.sprite = frames[0];
+            shadowRenderer.sortingLayerName = SortingLayerName;
+            shadowRenderer.sortingOrder = spriteRenderer.sortingOrder - 1;
+            PlaceShadow();
+        }
+    }
+
+    // 그림자는 연막이 돌아가 있어도 화면 아래쪽으로 내려간다(월드 기준).
+    private void PlaceShadow()
+    {
+        float pixelsPerUnit = null != spriteRenderer.sprite ? Mathf.Max(1f, spriteRenderer.sprite.pixelsPerUnit) : 32f;
+        shadowTransform.position = transform.position + new Vector3(0f, -shadowDropPixels / pixelsPerUnit, 0f);
     }
 
     private void Update()
@@ -87,6 +120,7 @@ public class SporeExplosionVFX : MonoBehaviour
             : 1f;
         float easedTime = 1f - Mathf.Pow(1f - normalizedTime, 3f);
         transform.position = Vector3.LerpUnclamped(startPosition, endPosition, easedTime);
+        if (null != shadowRenderer) PlaceShadow();
 
         float frameDuration = 1f / FrameRate;
 
@@ -102,6 +136,7 @@ public class SporeExplosionVFX : MonoBehaviour
             }
 
             spriteRenderer.sprite = frames[currentFrame];
+            if (null != shadowRenderer) shadowRenderer.sprite = frames[currentFrame];
         }
     }
 
