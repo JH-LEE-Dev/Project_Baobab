@@ -36,6 +36,14 @@ public class StageForestBreath : MonoBehaviour
 
     private static StageForestBreath current;
 
+    // [새 게임+ 유성우 물결] 유성우(NGPlusStarWave)가 도는 동안 물결 전역값을 넘겨받는다. 그동안 이 스테이지의 숨결 물결은 쉬고,
+    // 숨결이 없는 스테이지(1·2·4)에서도 같은 전역값으로 나무·물·꽃 장식이 물결에 물든다. 일반 모드에서는 켜지지 않는다.
+    private static bool bOverride;
+    private static ForestBreathSettings overrideSettings;
+    private static Vector2 overrideOrigin;
+    private static float overrideRadius;
+    private static float overrideFade = 1f;
+
     // //내부 의존성
     private ForestBreathSettings settings;
     private float nextWaveTime;
@@ -80,7 +88,85 @@ public class StageForestBreath : MonoBehaviour
             current = null;
         }
 
+        // 맵이 바뀌면 넘겨받던 물결도 끝난다(유성우 쪽은 던전 정리 때 따로 멈춘다).
+        bOverride = false;
+        overrideSettings = null;
         Shader.SetGlobalVector(ForestBreathAID, Vector4.zero);
+    }
+
+    /// <summary>
+    /// [새 게임+ 유성우 물결] 물결 전역값을 넘겨받는다. 이 스테이지의 숨결 물결이 돌고 있었으면 끝내고, _look의 모양 값(폭·밝기·색)을 전역값에 쓴다.
+    /// 물결 자리는 SetOverrideWave로 매 프레임 넘기고, 끝나면 EndOverride로 돌려준다.
+    /// </summary>
+    public static void BeginOverride(ForestBreathSettings _look)
+    {
+        if (null == _look)
+        {
+            return;
+        }
+
+        if (null != current && current.bWaveActive)
+        {
+            current.EndWave();
+        }
+
+        bOverride = true;
+        overrideSettings = _look;
+        overrideRadius = 0f;
+        overrideFade = 1f;
+        WriteLookGlobals(_look, 1f);
+        Shader.SetGlobalVector(ForestBreathAID, Vector4.zero);
+    }
+
+    /// <summary>[새 게임+ 유성우 물결] 넘겨받은 물결의 중심(월드)·반지름(땅 거리)·전체 세기(0~1). 넘겨받지 않았으면 아무것도 하지 않는다.</summary>
+    public static void SetOverrideWave(Vector2 _origin, float _radius, float _fade)
+    {
+        if (false == bOverride)
+        {
+            return;
+        }
+
+        _fade = Mathf.Clamp01(_fade);
+        if (false == Mathf.Approximately(overrideFade, _fade))
+        {
+            overrideFade = _fade;
+            Shader.SetGlobalVector(ForestBreathDID, new Vector4(Mathf.Max(0.05f, overrideSettings.waterSparkleLength), _fade, 0f, 0f));
+        }
+
+        overrideOrigin = _origin;
+        overrideRadius = _radius;
+        Shader.SetGlobalVector(ForestBreathAID, new Vector4(1f, _origin.x, _origin.y, _radius));
+    }
+
+    /// <summary>[새 게임+ 유성우 물결] 넘겨받은 물결을 끝내고 이 스테이지의 숨결(있으면)에 전역값을 돌려준다. 다음 숨결 물결은 처음 대기 시간 뒤에 온다.</summary>
+    public static void EndOverride()
+    {
+        if (false == bOverride)
+        {
+            return;
+        }
+
+        bOverride = false;
+        overrideSettings = null;
+        Shader.SetGlobalVector(ForestBreathAID, Vector4.zero);
+
+        if (null != current)
+        {
+            current.Setup(current.settings);
+        }
+    }
+
+    /// <summary>지금 스테이지의 땅(바닥·풀 장식)이 숨결 물결을 직접 그리는지(숨결 땅 머티리얼이 끼워진 스테이지).</summary>
+    public static bool HasGroundBreath => null != current && null != current.settings && null != current.settings.groundMaterial;
+
+    /// <summary>
+    /// 물결 앞머리가 이 자리에서 앞뒤로 흔들리는 양(땅 거리). 셰이더·Evaluate와 같은 흔들림이라, 앞머리 위 자리를 고를 때 쓴다.
+    /// </summary>
+    public static float FrontWobble(ForestBreathSettings _settings, Vector2 _positionWS)
+    {
+        float wobbleSize = Mathf.Max(_settings.frontWobbleSize, 0.5f);
+        float wobbleWidth = Mathf.Max(0f, _settings.frontWobble);
+        return (Noise(_positionWS / wobbleSize) - 0.5f) * 2f * wobbleWidth;
     }
 
     /// <summary>
@@ -88,6 +174,11 @@ public class StageForestBreath : MonoBehaviour
     /// </summary>
     public static float Sample(Vector2 _positionWS)
     {
+        if (bOverride)
+        {
+            return Evaluate(overrideSettings, overrideOrigin, overrideRadius, _positionWS) * overrideFade;
+        }
+
         if (null == current || false == current.bWaveActive)
         {
             return 0f;
@@ -99,7 +190,7 @@ public class StageForestBreath : MonoBehaviour
     /// <summary>
     /// 숨쉬는 장식이 가장 밝을 때 더하는 밝기 비율(꺼져 있으면 0).
     /// </summary>
-    public static float DecoBrightness => null != current ? Mathf.Max(0f, current.settings.decoBrightness) : 0f;
+    public static float DecoBrightness => null == current ? 0f : Mathf.Max(0f, (bOverride ? overrideSettings : current.settings).decoBrightness);
 
     /// <summary>
     /// 물결 중심·반지름이 주어졌을 때 한 자리의 숨결 밝기(0~1). ForestBreath.hlsl의 SampleForestBreath와 같은 식이다
@@ -140,13 +231,19 @@ public class StageForestBreath : MonoBehaviour
         bWaveActive = false;
         nextWaveTime = Time.time + RandomInRange(_settings.firstDelayRange);
 
+        Shader.SetGlobalVector(ForestBreathAID, Vector4.zero);
+        breathD = new Vector4(Mathf.Max(0.05f, _settings.waterSparkleLength), 1f, 0f, 0f);
+        WriteLookGlobals(_settings, 1f);
+    }
+
+    // 물결 모양 전역값(B~F, 색). A(물결 자리)는 쓰지 않는다.
+    private static void WriteLookGlobals(ForestBreathSettings _settings, float _fade)
+    {
         float rise = Mathf.Max(_settings.riseWidth, 0.05f);
         float fall = Mathf.Max(_settings.fallWidth, 0.05f);
-        Shader.SetGlobalVector(ForestBreathAID, Vector4.zero);
         Shader.SetGlobalVector(ForestBreathBID, new Vector4(rise, fall, Mathf.Max(0f, _settings.frontWobble), Mathf.Max(0.5f, _settings.frontWobbleSize)));
         Shader.SetGlobalVector(ForestBreathCID, new Vector4(Mathf.Max(0f, _settings.flowerBrightness), Mathf.Clamp01(_settings.waterSparkleCoverage), Mathf.Clamp01(_settings.shoreGlow), Mathf.Clamp01(_settings.surfaceSheen)));
-        breathD = new Vector4(Mathf.Max(0.05f, _settings.waterSparkleLength), 1f, 0f, 0f);
-        Shader.SetGlobalVector(ForestBreathDID, breathD);
+        Shader.SetGlobalVector(ForestBreathDID, new Vector4(Mathf.Max(0.05f, _settings.waterSparkleLength), _fade, 0f, 0f));
         Shader.SetGlobalVector(ForestBreathEID, new Vector4(Mathf.Max(0f, _settings.treeStarBrightness), Mathf.Max(0f, _settings.treeBrightness), Mathf.Clamp01(_settings.groundSheen), Mathf.Clamp01(_settings.groundGlintCoverage)));
         Shader.SetGlobalVector(ForestBreathFID, new Vector4(Mathf.Max(4f, _settings.groundGlintCellTexels), Mathf.Max(0.05f, _settings.groundGlintLength), Mathf.Max(0f, _settings.groundGlintBrightness), 0f));
         // 전역 색은 자동 변환되지 않으므로 셰이더가 읽는 색 공간(선형)에 맞춘다.
@@ -156,8 +253,8 @@ public class StageForestBreath : MonoBehaviour
 
     private void Update()
     {
-        // 지금 켜진 숨결이 아니면(지워지는 중) 전역값을 건드리지 않는다.
-        if (current != this)
+        // 지금 켜진 숨결이 아니면(지워지는 중) 전역값을 건드리지 않는다. 유성우가 물결을 넘겨받은 동안에도 쉰다(물결도 새로 내지 않는다).
+        if (current != this || bOverride)
         {
             return;
         }

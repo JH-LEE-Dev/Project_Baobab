@@ -23,6 +23,22 @@ public class Coin : MonoBehaviour
     private static readonly int OutlineColorPropertyID = Shader.PropertyToID("_OutlineColor");
     private MaterialPropertyBlock outlineMPB;
 
+    // 날아가는 동안 땅에 지는 작은 타원 그림자(PixelEllipseShadow, 바탕은 1유닛 정사각 스프라이트). 그림일 뿐이라 비행에는 관여하지 않는다.
+    // 원목처럼 땅 경로 위에 진다. 비어 있으면 그림자 없이 날아간다.
+    [Header("Shadow")]
+    [SerializeField] private SpriteRenderer shadowRenderer;
+
+    // 타원 반지름(픽셀, 셰이더가 렌더러 색 r·g를 반지름 / 4로 읽는다). 중심을 픽셀 중심에 고정해 늘 5 x 3(.XXX. / XXXXX / .XXX.) 타원이 된다.
+    // 높이에 따라 줄이면 이 크기에서는 가는 줄·네모로 바뀌어 타원으로 안 읽혀서 크기는 고정한다(루미 그림자와 같은 값).
+    private const float ShadowRadiusX = 2.3f;
+    private const float ShadowRadiusY = 1.25f;
+    private const float ShadowPixelsPerUnit = 32f;
+
+    // 출발점·도착점이 땅에서 떠 있는 높이(유닛). 상점 창구·평가기 윗면·캐릭터 몸 중심처럼 땅보다 위인 자리를 오가므로
+    // 그만큼 내려야 그림자가 땅에 닿는다. 비행 경로(위치)는 그대로 두고 그림자 자리만 계산한다.
+    private float startGroundLift;
+    private float endGroundLift;
+
     // 내부 의존성
     public CoinType coinType { get; private set; }
     public bool isArrived { get; private set; } = false;
@@ -104,10 +120,16 @@ public class Coin : MonoBehaviour
             sr.transform.localScale = originalVisualScale;
         }
         transform.localScale = Vector3.zero;
+        startGroundLift = 0f;
+        endGroundLift = 0f;
+        if (null != shadowRenderer) shadowRenderer.enabled = false;
     }
 
-    public void DynamicTransferLaunch(Vector3 _start, Transform _target, float _height, float _duration, Vector3 _jitter, float _rotationSpeed)
+    // _startGroundLift / _endGroundLift: 출발점·도착점이 땅에서 떠 있는 높이(그림자 자리에만 쓴다).
+    public void DynamicTransferLaunch(Vector3 _start, Transform _target, float _height, float _duration, Vector3 _jitter, float _rotationSpeed, float _startGroundLift = 0f, float _endGroundLift = 0f)
     {
+        startGroundLift = _startGroundLift;
+        endGroundLift = _endGroundLift;
         startPos = _start;
         dynamicTarget = _target;
         height = _height;
@@ -185,7 +207,40 @@ public class Coin : MonoBehaviour
             transform.position = endPos;
             transform.rotation = Quaternion.identity;
             transform.localScale = originalScale;
+            if (null != shadowRenderer) shadowRenderer.enabled = false;
+            return;
         }
+
+        float groundLift = Mathf.Lerp(startGroundLift, endGroundLift, easedT);
+        UpdateShadow(currentGroundPos.x, currentGroundPos.y - groundLift, scaleMultiplier);
+    }
+
+    // 동전 바로 아래 땅(_groundX, _groundY)에 작은 타원을 그린다. 등장·흡수 구간에서는 동전과 같은 비율(_scale)로 커지고 줄어든다.
+    private void UpdateShadow(float _groundX, float _groundY, float _scale)
+    {
+        if (null == shadowRenderer) return;
+
+        float rx = ShadowRadiusX * _scale;
+        float ry = ShadowRadiusY * _scale;
+        if (false == shadowRenderer.enabled) shadowRenderer.enabled = true;
+        shadowRenderer.color = new Color(rx / 4f, ry / 4f, 0f, 1f);
+
+        // 움직이는 동안 모양이 픽셀 하나씩 깜박이지 않게 중심을 픽셀 중심에 고정한다(홀수 폭·홀수 높이).
+        float cx = Mathf.Floor(_groundX * ShadowPixelsPerUnit) + 0.5f;
+        float cy = Mathf.Floor(_groundY * ShadowPixelsPerUnit) + 0.5f;
+
+        // 쿼드는 가장 큰 타원을 덮는 크기로 두고, 동전 본체의 늘이기·줄이기를 되돌린다.
+        Transform tr = shadowRenderer.transform;
+        float w = (Mathf.Ceil(ShadowRadiusX) + 1f) * 2f / ShadowPixelsPerUnit;
+        float h = (Mathf.Ceil(ShadowRadiusY) + 1f) * 2f / ShadowPixelsPerUnit;
+        tr.position = new Vector3(cx / ShadowPixelsPerUnit, cy / ShadowPixelsPerUnit, tr.position.z);
+        Vector3 parentScale = transform.lossyScale;
+        tr.localScale = new Vector3(w / NonZero(parentScale.x), h / NonZero(parentScale.y), 1f);
+    }
+
+    private static float NonZero(float _v)
+    {
+        return Mathf.Abs(_v) < 0.0001f ? 0.0001f : _v;
     }
 
     private void CacheOriginalScale()

@@ -162,7 +162,7 @@ public class ShockWave : MonoBehaviour
     // 이번 판정 사이 충격파 바깥 반지름이 _r1 → _r2로 늘며 새로 쓸고 간 부채꼴 띠에 폭발을 뿌린다.
     // 개수 = 띠 넓이(등각 공간) / 타일 넓이 x 타일당 개수 x 밀도. 범위 특성으로 충격파가 커지면 면적만큼 개수도 는다.
     // 반지름은 띠 안을 고르게 나눠(층화), 폭 방향은 황금비 수열로 흩어 한쪽으로 몰리지 않게 한다.
-    private void EmitPlusExplosions(float _r1, float _r2)
+    private void EmitPlusExplosions(float _r1, float _r2, float _elapsed, float _expandSpeed)
     {
         if (_r2 <= _r1) return;
 
@@ -196,8 +196,10 @@ public class ShockWave : MonoBehaviour
 
             Vector2 iso = (forward * Mathf.Cos(a) + side * Mathf.Sin(a)) * r;
             Vector2 world = new Vector2(center.x + iso.x, center.y + iso.y * 0.5f);
-            float delay = NGPlusTuning.ExplosionDelayMin + system.NextRandom01() * NGPlusTuning.ExplosionDelayJitter;
-            system.Enqueue(world, delay, plusExplosionHit);
+            // 판정 프레임보다 먼저 지나간 자리도 실제로 충격파가 도달한 시점부터 잰다.
+            float passedAt = r > initialMaxDist ? (r - initialMaxDist) / _expandSpeed : 0f;
+            float delay = Mathf.Lerp(NGPlusTuning.ExplosionDelayMin, NGPlusTuning.ExplosionDelayMax, system.NextRandom01());
+            system.Enqueue(world, delay - (_elapsed - passedAt), plusExplosionHit);
         }
     }
 
@@ -356,7 +358,8 @@ public class ShockWave : MonoBehaviour
     private void Update()
     {
         bool bIsFinished = false;
-        timer += Time.deltaTime;
+        float elapsed = timer + Time.deltaTime;
+        timer = elapsed;
 
         if (timer >= lifeTime)
         {
@@ -384,7 +387,7 @@ public class ShockWave : MonoBehaviour
             // 새 게임+ 충격파+ 소형 폭발(일반 모드는 항상 null이라 건너뛴다).
             if (null != plusExplosionSystem)
             {
-                EmitPlusExplosions(plusExplosionSweptOuter, maxDist);
+                EmitPlusExplosions(plusExplosionSweptOuter, maxDist, elapsed, effectiveExpandSpeed);
                 plusExplosionSweptOuter = maxDist;
             }
         }

@@ -335,7 +335,7 @@ public class GameSaveData
     // 기록이 없는 전리품은 처음 조회할 때 현재 단계를 본 것으로 기록하므로 "방금 성장"이 잘못 뜨지 않는다.
     public List<LootGrowthSeenEntry> lootGrowthSeenTiers;
 
-    // 엔딩을 본 적이 있는지(도중에 게임을 꺼도 본 것으로 친다). 이 키가 없는 예전 세이브는 false로 읽힌다.
+    // 엔딩을 본 적이 있는지(엔딩 씬 마지막 화면에 도착해야 true, 그 전에 끄면 본 것으로 치지 않는다). 이 키가 없는 예전 세이브는 false로 읽힌다.
     // Clear()에서는 건드리지 않고, 저장 직전에 SaveManager가 항상 현재 값으로 덮어쓴다.
     // 예전 세이브에 남아 있는, 지금은 없는 필드의 키는 JsonUtility가 대응하는 필드가 없어 무시한다.
     public bool bEndingSeen;

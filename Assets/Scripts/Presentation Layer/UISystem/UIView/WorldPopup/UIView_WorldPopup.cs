@@ -12,6 +12,8 @@ public class UIView_WorldPopup : UIView
     [SerializeField] private Vector2 storageOffset = new Vector2(-2f, 0.5f);
     [SerializeField] private Vector2 carStorageOffset = new Vector2(0f, 0.5f);
     [SerializeField] private Vector2 cutterOffset = new Vector2(-1f, 0f);
+    [Tooltip("0번 커터보다 왼쪽에 커터가 있는 라인(3번째 라인)이 켜졌을 때 커터 HUD를 왼쪽으로 더 미는 픽셀 수. 맨 왼쪽 레일과 HUD가 겹치는 폭 19px + 간격.")]
+    [SerializeField] private int cutterLeftLineShiftPx = 22;
 
     [SerializeField] private bool bTraderCoinAnim = false;
     [SerializeField] private Vector2 traderCoinOffset = new Vector2(0.5f, 0.5f);
@@ -137,14 +139,36 @@ public class UIView_WorldPopup : UIView
             return;
 
         ILogCutter primaryCutter = logCutterProvider.GetCutter(0);
-        if (null != primaryCutter && null != primaryCutter.GetTransform())
-            ui_Cutter.BindPosition(primaryCutter.GetTransform().position);
+        if (null == primaryCutter || null == primaryCutter.GetTransform())
+            return;
+
+        // 라인이 늘어 0번 커터보다 왼쪽에 커터가 놓이면(3번째 라인) 그 레일이 HUD 밑으로 들어온다.
+        // 그때만 HUD를 레일을 피할 만큼 왼쪽으로 민다.
+        Vector3 anchorPos = primaryCutter.GetTransform().position;
+        float primaryX = anchorPos.x;
+        int lineCount = logCutterProvider.ActiveLineCount;
+        for (int i = 1; i < lineCount; i++)
+        {
+            ILogCutter cutter = logCutterProvider.GetCutter(i);
+            if (null == cutter || null == cutter.GetTransform())
+                continue;
+
+            if (cutter.GetTransform().position.x < primaryX)
+            {
+                anchorPos.x -= cutterLeftLineShiftPx / WorldPixelsPerUnit;
+                break;
+            }
+        }
+
+        ui_Cutter.BindPosition(anchorPos);
     }
 
     private void ActiveLineCountChanged(int _activeLineCount)
     {
         if (null != ui_Cutter)
             ui_Cutter.UpdateLineCount(_activeLineCount);
+
+        RebindCutterPositions();
     }
 
     private void Init_UITraderCoin()
@@ -223,10 +247,7 @@ public class UIView_WorldPopup : UIView
 
         if (null != ui_Cutter && null != logCutterProvider)
         {
-            ILogCutter primaryCutter = logCutterProvider.GetCutter(0);
-            if (null != primaryCutter && null != primaryCutter.GetTransform())
-                ui_Cutter.BindPosition(primaryCutter.GetTransform().position);
-
+            RebindCutterPositions();
             ui_Cutter.BindCutterProvider(logCutterProvider);
         }
 

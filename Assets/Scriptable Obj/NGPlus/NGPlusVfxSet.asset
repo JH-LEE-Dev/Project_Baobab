@@ -36,3 +36,4 @@ MonoBehaviour:
   lumiTracerMaterial: {fileID: 2100000, guid: d5e47c2ff4d62704582d93f013eb0f8c, type: 2}
   lumiSparkMaterial: {fileID: 2100000, guid: 0d5eaca436dece645a2df32b86b0b827, type: 2}
   lumiFireflyMaterial: {fileID: 2100000, guid: 2c4266988163194479e05b427698a77a, type: 2}
+  lumiShadowMaterial: {fileID: 2100000, guid: ecb7baa9e06b17549af28a85571dc45c, type: 2}

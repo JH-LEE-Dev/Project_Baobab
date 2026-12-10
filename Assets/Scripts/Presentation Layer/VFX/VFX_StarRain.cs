@@ -40,6 +40,21 @@ namespace PresentationLayer.VFX
         /// <summary>낙하 수 하한을 정하는 초당 낙하 수(지속시간 x 이 값, 올림).</summary>
         public const float MinPerSecond = 3.0f;
 
+        /// <summary>[새 게임+ 별빛 물결 유성우] 낙하 목록을 직접 받아 그릴 때(PlayImpacts)의 낙하 수 상한.</summary>
+        public const int WaveMaxCount = 160;
+
+        /// <summary>낙하 시각을 이펙트의 틱(1/24초)에 맞춘다. PlayImpacts에 넘기는 시각은 이 값이어야 그림과 판정이 같은 순간이다.</summary>
+        public static float QuantizeImpactTime(float _time)
+        {
+            return Mathf.RoundToInt(_time * TicksPerSecond) / TicksPerSecond;
+        }
+
+        /// <summary>낙하 자리를 이펙트의 32 PPU 픽셀 한가운데에 맞춘다. PlayImpacts에 넘기는 자리는 이 값이어야 그림과 판정이 같은 자리다.</summary>
+        public static Vector3 QuantizeImpactPosition(Vector3 _position)
+        {
+            return new Vector3((Mathf.FloorToInt(_position.x * PixelsPerUnit) + 0.5f) / PixelsPerUnit, (Mathf.FloorToInt(_position.y * PixelsPerUnit) + 0.5f) / PixelsPerUnit, _position.z);
+        }
+
         [Header("기본값 (Play를 부르지 않았을 때)")]
         [SerializeField, Range(1, 3), Tooltip("1 씨앗(하늘색), 2 꽃(보라), 3 나무(금색)")]
         private int defaultTier = 2;
@@ -109,7 +124,21 @@ namespace PresentationLayer.VFX
             public int impactTick;
             public uint seed;
             public bool bBig;
+            // [PlayImpacts] 유성마다 다른 낙하(각도·길이·빠르기)와 크기·꾸밈 정도. 일반 재생은 false(아래 값을 쓰지 않는다).
+            public bool bVar;
+            public float fallX;
+            public float fallY;
+            public float fallTicks;
+            public float scale;
+            public byte style;      // StyleSmall / StyleMid / StyleBig
         }
+
+        // [PlayImpacts] 유성 꾸밈 정도. 물결이 예고 역할을 하므로 작은 유성은 고리 없이 섬광만, 큰 유성만 고리를 모두 그린다.
+        private const byte StyleSmall = 0;
+        private const byte StyleMid = 1;
+        private const byte StyleBig = 2;
+        private const float WaveBigChance = 0.14f;
+        private const float WaveMidChance = 0.42f;     // 큰 유성 다음 몫(나머지는 작은 유성)
 
         private sealed class Layer
         {
@@ -139,13 +168,18 @@ namespace PresentationLayer.VFX
         private static int sharedLayerMaxY;
         private Layer groundLayer;
         private Layer airLayer;
-        private static readonly Unit[] scratchUnits = new Unit[MaxCount];
+        // 일반 재생은 앞의 MaxCount개만 쓴다. 뒤쪽은 낙하 목록을 직접 받는 재생(PlayImpacts)만 쓴다.
+        private static readonly Unit[] scratchUnits = new Unit[WaveMaxCount];
         private static readonly int[] FlashArms = { 28, 21, 14, 8, 4 };
         private static readonly int[] PillarHeights = { 46, 32, 18, 8 };
         private static readonly int[] CallArmX = { 12, 9, 5, 2 };
         private static readonly int[] CallArmY = { 4, 3, 2, 1 };
 
-        private readonly Unit[] units = new Unit[MaxCount];
+        private readonly Unit[] units = new Unit[WaveMaxCount];
+        // [PlayImpacts] 받은 낙하 자리(월드)와 틱. Begin에서 시전자 발밑 기준 픽셀로 옮긴다.
+        private readonly Vector2[] givenPositions = new Vector2[WaveMaxCount];
+        private readonly int[] givenTicks = new int[WaveMaxCount];
+        private bool bGivenImpacts;
         private readonly Color32[] toneColors = new Color32[7];
 
         // 내부 의존성
@@ -220,6 +254,28 @@ namespace PresentationLayer.VFX
             requestedRadius = Mathf.Clamp(_radius, 1.0f, 6.0f);
             requestedSeed = _seed;
             requestedTier = Mathf.Clamp(_tier, 1, 3);
+            bGivenImpacts = false;
+            bPlaySet = true;
+        }
+
+        /// <summary>
+        /// [새 게임+ 별빛 물결 유성우] 낙하 자리·시각을 직접 받아 그린다(판정 쪽이 정한 목록 그대로). 풀에서 꺼내져 활성화된 직후(첫 LateUpdate 전)에 호출해야 한다.
+        /// 자리는 QuantizeImpactPosition, 시각은 QuantizeImpactTime으로 맞춘 값이어야 한다. 이 오브젝트 위치(시전자 발밑)에서는 발동 연출만 난다.
+        /// </summary>
+        public void PlayImpacts(StarRainImpact[] _impacts, int _count, int _seed, int _tier)
+        {
+            CompleteDeferred();
+            int count = Mathf.Clamp(_count, 0, null != _impacts ? Mathf.Min(_impacts.Length, WaveMaxCount) : 0);
+            for (int i = 0; i < count; i++)
+            {
+                givenPositions[i] = _impacts[i].position;
+                givenTicks[i] = Mathf.RoundToInt(_impacts[i].time * TicksPerSecond);
+            }
+
+            requestedCount = count;
+            requestedSeed = _seed;
+            requestedTier = Mathf.Clamp(_tier, 1, 3);
+            bGivenImpacts = true;
             bPlaySet = true;
         }
 
@@ -324,11 +380,18 @@ namespace PresentationLayer.VFX
             originPixelY = Mathf.FloorToInt(pos.y * PixelsPerUnit);
 
             unitCount = requestedCount;
-            BuildUnits(requestedSeed, unitCount, requestedDuration, requestedRadius, units);
-
-            if (3 == requestedTier)
+            if (true == bGivenImpacts)
             {
-                // 큰 별 3개(순서가 고정된 자리)
+                BuildGivenUnits();
+            }
+            else
+            {
+                BuildUnits(requestedSeed, unitCount, requestedDuration, requestedRadius, units);
+            }
+
+            if (3 == requestedTier && false == bGivenImpacts)
+            {
+                // 큰 별 3개(순서가 고정된 자리). 낙하 목록을 받은 재생은 BuildGivenUnits가 크기를 정한다.
                 for (int i = 0; i < unitCount; i++)
                 {
                     units[i].bBig = 4 == i || 9 == i || 13 == i || (unitCount > 15 && 0 == i % 5 && 0 < i);
@@ -344,7 +407,79 @@ namespace PresentationLayer.VFX
             totalLength = (maxTick + ImpactTicks) / TicksPerSecond + 0.1f;
 
             SetupTones(requestedTier);
-            SetupLayers(requestedRadius * PixelsPerUnit);
+            if (true == bGivenImpacts)
+            {
+                SetupLayersForUnits();
+            }
+            else
+            {
+                SetupLayers(requestedRadius * PixelsPerUnit);
+            }
+        }
+
+        // [PlayImpacts] 받은 낙하 목록을 시전자 발밑 기준 픽셀로 옮긴다. 씨앗은 일반 재생과 같은 식이다.
+        private void BuildGivenUnits()
+        {
+            uint seedU = unchecked((uint)requestedSeed);
+            for (int k = 0; k < unitCount; k++)
+            {
+                units[k].x = Mathf.FloorToInt(givenPositions[k].x * PixelsPerUnit) - originPixelX;
+                units[k].y = originPixelY - Mathf.FloorToInt(givenPositions[k].y * PixelsPerUnit);
+                units[k].impactTick = givenTicks[k];
+                uint s = unchecked(seedU * 100u + (uint)k);
+                units[k].seed = s;
+
+                // 크기: 큰 유성은 드물게, 작은 유성이 가장 많다.
+                float size = Hash(s, 201u, 7u);
+                byte style = size < WaveBigChance ? StyleBig : (size < WaveBigChance + WaveMidChance ? StyleMid : StyleSmall);
+                units[k].style = style;
+                units[k].bBig = StyleBig == style;
+                units[k].scale = StyleBig == style ? 1.35f : (StyleMid == style ? 1.0f : 0.72f);
+
+                // 낙하: 기울기·길이·빠르기를 조금씩 흔든다(큰 유성은 더 높이서, 더 천천히).
+                float tilt = 0.7f + 0.6f * Hash(s, 202u, 7u);
+                float drop = 0.85f + 0.3f * Hash(s, 203u, 7u);
+                if (StyleBig == style) drop *= 1.12f;
+                units[k].fallX = OffsetX * tilt;
+                units[k].fallY = OffsetY * drop;
+                units[k].fallTicks = 10.0f + 4.0f * Hash(s, 204u, 7u) + (StyleBig == style ? 2.0f : 0.0f);
+                units[k].bVar = true;
+            }
+        }
+
+        // [PlayImpacts] 격자를 받은 낙하가 모두 들어가는 크기로 잡는다(발동 연출이 나는 시전자 발밑 포함). 여백은 SetupLayers와 같다.
+        private void SetupLayersForUnits()
+        {
+            int uxMin = 0;
+            int uxMax = 0;
+            int uyMin = 0;
+            int uyMax = 0;
+            float fallRight = OffsetX;
+            float fallUp = -OffsetY;
+            for (int i = 0; i < unitCount; i++)
+            {
+                if (units[i].x < uxMin) uxMin = units[i].x;
+                if (uxMax < units[i].x) uxMax = units[i].x;
+                if (units[i].y < uyMin) uyMin = units[i].y;
+                if (uyMax < units[i].y) uyMax = units[i].y;
+                if (fallRight < units[i].fallX) fallRight = units[i].fallX;
+                if (fallUp < -units[i].fallY) fallUp = -units[i].fallY;
+            }
+
+            int minX = uxMin - 90;
+            int maxX = uxMax + Mathf.CeilToInt(fallRight) + 90;
+            int minY = uyMin - Mathf.CeilToInt(fallUp) - 90;
+            int maxY = uyMax + 50;
+
+            sharedLayerMinX = minX;
+            sharedLayerMinY = minY;
+            sharedLayerMaxX = maxX;
+            sharedLayerMaxY = maxY;
+
+            float centerX = originPixelX + (minX + maxX) * 0.5f;
+            float centerY = originPixelY - (minY + maxY) * 0.5f;
+            cullingCenter = new Vector3(centerX / PixelsPerUnit, centerY / PixelsPerUnit, transform.position.z);
+            cullingSize = new Vector3((maxX - minX) / PixelsPerUnit, (maxY - minY) / PixelsPerUnit, PixelVfxCulling.BoundsDepth);
         }
 
         private void SetupTones(int _tier)
@@ -490,6 +625,7 @@ namespace PresentationLayer.VFX
                 _units[k].impactTick = Mathf.RoundToInt(t * TicksPerSecond);
                 _units[k].seed = unchecked(seedU * 100u + (uint)k);
                 _units[k].bBig = false;
+                _units[k].bVar = false;
                 placed++;
             }
         }
@@ -674,8 +810,21 @@ namespace PresentationLayer.VFX
         private static void FallPosition(in Unit _m, float _u, out float _x, out float _y)
         {
             float f = 1.0f - Mathf.Pow(Mathf.Max(0.0f, _u), FallCurve);
+            if (true == _m.bVar)
+            {
+                _x = _m.x + _m.fallX * f;
+                _y = _m.y + _m.fallY * f;
+                return;
+            }
+
             _x = _m.x + OffsetX * f;
             _y = _m.y + OffsetY * f;
+        }
+
+        // 낙하에 걸리는 틱(일반 재생은 FallTicks)
+        private static float FallTicksOf(in Unit _m)
+        {
+            return true == _m.bVar ? _m.fallTicks : FallTicks;
         }
 
         private void DrawUnit(in Unit _m, float _ft)
@@ -691,10 +840,60 @@ namespace PresentationLayer.VFX
             int dti = Mathf.FloorToInt(dt);
             uint s = _m.seed;
 
-            if (dt < 0.0f) DrawTelegraph(g, _m, tick, dt, s, bDense);
-            if (-FallTicks <= dt && dt < 0.0f) DrawFall(a, _m, tick, dt);
-            if (-FallTicks <= dt && dt < SparkleLife) DrawFallSparkles(a, _m, tick, dt, s, bDense);
+            float fallTicks = FallTicksOf(_m);
+            if (dt < 0.0f)
+            {
+                if (true == _m.bVar) DrawWaveTelegraph(g, _m, tick, dt, s);
+                else DrawTelegraph(g, _m, tick, dt, s, bDense);
+            }
+            if (-fallTicks <= dt && dt < 0.0f) DrawFall(a, _m, tick, dt);
+            if (-fallTicks <= dt && dt < SparkleLife) DrawFallSparkles(a, _m, tick, dt, s, bDense);
             if (0.0f <= dt) DrawImpact(g, a, _m, tick, dt, dti, s);
+        }
+
+        // [PlayImpacts] 예고. 물결이 이미 예고 역할을 하므로 줄무늬 원판·조준 고리 없이 가볍게 둔다.
+        //   작은 유성: 닿기 직전 작은 별 표식만 깜박인다. 중간: 푸른 점선 고리가 옅게 차오른다. 큰 유성: 점선 고리 + 좁혀지는 조준 고리.
+        private static void DrawWaveTelegraph(Layer _g, in Unit _m, int _tick, float _dt, uint _s)
+        {
+            float u = (_dt + TeleTicks) / TeleTicks;
+
+            if (StyleSmall == _m.style)
+            {
+                if (u < 0.6f || (u < 0.9f && 0 != (_tick + (int)(_s & 1u)) % 2)) return;
+                Plus(_g, _m.x, _m.y, 0.9f < u ? ToneWhite : ToneIce, 0.9f < u ? 2 : 1);
+                return;
+            }
+
+            float inv = 1.0f - u;
+            float rx = (5.0f + 8.0f * (1.0f - inv * inv)) * _m.scale;
+            float ry = rx * 0.5f;
+            int ph = _tick / 2;
+            byte tone = u < 0.5f ? ToneDeep : (u < 0.85f ? ToneBlue : ToneIce);
+
+            const int ringDots = 20;
+            float keep = 0.25f + 0.55f * u;
+            for (int i = 0; i < ringDots; i++)
+            {
+                if (keep < Hash(_s, (uint)i, 41u)) continue;
+                float ang = 2.0f * Mathf.PI * (i + ph * 0.5f) / ringDots;
+                P(_g, _m.x + Mathf.Cos(ang) * rx, _m.y + Mathf.Sin(ang) * ry, tone);
+            }
+
+            if (StyleBig == _m.style)
+            {
+                float lockT = _dt + LockTicks;
+                if (0.0f <= lockT)
+                {
+                    float lu = lockT / LockTicks;
+                    float lr = Mathf.Lerp(rx + 14.0f, rx * 0.4f, lu * lu);
+                    Ring(_g, _m.x, _m.y, lr, lr * 0.5f, 0 == _tick % 2 ? ToneAccentHi : ToneAccent, 0.75f, _s, 43u);
+                }
+            }
+
+            if (0.55f < u && (0 == _tick % 2 || 0.8f < u))
+            {
+                Plus(_g, _m.x, _m.y, u < 0.85f ? ToneIce : ToneWhite, 1 + (int)(u * 2.0f));
+            }
         }
 
         // 예고: 줄무늬 원판 + 점선 고리 + 중심 별 표식(커짐), 닿기 직전에는 조준 고리가 바깥에서 중심으로 좁혀진다. 불투명 픽셀만 쓴다.
@@ -754,10 +953,14 @@ namespace PresentationLayer.VFX
         // 가늘어진다(푸른 바닥에서도 보이도록 강조색 구간을 길게 둔다). 머리는 십자 별 + 대각 팔이고, 닿기 직전 한 틱은 더 크게 번쩍인다.
         private void DrawFall(Layer _a, in Unit _m, int _tick, float _dt)
         {
-            float u = (_dt + FallTicks) / FallTicks;
+            float fallTicks = FallTicksOf(_m);
+            float u = (_dt + fallTicks) / fallTicks;
+            // [PlayImpacts] 유성 크기만큼 꼬리 길이·머리 크기를 줄이거나 늘린다(일반 재생은 1).
+            float sc = true == _m.bVar ? _m.scale : 1.0f;
+            float tailLimit = (true == bDense ? 34.0f : 92.0f) * sc;
 
             FallPosition(_m, u, out float hx, out float hy);
-            FallPosition(_m, u - frameTicks / FallTicks, out float px0, out float py0);
+            FallPosition(_m, u - frameTicks / fallTicks, out float px0, out float py0);
             float sweep = Mathf.Sqrt((hx - px0) * (hx - px0) + (hy - py0) * (hy - py0));
 
             float prevX = hx;
@@ -774,7 +977,7 @@ namespace PresentationLayer.VFX
 
                 float d = dist - sweep;
                 // 낙하가 몰릴 때는 강조색 구간까지만 그려 꼬리를 짧게 한다
-                if ((true == bDense ? 34.0f : 92.0f) < d) break;
+                if (tailLimit < d) break;
 
                 byte tone;
                 int w;
@@ -799,23 +1002,33 @@ namespace PresentationLayer.VFX
 
             bool bFlare = -1.5f < _dt;
             int arm = true == bFlare ? 12 : (u < 0.85f ? 7 : 9);
+            int diag = true == bFlare ? 5 : 3;
+            if (true == _m.bVar)
+            {
+                arm = Mathf.Max(4, Mathf.RoundToInt(arm * sc));
+                diag = Mathf.Max(2, Mathf.RoundToInt(diag * sc));
+            }
+
             int ix = Mathf.RoundToInt(hx);
             int iy = Mathf.RoundToInt(hy);
             DotStar(_a, ix, iy, arm, ToneWhite, ToneAccentHi);
-            DiagArms(_a, ix, iy, true == bFlare ? 5 : 3, ToneAccent);
+            DiagArms(_a, ix, iy, diag, ToneAccent);
         }
 
         // 낙하 머리가 지나간 자리에 반짝이가 남는다. 자리는 고정이고 살짝 가라앉으며 깜박이다 사라진다(충돌 뒤에도 남은 수명만큼 이어진다).
         private static void DrawFallSparkles(Layer _a, in Unit _m, int _tick, float _dt, uint _s, bool _bDense)
         {
-            float headU = (_dt + FallTicks) / FallTicks;
+            float fallTicks = FallTicksOf(_m);
+            float headU = (_dt + fallTicks) / fallTicks;
+            // [PlayImpacts] 작은 유성은 반짝이를 절반만 남긴다.
+            int step = true == _bDense || (true == _m.bVar && StyleSmall == _m.style) ? 2 : 1;
 
             // 낙하가 몰릴 때는 절반만 남긴다
-            for (int i = 0; i < SparkleCount; i += true == _bDense ? 2 : 1)
+            for (int i = 0; i < SparkleCount; i += step)
             {
                 // 머리가 이 자리(진행률 su)를 지난 뒤 흐른 틱
                 float su = 0.1f + 0.8f * (i + Hash(_s, (uint)i, 51u) * 0.6f) / SparkleCount;
-                float age = (headU - su) * FallTicks;
+                float age = (headU - su) * fallTicks;
                 if (age < 0.0f || SparkleLife <= age) continue;
                 if (SparkleLife * 0.55f < age && 0 != (_tick + i) % 2) continue;
 
@@ -832,6 +1045,14 @@ namespace PresentationLayer.VFX
         private void DrawImpact(Layer _g, Layer _a, in Unit _m, int _tick, float _dt, int _dti, uint _s)
         {
             float sc = true == _m.bBig ? 1.4f : 1.0f;
+            // [PlayImpacts] 유성 크기와 꾸밈 정도. 일반 재생은 모든 꾸밈을 그린다(StyleBig).
+            byte style = StyleBig;
+            if (true == _m.bVar)
+            {
+                sc = _m.scale;
+                style = _m.style;
+            }
+
             int x = _m.x;
             int y = _m.y;
 
@@ -867,27 +1088,54 @@ namespace PresentationLayer.VFX
             }
 
             // 충격파 고리(바닥): 빠르게 퍼진 뒤 토막으로 끊어지며 흩어진다. 안쪽에 옅은 고리를 하나 더 붙여 두껍게 보인다.
-            if (_dt < RingTicks)
+            // [PlayImpacts] 작은 유성은 고리 없이, 중간 유성은 바깥 고리 하나만 그린다.
+            if (StyleSmall != style && _dt < RingTicks)
             {
                 float u = _dt / RingTicks;
                 float r = (6.0f + 34.0f * EaseOutQuart(u)) * sc;
                 float keep = u < 0.45f ? 1.0f : 1.0f - (u - 0.45f) / 0.55f;
                 byte lead = u < 0.15f ? ToneWhite : (u < 0.6f ? ToneAccentHi : ToneAccent);
                 Ring(_g, x, y, r, r * 0.5f, lead, keep, _s, 61u);
-                if (u < 0.6f && false == bDense) Ring(_g, x, y, r - 1.5f, (r - 1.5f) * 0.5f, ToneAccent, keep, _s, 61u);
+                if (u < 0.6f && false == bDense && StyleBig == style) Ring(_g, x, y, r - 1.5f, (r - 1.5f) * 0.5f, ToneAccent, keep, _s, 61u);
             }
 
             // 2차 고리: 조금 늦게, 작게 퍼진다(낙하가 몰릴 때는 생략)
             float dt2 = _dt - 3.0f;
-            if (false == bDense && 0.0f <= dt2 && dt2 < RingTicks - 2)
+            if (false == bDense && StyleBig == style && 0.0f <= dt2 && dt2 < RingTicks - 2)
             {
                 float u2 = dt2 / (RingTicks - 2);
                 float r2 = (4.0f + 20.0f * EaseOutQuart(u2)) * sc;
                 Ring(_g, x, y, r2, r2 * 0.5f, u2 < 0.5f ? ToneAccentHi : ToneAccent, 1.0f - u2 * 0.8f, _s, 63u);
             }
 
+            // [PlayImpacts] 바닥 방사 줄기: 작은 유성은 없고, 중간은 4갈래·큰 유성은 8갈래. 갈래마다 방향과 길이를 조금씩 흔든다.
+            if (true == _m.bVar)
+            {
+                if (StyleSmall != style && _dt < 8.0f)
+                {
+                    int spokes = StyleBig == style ? 8 : 4;
+                    float u = _dt / 8.0f;
+                    float turn = Hash(_s, 0u, 75u) * Mathf.PI * 2.0f / spokes;
+                    for (int k = 0; k < spokes; k++)
+                    {
+                        float len = 30.0f * sc * (0.55f + 0.45f * Hash(_s, (uint)k, 76u));
+                        float head = EaseOutQuart(Mathf.Min(1.0f, u / 0.6f)) * len;
+                        const float segLen = 9.0f;
+                        float tail = u <= 0.6f ? Mathf.Max(0.0f, head - segLen) : head - segLen * (1.0f - (u - 0.6f) / 0.4f);
+                        float ang = turn + k * Mathf.PI * 2.0f / spokes + (Hash(_s, (uint)k, 77u) - 0.5f) * 0.4f;
+                        float dx = Mathf.Cos(ang);
+                        float dy = Mathf.Sin(ang) * 0.5f;
+                        for (int i = (int)Mathf.Max(0.0f, tail); i <= (int)head; i++)
+                        {
+                            float d = head - i;
+                            byte tone = d < 2.0f ? ToneWhite : (d < 6.0f ? ToneAccentHi : ToneAccent);
+                            P(_g, x + dx * i, y + dy * i, tone);
+                        }
+                    }
+                }
+            }
             // 바닥 방사 줄기: 8방향 같은 길이, 일정한 토막이 같은 속도로 뻗었다가 끝에서 한꺼번에 줄어든다
-            if (_dt < 8.0f)
+            else if (_dt < 8.0f)
             {
                 float u = _dt / 8.0f;
                 float len = 30.0f * sc;
@@ -914,14 +1162,18 @@ namespace PresentationLayer.VFX
             }
 
             // 파편 별 10개: 사방으로 포물선을 그리며 튀었다가 떨어진다. 먼 것(십자)과 가까운 것(X자) 두 패턴.
-            for (int i = 0; i < 10; i++)
+            // [PlayImpacts] 작은 유성 4개, 중간 7개(사방으로 고르게)
+            int fragCount = StyleSmall == style ? 4 : (StyleMid == style ? 7 : 10);
+            for (int i = 0; i < fragCount; i++)
             {
                 bool bFar = 0 == i % 2;
                 int life = bFar ? 15 : 12;
                 if (life <= _dt) continue;
                 if (life - 3 <= _dt && 0 != (_tick + i) % 2) continue;
 
-                float ang = (i + 0.5f) * Mathf.PI * 0.2f + (Hash(_s, (uint)i, 71u) - 0.5f) * 0.35f;
+                float ang = true == _m.bVar
+                    ? (i + 0.5f) * Mathf.PI * 2.0f / fragCount + (Hash(_s, (uint)i, 71u) - 0.5f) * 0.6f
+                    : (i + 0.5f) * Mathf.PI * 0.2f + (Hash(_s, (uint)i, 71u) - 0.5f) * 0.35f;
                 float spd = (bFar ? 100.0f : 64.0f) * (0.85f + 0.3f * Hash(_s, (uint)i, 72u));
                 float vz = bFar ? 190.0f : 140.0f;
                 float ts = _dt / TicksPerSecond;
@@ -935,7 +1187,8 @@ namespace PresentationLayer.VFX
             }
 
             // 별가루 6개: 충돌 자리에서 하나씩 피어올라 흔들리며 솟고, 반짝이다 사라진다(낙하가 몰릴 때는 절반)
-            for (int i = 0; i < 6; i += true == bDense ? 2 : 1)
+            int dustCount = StyleSmall == style ? 2 : (StyleMid == style ? 4 : 6);
+            for (int i = 0; i < dustCount; i += true == bDense ? 2 : 1)
             {
                 float age = _dt - (3.0f + i * 1.5f);
                 if (age < 0.0f || 13.0f <= age) continue;
@@ -1353,6 +1606,7 @@ namespace PresentationLayer.VFX
         {
             CompleteDeferred();
             bPlaySet = false;
+            bGivenImpacts = false;
             HideAll();
         }
 

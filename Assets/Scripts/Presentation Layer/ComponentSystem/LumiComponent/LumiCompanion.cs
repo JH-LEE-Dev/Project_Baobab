@@ -17,6 +17,8 @@ using UnityEngine;
 ///
 /// [모습] 캐릭터 곁을 도는 작은 발광 구체. 픽셀 격자에서 가장자리 농도와 명암을 계산하고, 지나온 자리에는 빛 잔상이 짧게 남는다.
 /// 전용 재질이 없으면 Dot 스프라이트를 HDR 색으로 띄운다.
+/// 바로 아래 땅에는 작은 타원 그림자(NGPlusLumiShadow)가 지고, 위아래로 흔들려도 땅 위 자리를 지킨다. 캐릭터 그림자가 보일 때만 보인다.
+/// 날아가는 화살 머리도 같은 재질로 땅에 작은 그림자를 드리운다(꼬리·가루는 빛이라 그림자 없음, 꽂히면 사라짐).
 ///
 /// [타격 연출] 루미는 화살을 쏘며 캐릭터 후방으로 이동하고, 3초간 추가 공격이 없으면 다시 주변을 돈다.
 /// 쏠 때 도트가 번쩍이며 살짝 반동하고, 금빛 꼬리 화살(NGPlusLumiTracer)이 뒤로 빠져 휘었다가 직선으로 가속한다.
@@ -53,6 +55,16 @@ public class LumiCompanion : MonoBehaviour
         public SpriteRenderer renderer;
         public float launchTime;
         public float seed;
+        // 머리 그림자(그림자 재질이 없으면 null). 셰이더와 같은 곡선을 C#에서 다시 계산해 땅 위 자리를 구한다.
+        public SpriteRenderer shadow;
+        public Vector2 from;            // 출발점(월드)
+        public Vector2 dir;             // 출발점 → 착탄점 방향
+        public Vector2 nrm;
+        public Vector2 turn;            // 곡선 조절점(픽셀, x = dir 쪽, y = nrm 쪽). 셰이더 frag와 같은 값
+        public Vector2 pullback;
+        public Vector2 approach;
+        public float distancePx;
+        public float launchAltitude;    // 쏠 때 루미의 땅 위 높이(월드). 착탄점 높이(strikeHeight)까지 비행 시간 비율로 내려온다.
     }
 
     private struct SparkFx
@@ -84,6 +96,7 @@ public class LumiCompanion : MonoBehaviour
     private const float FlareBoost = 2.5f;          // 번쩍일 때 밝기 배율 추가분
     private const float RecoilDistance = 3f / PixelsPerUnit;
     private const float RecoilQuickReturnDuration = 0.042f;
+    private const float RecoilHoldMinGap = 0.1f;   // 직전 발과 이보다 가까우면 연사로 보고 배회 위치를 붙잡지 않는다(ShotCooldown의 2배 이상)
     private const float RecoilReturnDuration = 0.18f;
     private const float RecoilSlowReturnShare = 0.2f;
     private const float AttackOrbitDuration = 3f;
@@ -100,6 +113,19 @@ public class LumiCompanion : MonoBehaviour
     private const float FireflySize = 1.2f;          // 지름 2픽셀을 기준으로 20% 확대
     private const float FireflyQuadPadding = 3f;    // 본체와 잔상의 반투명 가장자리까지 덮는 픽셀 여백
     private const float FireflyFlareBoost = 1.2f;   // 쏠 때 본체 밝기 배율 추가분(블룸이 너무 번지지 않게 Dot보다 작게)
+
+    // ── 그림자 고정 값 ──
+    // 루미 그림자 타원 반지름(픽셀). 중심을 픽셀 중심에 고정해 늘 7 x 3(.XXXXX. / XXXXXXX / .XXXXX.) 납작한 타원이 된다.
+    // 높이에 따라 키우고 줄이면 이 크기에서는 모양이 한 칸씩 튀어 깜박여 보여서 크기는 고정한다.
+    private const float ShadowRadiusX = 3.3f;
+    private const float ShadowRadiusY = 1.35f;
+    // 화살 머리 그림자는 한 단계 작은 5 x 3(.XXX. / XXXXX / .XXX.) 타원 - 루미 그림자와 크기로 구별된다.
+    // 빛줄기인 꼬리와 요정 가루에는 그림자를 두지 않는다.
+    private const float TracerShadowRadiusX = 2.3f;
+    private const float TracerShadowRadiusY = 1.25f;
+    // NGPlusLumiTracer.shader의 FlightPoint·frag와 같은 곡선 값
+    private const float TracerCurveEnd = 0.64f;
+    private const float TracerArcWidthScale = 0.56f;
 
     // 지금 원정에서 활동 중인 루미. 평타·충격파 쪽이 ReportHit으로 부른다(없으면 아무 일도 없다).
     private static LumiCompanion active;
@@ -155,6 +181,7 @@ public class LumiCompanion : MonoBehaviour
     private Vector3 recoilOffset;
     private float recoilStartTime;
     private int recoilFrame = -1;
+    private int lastShotFrame = -10;
     private uint rng = 0x6C8E9CF5u;
 
     // 반딧불이 본체(재질이 있을 때만). 이동 경로를 일정한 간격으로 샘플링해 고리 버퍼에 쌓는다.
@@ -171,6 +198,15 @@ public class LumiCompanion : MonoBehaviour
     private static readonly int BodyShapeID = Shader.PropertyToID("_BodyShape");
     private static readonly int CellsID = Shader.PropertyToID("_Cells");
     private static readonly int CellCountID = Shader.PropertyToID("_CellCount");
+
+    // 그림자(재질이 있을 때만). 루미 바로 아래 땅에 진다. 위아래 흔들림(wobbleY)은 땅 위 자리가 아니라 높이로 보고,
+    // 본체와 같은 SmoothDamp로 따라가 본체가 오르내릴 때 그림자는 땅에서 제자리를 지킨다.
+    private SpriteRenderer shadowRenderer;
+    private float shadowLift;
+    private float shadowLiftVelocity;
+    // 화살 머리 그림자(같은 재질, 풀로 돌려 쓴다)
+    private Material shadowMaterial;
+    private readonly Stack<SpriteRenderer> freeTracerShadows = new Stack<SpriteRenderer>(16);
 
     /// <summary>평타·충격파가 나무에 피해를 준 직후 부른다. 루미가 없거나 비율이 0이면 아무 일도 없다.</summary>
     public static void ReportHit(TreeObj _tree, float _damage)
@@ -208,6 +244,19 @@ public class LumiCompanion : MonoBehaviour
             lumi.dotRenderer.sharedMaterial = _vfx.lumiFireflyMaterial;
             lumi.dotRenderer.color = Color.white;
             lumi.fireflyBlock = new MaterialPropertyBlock();
+        }
+
+        if (null != _vfx && null != _vfx.quadSprite && null != _vfx.lumiShadowMaterial)
+        {
+            // 루미의 자식이라 루미가 꺼지면(특성 해제·차량 탑승) 함께 숨는다. 정렬 층·순서는 LateUpdate가 캐릭터 그림자를 따라 맞춘다.
+            GameObject shadow = new GameObject("LumiShadow");
+            shadow.transform.SetParent(go.transform, false);
+            lumi.shadowRenderer = shadow.AddComponent<SpriteRenderer>();
+            lumi.shadowRenderer.sprite = _vfx.quadSprite;
+            lumi.shadowRenderer.sharedMaterial = _vfx.lumiShadowMaterial;
+            lumi.shadowRenderer.color = ShadowRadiusColor(ShadowRadiusX, ShadowRadiusY);
+            lumi.shadowRenderer.enabled = false;
+            lumi.shadowMaterial = _vfx.lumiShadowMaterial;
         }
 
         if (null != _vfx && null != _vfx.quadSprite && null != _vfx.lumiTracerMaterial && null != _vfx.lumiSparkMaterial)
@@ -248,6 +297,8 @@ public class LumiCompanion : MonoBehaviour
             velocity = Vector3.zero;
             orbitAngle = NextRandom01() * (Mathf.PI * 2f); // 전역 Random을 건드리지 않게 자체 난수(마을 진입·특성 구매 때도 불린다)
             cachedTransform.position = GetOrbitPosition();
+            shadowLift = GetWobbleY();
+            shadowLiftVelocity = 0f;
             ResetTrail();
         }
     }
@@ -417,8 +468,14 @@ public class LumiCompanion : MonoBehaviour
         Vector2 launchDirection = -dir + normal * (sideSign * TracerPullbackSideRatio);
         // 발사할 때 3픽셀로 즉시 튕긴다. 연사 중에도 이전 변위를 덮어써 상한을 지킨다.
         recoilOffset = (Vector3)(-launchDirection.normalized * RecoilDistance);
+        // 배회 위치를 한 프레임 붙잡는 건 연사의 첫 발에만 한다. 연사 중(직전 발과 간격이 짧음)에도 매번 붙잡으면
+        // 쏘는 프레임마다 배회 이동을 건너뛰어, 프레임이 낮으면 연사 내내 궤도 이동이 멈추고 높아도 뚝뚝 끊긴다.
+        // 프레임이 아주 낮으면(10fps 이하) 한 프레임 간격이 RecoilHoldMinGap을 넘으므로, 바로 앞 프레임에도 쐈으면 연사로 본다.
+        int frame = Time.frameCount;
+        bool bBurst = Time.time - recoilStartTime < RecoilHoldMinGap || lastShotFrame >= frame - 1;
+        if (false == bBurst) recoilFrame = frame;
+        lastShotFrame = frame;
         recoilStartTime = Time.time;
-        recoilFrame = Time.frameCount;
         flareTimer = FlareDuration;
 
         if (tracers.Count >= MaxActiveTracers) return;
@@ -433,7 +490,98 @@ public class LumiCompanion : MonoBehaviour
         tr.localScale = new Vector3(length + TracerBackPadding + TracerFrontPadding, TracerWidth, 1f);
         sr.color = new Color(0f, 0f, seed, strikeDelay);
         sr.enabled = true;
-        tracers.Add(new TracerFx { renderer = sr, launchTime = _now, seed = seed });
+
+        TracerFx fx = new TracerFx { renderer = sr, launchTime = _now, seed = seed };
+        if (null != shadowMaterial)
+        {
+            fx.shadow = PopFree(freeTracerShadows) ?? CreateTracerShadow();
+            fx.from = from;
+            fx.dir = dir;
+            fx.nrm = normal;
+            // NGPlusLumiTracer.shader frag와 같은 순서로 곡선 조절점을 만든다(픽셀 단위, 화살 좌표계).
+            float distancePx = Mathf.Max(length * PixelsPerUnit, 1f);
+            float seed2 = seed * 2f;
+            float arcSize = Mathf.Clamp(distancePx * 0.57f, 22f, 50f) * Mathf.Lerp(0.82f, 1f, seed2 - Mathf.Floor(seed2));
+            float arc = arcSize * sideSign;
+            Vector2 target = new Vector2(distancePx, 0f);
+            Vector2 turn = new Vector2(Mathf.Min(distancePx * 0.28f, 26f), arc);
+            Vector2 pullback = new Vector2(-arcSize * 1.62f, arc * 0.65f);
+            Vector2 approach = turn - (target - turn).normalized * (arcSize * 1.22f);
+            turn.y *= TracerArcWidthScale;
+            pullback.y *= TracerArcWidthScale;
+            approach.y *= TracerArcWidthScale;
+            fx.turn = turn;
+            fx.pullback = pullback;
+            fx.approach = approach;
+            fx.distancePx = distancePx;
+            fx.launchAltitude = GetCenterLift() + orbitHeight + shadowLift;
+            UpdateTracerShadow(ref fx, 0f, GetVisibleCharacterShadow());
+        }
+        tracers.Add(fx);
+    }
+
+    private SpriteRenderer CreateTracerShadow()
+    {
+        SpriteRenderer sr = CreateFxRenderer("LumiTracerShadow", shadowMaterial, 0);
+        sr.color = ShadowRadiusColor(TracerShadowRadiusX, TracerShadowRadiusY);
+        float w = (Mathf.Ceil(TracerShadowRadiusX) + 1f) * 2f / PixelsPerUnit;
+        float h = (Mathf.Ceil(TracerShadowRadiusY) + 1f) * 2f / PixelsPerUnit;
+        sr.transform.localScale = new Vector3(w, h, 1f);
+        return sr;
+    }
+
+    // 화살 머리가 지금 있는 곳 바로 아래 땅(높이는 쏠 때 루미 높이 → 착탄점 높이로 비행 시간 비율만큼 내려온다)에 그림자를 둔다.
+    // 날아가는 동안만 보이고, 꽂히면(_head 1 이후 사라짐 단계) 숨긴다. 캐릭터 그림자가 안 보이면 함께 숨는다.
+    private void UpdateTracerShadow(ref TracerFx _fx, float _head, SpriteRenderer _characterShadow)
+    {
+        SpriteRenderer sr = _fx.shadow;
+        bool bShow = null != _characterShadow && _head < 1f;
+        if (sr.enabled != bShow) sr.enabled = bShow;
+        if (false == bShow) return;
+
+        if (sr.sortingLayerID != _characterShadow.sortingLayerID) sr.sortingLayerID = _characterShadow.sortingLayerID;
+        if (sr.sortingOrder != _characterShadow.sortingOrder) sr.sortingOrder = _characterShadow.sortingOrder;
+
+        Vector2 p = TracerFlightPoint(_head, new Vector2(_fx.distancePx, 0f), _fx.turn, _fx.pullback, _fx.approach);
+        Vector2 world = _fx.from + (_fx.dir * p.x + _fx.nrm * p.y) / PixelsPerUnit;
+        world.y -= Mathf.Lerp(_fx.launchAltitude, strikeHeight, _head);
+        // 모양이 깜박이지 않게 루미 그림자처럼 중심을 픽셀 중심에 고정한다(홀수 폭·홀수 높이).
+        float x = (Mathf.Floor(world.x * PixelsPerUnit) + 0.5f) / PixelsPerUnit;
+        float y = (Mathf.Floor(world.y * PixelsPerUnit) + 0.5f) / PixelsPerUnit;
+        sr.transform.position = new Vector3(x, y, 0f);
+    }
+
+    // NGPlusLumiTracer.shader의 FlightPoint와 같은 식(루미 쪽에서 뒤로 빠져 한쪽으로 돈 뒤 나무로 가속한다).
+    private static Vector2 TracerFlightPoint(float _time, Vector2 _target, Vector2 _turn, Vector2 _pullback, Vector2 _approach)
+    {
+        if (_time >= TracerCurveEnd)
+        {
+            float u = (_time - TracerCurveEnd) / (1f - TracerCurveEnd);
+            return Vector2.LerpUnclamped(_turn, _target, u * (0.35f + 0.65f * u));
+        }
+
+        float t = _time / TracerCurveEnd;
+        float s = 1f - t;
+        return 3f * s * s * t * _pullback + 3f * s * t * t * _approach + t * t * t * _turn;
+    }
+
+    // 그림자 셰이더(NGPlusLumiShadow)는 렌더러 색 r·g로 타원 반지름(픽셀 / 4)을 받는다.
+    private static Color ShadowRadiusColor(float _radiusX, float _radiusY)
+    {
+        return new Color(_radiusX / 4f, _radiusY / 4f, 0f, 1f);
+    }
+
+    // 캐릭터 그림자가 지금 보이면 그 렌더러, 아니면 null(해 그림자 꺼짐·사망·DisableShadow).
+    private SpriteRenderer GetVisibleCharacterShadow()
+    {
+        SpriteRenderer source = null != characterVisual ? characterVisual.ShadowRenderer : null;
+        return null != source && source.enabled && source.gameObject.activeInHierarchy ? source : null;
+    }
+
+    // 궤도 중심(몸 중심)이 발밑보다 위에 있는 높이.
+    private float GetCenterLift()
+    {
+        return null != followTarget && null != groundTarget ? followTarget.position.y - groundTarget.position.y : 0f;
     }
 
     private Vector3 GetRecoilOffset()
@@ -487,18 +635,20 @@ public class LumiCompanion : MonoBehaviour
 
     private void UpdateFx(float _now)
     {
+        SpriteRenderer characterShadow = tracers.Count > 0 ? GetVisibleCharacterShadow() : null;
         for (int i = tracers.Count - 1; i >= 0; i--)
         {
             TracerFx fx = tracers[i];
             float t = _now - fx.launchTime;
             if (t >= strikeDelay + TracerFadeTime || null == fx.renderer)
             {
-                ReleaseAt(tracers, freeTracers, i, fx.renderer);
+                ReleaseTracerAt(i);
                 continue;
             }
             float head = Mathf.Clamp01(t / Mathf.Max(strikeDelay, 0.001f));
             float fade = Mathf.Clamp01((t - strikeDelay) / TracerFadeTime);
             fx.renderer.color = new Color(head, fade, fx.seed, strikeDelay);
+            if (null != fx.shadow) UpdateTracerShadow(ref fx, head, characterShadow);
         }
 
         for (int i = sparks.Count - 1; i >= 0; i--)
@@ -526,9 +676,21 @@ public class LumiCompanion : MonoBehaviour
         _free.Push(_renderer);
     }
 
+    // 화살과 머리 그림자를 함께 풀로 돌려보낸다.
+    private void ReleaseTracerAt(int _index)
+    {
+        SpriteRenderer shadow = tracers[_index].shadow;
+        if (null != shadow)
+        {
+            shadow.enabled = false;
+            freeTracerShadows.Push(shadow);
+        }
+        ReleaseAt(tracers, freeTracers, _index, tracers[_index].renderer);
+    }
+
     private void ReleaseAllFx()
     {
-        for (int i = tracers.Count - 1; i >= 0; i--) ReleaseAt(tracers, freeTracers, i, tracers[i].renderer);
+        for (int i = tracers.Count - 1; i >= 0; i--) ReleaseTracerAt(i);
         for (int i = sparks.Count - 1; i >= 0; i--) ReleaseAt(sparks, freeSparks, i, sparks[i].renderer);
     }
 
@@ -553,6 +715,8 @@ public class LumiCompanion : MonoBehaviour
             Vector3 desired = GetOrbitPosition();
             desired.z = pos.z;
             pos = Vector3.SmoothDamp(pos, desired, ref velocity, followSmoothTime);
+            // 본체 위치에 섞인 위아래 흔들림을 같은 방식으로 따라가 그림자 높이 계산에 쓴다.
+            shadowLift = Mathf.SmoothDamp(shadowLift, GetWobbleY(), ref shadowLiftVelocity, followSmoothTime);
         }
         // 궤도 중심(몸 중심)은 발밑보다 위에 있다. 그만큼과 궤도 높이를 빼야 발밑 기준 앞뒤가 맞는다.
         float centerLift = null != followTarget && null != groundTarget ? followTarget.position.y - groundTarget.position.y : 0f;
@@ -585,6 +749,41 @@ public class LumiCompanion : MonoBehaviour
             float groundY = pos.y - heightAboveGround;
             dotRenderer.sortingOrder = -Mathf.RoundToInt(groundY * 100f);
         }
+
+        // 반동은 가로만 그림자에 옮긴다(세로 반동은 높이 변화로 본다).
+        UpdateShadow(renderedPosition.x, pos.y, heightAboveGround);
+    }
+
+    // ── 그림자 ──
+
+    // 루미 바로 아래 땅(본체 높이 = 궤도 높이 + 흔들림만큼 아래)에 작은 타원을 그린다.
+    // 캐릭터 그림자가 보일 때만 보이고(해 그림자 꺼짐·사망·DisableShadow를 그대로 따름), 같은 정렬 층에 그린다.
+    private void UpdateShadow(float _x, float _bodyY, float _heightAboveGround)
+    {
+        if (null == shadowRenderer) return;
+
+        SpriteRenderer source = GetVisibleCharacterShadow();
+        bool bShow = null != source;
+        if (shadowRenderer.enabled != bShow) shadowRenderer.enabled = bShow;
+        if (false == bShow) return;
+
+        if (shadowRenderer.sortingLayerID != source.sortingLayerID) shadowRenderer.sortingLayerID = source.sortingLayerID;
+        if (shadowRenderer.sortingOrder != source.sortingOrder) shadowRenderer.sortingOrder = source.sortingOrder;
+
+        float altitude = _heightAboveGround + shadowLift;
+
+        // 움직이는 동안 모양이 픽셀 하나씩 깜박이지 않게 중심을 픽셀 중심에 고정한다(홀수 폭·홀수 높이).
+        // 셰이더는 쿼드 중심을 타원 중심으로, 렌더러 색을 반지름으로 읽는다.
+        float cx = Mathf.Floor(_x * PixelsPerUnit) + 0.5f;
+        float cy = Mathf.Floor((_bodyY - altitude) * PixelsPerUnit) + 0.5f;
+
+        // 쿼드는 타원을 덮는 크기로만 둔다.
+        Transform tr = shadowRenderer.transform;
+        float w = (Mathf.Ceil(ShadowRadiusX) + 1f) * 2f / PixelsPerUnit;
+        float h = (Mathf.Ceil(ShadowRadiusY) + 1f) * 2f / PixelsPerUnit;
+        tr.position = new Vector3(cx / PixelsPerUnit, cy / PixelsPerUnit, tr.position.z);
+        Vector3 parentScale = cachedTransform.lossyScale;
+        tr.localScale = new Vector3(w / NonZero(parentScale.x), h / NonZero(parentScale.y), 1f);
     }
 
     // ── 반딧불이 본체 ──
@@ -698,5 +897,11 @@ public class LumiCompanion : MonoBehaviour
         }
 
         return center + new Vector3(orbit.x + wobbleX, orbitHeight + orbit.y + wobbleY, 0f);
+    }
+
+    // 그림자 높이용 - GetOrbitPosition의 wobbleY와 같은 식(본체 위치 계산은 건드리지 않게 따로 둔다).
+    private float GetWobbleY()
+    {
+        return Mathf.Sin(time * 4.7f + 1.3f) * wobbleAmount + Mathf.Sin(time * 9.3f + 2.1f) * wobbleAmount * 0.4f;
     }
 }
