@@ -81,6 +81,9 @@ public static class NGPlusStarWave
     /// <summary>물결이 돌고 있는지(Begin ~ End).</summary>
     public static bool IsActive => bActive;
 
+    /// <summary>마지막 BuildImpacts가 정한 물결 중심(화면 밖, 월드). 유성은 이 점에서 멀어지는 쪽(물결이 퍼지는 쪽)으로 떨어진다.</summary>
+    public static Vector2 WaveOrigin => planOrigin;
+
     /// <summary>
     /// 지금 화면을 기준으로 물결 경로를 정하고(다음 Begin이 쓴다), 그 앞머리를 따라 떨어지는 낙하 _count개의 자리·시각을 _results에 채운다.
     /// 자리·시각은 이펙트 픽셀·틱에 맞춘 값이라 VFX_StarRain.PlayImpacts에 그대로 넘긴다. 돌려주는 값은 채운 개수.

@@ -190,8 +190,21 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     private int ngPlusMeteorShowerTier1Count = 80;
     [SerializeField, Range(1, PresentationLayer.VFX.VFX_StarRain.WaveMaxCount)] private int ngPlusMeteorShowerTier2Count = 100;
     [SerializeField, Range(1, PresentationLayer.VFX.VFX_StarRain.WaveMaxCount)] private int ngPlusMeteorShowerTier3Count = 120;
-    [SerializeField, Tooltip("별빛 물결 모양(폭·밝기·색). 3스테이지 숲의 숨결과 같은 값이 기본이다. 사이 시간·땅 머티리얼은 쓰지 않는다.")]
-    private ForestBreathSettings ngPlusMeteorWaveLook = new ForestBreathSettings();
+    [SerializeField, Tooltip("별빛 물결 모양(폭·밝기·색). 폭·빠르기는 3스테이지 숲의 숨결과 같고, 밝기는 유성우답게 더 화려하게 올렸다. 사이 시간·땅 머티리얼은 쓰지 않는다.")]
+    private ForestBreathSettings ngPlusMeteorWaveLook = new ForestBreathSettings
+    {
+        flowerBrightness = 2.4f,
+        decoBrightness = 1.5f,
+        waterSparkleCoverage = 1f,
+        shoreGlow = 1f,
+        surfaceSheen = 0.18f,
+        treeStarBrightness = 9f,
+        treeBrightness = 0.9f,
+        groundGlowColor = new Color(0.7f, 0.9f, 1f, 1f),
+        groundSheen = 0.14f,
+        groundGlintCoverage = 0.7f,
+        groundGlintBrightness = 2.6f,
+    };
     [SerializeField, Tooltip("땅이 숲의 숨결을 직접 그리지 않는 스테이지(1·2·4)에서 바닥 위에 겹쳐 그리는 머티리얼(NGPlusStarWaveGround)")]
     private Material ngPlusMeteorWaveGroundMaterial;
     // 이번 숲 방문에 적용되는 단계(0이면 효과 없음). 숲에 들어올 때 정하고 방문 도중에는 바꾸지 않는다.
@@ -3903,7 +3916,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         int impactCount = NGPlusStarWave.BuildImpacts(origin, duration, requestedCount, seed, ngPlusMeteorWaveLook, meteorImpacts);
         System.Array.Clear(meteorImpactDone, 0, meteorImpactDone.Length);
 
-        inDungeonVFXManager?.PlayStarRainWaveVFX(origin, meteorImpacts, impactCount, seed, _tier);
+        inDungeonVFXManager?.PlayStarRainWaveVFX(origin, meteorImpacts, impactCount, seed, _tier, NGPlusStarWave.WaveOrigin);
         int waveId = NGPlusStarWave.Begin(ngPlusMeteorWaveLook, ngPlusMeteorWaveGroundMaterial);
         Sound.Play(SoundID.SFXShootingStar1, origin);
         Sound.Play(SoundID.SFXShootingStar2, origin);
