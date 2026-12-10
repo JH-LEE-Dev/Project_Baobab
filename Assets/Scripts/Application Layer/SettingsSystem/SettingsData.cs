@@ -112,6 +112,15 @@ public enum EResolution
 public enum EGamepadIconPreference { Auto, Xbox, PlayStation, Generic }
 
 /// <summary>
+/// 이펙트가 많은 화면에서 캐릭터를 찾기 쉽게 하는 "캐릭터 강조 표시"입니다. (CharacterHighlightOverlay)
+/// 윤곽선은 캐릭터 둘레 1픽셀을, 반전 실루엣은 캐릭터 모양 안의 화면 색을 반전해 이펙트보다 위에 그립니다.
+///
+/// 주의: 다른 옵션 enum과 마찬가지로 정수값이 그대로 Settings.json에 직렬화됩니다.
+/// 기존 항목의 순서를 바꾸거나 중간에 삽입하지 마세요. Off는 기본값이므로 반드시 0입니다.
+/// </summary>
+public enum ECharacterHighlight { Off, Outline, Silhouette }
+
+/// <summary>
 /// 환경설정 값 전체를 담는 데이터 모델입니다.
 /// UI가 아닌 SettingsManager가 소유하며, UI는 이 값을 읽어 표시만 합니다.
 /// 여기 담긴 값은 "유저가 선택한 원본"이며, 현재 디스플레이 사정에 따른 보정은
@@ -183,6 +192,13 @@ public struct SettingsData
     /// </summary>
     public float virtualCursorSensitivity;
 
+    /// <summary>
+    /// 캐릭터 강조 표시입니다. (기본 Off)
+    /// gamepadIconPreference와 같은 이유로 SettingsRepository 버전을 올리지 않았습니다.
+    /// 기본값이 0(Off)이라 키가 없는 구버전 파일도 그대로 "꺼짐"으로 읽히므로 키 존재 확인 보정이 필요 없습니다.
+    /// </summary>
+    public ECharacterHighlight characterHighlight;
+
     public const float SLIDER_MIN = 0f;
     public const float SLIDER_MAX = 100f;
 
@@ -207,6 +223,7 @@ public struct SettingsData
     public const int ON_OFF_COUNT = 2;
     public const int GAMEPAD_ICON_PREFERENCE_COUNT = 4;
     public const int DATA_CONSENT_COUNT = 3;
+    public const int CHARACTER_HIGHLIGHT_COUNT = 3;
 
     /// <summary>
     /// LocalizationManager가 실제로 처리할 수 있는 언어 수입니다.
@@ -245,7 +262,8 @@ public struct SettingsData
 
             gamepadIconPreference = EGamepadIconPreference.Auto,
             hapticStrength = SLIDER_MAX,
-            virtualCursorSensitivity = SLIDER_CENTER_DEFAULT
+            virtualCursorSensitivity = SLIDER_CENTER_DEFAULT,
+            characterHighlight = ECharacterHighlight.Off
         };
     }
 
@@ -555,6 +573,7 @@ public struct SettingsData
         if ((int)windowMode < 0 || (int)windowMode >= WINDOW_MODE_COUNT) { windowMode = EWindowMode.Fullscreen; _corrected = true; }
         if ((int)pauseOnUnfocus < 0 || (int)pauseOnUnfocus >= ON_OFF_COUNT) { pauseOnUnfocus = EOnOff.Off; _corrected = true; }
         if ((int)gamepadIconPreference < 0 || (int)gamepadIconPreference >= GAMEPAD_ICON_PREFERENCE_COUNT) { gamepadIconPreference = EGamepadIconPreference.Auto; _corrected = true; }
+        if ((int)characterHighlight < 0 || (int)characterHighlight >= CHARACTER_HIGHLIGHT_COUNT) { characterHighlight = ECharacterHighlight.Off; _corrected = true; }
 
         // 범위를 벗어난 동의값은 Declined가 아니라 NotAsked로 되돌린다. 변조된 파일 때문에
         // 유저의 선택이 "거부"로 굳어버리는 것보다, 한 번 더 묻는 쪽이 안전하다.
