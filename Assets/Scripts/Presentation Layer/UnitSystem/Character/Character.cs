@@ -2194,8 +2194,8 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         system.Fire(_drone, _primaryTarget, _drone.GetMuzzlePosition(), GetTreeTopPosition(_primaryTarget), shot);
     }
 
-    // 과열 드론 화상. 방금 그 나무에 들어간 피해의 비율로 건다(비율은 지금 과열 구간). 레이저라 도끼 타격음은 내지 않는다.
-    private void ApplyOverheatBurn(TreeObj _tree)
+    // 과열 드론·과열 지진(흑요 부적) 화상. 방금 그 나무에 들어간 피해의 비율로 건다(비율은 지금 과열 구간). 도끼 타격음은 내지 않는다.
+    public void ApplyOverheatBurn(TreeObj _tree)
     {
         _tree.ApplyOverheatBurn(statComponent.GetOverheatBurnRatio(OverheatLevel), statComponent.overheatBurnTickCount, statComponent.overheatBurnTickInterval, false);
     }

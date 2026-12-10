@@ -3005,18 +3005,19 @@ MonoBehaviour:
     reachRadius: 15
     reachFalloffPower: 1.2
     troughShade: 0.3
-    outlineColor: {r: 1, g: 0.64, b: 0.38, a: 0.9}
+    outlineColor: {r: 0.5, g: 0.8, b: 1, a: 0.9}
     outlineFadeIn: 0.08
     outlineFadeOutStart: 0.4
     outlineFalloffPower: 0.5
     outlineOnLevel: 0.15
     crackGlow: 1
+    crackGlowShader: {fileID: 4800000, guid: dcc43ca918474693aed6f60431b72dde, type: 3}
     crackGlowHDRIntensity: 3.2
     crackGlowFlashBoost: 1.4
     crackGlowFlashSeconds: 0.6
     frontBand: 0.8
     frontGlowRows: 6
-    frontOutlineColor: {r: 1, g: 0.93, b: 0.72, a: 1}
+    frontOutlineColor: {r: 0.85, g: 0.97, b: 1, a: 1}
     rideObjects: 1
     viewMargin: 8
     cameraShakeIntensity: 4.5
@@ -3041,7 +3042,7 @@ MonoBehaviour:
     hitStopSeconds: 0
     hitStopTimeScale: 0.02
     flashExposure: 1
-    flashTint: {r: 1.7, g: 1.15, b: 0.7, a: 1}
+    flashTint: {r: 0.75, g: 1.15, b: 1.8, a: 1}
     flashInSeconds: 0.04
     flashOutSeconds: 0.45
     shockwaveMaterial: {fileID: 2100000, guid: 8cd6b43f55eb00246b4948637b731dd5, type: 2}

@@ -1668,28 +1668,6 @@ public class InDungeonVFXManager : MonoBehaviour
         }
     }
 
-    // 지진 용암 분출에서 불덩이(수관 쪽 자리)를 바닥보다 이만큼(월드) 위에 둔다. 바닥 번쩍임·불고리(밑동 쪽)는 바닥 그대로.
-    private const float QuakeEruptionTopHeight = 0.5f;
-
-    /// <summary>
-    /// 지진 앞머리가 지나가는 바닥(_ground)에서 용암이 터져 오르는 연출. 용암 나무가 쓰러질 때의 큰 폭발(magmaTreeDeadBlast)을
-    /// 나무 없이 바닥 자리에서 그대로 재생한다(프리팹 고유 색). 나무 폭발 몰림 상한(TryTakeMagmaBlastBudget)과는 따로 센다 - 부르는 쪽이 개수를 정한다.
-    /// </summary>
-    public void PlayQuakeEruptionVFX(Vector3 _ground)
-    {
-        if (vfxComponent == null || false == magmaTreeDeadBlast.bAvailable) return;
-
-        _ground.z = 0f;
-        TreeDeadVfxPose pose = new TreeDeadVfxPose
-        {
-            topPosition = _ground + Vector3.up * QuakeEruptionTopHeight,
-            topRotation = Quaternion.identity,
-            bottomPosition = _ground,
-            bottomRotation = Quaternion.identity,
-        };
-        PlayTreeDeadEffectSet(magmaTreeDeadBlast, pose, false);
-    }
-
     /// <summary>
     /// 나무가 스폰될 때(종류·등급이 정해진 직후) 이 나무가 쓰러질 때 쓸 사망 이펙트의 공유 이미터를 미리 만든다.
     /// 던전에 실제로 나오는 계열·보석 단계만 만들어, 쓰지 않는 공유 이미터가 매 프레임 갱신되지 않게 한다.

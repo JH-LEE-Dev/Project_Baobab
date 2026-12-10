@@ -245,7 +245,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // "흑요 부적"(기획 이름 용암 씨앗/나무, 코드 이름은 안 바꿈) - "4-1"(MagmaForest_1)에서 확률 드랍,
     // "4-2"(MagmaForest_2) 이후 모든 숲에서 구제 보장.
     // 효과: 불씨를 주울 때마다 지진 게이지가 차고, 가득 차면 캐릭터 자리에서 지진이 일어난다. 바닥 물결(EnvironmentSystem의
-    // 지진 물결 연출)의 앞머리가 지나가는 순서대로 화면 전체(기준 화면 1920×1080 크기) 나무에 피해를 준다(QuakeRoutine). 프레스티지 레벨에 따라
+    // 지진 물결 연출)의 앞머리가 지나가는 순서대로 화면 전체(기준 화면 1920×1080 크기) 나무에 피해를 준다(QuakeRoutine).
+    // "과열 지진"이라 맞은 나무에는 과열 화상이 걸리고, 연출은 과열 3단계와 같은 푸른 불꽃 색이다. 프레스티지 레벨에 따라
     // I(씨앗) → III(나무)로 성장하고(꽃 단계 없음), 효과는 다음 숲 방문부터 적용된다(obsidianCharmTierThisRun).
     public bool bHasAcquiredObsidianCharm { get; set; }
     private bool bObsidianCharmSpawnedThisRun;
@@ -1288,8 +1289,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         ResetRunEnd();
 
         // 쿨타임 대기로 가득 찬 채 기다리던 지진("흑요 부적")의 자동 발동을 끈다. 이 매니저는 마을에서도 Update가 돌아서,
-        // 끄지 않으면 바로 위 ResetRunEnd로 귀환 대기가 풀린 뒤 쿨타임이 끝나는 순간 마을에서 지진이 발동하고
-        // 용암 숲 분출(용암 나무 사망 폭발 이펙트)이 마을에 터졌다. 스택은 버리지 않고 남긴다 - 가득 찬 채 넘어간 스택은
+        // 끄지 않으면 바로 위 ResetRunEnd로 귀환 대기가 풀린 뒤 쿨타임이 끝나는 순간 마을에서 지진이 발동했다. 스택은 버리지 않고 남긴다 - 가득 찬 채 넘어간 스택은
         // 다음 숲에서 불씨를 주울 때 발동한다(BeginQuakeVisit, ChargeQuake).
         quakeCooldownRemaining = 0f;
         bQuakeWaitingCooldown = false;
@@ -4140,26 +4140,12 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // 앞머리가 이미 지나간 거리. 이 안쪽 나무는 이미 맞았다(음수면 아직 아무도 안 맞았다).
         float reached = -1f;
 
-        // 용암 숲(4스테이지)이면 앞머리가 지나가는 바닥 몇 곳에서 용암이 터져 오른다(연출만, 피해 없음).
-        List<Vector3> eruptions = MapType.MagmaForest == currentMapType && null != inDungeonVFXManager
-            ? PickQuakeEruptionPoints(origin, strikeRect, bScreenWide ? float.PositiveInfinity : range)
-            : null;
-        int nextEruption = 0;
-
         while (reached < range)
         {
             // 던전을 떠났으면(나무 정리) 다음 맵의 나무를 때리지 않고 끝낸다.
             if (version != quakeVersion) yield break;
 
             float front = Mathf.Min(range, elapsed * frontSpeed);
-
-            while (null != eruptions && nextEruption < eruptions.Count && eruptions[nextEruption].z <= front)
-            {
-                Vector3 ground = eruptions[nextEruption];
-                ground.z = 0f;
-                inDungeonVFXManager.PlayQuakeEruptionVFX(ground);
-                nextEruption++;
-            }
 
             // 귀환 절차 중(경고창·탑승 연출)이나 쓰러진 뒤에는 피해를 주지 않는다. 앞머리는 그대로 퍼진다(유성우와 같은 규칙).
             if (false == (bStarGazeSuspendedByGameEnd || character == null || character.bDead))
@@ -4173,48 +4159,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
     }
 
-    // 지진 용암 분출 개수와, 진원에서 이 바닥 평면 거리 안쪽은 고르지 않는 거리(캐릭터 발밑에서 터지지 않게).
-    private const int QuakeEruptionCount = 12;
-    private const float QuakeEruptionMinDistance = 2f;
-    private const int QuakeEruptionTries = 4;
-    // 지진 연출(분출 자리·쓰러진 나무 기울기) 전용 난수. 게임 판정이 쓰는 UnityEngine.Random 순서를 건드리지 않도록 따로 둔다.
+    // 지진 연출(쓰러진 나무 기울기) 전용 난수. 게임 판정이 쓰는 UnityEngine.Random 순서를 건드리지 않도록 따로 둔다.
     private static readonly System.Random quakeVisualRandom = new System.Random();
-
-    // 분출 자리 정렬 비교(z 오름차순). 정렬마다 비교 객체를 새로 만들지 않도록 하나를 쓴다(같은 비교, 같은 정렬 알고리즘).
-    private sealed class QuakeEruptionPointZComparer : IComparer<Vector3>
-    {
-        public int Compare(Vector3 _a, Vector3 _b) => _a.z.CompareTo(_b.z);
-    }
-
-    private static readonly QuakeEruptionPointZComparer QuakeEruptionPointComparer = new QuakeEruptionPointZComparer();
-
-    // 피해 범위(_strikeRect 안, 진원에서 바닥 평면 거리 _maxDistance 이하) 안에서 분출 자리를 고른다.
-    // x·y = 바닥 자리, z = 진원에서의 바닥 평면 거리(앞머리가 닿는 순서로 정렬).
-    private static List<Vector3> PickQuakeEruptionPoints(Vector3 _origin, Rect _strikeRect, float _maxDistance)
-    {
-        List<Vector3> points = new List<Vector3>(QuakeEruptionCount);
-        float minSq = QuakeEruptionMinDistance * QuakeEruptionMinDistance;
-        float maxSq = float.IsPositiveInfinity(_maxDistance) ? float.PositiveInfinity : _maxDistance * _maxDistance;
-
-        for (int i = 0; i < QuakeEruptionCount; i++)
-        {
-            for (int t = 0; t < QuakeEruptionTries; t++)
-            {
-                float x = _strikeRect.xMin + (float)quakeVisualRandom.NextDouble() * _strikeRect.width;
-                float y = _strikeRect.yMin + (float)quakeVisualRandom.NextDouble() * _strikeRect.height;
-                float dx = x - _origin.x;
-                float dy = (y - _origin.y) * 2f;
-                float distSq = dx * dx + dy * dy;
-                if (distSq < minSq || distSq > maxSq) continue;
-
-                points.Add(new Vector3(x, y, Mathf.Sqrt(distSq)));
-                break;
-            }
-        }
-
-        points.Sort(QuakeEruptionPointComparer);
-        return points;
-    }
 
     // 지진 피해 탐색에서 나무 위치(transform)와 충돌 격자에 등록된 중심(위치 + 충돌 오프셋, 0.2 이하)의 차이로 넉넉히 잡은 값.
     private const float QuakeScanPositionSlack = 0.5f;
@@ -4260,6 +4206,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
                     // 진동은 지진 연출이 한 번 낸다.
                     tree.TakeDamage(tree.health.GetMaxHealth() * _maxHpRatio, false);
                     bQuakeStrikeInProgress = false;
+                    // 과열 지진: 맞은 나무에 과열 화상(충격파·부메랑·드론과 같은 화상 - 방금 들어간 피해의 비율, 지금 과열 구간 값)을 건다.
+                    // 이 타격으로 쓰러졌으면 ApplyOverheatBurn이 풀 반환·비활성 가드로 알아서 무시한다.
+                    character.ApplyOverheatBurn(tree);
                     // 맞은 나무만 위로 한 번 튀어 보인다(물결 위 물체 연출).
                     environmentProvider?.NotifyQuakeStruck(tree.transform);
                 }
