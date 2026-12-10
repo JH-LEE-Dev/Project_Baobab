@@ -2925,6 +2925,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         float gainEfficiency = emberController != null ? emberController.GetGainEfficiency(character.OverheatValue) : 1f;
         character.AddOverheat(overheatPerEmber * character.OverheatGainMultiplier * gainEfficiency);
 
+        // 캐릭터 머리 위에 지금 공격력 · 공격속도 배율을 잠깐 띄운다(과열을 올린 뒤의 값).
+        if (emberController != null) emberController.PlayMultiplierPopup();
+
         // "흑요 부적" 지진 게이지는 과열과 따로 찬다(과열이 최대여도 찬다).
         if (0 < obsidianCharmTierThisRun) ChargeQuake();
 

@@ -83,6 +83,10 @@ public class EmberItemController : MonoBehaviour
     [Tooltip("안내 중 처음 불씨를 떨어뜨리는 나무가 무조건 떨어뜨리는 불씨 수(특성 배율 무시, 사라지지 않음)")]
     [SerializeField, Min(1)] private int guideFirstTreeDropCount = 2;
 
+    [Header("획득 배율 표시")]
+    [Tooltip("불씨를 주울 때 캐릭터 머리 위에 잠깐 띄우는 공격력 · 공격속도 배율(과열 게이지와 같은 아이콘 · 숫자). 비우면 띄우지 않는다")]
+    [SerializeField] private HUD_OverheatMultiplierPopup multiplierPopupPrefab;
+
     private IObjectPool<EmberItem> emberPool;
     // 꺼내 쓰는 중인 불씨 전부(ClearAll용)와, 그중 매 프레임 갱신이 필요한 것(움직이는 중·착지 연출 중·수명이 도는 중).
     // 바닥에 가만히 놓인 수명 없는 불씨(입장 배치·자연 생성)는 흡입이 걸릴 때까지 갱신 목록에서 빠진다.
@@ -121,6 +125,9 @@ public class EmberItemController : MonoBehaviour
     private Canvas heatGaugeCanvas;
     // 게이지로 날아가는 불씨가 있을 수 있는 동안 true(안내가 끝난 뒤에도 남은 비행이 끝날 때까지 자리를 갱신한다).
     private bool bGaugeAbsorbInFlight;
+
+    // 배율 표시는 하나만 만들어 계속 쓴다(불씨가 나오는 원정의 로딩 중에 PrewarmReserve가 만든다).
+    private HUD_OverheatMultiplierPopup multiplierPopup;
 
     private static readonly Vector3Int[] NeighborOffsets =
     {
@@ -521,6 +528,8 @@ public class EmberItemController : MonoBehaviour
 
     public void ClearAll()
     {
+        if (multiplierPopup != null) multiplierPopup.HideImmediately();
+
         // 아직 튀기지 않은 불씨는 바닥에 떨어진 채 치워지는 불씨와 마찬가지로 버린다.
         pendingEmberDrops.Clear();
 
@@ -704,6 +713,27 @@ public class EmberItemController : MonoBehaviour
     public float OverheatPerEmber => overheatPerEmber;
 
     /// <summary>
+    /// 불씨를 주워 과열을 올린 직후 InDungeonObjectManager가 부른다. 캐릭터 머리 위에 지금 공격력 · 공격속도 배율을 잠깐 띄운다.
+    /// </summary>
+    public void PlayMultiplierPopup()
+    {
+        if (character == null || false == EnsureMultiplierPopup()) return;
+
+        multiplierPopup.Play(character);
+    }
+
+    // 배율 표시를 아직 안 만들었으면 만든다. 프리팹이 비어 있으면 false.
+    private bool EnsureMultiplierPopup()
+    {
+        if (multiplierPopup != null) return true;
+        if (multiplierPopupPrefab == null) return false;
+
+        multiplierPopup = Instantiate(multiplierPopupPrefab, transform);
+        multiplierPopup.Initialize();
+        return true;
+    }
+
+    /// <summary>
     /// 지금 과열 수치(내부 소수 값)에서 불씨 1개의 효율. 불씨를 줍기 직전 값으로 계산한다.
     /// 기본값: 0~20 효율 1, 20~75 지수 감소, 75~90 미만 0.005. 90 이상은 구간별 고정 효율.
     /// </summary>
@@ -851,6 +881,10 @@ public class EmberItemController : MonoBehaviour
             vfxComponent.EnsurePoolSize(acquireVfxTag, PrewarmAcquireVfxCount);
             vfxComponent.EnsurePoolSize(expireVfxTag, PrewarmExpireVfxCount);
         }
+
+        // 배율 표시도 첫 불씨를 주운 전투 프레임이 아니라 지금 만든다(월드 캔버스가 카메라를 읽으므로 카메라 관리자가 있을 때만.
+        // 없으면 처음 주울 때 만든다).
+        if (CameraFinder.Instance != null) EnsureMultiplierPopup();
     }
 
     // 풀이 비었을 때 불리는 생성 함수. 미리 만들어 둔 것이 있으면 먼저 만든 것부터 내주고, 없으면 예전처럼 그 자리에서 만든다.

@@ -3355,6 +3355,7 @@ MonoBehaviour:
   guideIndicatorPrefab: {fileID: 4713820055391000003, guid: fa41ca12a0ac4cb0871ff8d8780e4f80, type: 3}
   guideIndicatorOffset: {x: 0, y: 0.75, z: 0}
   guideFirstTreeDropCount: 2
+  multiplierPopupPrefab: {fileID: 1515069268689564934, guid: 7d418dd0ca07fc544a55c15149ca98d0, type: 3}
 --- !u!1 &7565708588615142684
 GameObject:
   m_ObjectHideFlags: 0
@@ -3940,6 +3941,8 @@ MonoBehaviour:
   bowlInteractRadius: 0.7
   interactExitRadiusMultiplier: 1.25
   interactCooldown: 1
+  avoidZoneMargin: 0.15
+  avoidStepAsideRing: 5
 --- !u!1 &8962706255023184329
 GameObject:
   m_ObjectHideFlags: 0

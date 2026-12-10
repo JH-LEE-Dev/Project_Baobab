@@ -143,6 +143,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
 
     public void PlayStunVisual() => stunVisualComponent?.Play();
     public void StopStunVisual() => stunVisualComponent?.Stop();
+    bool ICharacter.bStunVisualShown => null != stunVisualComponent && stunVisualComponent.gameObject.activeSelf;
 
     /// <summary>
     /// 나무 열기에 맞았다. 피로도 피해(최대 피로도의 15%) → 넉백·기절(2초) → 무적(3초, 깜빡임) 순으로 건다.
