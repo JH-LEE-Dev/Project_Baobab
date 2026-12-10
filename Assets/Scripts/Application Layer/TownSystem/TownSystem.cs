@@ -73,6 +73,12 @@ public class TownSystem : MonoBehaviour
     private bool bEndingSeen = false;
     private bool bEndingDeparture = false;
 
+    // 운반 상자에 원목이 남은 채 차량에 상호작용해 출발 경고창(WarningUI)을 띄워 둔 상태.
+    // 경고창은 숲 귀환과 같은 창을 쓰므로, 닫힘 신호(WarningUIClosedSignal)는 이 값이 설 때만 받는다.
+    private bool bTownDepartureWarningPending = false;
+    // 경고창을 띄우기 직전의 이동 잠금 상태. PauseMove는 카운터가 아니라 값이라, 취소할 때 무조건 풀지 않고 이 값으로 되돌린다.
+    private bool bMovePausedBeforeDepartureWarning = false;
+
     public void Initialize(SignalHub _signalHub, IEnvironmentProvider _environmentProvider, InputManager _inputManager,
     IInventory _characterInventory, OffroadContainer _offroadContainer, SkyCameraProductionManager _skyCameraProductionManager)
     {
@@ -411,6 +417,7 @@ public class TownSystem : MonoBehaviour
         signalHub.Subscribe<CompleteDungeonEntrySignal>(CompleteDungeonEntry);
         signalHub.Subscribe<TutorialStepStartedSignal>(TutorialStepStarted);
         signalHub.Subscribe<TutorialStepCompletedSignal>(TutorialStepCompleted);
+        signalHub.Subscribe<WarningUIClosedSignal>(WarningUIClosed);
     }
 
     private void UnSubscribeSignals()
@@ -430,6 +437,7 @@ public class TownSystem : MonoBehaviour
         signalHub.UnSubscribe<CompleteDungeonEntrySignal>(CompleteDungeonEntry);
         signalHub.UnSubscribe<TutorialStepStartedSignal>(TutorialStepStarted);
         signalHub.UnSubscribe<TutorialStepCompletedSignal>(TutorialStepCompleted);
+        signalHub.UnSubscribe<WarningUIClosedSignal>(WarningUIClosed);
     }
 
     // 튜토리얼 스텝이 시작되면(던전 쪽 스텝 포함) 마을에 도착했을 때 바로 차량을 타고 나가버리는
@@ -495,6 +503,61 @@ public class TownSystem : MonoBehaviour
     }
 
     private void PortalActivated()
+    {
+        if (bTownDepartureWarningPending == true)
+            return;
+
+        // 운반 상자에 원목이 남아 있으면 숲 귀환 때와 같은 경고창을 먼저 띄우고, "예"를 고른 뒤에 출발한다.
+        // 소풍 바구니 엔딩 출발은 숲으로 떠나는 게 아니라 경고하지 않는다.
+        if (false == CanStartEnding() && offroadContainer != null && offroadContainer.currentItemCount > 0)
+        {
+            ShowTownDepartureWarning();
+            return;
+        }
+
+        BeginVehicleDeparture();
+    }
+
+    private void ShowTownDepartureWarning()
+    {
+        bTownDepartureWarningPending = true;
+        // 반드시 PauseMove(true)보다 먼저 읽는다(ESC 메뉴의 bMovePausedBeforeEsc와 같은 방식).
+        bMovePausedBeforeDepartureWarning = inputManager.IsMovePaused;
+
+        // 숲 경고(InDungeonObjectManager.GameEnd)와 같이 경고창이 떠 있는 동안 이동·상호작용 키를 막는다.
+        // 숲처럼 PauseCharacter는 걸지 않는다 - 마을은 공격이 꺼져 있어, 풀 때 PauseCharacter(false)가
+        // 조준 커서와 공격을 켜버린다.
+        inputManager.PauseMove(true);
+        inputManager.PauseInteractKey(true);
+
+        signalHub.Publish(new ActivateWarningUISignal(true));
+    }
+
+    private void WarningUIClosed(WarningUIClosedSignal _warningUIClosedSignal)
+    {
+        if (bTownDepartureWarningPending == false)
+            return;
+
+        bTownDepartureWarningPending = false;
+        inputManager.PauseInteractKey(false);
+
+        if (_warningUIClosedSignal.bResult == true && bCurrentlyTownScene == true && bMainMenuExitRequested == false)
+        {
+            // 이동 잠금은 풀지 않고 그대로 탑승으로 넘긴다. 탑승 코루틴(CharacterRideRoutine)도 시작하자마자
+            // 같은 잠금을 걸고, 내릴 때(GetOffFromTheVehicle) 푼다 - 여기서 풀면 탑승 직전 한 프레임 동안
+            // 누르고 있던 방향으로 이동 입력이 다시 들어간다.
+            BeginVehicleDeparture();
+        }
+        else
+        {
+            inputManager.PauseMove(bMovePausedBeforeDepartureWarning);
+
+            // 차량은 상호작용 순간 내비게이션이 열린 것으로 표시해 두므로(bUIActivated) 되돌린다.
+            townObjectManager.TeleportUIClosed();
+        }
+    }
+
+    private void BeginVehicleDeparture()
     {
         // 탑승 순간 진행 중이던 납품(LogContainer)/꺼내기(운반 상자) 발사를 끊는다. 캐릭터 비활성화로
         // OnTriggerExit2D가 바깥 전송 코루틴은 멈춰주지만, 이미 시작된 슬롯 하나는 빌 때까지 계속 발사되어

@@ -5975,11 +5975,33 @@
         },
         {
             "slotGuid": "edc3b765b8e25be4a8ff664cf503693e",
+            "slotPath": "Root/MainText",
+            "contextGuid": "edc3b765b8e25be4a8ff664cf503693e",
+            "contextPath": "Root/MainText",
+            "contextDepth": 0,
+            "entryId": "WarningUI/townMainText",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "edc3b765b8e25be4a8ff664cf503693e",
             "slotPath": "Root/SubText",
             "contextGuid": "edc3b765b8e25be4a8ff664cf503693e",
             "contextPath": "Root/SubText",
             "contextDepth": 0,
             "entryId": "WarningUI/subText",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "edc3b765b8e25be4a8ff664cf503693e",
+            "slotPath": "Root/SubText",
+            "contextGuid": "edc3b765b8e25be4a8ff664cf503693e",
+            "contextPath": "Root/SubText",
+            "contextDepth": 0,
+            "entryId": "WarningUI/townSubText",
             "source": "코드분석",
             "template": "",
             "samples": ""

@@ -683,6 +683,8 @@ public static class LocKeys
     {
         public const int mainText = 8388609;
         public const int subText = 8388610;
+        public const int townMainText = 8388611;
+        public const int townSubText = 8388612;
     }
 
 }
