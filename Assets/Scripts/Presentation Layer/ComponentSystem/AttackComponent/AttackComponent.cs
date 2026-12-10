@@ -24,6 +24,10 @@ public class AttackComponent : PComponent
     [SerializeField] private float attackRadius = 0.5f; // 충돌 탐지 판정 반경
     [SerializeField] private float ellipseAttackRadius = 1.5f; // 타원 공격 판정 반경
     [SerializeField] private float attackAngle = 55f; // 공격 범위 반각 (중심선으로부터 좌우 각도)
+    // 평타 판정 여유. 표시기(셰이더)는 위의 반경·각도 그대로 그리고, 실제 판정·대상 외곽선만 이만큼 넉넉하게 본다.
+    // 나무 중심이 표시선을 살짝 벗어나도 맞도록 해 "보이는데 안 맞는" 느낌을 줄인다. 회전 베기(360도, 이펙트 반경)에는 적용하지 않는다.
+    [SerializeField] private float hitRadiusLeniency = 1.1f; // 판정 반경 배율
+    [SerializeField] private float hitAngleLeniency = 8f; // 판정 반각에 더하는 각도(도)
     [SerializeField] private LayerMask targetLayer; // 공격 대상 레이어 (도끼용)
     [SerializeField] private float shockWaveSpawnOffset = 0.35f; // 충격파 생성 시 공격 지점으로부터의 오프셋
 
@@ -494,8 +498,11 @@ public class AttackComponent : PComponent
             CameraMoveController.Instance?.ShakeCamera(2f, 0.15f);
         }
 
-        // 1단계: 타원 판정 범위를 모두 포함할 수 있도록 타원의 장반경(effectiveEllipseRadius)으로 1차 탐색
-        CollisionSystem.Instance.GetCollidablesInRadius(transform.position, effectiveEllipseRadius, targetLayer, collisionResults);
+        // 평타는 표시 반경보다 살짝 넉넉하게 판정한다(hitRadiusLeniency). 회전 베기는 이펙트 반경 그대로.
+        float hitEllipseRadius = bIsWhirlwindStrike ? effectiveEllipseRadius : effectiveEllipseRadius * hitRadiusLeniency;
+
+        // 1단계: 타원 판정 범위를 모두 포함할 수 있도록 타원의 장반경(hitEllipseRadius)으로 1차 탐색
+        CollisionSystem.Instance.GetCollidablesInRadius(transform.position, hitEllipseRadius, targetLayer, collisionResults);
 
         int hitCount = collisionResults.Count;
         if (hitCount <= 0)
@@ -511,8 +518,8 @@ public class AttackComponent : PComponent
             isoAttackDir = new Vector3(attackDirVec.x, attackDirVec.y * 2f, 0f).normalized;
         }
 
-        float cosThreshold = Mathf.Cos(attackAngle * Mathf.Deg2Rad);
-        float radiusSq = effectiveEllipseRadius * effectiveEllipseRadius;
+        float cosThreshold = Mathf.Cos((attackAngle + hitAngleLeniency) * Mathf.Deg2Rad);
+        float radiusSq = hitEllipseRadius * hitEllipseRadius;
 
         bool bMultiAttack = ctx.characterStat.bMultiAttack;
         multiAttackResults.Clear();
@@ -1009,7 +1016,8 @@ public class AttackComponent : PComponent
             return;
         }
 
-        float effectiveEllipseRadius = ellipseAttackRadius * ctx.characterStat.axeAttackRangeMultiplier;
+        // 외곽선 대상은 실제 평타 판정(Attack)과 같은 넉넉한 범위로 고른다 - 외곽선이 켜진 나무 = 맞는 나무.
+        float effectiveEllipseRadius = ellipseAttackRadius * ctx.characterStat.axeAttackRangeMultiplier * hitRadiusLeniency;
 
         // 1단계: 타원 판정 범위를 모두 포함할 수 있도록 타원의 장반경(effectiveEllipseRadius)으로 1차 탐색
         CollisionSystem.Instance.GetCollidablesInRadius(transform.position, effectiveEllipseRadius, targetLayer, detectionResults);
@@ -1031,7 +1039,7 @@ public class AttackComponent : PComponent
             isoAttackDir = new Vector3(attackDirVec.x, attackDirVec.y * 2f, 0f).normalized;
         }
 
-        float cosThreshold = Mathf.Cos(attackAngle * Mathf.Deg2Rad);
+        float cosThreshold = Mathf.Cos((attackAngle + hitAngleLeniency) * Mathf.Deg2Rad);
         float radiusSq = effectiveEllipseRadius * effectiveEllipseRadius;
 
         bool bMultiAttack = ctx.characterStat.bMultiAttack;
