@@ -1961,6 +1961,33 @@ public class InDungeonVFXManager : MonoBehaviour
         if (rain != null) rain.Play(_count, _duration, _radius, _seed, _tier);
     }
 
+    /// <summary>
+    /// [새 게임+ 전용] 별빛 물결 유성우 연출. 같은 별 비 이펙트로, _center(시전자 발밑)에서는 발동 연출만 나고
+    /// 유성은 판정 쪽이 정한 낙하 목록(_impacts 앞 _count개, NGPlusStarWave.BuildImpacts) 그대로 떨어진다.
+    /// </summary>
+    public void PlayStarRainWaveVFX(Vector3 _center, PresentationLayer.VFX.StarRainImpact[] _impacts, int _count, int _seed, int _tier)
+    {
+        if (vfxComponent == null) return;
+
+        // 일반 유성우와 같은 소팅(바닥 메쉬는 이펙트 스크립트가 ShockWave 레이어로 다시 맞춘다).
+        const string sortingLayerName = "FlyingItem";
+        const int sortingOrder = 10;
+
+        ParticleSystem effect = vfxComponent.Play(new VFXPlaySettings(
+            "StarRainEffect",
+            _center,
+            Quaternion.identity,
+            sortingLayerName,
+            sortingOrder,
+            null
+        ));
+
+        if (effect == null) return;
+
+        PresentationLayer.VFX.VFX_StarRain rain = effect.GetComponentInChildren<PresentationLayer.VFX.VFX_StarRain>(true);
+        if (rain != null) rain.PlayImpacts(_impacts, _count, _seed, _tier);
+    }
+
     public void PlaySporeBigExplosionVFX(Vector3 _center, float _radius, int _tier)
     {
         if (vfxComponent == null) return;

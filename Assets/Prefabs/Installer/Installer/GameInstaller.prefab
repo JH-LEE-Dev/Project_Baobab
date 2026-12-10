@@ -4076,6 +4076,7 @@ MonoBehaviour:
   meteorShowerTier3FallRange: 6
   meteorShowerTier3Duration: 5
   meteorShowerTier3Count: 55
+  ngPlusMeteorWaveGroundMaterial: {fileID: 2100000, guid: 0a16a76b06ac4b638aa582fde3ccddf7, type: 2}
   starCompassPityMinKills: 4
   starCompassPityMaxKills: 5
   obsidianCharmDropChance: 0.05
