@@ -29,6 +29,8 @@ public sealed class NGPlusMyceliumChain
 /// 마디마다 가지 수를 묶어 한 덩어리로 뭉치지 않고 덩굴처럼 갈라져 뻗는다. 한 번 건너는 거리(hop)와 중심에서의 거리(reach)를 넘는 나무는 잇지 않는다.
 /// 뿌리 가지가 나무를 못 찾아 남으면, 남은 수만큼 밑동에서 범위 밖까지 조금 기다 멈추는 막다른 균사를 비어 있는 방향으로 낸다(빈 땅에서도 균사가 보인다).
 /// 막다른 균사는 잔디 위로만 긴다 - 지나는 길(휨·잔가지 폭까지)에 물이나 모래 칸이 끼는 방향은 고르지 않고, 맞는 방향이 없으면 내지 않는다.
+/// 나무를 잇는 균사도 잔디 위로만 간다 - 곧은 길에 모래·물 칸이 끼는 나무는 잇지 않는다(강 건너 나무는 맞지 않는다). 그렇게 막힌 쪽으로는
+/// 균사가 모래 앞까지 기다 멈춘다(막다른 균사, 마디마다 하나까지, 나무를 다 이은 뒤 남는 자리에만).
 /// 발동마다 한 번 계산하고, 할당하지 않는다(주 스레드에서만 부른다).
 /// </summary>
 public static class NGPlusMyceliumBuilder
@@ -44,6 +46,17 @@ public static class NGPlusMyceliumBuilder
     // 막다른 균사가 지나는 길을 잔디인지 훑는 간격과 옆 폭(월드). 옆 폭은 본줄기 휨(최대 12px)과 잔가지(최대 16px)를 덮는다.
     private const float GroundSampleStep = 0.15f;
     private const float GroundSampleSide = 0.45f;
+    // 나무를 잇는 길의 잔디 검사 옆 폭(월드) - 곧은 길 둘레만 본다(물가를 따라 지나는 나무끼리도 이을 수 있게).
+    private const float LinkGroundSide = 0.2f;
+    // 길 양끝에서 검사하지 않는 길이(월드) - 밑동 둘레는 나무가 선 자리라 모래 칸에 걸쳐도 막지 않는다.
+    private const float LinkEndClear = 0.25f;
+    // 막힌 쪽으로 기는 균사: 모래 앞에서 물러나는 거리와 그보다 짧으면 내지 않는 길이(월드), 같은 마디의 다른 균사와 벌어져야 하는 각(도)
+    private const float StubBackOff = 0.1f;
+    private const float StubLengthMin = 0.5f;
+    private const float StubMinAngleGap = 35f;
+    private const int MaxStubs = 6;
+    // 물에 막힌 연결을 건너뛰며 다시 고르는 횟수 상한(한 번 발동에)
+    private const int MaxBlockedTests = 64;
 
     private static readonly TreeObj[] candidateTrees = new TreeObj[CandidateCapacity];
     private static readonly Vector2[] candidatePositions = new Vector2[CandidateCapacity];
@@ -51,6 +64,13 @@ public static class NGPlusMyceliumBuilder
     private static readonly float[] candidateRootDistances = new float[CandidateCapacity];
     private static readonly float[] candidateBias = new float[CandidateCapacity];
     private static readonly bool[] candidateUsed = new bool[CandidateCapacity];
+    // 후보마다 길이 막힌 부모 마디(비트 = 마디 번호)
+    private static readonly int[] candidateBlocked = new int[CandidateCapacity];
+    // 막힌 쪽으로 기다 멈출 균사(부모 마디, 끝 자리)
+    private static readonly int[] stubParents = new int[MaxStubs];
+    private static readonly Vector2[] stubTips = new Vector2[MaxStubs];
+    private static int stubCount;
+    private static int stubbedParents;
     private static readonly int[] childCounts = new int[NGPlusMyceliumNetwork.MaxNodes];
     private static readonly float[] rootAngles = new float[NGPlusMyceliumNetwork.MaxNodes];
 
@@ -88,11 +108,15 @@ public static class NGPlusMyceliumBuilder
             candidateRootDistances[candidateCount] = Mathf.Sqrt(distSq);
             candidateBias[candidateCount] = 1f + BiasSpread * NGPlusMyceliumNetwork.Hash01(_seed, i, 7);
             candidateUsed[candidateCount] = false;
+            candidateBlocked[candidateCount] = 0;
             candidateCount++;
         }
 
         float hopSq = _hopMax * _hopMax;
         int maxNodes = Mathf.Min(NGPlusMyceliumNetwork.MaxNodes, 1 + Mathf.Max(0, _maxLinks));
+        stubCount = 0;
+        stubbedParents = 0;
+        int blockedTests = 0;
 
         while (network.count < maxNodes)
         {
@@ -105,9 +129,11 @@ public static class NGPlusMyceliumBuilder
                 if (candidateUsed[c]) continue;
 
                 Vector2 cp = candidatePositions[c];
+                int blocked = candidateBlocked[c];
                 for (int n = 0; n < network.count; n++)
                 {
                     if (childCounts[n] >= (0 == n ? _rootChildren : _childMax)) continue;
+                    if (0 != (blocked & (1 << n))) continue;
 
                     float distSq;
                     if (0 == n)
@@ -137,7 +163,23 @@ public static class NGPlusMyceliumBuilder
 
             if (bestCandidate < 0) break;
 
-            int index = network.AddNode(candidatePositions[bestCandidate], bestParent, false);
+            // 곧은 길에 모래·물이 끼면 이 마디에서 이 나무로는 잇지 않고(다른 마디에서는 이을 수 있다), 그쪽으로 모래 앞까지 기는 균사를 기억해 둔다.
+            Vector2 from = network.positions[bestParent];
+            Vector2 to = candidatePositions[bestCandidate];
+            if (null != _ground)
+            {
+                float length = Vector2.Distance(from, to);
+                float run = GrassRun(_ground, from, to, LinkGroundSide, LinkEndClear, length - LinkEndClear);
+                if (run < length - LinkEndClear)
+                {
+                    candidateBlocked[bestCandidate] |= 1 << bestParent;
+                    RememberStub(_ground, bestParent, from, to);
+                    if (MaxBlockedTests <= ++blockedTests) break;
+                    continue;
+                }
+            }
+
+            int index = network.AddNode(to, bestParent, false);
             if (index < 0) break;
 
             candidateUsed[bestCandidate] = true;
@@ -147,6 +189,7 @@ public static class NGPlusMyceliumBuilder
             _chain.treePositions[index] = candidateTrees[bestCandidate].transform.position;
         }
 
+        AddStubs(_chain, _rootChildren);
         AddDeadEnds(_chain, _rootPosition, _innerRange, _rootChildren, _seed, _ground);
 
         network.ComputeTimings(_growSpeed, _seed);
@@ -205,6 +248,83 @@ public static class NGPlusMyceliumBuilder
             rootAngles[angleCount++] = bestAngle;
             deadEnd++;
         }
+    }
+
+    // _a에서 _b로 가는 곧은 길을 _from~_to(월드 거리)까지 훑어, 그 길과 양옆 _side 폭(등각 바닥 위 수직)이 잔디(물 아님)로 이어지는 거리.
+    // 끝까지 잔디면 _to, 처음부터 막히면 _from.
+    private static float GrassRun(ITilemapDataProvider _ground, Vector2 _a, Vector2 _b, float _side, float _from, float _to)
+    {
+        Vector2 delta = _b - _a;
+        float length = delta.magnitude;
+        if (length < 0.0001f || _to <= _from) return _to;
+
+        Vector2 along = delta / length;
+        Vector2 iso = new Vector2(delta.x, delta.y * 2f).normalized;
+        Vector2 across = new Vector2(-iso.y, iso.x * 0.5f);
+        int steps = Mathf.Max(1, Mathf.CeilToInt((_to - _from) / GroundSampleStep));
+        float good = _from;
+        for (int s = 0; s <= steps; s++)
+        {
+            float distance = Mathf.Lerp(_from, _to, s / (float)steps);
+            for (int side = -1; side <= 1; side++)
+            {
+                Vector2 point = _a + along * distance + across * (side * _side);
+                Vector3Int cell = _ground.WorldToCell(point);
+                if (false == _ground.IsGrassTile(cell) || _ground.IsWaterTile(cell)) return good;
+            }
+            good = distance;
+        }
+        return _to;
+    }
+
+    // 마디 _parent에서 _to 나무 쪽 길이 막혔다. 그쪽으로 모래 앞까지 기다 멈출 균사 자리를 기억한다(마디마다 하나, 너무 짧으면 내지 않는다).
+    // 다른 막다른 균사처럼 휨·잔가지 폭(GroundSampleSide)까지 잔디인 데서 멈춘다.
+    private static void RememberStub(ITilemapDataProvider _ground, int _parent, Vector2 _from, Vector2 _to)
+    {
+        if (MaxStubs <= stubCount || 0 != (stubbedParents & (1 << _parent))) return;
+
+        float length = Vector2.Distance(_from, _to);
+        float run = GrassRun(_ground, _from, _to, GroundSampleSide, LinkEndClear, length) - StubBackOff;
+        if (run < StubLengthMin) return;
+
+        stubParents[stubCount] = _parent;
+        stubTips[stubCount] = _from + (_to - _from) * (run / length);
+        stubCount++;
+        stubbedParents |= 1 << _parent;
+    }
+
+    // 나무를 다 이은 뒤, 기억해 둔 막힌 쪽 균사를 남은 자리에 붙인다. 같은 마디의 다른 균사(들어오는 균사 포함)와 겹쳐 보이는 방향은 뺀다.
+    private static void AddStubs(NGPlusMyceliumChain _chain, int _rootChildren)
+    {
+        NGPlusMyceliumNetwork network = _chain.network;
+        for (int s = 0; s < stubCount && network.count < NGPlusMyceliumNetwork.MaxNodes; s++)
+        {
+            int parent = stubParents[s];
+            if (0 == parent && childCounts[0] >= _rootChildren) continue;
+
+            Vector2 origin = network.positions[parent];
+            float angle = IsoAngle(stubTips[s] - origin);
+            bool bCrowded = 0 != parent && Mathf.Abs(Mathf.DeltaAngle(angle, IsoAngle(network.positions[network.parents[parent]] - origin))) < StubMinAngleGap;
+            for (int n = 1; n < network.count && false == bCrowded; n++)
+            {
+                if (parent != network.parents[n]) continue;
+                if (Mathf.Abs(Mathf.DeltaAngle(angle, IsoAngle(network.positions[n] - origin))) < StubMinAngleGap) bCrowded = true;
+            }
+            if (bCrowded) continue;
+
+            int index = network.AddNode(stubTips[s], parent, true);
+            if (index < 0) break;
+
+            childCounts[parent]++;
+            childCounts[index] = 0;
+            _chain.trees[index] = null;
+        }
+    }
+
+    // 등각 바닥 위 방향 각도(도)
+    private static float IsoAngle(Vector2 _delta)
+    {
+        return Mathf.Atan2(_delta.y * 2f, _delta.x) * Mathf.Rad2Deg;
     }
 
     // 뿌리에서 _angle(등각 원 각도) 쪽으로 _from~_to(등각 거리) 구간과 그 양옆 _side 폭이 모두 잔디(물 아님)인지.
