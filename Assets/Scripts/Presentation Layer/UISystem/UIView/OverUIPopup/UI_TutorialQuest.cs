@@ -643,6 +643,9 @@ public class UI_TutorialQuest : MonoBehaviour
     {
         if (null != questTitleText)
         {
+            // Inline colors override vertex colors. Clear them before the whole title turns green.
+            if (questTitleText.text.Contains("<COLOR="))
+                questTitleText.text = System.Text.RegularExpressions.Regex.Replace(questTitleText.text, @"</?COLOR(?:=[^>]+)?>", string.Empty);
             _seq.Append(questTitleText.DOColor(completedColor, colorTransitionDuration).SetEase(colorTransitionEase));
         }
         else
@@ -1212,7 +1215,7 @@ public class UI_TutorialQuest : MonoBehaviour
             string _text = localizationManager.GetText("FillOffroadContainer_Title");
             if (false == string.IsNullOrEmpty(_text)) return _text;
         }
-        return "마을로 가져갈 원목을 운반 상자에 넣으세요!";
+        return "마을로 가져갈 원목을 <COLOR=8bbeff>운반 상자</COLOR>에 넣으세요!";
     }
 
     private string GetFillContainerDesc()
@@ -1242,7 +1245,7 @@ public class UI_TutorialQuest : MonoBehaviour
             string _text = localizationManager.GetText("PutItemsInLogContainer_Title");
             if (false == string.IsNullOrEmpty(_text)) return _text;
         }
-        return "가져온 원목을 제재소 원목 보관함에 넣으세요";
+        return "가져온 원목을 <COLOR=8bbeff>제재소 원목 보관함</COLOR>에 넣으세요";
     }
 
     private string GetReceiveMoneyTitle()
@@ -1319,15 +1322,15 @@ public class UI_TutorialQuest : MonoBehaviour
                 _desc = string.Empty;
                 break;
             case TutorialStep.SporeForestGuide:
-                _title = GetLocalizedOrFallback(SporeForestGuideTitleKey, "포자막을 제거하고 나무를 벌목하세요!");
+                _title = GetLocalizedOrFallback(SporeForestGuideTitleKey, "<COLOR=ff5d8f>포자막</COLOR>을 제거하고 나무를 벌목하세요!");
                 _desc = GetLocalizedOrFallback(SporeForestGuideDescKey, "포자막은 계속 회복됩니다!");
                 break;
             case TutorialStep.StarrootForestGuide:
-                _title = GetLocalizedOrFallback(StarrootForestGuideTitleKey, "별 표식으로 연결된 나무를 모두 베면 별자리 발현이 일어납니다!");
+                _title = GetLocalizedOrFallback(StarrootForestGuideTitleKey, "같은 별자리의 <COLOR=ff5d8f>별 고리 나무</COLOR>를 모두 베면 <COLOR=ff5d8f>별자리 발현</COLOR>이 일어납니다!");
                 _desc = GetLocalizedOrFallback(StarrootForestGuideDescKey, "별자리 발현은 나무의 방어막을 해제합니다.");
                 break;
             case TutorialStep.MagmaForestGuide:
-                _title = GetLocalizedOrFallback(MagmaForestGuideTitleKey, "불씨를 획득하면 과열을 얻을 수 있습니다.");
+                _title = GetLocalizedOrFallback(MagmaForestGuideTitleKey, "<COLOR=ff5d8f>불씨</COLOR>를 획득하면 <COLOR=ff5d8f>과열</COLOR>을 얻을 수 있습니다.");
                 _desc = GetLocalizedOrFallback(MagmaForestGuideDescKey, "과열 수치에 따라 강해질 수 있습니다!");
                 break;
             default:

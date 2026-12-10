@@ -109,6 +109,7 @@ public class EndingCreditRoll : MonoBehaviour
         if (null == panel) return null;
 
         panel.gameObject.SetActive(true);
+        CreditHeadings.Apply(contentRoot, FindAnyObjectByType<LocalizationManager>());
         ResetContent();
         KillPanelTween();
         panel.anchoredPosition = new Vector2(GetPanelWidth(), 0f);
