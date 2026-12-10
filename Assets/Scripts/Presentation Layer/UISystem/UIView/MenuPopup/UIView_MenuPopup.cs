@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using DG.Tweening;
 
-public class UIView_MenuPopup : UIView
+public class UIView_MenuPopup : UIView, IUIDepthBackHandler
 {
     public event Action<MapType, ForestType> DungeonSelectedEvent;
     public event Action TeleportUIClosedEvent;
@@ -236,6 +236,13 @@ public class UIView_MenuPopup : UIView
             popupNavMain.Open();
         }
         vehicleOpenCoroutine = null;
+    }
+
+    // 뎁스 스택의 취소(패드 B / ESC)가 이 창을 닫기 전에 내비가 먼저 "뒤로 가기"를 처리한다.
+    // (소지역 칸에 커서가 있으면 대지역 칸으로 돌려보내고 창은 닫지 않는다)
+    public bool TryHandleBack()
+    {
+        return null != popupNavMain && true == popupNavMain.TryHandleBack();
     }
 
     public override void Hide()
