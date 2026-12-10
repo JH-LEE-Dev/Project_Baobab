@@ -11,6 +11,7 @@ namespace PresentationLayer.UISystem.CustomNumber
     {
         Left,
         Center,
+        Right,
     }
 
     [ExecuteAlways]
@@ -1009,7 +1010,7 @@ namespace PresentationLayer.UISystem.CustomNumber
 
             int _visibleLength = Mathf.Min(_length, _slotCount);
             float _layoutWidth = CalculateMainLayoutWidth(_visibleLength, _slotCount);
-            if (alignmentMode == CurrencyFontAlignmentMode.Center)
+            if (CurrencyFontAlignmentMode.Center == alignmentMode || CurrencyFontAlignmentMode.Right == alignmentMode)
                 _layoutWidth = Mathf.Max(0.0f, centerModeWidth);
 
             float _cursor = GetMainStartCursor(_visibleLength, _layoutWidth);
@@ -1076,6 +1077,12 @@ namespace PresentationLayer.UISystem.CustomNumber
 
         private float GetMainStartCursor(int _visibleLength, float _layoutWidth)
         {
+            if (CurrencyFontAlignmentMode.Right == alignmentMode)
+            {
+                float _rightTextWidth = CalculateTextLayoutWidth(_visibleLength);
+                return SnapToPixel(_layoutWidth - _rightTextWidth);
+            }
+
             if (alignmentMode != CurrencyFontAlignmentMode.Center)
                 return 0.0f;
 
