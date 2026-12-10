@@ -654,7 +654,7 @@ public class UIView_MainMenu : UIView
     {
         if (null != creditUI)
         {
-            creditUI.PlayCredit();
+            creditUI.PlayCredit(viewCtx?.localizationManager);
         }
     }
 
