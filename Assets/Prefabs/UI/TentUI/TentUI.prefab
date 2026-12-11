@@ -137,7 +137,7 @@ MonoBehaviour:
   moneyPivot: {fileID: 1186389941642898093}
   currencyCounterHUDPrefab: {fileID: 2718141575618077796, guid: 4850b80aef722d3468cbabd70cbf1014, type: 3}
   costSortingIcon: {fileID: 21300000, guid: b3b58acd1ed5b844ca996fda13a2a913, type: 3}
-  costFilterShoulderIcon: {fileID: 1750199302475870051, guid: 3481fff8b49e29742b59171fead05bed, type: 3}
+  costFilterKeyIcons: {fileID: 11400000, guid: 5ad5b4a60909f49448135e101a5170f8, type: 2}
   costTierGlyphs:
   - {fileID: 21300000, guid: be587db86bf1d71429fc09dcb5048109, type: 3}
   - {fileID: 21300000, guid: 4c80180b0c8ad7741b94418b583c1c25, type: 3}

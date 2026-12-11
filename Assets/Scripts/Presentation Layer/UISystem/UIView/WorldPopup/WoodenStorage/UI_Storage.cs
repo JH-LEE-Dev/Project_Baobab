@@ -75,6 +75,13 @@ public class UI_Storage : MonoBehaviour
     private CanvasRenderer slotBackgroundRenderer;
     private readonly List<CanvasGroup> slotAlphaGroups = new List<CanvasGroup>();
 
+    // 떠 있는 동안 WorldPopupOccluders에 올려 둔 도착 위치(월드 그림이 이 영역을 피한다). 꺼졌다 다시 켜질 때 다시 올린다.
+    private Vector3 occluderTargetPos;
+    private bool bHasOccluderTarget = false;
+    // 좌우를 바꾸며 미끄러지는 중인지와 그 출발 위치(지나가는 영역 = 출발 자리 ∪ 도착 자리).
+    private Vector3 occluderSweepFromPos;
+    private bool bOccluderSweeping = false;
+
 
     // //퍼블릭 초기화 및 제어 메서드
 
@@ -271,7 +278,10 @@ public class UI_Storage : MonoBehaviour
 
         // 슬롯 구성이 바뀌면서 가로폭이 변경되었을 수 있으므로, 현재 노출 중이면 위치를 재계산한다.
         if (true == isOnShow && true == useDynamicPositioning && null != rect)
+        {
             rect.position = GetTargetWorldPosition();
+            UpdateOccluder(rect.position);
+        }
 
         SnapToPerfectPixel();
     }
@@ -310,6 +320,7 @@ public class UI_Storage : MonoBehaviour
         if (true == ApplySlotLayout(_itemCount) && true == isOnShow && null != rect)
         {
             rect.position = GetTargetWorldPosition();
+            UpdateOccluder(rect.position);
             SnapToPerfectPixel();
         }
 
@@ -456,6 +467,7 @@ public class UI_Storage : MonoBehaviour
                 isPlayerOnLeft = (_storagePos.x > playerTransform.position.x);
 
             rect.position = GetTargetWorldPosition();
+            UpdateOccluder(rect.position);
         }
 
         SnapToPerfectPixel();
@@ -507,6 +519,11 @@ public class UI_Storage : MonoBehaviour
     {
         SnapToPerfectPixel();
 
+        // 다 지나갔으니 가리는 영역을 도착 자리만으로 줄인다.
+        bOccluderSweeping = false;
+        if (true == bHasOccluderTarget)
+            UpdateOccluder(occluderTargetPos);
+
         if (true == isPendingHide)
             StartHideMotion();
     }
@@ -514,6 +531,10 @@ public class UI_Storage : MonoBehaviour
     private void StartHideMotion()
     {
         isPendingHide = false;
+
+        // 닫히기 시작하면 가리는 영역을 내린다(피했던 그림이 닫히는 모션과 함께 돌아온다).
+        // 위치를 옮기는 도중에 닫히면 다 옮긴 뒤 여기로 오므로, 지나가는 동안은 영역이 남아 있다.
+        RemoveOccluder();
 
         if (null != positioningTween && true == positioningTween.IsActive())
             positioningTween.Kill();
@@ -622,6 +643,65 @@ public class UI_Storage : MonoBehaviour
     }
 
     /// <summary>
+    /// 떠 있는 동안 이 UI가 _targetPos(UI 뿌리의 도착 위치)에서 차지할 슬롯 배경 판 영역을 WorldPopupOccluders에 올립니다.
+    /// 좌우를 바꾸며 미끄러지는 동안은 출발 자리부터 도착 자리까지 지나가는 영역 전체를 올리고, 다 옮긴 뒤(OnPositioningTweenComplete)
+    /// 도착 자리만으로 줄입니다. 그래서 피했던 그림은 판이 다 지나간 뒤에 돌아옵니다.
+    /// </summary>
+    private void UpdateOccluder(Vector3 _targetPos)
+    {
+        if (false == isOnShow || null == rect)
+            return;
+
+        if (false == TryGetOccluderRectAt(_targetPos, out Rect _rest))
+            return;
+
+        Rect _area = _rest;
+        bool _bSweeping = true == bOccluderSweeping && null != positioningTween && true == positioningTween.IsActive();
+        if (true == _bSweeping && true == TryGetOccluderRectAt(occluderSweepFromPos, out Rect _from))
+        {
+            _area = Rect.MinMaxRect(
+                Mathf.Min(_rest.xMin, _from.xMin), Mathf.Min(_rest.yMin, _from.yMin),
+                Mathf.Max(_rest.xMax, _from.xMax), Mathf.Max(_rest.yMax, _from.yMax));
+        }
+
+        occluderTargetPos = _targetPos;
+        bHasOccluderTarget = true;
+        WorldPopupOccluders.Set(this, _area, _rest);
+    }
+
+    /// <summary>
+    /// UI 뿌리가 _rootPos에 있을 때 슬롯 배경 판이 차지하는 월드 영역. 배경 판은 프리팹에서 UI 뿌리 자리에 놓여 있습니다
+    /// (Visuals·Background 로컬 위치 0). 열고 닫는 모션이 움직이는 Visuals의 크기는 빼고 뿌리의 크기만 씁니다.
+    /// </summary>
+    private bool TryGetOccluderRectAt(Vector3 _rootPos, out Rect _area)
+    {
+        _area = default;
+
+        RectTransform _bgRect = GetSlotBackgroundRect();
+        if (null == _bgRect)
+            return false;
+
+        Vector3 _scale = rect.lossyScale;
+        Vector2 _size = new Vector2(_bgRect.rect.width * _scale.x, _bgRect.rect.height * _scale.y);
+        if (0f >= _size.x || 0f >= _size.y)
+            return false;
+
+        Vector2 _center = new Vector2(
+            _rootPos.x + (0.5f - _bgRect.pivot.x) * _size.x,
+            _rootPos.y + (0.5f - _bgRect.pivot.y) * _size.y);
+
+        _area = new Rect(_center - _size * 0.5f, _size);
+        return true;
+    }
+
+    private void RemoveOccluder()
+    {
+        bHasOccluderTarget = false;
+        bOccluderSweeping = false;
+        WorldPopupOccluders.Remove(this);
+    }
+
+    /// <summary>
     /// 캐릭터의 좌우 상태 변경이 일어난 정확한 트리거 프레임 시점에 Ease 곡선 트윈을 기동합니다.
     /// </summary>
     private void TriggerPositioningTween()
@@ -639,6 +719,11 @@ public class UI_Storage : MonoBehaviour
             .SetAutoKill(true)
             .OnUpdate(SnapToPerfectPixel)
             .OnComplete(OnPositioningTweenComplete);
+
+        // 지금 자리부터 도착 자리까지 지나가는 영역을 올린다(피하는 그림은 판이 오기 전에 비키고, 다 지나간 뒤에 돌아온다).
+        occluderSweepFromPos = rect.position;
+        bOccluderSweeping = true;
+        UpdateOccluder(_targetPos);
     }
 
     /// <summary>
@@ -787,8 +872,21 @@ public class UI_Storage : MonoBehaviour
         }
     }
 
+    // 떠 있는 채로 부모가 꺼졌다 켜지면(화면 전환 등) 가리는 영역을 함께 내렸다 다시 올린다.
+    private void OnEnable()
+    {
+        if (true == isOnShow && true == bHasOccluderTarget)
+            UpdateOccluder(occluderTargetPos);
+    }
+
+    private void OnDisable()
+    {
+        WorldPopupOccluders.Remove(this);
+    }
+
     private void OnDestroy()
     {
+        WorldPopupOccluders.Remove(this);
         LogSwapInfoChangedEvent -= HandleLogSwapInfoChanged;
         LogSwapExecutedEvent -= HandleLogSwapExecuted;
         ClearAllSwapIndicators(true);

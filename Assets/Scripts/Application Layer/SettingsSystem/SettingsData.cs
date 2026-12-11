@@ -113,12 +113,13 @@ public enum EGamepadIconPreference { Auto, Xbox, PlayStation, Generic }
 
 /// <summary>
 /// 이펙트가 많은 화면에서 캐릭터를 찾기 쉽게 하는 "캐릭터 강조 표시"입니다. (CharacterHighlightOverlay)
-/// 윤곽선은 캐릭터 둘레 1픽셀을 이펙트보다 위에 그리고, 실루엣은 캐릭터가 가려진 픽셀에만 한 가지 색을 칠합니다.
+/// 윤곽선은 캐릭터 둘레 1픽셀을 이펙트보다 위에 그리고, 실루엣은 캐릭터가 물체에 가려진 픽셀에만 한 가지 색을 칠합니다.
+/// OutlineAndSilhouette는 둘을 함께 씁니다(윤곽선을 그린 위에 물체에 가려진 칸만 실루엣 색으로 칠함).
 ///
 /// 주의: 다른 옵션 enum과 마찬가지로 정수값이 그대로 Settings.json에 직렬화됩니다.
 /// 기존 항목의 순서를 바꾸거나 중간에 삽입하지 마세요. Off는 기본값이므로 반드시 0입니다.
 /// </summary>
-public enum ECharacterHighlight { Off, Outline, Silhouette }
+public enum ECharacterHighlight { Off, Outline, Silhouette, OutlineAndSilhouette }
 
 /// <summary>
 /// 캐릭터 강조 표시(윤곽선·실루엣)의 색입니다. 실제 색 값은 CharacterHighlightOverlay.GetHighlightColor가 정합니다.
@@ -237,7 +238,7 @@ public struct SettingsData
     public const int ON_OFF_COUNT = 2;
     public const int GAMEPAD_ICON_PREFERENCE_COUNT = 4;
     public const int DATA_CONSENT_COUNT = 3;
-    public const int CHARACTER_HIGHLIGHT_COUNT = 3;
+    public const int CHARACTER_HIGHLIGHT_COUNT = 4;
     public const int CHARACTER_HIGHLIGHT_COLOR_COUNT = 5;
 
     /// <summary>

@@ -1,10 +1,10 @@
 // 옵션 "캐릭터 강조 표시 - 실루엣"용(CharacterOcclusionSilhouettePass가 쓴다. 스프라이트에 붙이는 셰이더가 아니다).
-// 캐릭터가 무언가에 가려진 픽셀에만 한 가지 색을 칠한다.
+// 캐릭터가 물체(나무·바위·건물·차량 등)에 가려진 픽셀에만 한 가지 색을 칠한다.
 // 세 패스 모두 캐릭터 둘레 월드 사각형(_QuadRect, _QuadZ) 하나만 그린다(정점 버퍼 없이 정점 번호로 사각형을 만든다).
 // 읽는 텍스처는 모두 그리는 대상과 크기가 같아 같은 픽셀 좌표로 바로 읽는다(LOAD, 뒤집힘·필터 없음).
 //   0 Clear    : 사각형 안을 (0,0,0,0)으로 지운다(풀에서 받은 텍스처의 옛 내용 제거).
-//   1 Compare  : 최종 화면 색이 "아무것도 안 가렸을 때의 캐릭터 색"과 다르면 1. 캐릭터가 불투명하지 않은 칸·UI가 덮은 칸은 0.
-//   2 Composite: 비교 결과가 1인 칸만 _SilhouetteColor로 칠한다.
+//   1 Mask     : 캐릭터 그림이 있고 그 앞 물체 그림도 있는 칸에 캐릭터 그림의 불투명도를 쓴다. UI가 덮은 칸은 0.
+//   2 Composite: 그 값만큼 _SilhouetteColor를 섞어 칠한다(무적 깜빡임으로 캐릭터가 옅으면 실루엣도 같이 옅다).
 Shader "Hidden/LumberBoy/CharacterOcclusionSilhouette"
 {
     SubShader
@@ -47,45 +47,33 @@ Shader "Hidden/LumberBoy/CharacterOcclusionSilhouette"
 
         Pass
         {
-            Name "Compare"
+            Name "Mask"
             Blend Off
 
             HLSLPROGRAM
             #pragma vertex VertQuad
             #pragma fragment Frag
 
-            TEXTURE2D(_SceneColor);
-            TEXTURE2D(_ExpectedA);
-            TEXTURE2D(_ExpectedB);
+            TEXTURE2D(_CharacterCoverage);
+            TEXTURE2D(_OccluderCoverage);
             TEXTURE2D(_UICoverage);
 
-            // 화면 버퍼(HDR R11G11B10: 가수 5~6비트, 상대 오차 약 1.6%)와 기대 색 버퍼(half)의 양자화 차이보다 넉넉히 잡고,
-            // 옅게 섞이는 이펙트(채널 차이 0.02 + 5% 이하, 예: 알파 2% 연기)는 가렸다고 보지 않는다.
-            #define RELATIVE_TOLERANCE 0.05
-            #define ABSOLUTE_TOLERANCE 0.02
-
-            bool Matches(float3 _actual, float3 _expected)
-            {
-                float3 tolerance = RELATIVE_TOLERANCE * max(_actual, _expected) + ABSOLUTE_TOLERANCE;
-                return all(abs(_actual - _expected) <= tolerance);
-            }
+            // 물체 그림의 가장자리 반투명 칸(안티에일리어싱·부드러운 테두리)은 절반 넘게 덮을 때만 가린 것으로 본다.
+            #define OCCLUDER_THRESHOLD 0.5
+            // 캐릭터 그림이 거의 없는 칸(가장자리 찌꺼기)은 칠하지 않는다.
+            #define CHARACTER_THRESHOLD 0.02
 
             half4 Frag(float4 _pos : SV_POSITION) : SV_Target
             {
                 int2 px = int2(_pos.xy);
 
-                // 캐릭터가 없는 칸, 반투명한 칸(무적 깜빡임)은 뒤 배경을 알 수 없으므로 판단하지 않는다.
-                float4 expectedA = LOAD_TEXTURE2D(_ExpectedA, px);
-                if (expectedA.a < 0.996) return 0;
+                float character = LOAD_TEXTURE2D(_CharacterCoverage, px).a;
+                if (character < CHARACTER_THRESHOLD) return 0;
+                if (LOAD_TEXTURE2D(_OccluderCoverage, px).a < OCCLUDER_THRESHOLD) return 0;
 
                 // UI(월드 UI·메인 카메라 HUD)는 가리는 것으로 보지 않고 그 칸은 건드리지 않는다.
                 if (LOAD_TEXTURE2D(_UICoverage, px).a > 0.0001) return 0;
-
-                float3 scene = LOAD_TEXTURE2D(_SceneColor, px).rgb;
-                // 같은 정렬 값인 조각(몸통·얼굴 등)은 엔진이 앞뒤를 정하지 않으므로 두 순서 중 하나와 같으면 보이는 칸이다.
-                if (Matches(scene, expectedA.rgb)) return 0;
-                if (Matches(scene, LOAD_TEXTURE2D(_ExpectedB, px).rgb)) return 0;
-                return 1;
+                return saturate(character);
             }
             ENDHLSL
         }
@@ -93,7 +81,7 @@ Shader "Hidden/LumberBoy/CharacterOcclusionSilhouette"
         Pass
         {
             Name "Composite"
-            Blend Off
+            Blend SrcAlpha OneMinusSrcAlpha, Zero One
 
             HLSLPROGRAM
             #pragma vertex VertQuad
@@ -104,8 +92,9 @@ Shader "Hidden/LumberBoy/CharacterOcclusionSilhouette"
 
             half4 Frag(float4 _pos : SV_POSITION) : SV_Target
             {
-                if (LOAD_TEXTURE2D(_OccludedMask, int2(_pos.xy)).r < 0.5) discard;
-                return _SilhouetteColor;
+                half amount = LOAD_TEXTURE2D(_OccludedMask, int2(_pos.xy)).r;
+                if (amount <= 0.0) discard;
+                return half4(_SilhouetteColor.rgb, amount);
             }
             ENDHLSL
         }

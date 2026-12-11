@@ -2706,6 +2706,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         {
             case ECharacterHighlight.Outline: return GetText(LocKeys.OptionUI.characterHighlightOutline, "윤곽선");
             case ECharacterHighlight.Silhouette: return GetText(LocKeys.OptionUI.characterHighlightSilhouette, "실루엣");
+            case ECharacterHighlight.OutlineAndSilhouette: return GetText(LocKeys.OptionUI.characterHighlightOutlineAndSilhouette, "윤곽선+실루엣");
         }
         return GetOnOffText(EOnOff.Off);
     }

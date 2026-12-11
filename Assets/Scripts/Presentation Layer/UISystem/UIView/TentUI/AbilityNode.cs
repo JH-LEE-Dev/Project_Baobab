@@ -1270,7 +1270,8 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
 
     private void SubmitLevelUpRequest(bool _allowEditorModifiers)
     {
-        if (visualHidden)
+        // 가격 소팅으로 흐려진 노드는 호버·툴팁이 뜨지 않으므로 패드처럼 마우스 클릭으로도 강화하지 않는다.
+        if (visualHidden || IsCostFilterDimmed)
             return;
 
         bool isApproved;

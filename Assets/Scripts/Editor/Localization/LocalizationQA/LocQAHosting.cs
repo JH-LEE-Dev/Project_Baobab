@@ -17,6 +17,7 @@ namespace LocalizationQA
     ///  - 키 설정 행(키보드·패드): ESC 화면 옵션 창의 컨트롤 탭 목록에 ERebindableAction 순서로 9개씩 (UI_Option.InitializeControlTab)
     ///  - 데모 안내: 지도 팝업(HUD_PopupNav_Main) 안에 중첩된 그 자리
     ///  - 말풍선: 캐릭터 머리 위 (화면 가운데 + 16)
+    ///  - 대지역 해금 조건: TentUI 특성 HUD의 대지역 바 아래 (AbilityHUD.RefreshRegionGateHint). 프리팹 없이 코드로만 만드는 칸이다.
     /// 던전 배너·지도 팝업·인벤토리는 단독으로 띄워도 게임과 자리·크기가 같다. (부모가 화면 전체 또는 화면 구석의 점)
     /// </summary>
     internal static class LocQAHosting
@@ -84,7 +85,11 @@ namespace LocalizationQA
             string _host = AssetDatabase.GUIDToAssetPath(_hostGuid);
             try
             {
-                if (TENT_UI == _host) AttachTooltip(_instance);
+                if (TENT_UI == _host)
+                {
+                    AttachTooltip(_instance);
+                    AttachRegionGateHint(_instance, _fills);
+                }
                 if (ESC_MENU == _host)
                 {
                     AttachRows(_instance, "keyBindRowContainer", KEY_ROW, "Visuals/TMP_Title", false, _fills);
@@ -119,6 +124,106 @@ namespace LocalizationQA
             GameObject _tip = UnityEngine.Object.Instantiate(_prefab, _parent, false);
             _tip.name = TooltipName;
             _tip.SetActive(false);
+        }
+
+        // //대지역 해금 조건 (프리팹 없이 코드로만 만드는 칸)
+
+        private const string RegionGateHintName = "Region Gate Hint";
+        private const string RegionGateTextName = "Condition Text";
+        private const string RegionGateEntry = "AbilityUI/RegionGateRequirement";
+        // 첫 대지역 바. 게임에서 해금 조건이 처음 보이는 바다.
+        private const int RegionGateSampleRegion = 1;
+
+        /// <summary>
+        /// 게임이 실행 중에 코드로만 만들어 프리팹 에셋에는 없는 칸이면 true. 검수 기록을 정리할 때 "없어진 칸"으로 지우지 않는다.
+        /// 그릴 때는 Attach가 화면에 그 칸을 만들어 준다.
+        /// </summary>
+        public static bool IsRuntimeOnlySlot(string _guid, string _path)
+        {
+            if (string.IsNullOrEmpty(_path) || TENT_UI != AssetDatabase.GUIDToAssetPath(_guid)) return false;
+            return _path == RegionGateTextPath();
+        }
+
+        private static string RegionGateTextPath()
+        {
+            string _bar = FieldPath(TENT_UI, "AbilityHUD", "regionBar");
+            return null != _bar ? Join(_bar, RegionGateHintName, RegionGateTextName) : null;
+        }
+
+        // AbilityHUD.RefreshRegionGateHint와 같은 순서: 대지역 바 아래에 만들고 Initialize → SetText → SetLevel → SetVisible(true).
+        // 바가 꺼진 채 저장되어 있어 SetVisible은 트윈 없이 투명도만 1로 바꾼다. 그래도 확실히 보이게 투명도를 직접 1로 둔다.
+        private static void AttachRegionGateHint(GameObject _instance, Dictionary<string, string> _fills)
+        {
+            MonoBehaviour _hud = FindBehaviour(_instance, "AbilityHUD");
+            Transform _bar = FieldObject(_hud, "regionBar");
+            if (null == _bar) return;
+
+            TMP_FontAsset _font = FieldValue(_hud, "regionGateHintFont") as TMP_FontAsset;
+            Sprite _lock = FieldValue(_hud, "lockSprite") as Sprite;
+            Sprite _label = FieldValue(_hud, "levelLabel") as Sprite;
+            Sprite[] _digits = FieldValue(_hud, "levelDigits") as Sprite[];
+            if (null == _font || null == _lock || null == _label || null == _digits || 10 != _digits.Length || Array.Exists(_digits, _d => null == _d)) return;
+
+            GameObject _hint = new GameObject(RegionGateHintName, typeof(RectTransform), typeof(AbilityRegionGateHint));
+            _hint.layer = _bar.gameObject.layer;
+            _hint.transform.SetParent(_bar, false);
+            AbilityRegionGateHint _gate = _hint.GetComponent<AbilityRegionGateHint>();
+            WithoutFontLocalizer(() =>
+            {
+                _gate.Initialize(_font, _lock, _label, _digits);
+                _gate.SetLevel(RegionGatePrestigeLevel(RegionGateSampleRegion) + 1);
+                _gate.SetVisible(true);
+            });
+            CanvasGroup _group = _hint.GetComponent<CanvasGroup>();
+            if (null != _group) _group.alpha = 1f;
+
+            Transform _text = LocQAPaths.Find(_hint.transform, RegionGateTextName);
+            if (null != _text) _fills[LocQAPaths.GetPath(_text, _instance.transform)] = RegionGateEntry;
+        }
+
+        // SkillManager.GetRegionGatePrestigeLevel(internal). 못 찾으면 대지역마다 3단계라는 현재 규칙으로 계산한다.
+        private static int RegionGatePrestigeLevel(int _region)
+        {
+            MethodInfo _method = typeof(SkillManager).GetMethod("GetRegionGatePrestigeLevel", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(int) }, null);
+            return null != _method ? (int)_method.Invoke(null, new object[] { _region }) : _region * 3;
+        }
+
+        // 해금 조건 문구는 게임 코드(Draw)가 넣고 그 폭으로 배경·아이콘 자리를 정한다. 언어마다 그 언어 문구로 다시 그린다.
+        private static LocQAHostPlan RegionGatePlan(AbilityRegionGateHint _gate, LocQAEntry _entry)
+        {
+            MethodInfo _draw = typeof(AbilityRegionGateHint).GetMethod("Draw", FLAGS, null, Type.EmptyTypes, null);
+            return new LocQAHostPlan
+            {
+                ownsText = true,
+                onLanguage = _lang =>
+                {
+                    string _text = null != _entry ? LocQALanguages.Resolve(_entry.data, _lang) : string.Empty;
+                    WithoutFontLocalizer(() =>
+                    {
+                        _gate.SetText(_text);
+                        // 앞 언어와 문구가 같으면 SetText가 다시 그리지 않으므로, 이 언어 폰트로 폭을 다시 재도록 직접 그린다.
+                        _draw?.Invoke(_gate, null);
+                    });
+                },
+            };
+        }
+
+        /// <summary>
+        /// 게임 코드가 FontLocalizer.Apply로 "지금 게임 언어" 폰트를 넣지 않게 잠시 끈다. 폰트는 검수 툴이 그리는 언어에 맞춰 넣는다.
+        /// (도메인 다시 읽기를 끈 프로젝트라 플레이를 한 번 하면 편집 모드에서도 FontLocalizer가 켜진 채 남는다)
+        /// </summary>
+        private static void WithoutFontLocalizer(Action _action)
+        {
+            FieldInfo _initialized = typeof(FontLocalizer).GetField("isInitialized", BindingFlags.Static | BindingFlags.NonPublic);
+            object _previous = _initialized?.GetValue(null);
+            _initialized?.SetValue(null, false);
+            try { _action(); }
+            finally { if (null != _initialized) _initialized.SetValue(null, _previous); }
+        }
+
+        private static object FieldValue(MonoBehaviour _owner, string _field)
+        {
+            return null != _owner ? _owner.GetType().GetField(_field, FLAGS)?.GetValue(_owner) : null;
         }
 
         // UI_Option.InitializeControlTab: ERebindableAction 순서로 행을 하나씩 Instantiate(행프리팹, 컨테이너)
@@ -191,6 +296,12 @@ namespace LocalizationQA
                 // UI_SpeechBubble.LateUpdate: rootRect.position = 캐릭터 위치 + (0, 0.5) — 화면 UI로 16. 카메라가 캐릭터를 따라가므로 화면 가운데.
                 ((RectTransform)_bubble.transform).anchoredPosition = new Vector2(0f, 16f);
                 return new LocQAHostPlan { bubble = _bubble };
+            }
+
+            MonoBehaviour _gate = FindBehaviour(_instance, "AbilityRegionGateHint");
+            if (null != _gate && true == _target.IsChildOf(_gate.transform))
+            {
+                return RegionGatePlan((AbilityRegionGateHint)_gate, _entry);
             }
 
             MonoBehaviour _tipComponent = FindBehaviour(_instance, "AbilityToolTip");

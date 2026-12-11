@@ -1846,6 +1846,30 @@
       "vi": "Indonesia",
       "enumType": "",
       "enumValue": ""
+    },
+    {
+      "id": 323,
+      "key": "CharacterHighlightOutlineAndSilhouette",
+      "kr": "윤곽선+실루엣",
+      "en": "Both",
+      "zhHans": "轮廓线+剪影",
+      "zhHant": "輪廓線+剪影",
+      "ja": "どちらも",
+      "de": "Beides",
+      "fr": "Les deux",
+      "pt": "Ambos",
+      "es": "Ambos",
+      "ru": "Оба",
+      "pl": "Oba",
+      "tr": "İkisi de",
+      "esLatam": "Ambos",
+      "it": "Entrambi",
+      "uk": "Обидва",
+      "cs": "Obojí",
+      "ind": "Keduanya",
+      "vi": "Cả hai",
+      "enumType": "",
+      "enumValue": ""
     }
   ]
 }

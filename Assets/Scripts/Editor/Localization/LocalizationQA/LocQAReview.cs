@@ -827,6 +827,8 @@ namespace LocalizationQA
             for (int i = itemsFile.items.Count - 1; i >= 0; i--)
             {
                 LocQAReviewItem _item = itemsFile.items[i];
+                // 게임이 코드로만 만드는 칸(대지역 해금 조건 등)은 프리팹에 없어도 지우지 않는다. 그릴 때 LocQAHosting이 만든다.
+                if (true == LocQAHosting.IsRuntimeOnlySlot(_item.slotGuid, _item.slotPath)) continue;
                 TMP_Text _slotText = TextAt(_prefabs, _item.slotGuid, _item.slotPath);
                 if (null == _slotText)
                 {
@@ -859,6 +861,7 @@ namespace LocalizationQA
             for (int i = itemsFile.slots.Count - 1; i >= 0; i--)
             {
                 LocQAReviewSlot _slot = itemsFile.slots[i];
+                if (true == LocQAHosting.IsRuntimeOnlySlot(_slot.slotGuid, _slot.slotPath)) continue;
                 TMP_Text _slotText = TextAt(_prefabs, _slot.slotGuid, _slot.slotPath);
                 if (null == _slotText)
                 {
