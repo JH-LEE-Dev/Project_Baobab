@@ -210,7 +210,7 @@ MonoBehaviour:
         type: 3
         baseValue: 40
         manualValues: []
-    prerequisiteSkills: 8c000000ba000000
+    prerequisiteSkills: 8c000000
   - skillType: 197
     maxLevel: 10
     cost:
@@ -807,7 +807,7 @@ MonoBehaviour:
     - skillCommandType: 64
       amountCurve:
         type: 3
-        baseValue: 30
+        baseValue: 45
         manualValues: []
     prerequisiteSkills: 8f000000
   - skillType: 176
@@ -1007,7 +1007,7 @@ MonoBehaviour:
         type: 3
         baseValue: 3
         manualValues: []
-    prerequisiteSkills: b9000000
+    prerequisiteSkills: 8c000000
   - skillType: 187
     maxLevel: 5
     cost:

@@ -220,12 +220,6 @@
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
-                },
-                {
-                    "skillType": "IncreaseJackPotAmount",
-                    "usePivot": false,
-                    "pivotX": 0,
-                    "pivotY": 0
                 }
             ]
         },
@@ -994,7 +988,7 @@
             "gridY": 4,
             "parents": [
                 {
-                    "skillType": "BountifulTree5",
+                    "skillType": "IncreaseJackPotChance1",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
