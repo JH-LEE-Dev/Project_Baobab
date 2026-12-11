@@ -61,11 +61,21 @@ public class RepairBox : MonoBehaviour
     [SerializeField] private Sprite gaugeBackgroundSprite;
     [Tooltip("원판 게이지 테두리(Gauge_Outline.png)")]
     [SerializeField] private Sprite gaugeOutlineSprite;
-    [Tooltip("원판 게이지 채움(Gauge_Inside.png). 위에서부터 시계 방향으로 내구도만큼 칠한다.")]
+    [Tooltip("원판 게이지 채움(Gauge_Inside.png). 화면 도끼 HUD와 같이 위에서부터 반시계 방향으로 내구도만큼 칠한다.")]
     [SerializeField] private Sprite gaugeFillSprite;
     [SerializeField] private Shader gaugeShader;
     [Tooltip("원판 바닥 가운데 위치(모루 로컬)")]
     [SerializeField] private Vector2 gaugeLocalAnchor = new Vector2(0f, 0.875f);
+
+    [Header("Durability HUD 피하기 (슬롯 UI 등 월드 팝업에 가려질 때)")]
+    [Tooltip("모루 위 자리가 월드 팝업에 가려지면 원판이 미끄러져 가는 모루 왼쪽 자리(원판 바닥 가운데, 모루 로컬). 기본값은 원판 테두리(Gauge_Outline)의 보이는 오른쪽 끝을 수리 중 그림(Anvil_Repair)의 보이는 왼쪽 끝에서 2픽셀 띄우고, 원판 세로 가운데를 모루 그림 가운데에 맞춘 자리")]
+    [SerializeField] private Vector2 gaugeLeftLocalAnchor = new Vector2(-29f / 32f, 0f);
+    [Tooltip("모루 오른쪽 자리(원판 바닥 가운데, 모루 로컬). 기본값은 원판 테두리의 보이는 왼쪽 끝을 수리 중 그림의 보이는 오른쪽 끝에서 2픽셀 띄운 자리")]
+    [SerializeField] private Vector2 gaugeRightLocalAnchor = new Vector2(24f / 32f, 0f);
+    [Tooltip("가려짐 판정에서 원판 그림 네 변을 안으로 줄이는 픽셀. 원판 그림(30x30)은 둘레가 2~3픽셀 투명이라, 투명한 여백만 덮일 때는 피하지 않게 한다.")]
+    [SerializeField] private int gaugeOcclusionInsetPx = 2;
+    [Tooltip("원판이 자리를 옮길 때 미끄러지는 시간(초). 운반 상자 슬롯 UI가 좌우를 바꿀 때와 같은 시간·감속(OutQuart)")]
+    [SerializeField] private float gaugeSlideDuration = 0.3f;
 
     [Header("Axe Throw")]
     [Tooltip("맡길 때 손 → 모루, 돌려받을 때 모루 → 손으로 날아가는 도끼 애니메이션 프레임(Axe_Throw, 시계 방향으로 도는 그림). 왼쪽으로 날아가면 좌우 반전해 반대로 돈다. 비어 있으면 날리지 않고 바로 맡기고/돌려받는다.")]
@@ -111,6 +121,12 @@ public class RepairBox : MonoBehaviour
     private bool bHoldingAxe = false;
     private float hammerTimer = 0f;
     private AnvilRepairGauge repairGauge;
+
+    // 원판 자리: 평소엔 모루 위, 그 자리가 월드 팝업에 가려지면 모루 왼쪽이나 오른쪽. 자리가 바뀌면 지금 보이는 자리에서 미끄러져 간다.
+    private enum GaugeSpot { Top, Left, Right }
+    private GaugeSpot gaugeSpot = GaugeSpot.Top;
+    private Vector2 gaugeSlideFromLocal;
+    private float gaugeSlideElapsed = float.MaxValue;
 
     // 맡긴 도끼 그림의 상태: 손 → 모루로 날아가는 중 / 모루에 박혀 있음(도끼 그림은 숨고 모루가 수리 중 그림) / 모루 → 손으로 돌아오는 중.
     // 날아가는 동안은 두드리지도, 내구도를 채우지도 않는다. 돌아오는 동안은 손에 닿는 순간까지 맡긴 상태 그대로다.
@@ -217,7 +233,11 @@ public class RepairBox : MonoBehaviour
             }
         }
 
-        if (repairGauge != null) repairGauge.SetState(GetGaugeAnchor(), character.AxeDurabilityRatio);
+        if (repairGauge != null)
+        {
+            UpdateGaugeSpot(Time.deltaTime);
+            repairGauge.SetState(GetGaugeAnchor(), character.AxeDurabilityRatio);
+        }
     }
 
     private void LateUpdate()
@@ -426,7 +446,13 @@ public class RepairBox : MonoBehaviour
         SetAnvilRepairing(true);
         Sound.Play(SoundID.AnvilStart, GetAnvilAxePoint());
 
-        if (repairGauge != null) repairGauge.Show(GetGaugeAnchor(), character.AxeDurabilityRatio);
+        if (repairGauge != null)
+        {
+            // 처음 뜰 때 이미 가려져 있으면 미끄러지지 않고 바로 옆자리에 뜬다.
+            gaugeSpot = ChooseGaugeSpot();
+            gaugeSlideElapsed = float.MaxValue;
+            repairGauge.Show(GetGaugeAnchor(), character.AxeDurabilityRatio);
+        }
 
         hammerTimer = hammerInterval;
         PlayHammerHit(false, false);
@@ -684,9 +710,69 @@ public class RepairBox : MonoBehaviour
         return character != null && false == character.IsAxeDurabilityFull;
     }
 
+    // 지금 원판을 그릴 자리(원판 바닥 가운데, 월드). 미끄러지는 중이면 출발 자리와 도착 자리 사이.
     private Vector3 GetGaugeAnchor()
     {
-        return transform.TransformPoint(gaugeLocalAnchor);
+        return transform.TransformPoint(GetGaugeCurrentLocal());
+    }
+
+    private Vector2 GetGaugeCurrentLocal()
+    {
+        Vector2 to = GetGaugeSpotLocal(gaugeSpot);
+        if (gaugeSlideDuration <= 0f || gaugeSlideElapsed >= gaugeSlideDuration) return to;
+
+        // 슬롯 UI 위치 트윈과 같은 OutQuart 감속
+        float k = 1f - gaugeSlideElapsed / gaugeSlideDuration;
+        return Vector2.LerpUnclamped(gaugeSlideFromLocal, to, 1f - k * k * k * k);
+    }
+
+    private Vector2 GetGaugeSpotLocal(GaugeSpot _spot)
+    {
+        switch (_spot)
+        {
+            case GaugeSpot.Left: return gaugeLeftLocalAnchor;
+            case GaugeSpot.Right: return gaugeRightLocalAnchor;
+            default: return gaugeLocalAnchor;
+        }
+    }
+
+    // 원판이 있어야 할 자리가 바뀌었으면 지금 보이는 자리에서 그쪽으로 미끄러지기 시작한다.
+    private void UpdateGaugeSpot(float _dt)
+    {
+        if (gaugeSlideElapsed < float.MaxValue) gaugeSlideElapsed += _dt;
+
+        GaugeSpot wanted = ChooseGaugeSpot();
+        if (wanted == gaugeSpot) return;
+
+        gaugeSlideFromLocal = GetGaugeCurrentLocal();
+        gaugeSpot = wanted;
+        gaugeSlideElapsed = 0f;
+    }
+
+    // 모루 위 자리가 월드 팝업(슬롯 UI 등)이 차지할 영역에 가려지면, 가리는 영역의 반대쪽 옆자리로 피한다.
+    // 이미 옆자리에 피해 있고 그 자리가 안 가려지면 그대로 둔다(슬롯 UI가 반대편으로 지나가는 동안 반대쪽 옆자리로 건너가지 않게).
+    // 그 옆자리도 가려지면 다른 쪽 옆자리, 양쪽 다 가려지면 피해도 소용없으니 모루 위에 둔다.
+    private GaugeSpot ChooseGaugeSpot()
+    {
+        if (repairGauge == null) return GaugeSpot.Top;
+
+        Vector3 top = transform.TransformPoint(gaugeLocalAnchor);
+        if (false == WorldPopupOccluders.TryGetOverlap(repairGauge.GetWorldRectAt(top, gaugeOcclusionInsetPx), out Rect occluderRest)) return GaugeSpot.Top;
+
+        if (gaugeSpot != GaugeSpot.Top && false == IsGaugeSpotOccluded(gaugeSpot)) return gaugeSpot;
+
+        // 방향은 지나가는 영역이 아니라 팝업이 머물 자리 기준(머물 자리의 반대쪽)
+        GaugeSpot first = occluderRest.center.x >= top.x ? GaugeSpot.Left : GaugeSpot.Right;
+        GaugeSpot second = first == GaugeSpot.Left ? GaugeSpot.Right : GaugeSpot.Left;
+        if (false == IsGaugeSpotOccluded(first)) return first;
+        if (false == IsGaugeSpotOccluded(second)) return second;
+        return GaugeSpot.Top;
+    }
+
+    private bool IsGaugeSpotOccluded(GaugeSpot _spot)
+    {
+        Vector3 anchor = transform.TransformPoint(GetGaugeSpotLocal(_spot));
+        return WorldPopupOccluders.TryGetOverlap(repairGauge.GetWorldRectAt(anchor, gaugeOcclusionInsetPx), out _);
     }
 
     // 수리 성공 연출: 하얀 번쩍임 + 뽀잉 + 스파크(이펙트가 등록돼 있을 때만)

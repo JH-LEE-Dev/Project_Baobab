@@ -5,7 +5,7 @@ namespace PresentationLayer.VFX
     /// <summary>
     /// 모루 위에 뜨는 원판 도끼 내구도 HUD. 도끼를 맡긴 동안만 보인다. 그림은 화면 도끼 HUD의 원판 게이지 스프라이트를 그대로 쓴다
     /// (바탕 Gauge.png → 테두리 Gauge_Outline.png → 채움 Gauge_Inside.png 순서로 겹친다. 화면 HUD와 같은 순서).
-    /// 채움은 AnvilRepairGauge 셰이더가 위에서부터 시계 방향으로 내구도만큼 칠하고, 모루를 두드릴 때마다 잠깐 밝아진다.
+    /// 채움은 AnvilRepairGauge 셰이더가 화면 도끼 HUD와 같이 위에서부터 반시계 방향으로 내구도만큼 칠하고, 모루를 두드릴 때마다 잠깐 밝아진다.
     /// 그림일 뿐이라 수리 판정과는 무관하다. RepairBox가 런타임에 만든다.
     /// </summary>
     [DisallowMultipleComponent]
@@ -80,6 +80,19 @@ namespace PresentationLayer.VFX
         {
             fill = Mathf.Clamp01(_fill);
             PlaceAt(_anchor);
+        }
+
+        /// <summary>
+        /// _anchor(원판 바닥 가운데, 월드)에 놓였을 때 원판이 차지하는 월드 영역(PlaceAt과 같은 픽셀 격자).
+        /// _insetPx만큼 네 변을 안으로 줄인다(그림 둘레의 투명 여백을 빼는 데 쓴다).
+        /// </summary>
+        public Rect GetWorldRectAt(Vector3 _anchor, int _insetPx = 0)
+        {
+            int left = Mathf.RoundToInt(_anchor.x * PixelsPerUnit) - widthPx / 2;
+            int bottom = Mathf.RoundToInt(_anchor.y * PixelsPerUnit);
+            int inset = Mathf.Clamp(_insetPx, 0, Mathf.Min(widthPx, heightPx) / 2);
+            return new Rect((left + inset) / PixelsPerUnit, (bottom + inset) / PixelsPerUnit,
+                (widthPx - inset * 2) / PixelsPerUnit, (heightPx - inset * 2) / PixelsPerUnit);
         }
 
         /// <summary>모루가 한 번 두드릴 때 채움이 잠깐 밝아진다.</summary>

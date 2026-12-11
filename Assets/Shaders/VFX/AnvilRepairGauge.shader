@@ -2,7 +2,8 @@
 // (바탕 = Gauge.png, 테두리 = Gauge_Outline.png, 채움 = Gauge_Inside.png). 이 셰이더는 채움을 진행도만큼 깎고 밝히기만 한다.
 //
 // _Mode 0 : 스프라이트를 그대로 그린다(바탕 · 테두리).
-// _Mode 1 : 채움 스프라이트를 위(12시)에서 시계 방향으로 _Fill만큼만 그린다. 판정은 텍셀 가운데 기준이라 픽셀 단위로 깎인다.
+// _Mode 1 : 채움 스프라이트를 위(12시)에서 반시계 방향으로 _Fill만큼만 그린다(화면 도끼 HUD의 채움 Image - Radial360·위·
+//           fillClockwise 켬 - 가 실제로 그리는 방향과 같다: 25%면 12시~9시 칸이 남는다). 판정은 텍셀 가운데 기준이라 픽셀 단위로 깎인다.
 //           두드릴 때(_Flash) 하얗게 밝아진다.
 Shader "Custom/VFX/AnvilRepairGauge"
 {
@@ -89,10 +90,10 @@ Shader "Custom/VFX/AnvilRepairGauge"
 
                 if (_Fill < 0.9999)
                 {
-                    // 텍셀 가운데에서 스프라이트 가운데까지의 방향으로 각도를 잰다(12시 = 0, 시계 방향으로 증가).
+                    // 텍셀 가운데에서 스프라이트 가운데까지의 방향으로 각도를 잰다(12시 = 0, 반시계 방향으로 증가 - 화면 도끼 HUD와 같은 방향).
                     float2 local = (input.uv - _MainRect.xy) / max(_MainRect.zw - _MainRect.xy, 1e-5) * _SizePx.xy;
                     float2 d = (floor(local) + 0.5) - _SizePx.xy * 0.5;
-                    float t = frac(atan2(d.x, d.y) / 6.28318530718 + 1.0);
+                    float t = frac(atan2(-d.x, d.y) / 6.28318530718 + 1.0);
                     if (t >= _Fill) col.a = 0;
                 }
 
