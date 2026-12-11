@@ -2596,6 +2596,8 @@ MonoBehaviour:
   attackRadius: 1.25
   ellipseAttackRadius: 1.25
   attackAngle: 55
+  hitRadiusLeniency: 1.1
+  hitAngleLeniency: 8
   targetLayer:
     serializedVersion: 2
     m_Bits: 1024
@@ -2858,6 +2860,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5601304583361212893}
+  - component: {fileID: 1515476156995978525}
   m_Layer: 8
   m_Name: Visuals
   m_TagString: Untagged
@@ -2882,3 +2885,18 @@ Transform:
   - {fileID: 3463773722347109962}
   m_Father: {fileID: 1389021518043769419}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1515476156995978525
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9168519115169485814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b21ae4137e3a48b4194c8c68dcfd2414, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterHighlightOverlay
+  highlightShader: {fileID: 4800000, guid: 1f76eb8b57ec4414d8333f00818f672e, type: 3}
+  sourceRoot: {fileID: 5687516621767501310}
+  outlineColor: {r: 1, g: 1, b: 1, a: 1}

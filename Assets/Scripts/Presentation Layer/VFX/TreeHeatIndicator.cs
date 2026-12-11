@@ -16,7 +16,7 @@ using UnityEngine;
 public class TreeHeatIndicator : MonoBehaviour
 {
     private const float FadeInDuration = 0.12f;
-    // 진행도가 이 값을 넘으면 방출이 임박했음을 알리도록 점멸한다.
+    // 진행도가 이 값을 넘으면 방출이 임박했음을 알리도록 테두리만 점멸한다(채움·차오름 선은 그대로 둬 진행이 끝까지 읽히게 한다).
     private const float BlinkStartProgress = 0.65f;
     private const float BlinkMinAlpha = 0.55f;
     private const float BlinkStartFrequency = 4f;
@@ -28,6 +28,7 @@ public class TreeHeatIndicator : MonoBehaviour
     private static readonly int QuadSizeID = Shader.PropertyToID("_QuadSize");
     private static readonly int ProgressID = Shader.PropertyToID("_Progress");
     private static readonly int AlphaID = Shader.PropertyToID("_Alpha");
+    private static readonly int RingAlphaID = Shader.PropertyToID("_RingAlpha");
 
     // 모든 인디케이터가 공유하는 1x1 유닛 FullRect 쿼드. 셰이더가 UV 0~1 전체를 쓰므로 Tight 메쉬면 안 된다.
     private static Sprite quadSprite;
@@ -81,6 +82,7 @@ public class TreeHeatIndicator : MonoBehaviour
         propertyBlock.SetVector(QuadSizeID, quadSize);
         propertyBlock.SetFloat(ProgressID, 0f);
         propertyBlock.SetFloat(AlphaID, 0f);
+        propertyBlock.SetFloat(RingAlphaID, 1f);
         spriteRenderer.SetPropertyBlock(propertyBlock);
         spriteRenderer.enabled = false;
         bShown = false;
@@ -133,17 +135,19 @@ public class TreeHeatIndicator : MonoBehaviour
 
         float progress = showElapsed / showDuration;
         float alpha = Mathf.Clamp01(showElapsed / FadeInDuration);
+        float ringAlpha = 1f;
 
         if (progress > BlinkStartProgress)
         {
             float blinkT = Mathf.InverseLerp(BlinkStartProgress, 1f, progress);
             float frequency = Mathf.Lerp(BlinkStartFrequency, BlinkEndFrequency, blinkT);
             bool bDim = Mathf.Repeat(showElapsed * frequency, 1f) > 0.5f;
-            if (bDim) alpha *= BlinkMinAlpha;
+            if (bDim) ringAlpha = BlinkMinAlpha;
         }
 
         propertyBlock.SetFloat(ProgressID, progress);
         propertyBlock.SetFloat(AlphaID, alpha);
+        propertyBlock.SetFloat(RingAlphaID, ringAlpha);
         spriteRenderer.SetPropertyBlock(propertyBlock);
         if (false == bShown)
         {

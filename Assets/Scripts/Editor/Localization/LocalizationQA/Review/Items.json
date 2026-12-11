@@ -5975,11 +5975,33 @@
         },
         {
             "slotGuid": "edc3b765b8e25be4a8ff664cf503693e",
+            "slotPath": "Root/MainText",
+            "contextGuid": "edc3b765b8e25be4a8ff664cf503693e",
+            "contextPath": "Root/MainText",
+            "contextDepth": 0,
+            "entryId": "WarningUI/townMainText",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "edc3b765b8e25be4a8ff664cf503693e",
             "slotPath": "Root/SubText",
             "contextGuid": "edc3b765b8e25be4a8ff664cf503693e",
             "contextPath": "Root/SubText",
             "contextDepth": 0,
             "entryId": "WarningUI/subText",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "edc3b765b8e25be4a8ff664cf503693e",
+            "slotPath": "Root/SubText",
+            "contextGuid": "edc3b765b8e25be4a8ff664cf503693e",
+            "contextPath": "Root/SubText",
+            "contextDepth": 0,
+            "entryId": "WarningUI/townSubText",
             "source": "코드분석",
             "template": "",
             "samples": ""
@@ -6431,6 +6453,50 @@
             "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_PauseOnUnfocus/Visuals/TMP_Title",
             "contextDepth": 2,
             "entryId": "OptionUI/PauseOnUnfocus",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Title",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlight/Visuals/TMP_Title",
+            "contextDepth": 2,
+            "entryId": "OptionUI/CharacterHighlight",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Value",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlight/Visuals/TMP_Value",
+            "contextDepth": 2,
+            "entryId": "OptionUI/Off",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Value",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlight/Visuals/TMP_Value",
+            "contextDepth": 2,
+            "entryId": "OptionUI/CharacterHighlightOutline",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Value",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlight/Visuals/TMP_Value",
+            "contextDepth": 2,
+            "entryId": "OptionUI/CharacterHighlightSilhouette",
             "source": "코드분석",
             "template": "",
             "samples": ""

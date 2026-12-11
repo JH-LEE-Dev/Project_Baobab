@@ -42,6 +42,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         "동의를 철회할 방법이 사라집니다.")]
     [SerializeField] private UI_OptionSelector dataConsentSelector;
 
+    [Tooltip("캐릭터 강조 표시(끄기/윤곽선/반전 실루엣) 항목입니다. 이펙트가 많은 화면에서 캐릭터를 찾기 쉽게 합니다.")]
+    [SerializeField] private UI_OptionSelector characterHighlightSelector;
+
     [SerializeField] private UI_OptionSlider cameraShakeSlider;
     [SerializeField] private UI_OptionSlider crosshairBrightnessSlider;
     [SerializeField] private UI_OptionSlider hapticStrengthSlider;
@@ -185,6 +188,8 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private Action onGamepadIconPreferenceRight;
     private Action onDataConsentLeft;
     private Action onDataConsentRight;
+    private Action onCharacterHighlightLeft;
+    private Action onCharacterHighlightRight;
     private EDataConsent pendingDataConsent = EDataConsent.NotAsked;
     private EDataConsent savedDataConsent = EDataConsent.NotAsked;
 
@@ -245,6 +250,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         public readonly float virtualCursorSensitivity;
         public readonly EGamepadIconPreference gamepadIconPreference;
         public readonly EDataConsent dataConsent;
+        public readonly ECharacterHighlight characterHighlight;
 
         public ApplyTargetSettingsSnapshot(in SettingsData _data)
         {
@@ -257,6 +263,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             virtualCursorSensitivity = _data.virtualCursorSensitivity;
             gamepadIconPreference = _data.gamepadIconPreference;
             dataConsent = _data.dataConsent;
+            characterHighlight = _data.characterHighlight;
         }
 
         private ApplyTargetSettingsSnapshot(in ApplyTargetSettingsSnapshot _source, EWindowMode _windowMode)
@@ -270,6 +277,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             virtualCursorSensitivity = _source.virtualCursorSensitivity;
             gamepadIconPreference = _source.gamepadIconPreference;
             dataConsent = _source.dataConsent;
+            characterHighlight = _source.characterHighlight;
         }
 
         public ApplyTargetSettingsSnapshot WithWindowMode(EWindowMode _windowMode)
@@ -291,7 +299,8 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
                 && Mathf.Approximately(hapticStrength, _current.hapticStrength)
                 && Mathf.Approximately(virtualCursorSensitivity, _current.virtualCursorSensitivity)
                 && gamepadIconPreference == _current.gamepadIconPreference
-                && dataConsent == _current.dataConsent;
+                && dataConsent == _current.dataConsent
+                && characterHighlight == _current.characterHighlight;
         }
     }
 
@@ -1246,6 +1255,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         onDataConsentLeft = OnDataConsentLeft;
         onDataConsentRight = OnDataConsentRight;
 
+        onCharacterHighlightLeft = OnCharacterHighlightLeft;
+        onCharacterHighlightRight = OnCharacterHighlightRight;
+
         onCameraShakeChanged = OnCameraShakeChanged;
         onCrosshairBrightnessChanged = OnCrosshairBrightnessChanged;
         onHapticStrengthChanged = OnHapticStrengthChanged;
@@ -1390,6 +1402,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null != pauseOnUnfocusSelector && true == pauseOnUnfocusSelector.IsMouseOver()) return pauseOnUnfocusSelector;
         if (null != gamepadIconPreferenceSelector && true == gamepadIconPreferenceSelector.IsMouseOver()) return gamepadIconPreferenceSelector;
         if (null != dataConsentSelector && true == dataConsentSelector.IsMouseOver()) return dataConsentSelector;
+        if (null != characterHighlightSelector && true == characterHighlightSelector.IsMouseOver()) return characterHighlightSelector;
 
         if (null != cameraShakeSlider && true == cameraShakeSlider.IsMouseOver()) return cameraShakeSlider;
         if (null != crosshairBrightnessSlider && true == crosshairBrightnessSlider.IsMouseOver()) return crosshairBrightnessSlider;
@@ -1500,6 +1513,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null != pauseOnUnfocusSelector) pauseOnUnfocusSelector.ApplyFocusVisual(false);
         if (null != gamepadIconPreferenceSelector) gamepadIconPreferenceSelector.ApplyFocusVisual(false);
         if (null != dataConsentSelector) dataConsentSelector.ApplyFocusVisual(false);
+        if (null != characterHighlightSelector) characterHighlightSelector.ApplyFocusVisual(false);
 
         if (null != cameraShakeSlider) cameraShakeSlider.ApplyFocusVisual(false);
         if (null != crosshairBrightnessSlider) crosshairBrightnessSlider.ApplyFocusVisual(false);
@@ -1653,6 +1667,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null != pauseOnUnfocusSelector) pauseOnUnfocusSelector.UpdateValue(GetOnOffText(_data.pauseOnUnfocus));
         if (null != gamepadIconPreferenceSelector) gamepadIconPreferenceSelector.UpdateValue(GetGamepadIconPreferenceText(_data.gamepadIconPreference));
         if (null != dataConsentSelector) dataConsentSelector.UpdateValue(GetDataConsentText(pendingDataConsent));
+        if (null != characterHighlightSelector) characterHighlightSelector.UpdateValue(GetCharacterHighlightText(_data.characterHighlight));
 
         // 2) 슬라이더 동기화
         if (null != cameraShakeSlider) cameraShakeSlider.UpdateValue(_data.cameraShake);
@@ -1709,6 +1724,11 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         {
             dataConsentSelector.Initialize(GetText(LocKeys.OptionUI.dataConsent, "오류 보고 및 통계 수집"), GetDataConsentText(pendingDataConsent), onDataConsentLeft, onDataConsentRight);
             dataConsentSelector.SetCursorBoxUI(cursorBoxUI, inputManager);
+        }
+        if (null != characterHighlightSelector)
+        {
+            characterHighlightSelector.Initialize(GetText(LocKeys.OptionUI.characterHighlight, "캐릭터 강조 표시"), GetCharacterHighlightText(_data.characterHighlight), onCharacterHighlightLeft, onCharacterHighlightRight);
+            characterHighlightSelector.SetCursorBoxUI(cursorBoxUI, inputManager);
         }
     }
 
@@ -2661,6 +2681,32 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         ApplyDataConsentCycle(1);
     }
 
+    private string GetCharacterHighlightText(ECharacterHighlight _value)
+    {
+        switch (_value)
+        {
+            case ECharacterHighlight.Outline: return GetText(LocKeys.OptionUI.characterHighlightOutline, "윤곽선");
+            case ECharacterHighlight.Silhouette: return GetText(LocKeys.OptionUI.characterHighlightSilhouette, "반전 실루엣");
+        }
+        return GetOnOffText(EOnOff.Off);
+    }
+
+    // 고르는 즉시 캐릭터에 보인다(SettingsManager가 그래픽 설정을 알린다). 저장은 '적용'에서 하고,
+    // 적용하지 않고 닫으면 스냅샷 복원이 원래 값으로 되돌린다. (조준 인디케이터 밝기와 같은 방식)
+    private void OnCharacterHighlightLeft()
+    {
+        settings.CycleCharacterHighlight(-1);
+        if (null != characterHighlightSelector) characterHighlightSelector.UpdateValue(GetCharacterHighlightText(settings.Current.characterHighlight));
+        UpdateApplyButtonState();
+    }
+
+    private void OnCharacterHighlightRight()
+    {
+        settings.CycleCharacterHighlight(1);
+        if (null != characterHighlightSelector) characterHighlightSelector.UpdateValue(GetCharacterHighlightText(settings.Current.characterHighlight));
+        UpdateApplyButtonState();
+    }
+
     private void OnGamepadIconPreferenceLeft()
     {
         settings.CycleGamepadIconPreference(-1);
@@ -3294,6 +3340,11 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         {
             gamepadIconPreferenceSelector.UpdateValue(GetGamepadIconPreferenceText(_snapshot.gamepadIconPreference));
         }
+        settings.SetCharacterHighlight(_snapshot.characterHighlight);
+        if (null != characterHighlightSelector)
+        {
+            characterHighlightSelector.UpdateValue(GetCharacterHighlightText(_snapshot.characterHighlight));
+        }
 
         pendingDataConsent = savedDataConsent;
         if (null != dataConsentSelector)
@@ -3343,6 +3394,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         settings.SetHapticStrength(savedSnapshot.hapticStrength);
         settings.SetVirtualCursorSensitivity(savedSnapshot.virtualCursorSensitivity);
         settings.SetGamepadIconPreference(savedSnapshot.gamepadIconPreference);
+        settings.SetCharacterHighlight(savedSnapshot.characterHighlight);
     }
 
     private void ClearQuitRevert()
@@ -3394,6 +3446,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         onResolutionLeft = null; onResolutionRight = null;
         onWindowModeLeft = null; onWindowModeRight = null;
         onPauseLeft = null; onPauseRight = null;
+        onCharacterHighlightLeft = null; onCharacterHighlightRight = null;
         onGamepadIconPreferenceLeft = null; onGamepadIconPreferenceRight = null;
         onDataConsentLeft = null; onDataConsentRight = null;
 

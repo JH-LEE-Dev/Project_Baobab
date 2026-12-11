@@ -269,7 +269,7 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
 
     public void OnPointerClick(PointerEventData _eventData)
     {
-        if (null == mainController || true == mainController.IsInputBlocked)
+        if (null == mainController || true == mainController.IsInputBlockedExceptTransition)
         {
             return;
         }
@@ -335,7 +335,7 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
     {
         // 게임패드 모드이거나 UI 입력이 차단된 상태일 때는 포커스를 즉시 전환하지 않음
         if (null != mainController && true == mainController.IsGamepadMode) return;
-        if (null == mainController || true == mainController.IsInputBlocked)
+        if (null == mainController || true == mainController.IsInputBlockedExceptTransition)
         {
             return;
         }
@@ -423,7 +423,7 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
     {
         // 게임패드 모드이거나 UI 입력이 차단된 상태일 때는 호버 상태 재평가를 유보
         if (null != mainController && true == mainController.IsGamepadMode) return;
-        if (null == mainController || true == mainController.IsInputBlocked)
+        if (null == mainController || true == mainController.IsInputBlockedExceptTransition)
         {
             return;
         }
@@ -508,7 +508,7 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
         if (null != mainController && true == mainController.IsGamepadMode) return;
         isPointerOver = false;
 
-        if (null == mainController || true == mainController.IsInputBlocked)
+        if (null == mainController || true == mainController.IsInputBlockedExceptTransition)
         {
             return;
         }

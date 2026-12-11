@@ -1,7 +1,7 @@
 #ifndef OVERHEAT_BURST_WAVE_INCLUDED
 #define OVERHEAT_BURST_WAVE_INCLUDED
 
-// 과열이 가득 차는 순간 캐릭터 발밑에서 퍼져 나가는 열기 물결. 렌더링 전용이다.
+// 과열 지진(흑요 부적 III)이 터지는 순간 진원에서 퍼져 나가는 열기 물결(EnvironmentSystem.PlayQuakeFeedback). 렌더링 전용이다.
 // 전역값은 StageOverheatBurst가 물결이 도는 동안만 매 프레임 채우고, 끝나면 0으로 돌린다.
 // 한 번도 채워지지 않은 곳(로그라이크·에디터 등)은 w가 0이라 아무것도 바꾸지 않는다.
 // _OverheatBurstWave : xy = 진원(월드), z = 물결 앞머리까지의 거리(바닥 평면 거리), w = 세기(0~1)
@@ -9,10 +9,10 @@ float4 _OverheatBurstWave;
 
 // 앞머리가 지나간 뒤 이 거리(바닥 평면 거리)만큼 달궈진 채로 남았다가 식는다.
 static const float OverheatBurstBand = 2.6;
-// 물결이 닿은 나무를 달구는 빛의 색 비율(선형, 빨강 > 초록 > 파랑이라 주황으로 물든다)과 세기.
+// 물결이 닿은 나무를 달구는 빛의 색 비율(선형, 파랑 > 초록 > 빨강이라 과열 지진의 푸른 불꽃빛으로 물든다)과 세기.
 // 나무 색에 곱하는 배율이 1 + 색 비율 × 세기 × 달궈진 정도다. 곱하기만 하므로 픽셀끼리의 명암 비율과 검은 외곽선이 그대로 남고,
 // 밝은 픽셀일수록 더 밝아져 블룸 임계값(1.345)을 넘겨 번진다.
-static const half3 OverheatBurstFlareColor = half3(2.7, 1.3, 0.3);
+static const half3 OverheatBurstFlareColor = half3(0.45, 1.35, 2.8);
 static const half OverheatBurstFlareGain = 5.0h;
 
 // 바닥 평면 거리 - 아이소 화면에서는 세로가 절반으로 눌려 보이므로 세로 차이를 두 배로 잰다.

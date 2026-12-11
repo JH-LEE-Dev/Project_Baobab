@@ -3005,18 +3005,19 @@ MonoBehaviour:
     reachRadius: 15
     reachFalloffPower: 1.2
     troughShade: 0.3
-    outlineColor: {r: 1, g: 0.64, b: 0.38, a: 0.9}
+    outlineColor: {r: 0.5, g: 0.8, b: 1, a: 0.9}
     outlineFadeIn: 0.08
     outlineFadeOutStart: 0.4
     outlineFalloffPower: 0.5
     outlineOnLevel: 0.15
     crackGlow: 1
+    crackGlowShader: {fileID: 4800000, guid: dcc43ca918474693aed6f60431b72dde, type: 3}
     crackGlowHDRIntensity: 3.2
     crackGlowFlashBoost: 1.4
     crackGlowFlashSeconds: 0.6
     frontBand: 0.8
     frontGlowRows: 6
-    frontOutlineColor: {r: 1, g: 0.93, b: 0.72, a: 1}
+    frontOutlineColor: {r: 0.85, g: 0.97, b: 1, a: 1}
     rideObjects: 1
     viewMargin: 8
     cameraShakeIntensity: 4.5
@@ -3041,7 +3042,7 @@ MonoBehaviour:
     hitStopSeconds: 0
     hitStopTimeScale: 0.02
     flashExposure: 1
-    flashTint: {r: 1.7, g: 1.15, b: 0.7, a: 1}
+    flashTint: {r: 0.75, g: 1.15, b: 1.8, a: 1}
     flashInSeconds: 0.04
     flashOutSeconds: 0.45
     shockwaveMaterial: {fileID: 2100000, guid: 8cd6b43f55eb00246b4948637b731dd5, type: 2}
@@ -3354,6 +3355,7 @@ MonoBehaviour:
   guideIndicatorPrefab: {fileID: 4713820055391000003, guid: fa41ca12a0ac4cb0871ff8d8780e4f80, type: 3}
   guideIndicatorOffset: {x: 0, y: 0.75, z: 0}
   guideFirstTreeDropCount: 2
+  multiplierPopupPrefab: {fileID: 1515069268689564934, guid: 7d418dd0ca07fc544a55c15149ca98d0, type: 3}
 --- !u!1 &7565708588615142684
 GameObject:
   m_ObjectHideFlags: 0
@@ -3939,6 +3941,8 @@ MonoBehaviour:
   bowlInteractRadius: 0.7
   interactExitRadiusMultiplier: 1.25
   interactCooldown: 1
+  avoidZoneMargin: 0.15
+  avoidStepAsideRing: 5
 --- !u!1 &8962706255023184329
 GameObject:
   m_ObjectHideFlags: 0
@@ -4056,6 +4060,15 @@ MonoBehaviour:
   sporeBigExplosionTier3Damage: 1000
   sporeBigExplosionTier3Chance: 0.1
   sporeBigExplosionTier3DamageAmplify: 0.5
+  ngPlusMyceliumTier1Links: 6
+  ngPlusMyceliumTier2Links: 9
+  ngPlusMyceliumTier3Links: 12
+  ngPlusMyceliumTier1Reach: 6
+  ngPlusMyceliumTier2Reach: 7
+  ngPlusMyceliumTier3Reach: 8
+  ngPlusMyceliumHopMax: 3
+  ngPlusMyceliumGrowSpeed: 6
+  ngPlusMyceliumMaterial: {fileID: 2100000, guid: c47fa973b770bc94d9f566fb1fa4054d, type: 2}
   starCompassDropChance: 0.05
   starCompassDropChanceIncreasePerKill: 0.005
   starCompassTier2PrestigeLevel: 9
@@ -4076,6 +4089,36 @@ MonoBehaviour:
   meteorShowerTier3FallRange: 6
   meteorShowerTier3Duration: 5
   meteorShowerTier3Count: 55
+  ngPlusMeteorShowerTier1Duration: 5
+  ngPlusMeteorShowerTier2Duration: 5.5
+  ngPlusMeteorShowerTier3Duration: 6
+  ngPlusMeteorShowerTier1Count: 80
+  ngPlusMeteorShowerTier2Count: 100
+  ngPlusMeteorShowerTier3Count: 120
+  ngPlusMeteorWaveLook:
+    enabled: 0
+    intervalRange: {x: 20, y: 30}
+    firstDelayRange: {x: 6, y: 10}
+    speed: 3
+    riseWidth: 1.2
+    fallWidth: 4
+    frontWobble: 1.5
+    frontWobbleSize: 4
+    flowerBrightness: 2.4
+    decoBrightness: 1.5
+    waterSparkleCoverage: 1
+    waterSparkleLength: 1
+    shoreGlow: 1
+    surfaceSheen: 0.18
+    treeStarBrightness: 9
+    treeBrightness: 0.9
+    groundMaterial: {fileID: 0}
+    groundGlowColor: {r: 0.7, g: 0.9, b: 1, a: 1}
+    groundSheen: 0.14
+    groundGlintCoverage: 0.7
+    groundGlintCellTexels: 10
+    groundGlintLength: 1
+    groundGlintBrightness: 2.6
   ngPlusMeteorWaveGroundMaterial: {fileID: 2100000, guid: 0a16a76b06ac4b638aa582fde3ccddf7, type: 2}
   starCompassPityMinKills: 4
   starCompassPityMaxKills: 5
@@ -4166,6 +4209,10 @@ MonoBehaviour:
     m_Bits: 1024
   baseShieldExplosionDamage: 8
   constellationLaserCreator: {fileID: 3643444765331575717}
+  starMarkGuideIndicatorMargin: 0.5
+  starMarkGuideShowMargin: 3
+  starMarkGuideHideMargin: 5
+  starMarkGuideMaxShowsPerFrame: 6
 --- !u!114 &3643444765331575717
 MonoBehaviour:
   m_ObjectHideFlags: 0

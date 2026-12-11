@@ -126,6 +126,13 @@ public class HUD_PopupNav_Main : MonoBehaviour
     private const float NAVIGATION_ACTIVATE_THRESHOLD = 0.6f;
     private const float NAVIGATION_RELEASE_THRESHOLD = 0.2f;
     private const float NAVIGATION_COOLDOWN = 0.2f;
+    private const float NAVIGATION_REPEAT_INITIAL_DELAY = 0.35f;
+    private const float NAVIGATION_REPEAT_INTERVAL = 0.12f;
+    // 위/아래 길게 누르기 반복: 반복 중인 대지역 이동 방향(-1 위, +1 아래, 0 반복 없음)과 다음 반복 시각
+    private int navigationRepeatDelta = 0;
+    private float nextNavigationRepeatTime = 0f;
+    // 소지역 등장 연출 중에 오른쪽/A로 소지역 진입을 요청한 경우, 등장이 끝나면(OnSubRegionsShown) 진입한다
+    private bool isSubFocusPendingAfterTransition = false;
     // 상태 변수
     private bool isUnlockingProductionActive = false;
     private bool isRegionUnlockActive = false;
@@ -166,11 +173,12 @@ public class HUD_PopupNav_Main : MonoBehaviour
     private TweenCallback onAdditionalElementsAppearStartedCallback;
     private TweenCallback onNavImageDownStartedCallback;
     private Action<Vector2> cachedOnMoveEvent;
-    private Action cachedOnUICancel;
     private Action<EInputDeviceType> cachedOnInputDeviceChanged;
     private UnityEngine.Events.UnityAction onBackgroundDimClickedAction;
     private float demoNoticeClosedGraceTime = 0f;
-    public bool IsInputBlocked => isInputBlocked || isUnlockingProductionActive || isClosing || IsTransitioning || (null != demoNotice && demoNotice.IsDemoNoticeActive) || (Time.unscaledTime < demoNoticeClosedGraceTime);
+    public bool IsInputBlocked => IsInputBlockedExceptTransition || IsTransitioning;
+    // 소지역 등장 연출(IsTransitioning)만 뺀 차단 판정. 연출 중 대지역 이동을 허용하는 대지역 입력 경로(패드·마우스)에서 쓴다.
+    public bool IsInputBlockedExceptTransition => isInputBlocked || isUnlockingProductionActive || isClosing || (null != demoNotice && demoNotice.IsDemoNoticeActive) || (Time.unscaledTime < demoNoticeClosedGraceTime);
     public bool IsClosing => isClosing;
     public bool IsUnlockingProductionActive => isUnlockingProductionActive;
     public bool IsDemoNoticeShowing => null != demoNotice && demoNotice.IsDemoNoticeActive;
@@ -274,14 +282,11 @@ public class HUD_PopupNav_Main : MonoBehaviour
         onNavImageDownStartedCallback = PlayNavImageDownSound;
         onBackgroundDimClickedAction = OnBackgroundDimClicked;
         if (null == cachedOnMoveEvent) cachedOnMoveEvent = OnMoveInputReceived;
-        if (null == cachedOnUICancel) cachedOnUICancel = OnUICancelPressed;
         if (null == cachedOnInputDeviceChanged) cachedOnInputDeviceChanged = OnInputDeviceChanged;
         if (null != inputManager && null != inputManager.inputReader)
         {
             inputManager.inputReader.MoveEvent -= cachedOnMoveEvent;
             inputManager.inputReader.MoveEvent += cachedOnMoveEvent;
-            inputManager.inputReader.UICancelEvent -= cachedOnUICancel;
-            inputManager.inputReader.UICancelEvent += cachedOnUICancel;
             inputManager.inputReader.InputDeviceChangedEvent -= cachedOnInputDeviceChanged;
             inputManager.inputReader.InputDeviceChangedEvent += cachedOnInputDeviceChanged;
         }
@@ -377,6 +382,11 @@ public class HUD_PopupNav_Main : MonoBehaviour
         currentSelectedForestType = ForestType.None;
         currentFocusArea = ENavFocusArea.None;
         isNavigationAxisInUse = false;
+        navigationRepeatDelta = 0;
+        isSubFocusPendingAfterTransition = false;
+        // 등장 연출 도중 닫히면(패드 B → UIView_MenuPopup.Hide 경로) StopAllAnimations가 완료 콜백을 지워
+        // OnSubRegionsShown이 오지 않아 true로 남는다. 여는 쪽에서 항상 비운다.
+        IsTransitioning = false;
         if (null != dungeonConfirmDelayTween && true == dungeonConfirmDelayTween.IsActive())
         {
             dungeonConfirmDelayTween.Kill();
@@ -819,6 +829,8 @@ public class HUD_PopupNav_Main : MonoBehaviour
         isInputBlocked = true;
         hasRegionUnlockProductionPlayed = false;
         highestRegionBeforeUnlock = MapType.None;
+        navigationRepeatDelta = 0;
+        isSubFocusPendingAfterTransition = false;
 
         if (null != appearTween && true == appearTween.IsActive())
         {
@@ -1394,7 +1406,7 @@ public class HUD_PopupNav_Main : MonoBehaviour
             return;
         }
 
-        if (false == _force && true == IsInputBlocked && false == isUnlockingProductionActive)
+        if (false == _force && true == IsInputBlockedExceptTransition && false == isUnlockingProductionActive)
         {
             return;
         }
@@ -1490,6 +1502,9 @@ public class HUD_PopupNav_Main : MonoBehaviour
     private void OnSubRegionsShown()
     {
         IsTransitioning = false;
+        // 진입 예약은 이번 등장에만 유효하다. 아래 조기 반환 경로에서도 남지 않게 먼저 꺼낸다.
+        bool _isSubFocusPending = isSubFocusPendingAfterTransition;
+        isSubFocusPendingAfterTransition = false;
 
         if (true == isClosing)
         {
@@ -1511,8 +1526,21 @@ public class HUD_PopupNav_Main : MonoBehaviour
             return;
         }
 
+        // 등장 연출 중 데모 대지역으로 이동을 시도해 안내가 떠 있으면 포커스를 잡지 않는다.
+        // (안내 뒤의 대지역 버튼에 커서가 놓이는 것을 막는다. 닫힐 때 HandleDemoNoticeClosed가 포커스를 잡는다)
+        if (null != demoNotice && true == demoNotice.IsDemoNoticeActive)
+        {
+            return;
+        }
+
         if (null != inputManager && true == inputManager.IsGamepadMode)
         {
+            if (true == _isSubFocusPending && ENavFocusArea.RegionList == currentFocusArea)
+            {
+                EnterSubRegionField(currentSelectedMapType);
+                return;
+            }
+
             if (ENavFocusArea.SubRegionList == runtimeLastHoveredArea && null != subRegionGroup)
             {
                 ForestType _targetForest = runtimeLastHoveredForestType;
@@ -1596,7 +1624,7 @@ public class HUD_PopupNav_Main : MonoBehaviour
 
     public void HandleRegionHovered(MapType _mapType)
     {
-        if (true == IsInputBlocked)
+        if (true == IsInputBlockedExceptTransition)
         {
             return;
         }
@@ -1947,11 +1975,13 @@ public class HUD_PopupNav_Main : MonoBehaviour
         if (true == _isReleased)
         {
             isNavigationAxisInUse = false;
+            navigationRepeatDelta = 0;
             return;
         }
 
         if (true == isNavigationAxisInUse)
         {
+            TryRepeatVerticalNavigation(_input);
             return;
         }
 
@@ -1969,17 +1999,27 @@ public class HUD_PopupNav_Main : MonoBehaviour
         if (null != demoNotice && true == demoNotice.IsDemoNoticeShowing)
         {
             isNavigationAxisInUse = true;
+            navigationRepeatDelta = 0;
             nextNavigationAllowedTime = Time.unscaledTime + NAVIGATION_COOLDOWN;
             demoNotice.HandleDirectionalInput(_input);
             return;
         }
 
-        if (true == IsInputBlocked)
+        // 소지역 등장 연출(IsTransitioning)은 여기서 막지 않는다 - 연출 중에도 대지역 이동은 허용한다.
+        if (true == IsInputBlockedExceptTransition)
+        {
+            return;
+        }
+
+        // 연출 중에는 대지역 칸 입력만 받는다(소지역 버튼이 아직 다 나오지 않았다).
+        // 대지역 칸의 오른쪽 입력은 EnterSubRegionField에서 진입 예약으로 바뀐다.
+        if (true == IsTransitioning && ENavFocusArea.RegionList != currentFocusArea)
         {
             return;
         }
 
         isNavigationAxisInUse = true;
+        navigationRepeatDelta = 0;
         nextNavigationAllowedTime = Time.unscaledTime + NAVIGATION_COOLDOWN;
         if (ENavFocusArea.RegionList == currentFocusArea)
         {
@@ -1993,6 +2033,65 @@ public class HUD_PopupNav_Main : MonoBehaviour
         {
             SetupInitialGamepadFocus();
         }
+    }
+
+    // 위/아래를 계속 누르고 있으면 NAVIGATION_REPEAT_INITIAL_DELAY 뒤부터 NAVIGATION_REPEAT_INTERVAL마다 대지역을 한 칸씩 옮긴다.
+    // 반복 간격이 새 입력 쿨다운(NAVIGATION_COOLDOWN)보다 짧으므로 쿨다운은 보지 않는다.
+    private void TryRepeatVerticalNavigation(Vector2 _input)
+    {
+        if (0 == navigationRepeatDelta)
+        {
+            return;
+        }
+
+        // 가로를 함께 누르거나 방향이 바뀌면 반복하지 않는다(기존처럼 놓았다 다시 눌러야 한다).
+        if (Mathf.Abs(_input.x) >= NAVIGATION_ACTIVATE_THRESHOLD || navigationRepeatDelta != GetVerticalRegionDelta(_input))
+        {
+            return;
+        }
+
+        if (Time.unscaledTime < nextNavigationRepeatTime)
+        {
+            return;
+        }
+
+        if (true == IsInputBlockedExceptTransition || ENavFocusArea.RegionList != currentFocusArea)
+        {
+            navigationRepeatDelta = 0;
+            return;
+        }
+
+        if (true == MoveRegionFocus(navigationRepeatDelta))
+        {
+            nextNavigationRepeatTime = Time.unscaledTime + NAVIGATION_REPEAT_INTERVAL;
+        }
+        else
+        {
+            // 끝·잠김·데모 안내에 닿으면 멈춘다(잠김 소리가 반복 간격마다 울리지 않게).
+            navigationRepeatDelta = 0;
+        }
+    }
+
+    private void BeginVerticalRepeat(int _delta)
+    {
+        navigationRepeatDelta = _delta;
+        nextNavigationRepeatTime = Time.unscaledTime + NAVIGATION_REPEAT_INITIAL_DELAY;
+    }
+
+    // 위 입력 = 인덱스 -1(위쪽 대지역), 아래 입력 = +1. 기존 HandleRegionNavigationInput의 판정과 같다.
+    private int GetVerticalRegionDelta(Vector2 _input)
+    {
+        if (_input.y >= NAVIGATION_ACTIVATE_THRESHOLD)
+        {
+            return -1;
+        }
+
+        if (_input.y <= -NAVIGATION_ACTIVATE_THRESHOLD)
+        {
+            return 1;
+        }
+
+        return 0;
     }
 
     private void OnMoveInputReceived(Vector2 _input)
@@ -2019,25 +2118,7 @@ public class HUD_PopupNav_Main : MonoBehaviour
                         return;
                     }
 
-                    HandleRegionSelected(_curBtn.GetMapType(), _force: true, _playClickAnim: false);
-                    currentFocusArea = ENavFocusArea.SubRegionList;
-                    regionGroup.StopAllHoverEffects();
-                    if (null != subRegionGroup)
-                    {
-                        focusedSubRegionIndex = subRegionGroup.GetFirstUnlockedSubRegionIndex();
-                        subRegionGroup.FocusSubRegionButton(focusedSubRegionIndex);
-                        Sound.PlayUI(SoundID.NaviSubHover);
-
-                        IReadOnlyList<HUD_PopupNav_SubRegionBtn> _subs = subRegionGroup.GetActiveSubRegionButtons();
-                        if (null != _subs && 0 <= focusedSubRegionIndex && focusedSubRegionIndex < _subs.Count && null != _subs[focusedSubRegionIndex])
-                        {
-                            runtimeLastHoveredArea = ENavFocusArea.SubRegionList;
-                            runtimeLastHoveredMapType = currentSelectedMapType;
-                            runtimeLastHoveredForestType = _subs[focusedSubRegionIndex].GetForestType();
-                            runtimeLastVisitedForestType = runtimeLastHoveredForestType;
-                        }
-                    }
-
+                    EnterSubRegionField(_curBtn.GetMapType());
                     return;
                 }
                 else
@@ -2049,46 +2130,119 @@ public class HUD_PopupNav_Main : MonoBehaviour
         }
 
         // 상하 입력 -> 대지역 간 이동
-        int _delta = 0;
-        if (_input.y >= NAVIGATION_ACTIVATE_THRESHOLD)
+        int _delta = GetVerticalRegionDelta(_input);
+        if (true == MoveRegionFocus(_delta))
         {
-            _delta = -1;
+            BeginVerticalRepeat(_delta);
         }
-        else if (_input.y <= -NAVIGATION_ACTIVATE_THRESHOLD)
-        {
-            _delta = 1;
-        }
+    }
 
-        if (0 == _delta) return;
+    // 대지역 포커스를 _delta칸 옮기고 그 대지역을 선택한다. 실제로 옮겼으면 true.
+    // 끝(이동 없음)·잠김(잠김 소리)·데모 제한(안내 표시)이면 false.
+    private bool MoveRegionFocus(int _delta)
+    {
+        if (0 == _delta || null == regionGroup) return false;
+        IReadOnlyList<HUD_PopupNav_RegionBtn> _activeRegions = regionGroup.GetActiveRegionButtons();
+        if (null == _activeRegions || 0 == _activeRegions.Count) return false;
         int _prevIdx = focusedRegionIndex;
         int _nextIdx = Mathf.Clamp(focusedRegionIndex + _delta, 0, _activeRegions.Count - 1);
-        if (_prevIdx != _nextIdx)
+        if (_prevIdx == _nextIdx) return false;
+        HUD_PopupNav_RegionBtn _candidateBtn = _activeRegions[_nextIdx];
+        if (null == _candidateBtn) return false;
+        if (false == _candidateBtn.IsUnlocked)
         {
-            HUD_PopupNav_RegionBtn _candidateBtn = _activeRegions[_nextIdx];
-            if (null != _candidateBtn)
+            Sound.PlayUI(SoundID.NaviLocked);
+            return false;
+        }
+
+        if (true == IsDemoRestrictedMapType(_candidateBtn.GetMapType()))
+        {
+            ShowDemoNoticeOverlay(_candidateBtn.GetMapType());
+            return false;
+        }
+
+        // 다른 대지역으로 옮기면 직전 대지역에 걸어둔 소지역 진입 예약은 취소한다.
+        isSubFocusPendingAfterTransition = false;
+        focusedRegionIndex = _nextIdx;
+        regionGroup.FocusRegionButton(focusedRegionIndex);
+        Sound.PlayUI(SoundID.NaviSelectStart);
+        HandleRegionSelected(_candidateBtn.GetMapType(), _force: true, _playClickAnim: false);
+
+        runtimeLastHoveredArea = ENavFocusArea.RegionList;
+        runtimeLastHoveredMapType = _candidateBtn.GetMapType();
+        runtimeLastHoveredForestType = ForestType.None;
+        return true;
+    }
+
+    private bool IsRegionMoveAtEdge(int _delta)
+    {
+        if (null == regionGroup) return true;
+        IReadOnlyList<HUD_PopupNav_RegionBtn> _activeRegions = regionGroup.GetActiveRegionButtons();
+        if (null == _activeRegions || 0 == _activeRegions.Count) return true;
+        int _nextIdx = Mathf.Clamp(focusedRegionIndex + _delta, 0, _activeRegions.Count - 1);
+        return _nextIdx == focusedRegionIndex;
+    }
+
+    // 대지역 → 소지역 필드 진입(오른쪽 입력 / A 공용). 이 선택으로 소지역 등장 연출이 진행 중이면
+    // 아직 나오지 않은 버튼에 커서를 놓지 않고 예약만 걸어 둔다(OnSubRegionsShown에서 진입).
+    private void EnterSubRegionField(MapType _mapType)
+    {
+        HandleRegionSelected(_mapType, _force: true, _playClickAnim: false);
+        if (true == IsTransitioning)
+        {
+            isSubFocusPendingAfterTransition = true;
+            return;
+        }
+
+        currentFocusArea = ENavFocusArea.SubRegionList;
+        if (null != regionGroup)
+        {
+            regionGroup.StopAllHoverEffects();
+        }
+
+        if (null != subRegionGroup)
+        {
+            focusedSubRegionIndex = subRegionGroup.GetFirstUnlockedSubRegionIndex();
+            subRegionGroup.FocusSubRegionButton(focusedSubRegionIndex);
+            Sound.PlayUI(SoundID.NaviSubHover);
+
+            IReadOnlyList<HUD_PopupNav_SubRegionBtn> _subs = subRegionGroup.GetActiveSubRegionButtons();
+            if (null != _subs && 0 <= focusedSubRegionIndex && focusedSubRegionIndex < _subs.Count && null != _subs[focusedSubRegionIndex])
             {
-                if (false == _candidateBtn.IsUnlocked)
-                {
-                    Sound.PlayUI(SoundID.NaviLocked);
-                    return;
-                }
-
-                if (true == IsDemoRestrictedMapType(_candidateBtn.GetMapType()))
-                {
-                    ShowDemoNoticeOverlay(_candidateBtn.GetMapType());
-                    return;
-                }
-
-                focusedRegionIndex = _nextIdx;
-                regionGroup.FocusRegionButton(focusedRegionIndex);
-                Sound.PlayUI(SoundID.NaviSelectStart);
-                HandleRegionSelected(_candidateBtn.GetMapType(), _force: true, _playClickAnim: false);
-
-                runtimeLastHoveredArea = ENavFocusArea.RegionList;
-                runtimeLastHoveredMapType = _candidateBtn.GetMapType();
-                runtimeLastHoveredForestType = ForestType.None;
+                runtimeLastHoveredArea = ENavFocusArea.SubRegionList;
+                runtimeLastHoveredMapType = currentSelectedMapType;
+                runtimeLastHoveredForestType = _subs[focusedSubRegionIndex].GetForestType();
+                runtimeLastVisitedForestType = runtimeLastHoveredForestType;
             }
         }
+    }
+
+    // 소지역 필드 → 대지역 필드 복귀(1번 소지역에서 왼쪽 / 소지역에서 위·아래 공용)
+    private void ReturnFocusToRegionList(bool _playSound)
+    {
+        currentFocusArea = ENavFocusArea.RegionList;
+        if (null != subRegionGroup)
+        {
+            subRegionGroup.StopAllHoverEffects();
+        }
+
+        if (null != regionGroup)
+        {
+            int _curIdx = regionGroup.GetActiveRegionIndex(currentSelectedMapType);
+            if (0 <= _curIdx)
+            {
+                focusedRegionIndex = _curIdx;
+            }
+            regionGroup.FocusRegionButton(focusedRegionIndex);
+            if (true == _playSound)
+            {
+                Sound.PlayUI(SoundID.NaviMainHover);
+            }
+        }
+
+        runtimeLastHoveredArea = ENavFocusArea.RegionList;
+        runtimeLastHoveredMapType = currentSelectedMapType;
+        runtimeLastHoveredForestType = ForestType.None;
     }
 
     private void HandleSubRegionNavigationInput(Vector2 _input)
@@ -2096,7 +2250,7 @@ public class HUD_PopupNav_Main : MonoBehaviour
         if (null == subRegionGroup) return;
         IReadOnlyList<HUD_PopupNav_SubRegionBtn> _activeSubRegions = subRegionGroup.GetActiveSubRegionButtons();
         if (null == _activeSubRegions || 0 == _activeSubRegions.Count) return;
-        // 소지역 필드는 오직 좌우(X축) 조작만 처리 (Y축 무시)
+        // 소지역 필드: 좌우는 소지역 간 이동, (좌우 입력이 없을 때) 위·아래는 대지역 칸으로 돌아가며 대지역 변경
         int _delta = 0;
         if (_input.x <= -NAVIGATION_ACTIVATE_THRESHOLD)
         {
@@ -2107,28 +2261,31 @@ public class HUD_PopupNav_Main : MonoBehaviour
             _delta = 1;
         }
 
-        if (0 == _delta) return;
+        if (0 == _delta)
+        {
+            int _regionDelta = GetVerticalRegionDelta(_input);
+            if (0 == _regionDelta) return;
+
+            ReturnFocusToRegionList(_playSound: false);
+            // 더 갈 대지역이 없으면 대지역 칸으로 돌아온 것만 알린다
+            if (true == IsRegionMoveAtEdge(_regionDelta))
+            {
+                Sound.PlayUI(SoundID.NaviMainHover);
+                return;
+            }
+
+            if (true == MoveRegionFocus(_regionDelta))
+            {
+                BeginVerticalRepeat(_regionDelta);
+            }
+            return;
+        }
+
         int _candidateIdx = focusedSubRegionIndex + _delta;
         // 좌측으로 범위를 벗어날 경우(1번 소지역에서 좌측 입력) -> 대지역 필드로 포커스 복귀
         if (0 > _candidateIdx)
         {
-            currentFocusArea = ENavFocusArea.RegionList;
-            subRegionGroup.StopAllHoverEffects();
-            if (null != regionGroup)
-            {
-                int _curIdx = regionGroup.GetActiveRegionIndex(currentSelectedMapType);
-                if (0 <= _curIdx)
-                {
-                    focusedRegionIndex = _curIdx;
-                }
-                regionGroup.FocusRegionButton(focusedRegionIndex);
-                Sound.PlayUI(SoundID.NaviMainHover);
-            }
-
-            runtimeLastHoveredArea = ENavFocusArea.RegionList;
-            runtimeLastHoveredMapType = currentSelectedMapType;
-            runtimeLastHoveredForestType = ForestType.None;
-
+            ReturnFocusToRegionList(_playSound: true);
             return;
         }
 
@@ -2168,7 +2325,9 @@ public class HUD_PopupNav_Main : MonoBehaviour
             return;
         }
 
-        if (true == IsInputBlocked) return;
+        if (true == IsInputBlockedExceptTransition) return;
+        // 소지역 등장 연출 중에는 대지역 칸의 A만 받는다(EnterSubRegionField에서 진입 예약으로 바뀐다).
+        if (true == IsTransitioning && ENavFocusArea.RegionList != currentFocusArea) return;
 
         if (ENavFocusArea.RegionList == currentFocusArea)
         {
@@ -2190,28 +2349,7 @@ public class HUD_PopupNav_Main : MonoBehaviour
             }
 
             // 요구사항 1: 대지역에서 A버튼(선택)을 눌러야 소지역 필드로 키가 넘어감
-            HandleRegionSelected(_btn.GetMapType(), _force: true, _playClickAnim: false);
-            currentFocusArea = ENavFocusArea.SubRegionList;
-            if (null != regionGroup)
-            {
-                regionGroup.StopAllHoverEffects();
-            }
-
-            if (null != subRegionGroup)
-            {
-                focusedSubRegionIndex = subRegionGroup.GetFirstUnlockedSubRegionIndex();
-                subRegionGroup.FocusSubRegionButton(focusedSubRegionIndex);
-                Sound.PlayUI(SoundID.NaviSubHover);
-
-                IReadOnlyList<HUD_PopupNav_SubRegionBtn> _subs = subRegionGroup.GetActiveSubRegionButtons();
-                if (null != _subs && 0 <= focusedSubRegionIndex && focusedSubRegionIndex < _subs.Count && null != _subs[focusedSubRegionIndex])
-                {
-                    runtimeLastHoveredArea = ENavFocusArea.SubRegionList;
-                    runtimeLastHoveredMapType = currentSelectedMapType;
-                    runtimeLastHoveredForestType = _subs[focusedSubRegionIndex].GetForestType();
-                    runtimeLastVisitedForestType = runtimeLastHoveredForestType;
-                }
-            }
+            EnterSubRegionField(_btn.GetMapType());
         }
         else if (ENavFocusArea.SubRegionList == currentFocusArea)
         {
@@ -2232,22 +2370,35 @@ public class HUD_PopupNav_Main : MonoBehaviour
         }
     }
 
-    private void OnUICancelPressed()
+    /// <summary>
+    /// 취소(패드 B / ESC)가 이 창을 닫기 전에 불립니다(UIView_MenuPopup.TryHandleBack ← UIDepthController).
+    /// 패드 커서가 소지역 칸에 있으면 대지역 칸으로 돌려보내고 true(= 창을 닫지 않음)를 반환합니다.
+    ///
+    /// 취소 입력은 UICancelEvent를 직접 구독하지 않고 뎁스 스택 한 경로로만 받습니다. 직접 구독하면
+    /// B 한 번이 여기와 GameplayUICoordinator(→ TryCloseTopView) 양쪽에 동시에 가서, 커서를 돌려보내도
+    /// 창이 같이 닫히거나 위에 뜬 다른 팝업만 닫으려던 B에 내비까지 닫힙니다. 창 닫기와 데모 안내 닫기는
+    /// 뎁스 스택이 처리합니다(데모 안내는 스스로 스택에 올라가 내비 창보다 위에 있습니다).
+    /// </summary>
+    public bool TryHandleBack()
     {
-        if (false == gameObject.activeInHierarchy || true == isClosing) return;
-        if (null != demoNotice && true == demoNotice.IsDemoNoticeActive)
-        {
-            if (false == demoNotice.IsHiding)
-            {
-                demoNotice.HideDemoNoticeOverlay();
-            }
+        if (false == gameObject.activeInHierarchy || true == isClosing) return false;
+        if (null == inputManager) return false;
+        // 패드 B로 들어온 취소만 되돌린다. 같은 TryCloseTopView를 타는 ESC 액션(키보드 ESC · 패드 Start)은
+        // 예전처럼 창을 닫는다. 장치 판정(IsGamepadMode)만 보면 안 되는 이유: 판정은 InputManager.Update에서
+        // 갱신되고 ESC 콜백은 그보다 먼저 오므로, 패드 모드에서 키보드 ESC를 누르면 아직 패드 모드로 읽혀
+        // 첫 ESC가 닫기 대신 되돌리기로 먹힌다.
+        // "이번 프레임 눌림"이 아니라 "지금 누르고 있음"으로 본다. B 액션 콜백 시점에는 버튼 상태가 이미
+        // 기록돼 있어 확실히 참이고, 키보드 ESC·Start와 B를 동시에 누르고 있는 경우만 구분하지 못한다.
+        if (false == inputManager.IsGamepadUICancelHeld) return false;
+        if (ENavFocusArea.SubRegionList != currentFocusArea) return false;
+        // 해금 연출·데모 안내 등으로 입력이 막혀 있으면 기존처럼 닫기 쪽으로 넘긴다.
+        if (true == IsInputBlockedExceptTransition) return false;
 
-            return;
-        }
-
-        if (true == IsInputBlocked) return;
-
-        Close();
+        // isNavigationAxisInUse는 건드리지 않는다. 풀면 스틱을 오른쪽으로 민 채 B를 누를 때 다음 프레임의
+        // 오른쪽 입력이 새 입력으로 읽혀 대지역에서 곧바로 소지역으로 다시 들어간다.
+        navigationRepeatDelta = 0;
+        ReturnFocusToRegionList(_playSound: true);
+        return true;
     }
 
     private void OnInputDeviceChanged(EInputDeviceType _device)
@@ -2528,12 +2679,10 @@ public class HUD_PopupNav_Main : MonoBehaviour
         if (null != inputManager && null != inputManager.inputReader)
         {
             if (null != cachedOnMoveEvent) inputManager.inputReader.MoveEvent -= cachedOnMoveEvent;
-            if (null != cachedOnUICancel) inputManager.inputReader.UICancelEvent -= cachedOnUICancel;
             if (null != cachedOnInputDeviceChanged) inputManager.inputReader.InputDeviceChangedEvent -= cachedOnInputDeviceChanged;
         }
 
         cachedOnMoveEvent = null;
-        cachedOnUICancel = null;
         cachedOnInputDeviceChanged = null;
         inputManager = null;
     }

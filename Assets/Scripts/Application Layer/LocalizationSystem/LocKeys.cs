@@ -494,6 +494,12 @@ public static class LocKeys
         public const int consentAgree = 16777319;
         public const int confirm = 16777320;
         public const int consentDisagree = 16777321;
+        public const int creditDeveloper = 16777322;
+        public const int creditMusic = 16777323;
+        public const int creditAdditionalSound = 16777324;
+        public const int creditCapsuleArtwork = 16777325;
+        public const int creditExternalAudio = 16777326;
+        public const int creditSpecialThanks = 16777327;
     }
 
     public static class MenuPopupUI
@@ -592,6 +598,8 @@ public static class LocKeys
         public const int gamepadIconGeneric = 18874481;
         public const int dataConsentGranted = 18874482;
         public const int dataConsentDeclined = 18874483;
+        public const int characterHighlightOutline = 18874497;
+        public const int characterHighlightSilhouette = 18874498;
         public const int language = 18874569;
         public const int resolution = 18874570;
         public const int windowMode = 18874571;
@@ -609,6 +617,7 @@ public static class LocKeys
         public const int hapticStrength = 18874583;
         public const int virtualCursorSensitivity = 18874584;
         public const int dataConsent = 18874585;
+        public const int characterHighlight = 18874586;
         public const int tabGameplay = 18874669;
         public const int tabSound = 18874670;
         public const int tabGraphic = 18874671;
@@ -683,6 +692,8 @@ public static class LocKeys
     {
         public const int mainText = 8388609;
         public const int subText = 8388610;
+        public const int townMainText = 8388611;
+        public const int townSubText = 8388612;
     }
 
 }

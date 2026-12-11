@@ -27,13 +27,16 @@ Material:
     m_Floats:
     - _Alpha: 1
     - _ChargedFillAlpha: 0.6
-    - _FillAlpha: 0.25
+    - _FillAlpha: 0.15
+    - _FrontThickness: 1
     - _PPU: 32
     - _Progress: 0
     - _RadiusX: 1.5
+    - _RingAlpha: 1
     - _RingThickness: 2
     m_Colors:
     - _FillColor: {r: 1, g: 0.32, b: 0.04, a: 1}
+    - _FrontColor: {r: 1, g: 0.9, b: 0.55, a: 1}
     - _QuadSize: {r: 3.25, g: 1.75, b: 0, a: 0}
     - _RingColor: {r: 1, g: 0.06, b: 0.03, a: 1}
   m_BuildTextureStacks: []

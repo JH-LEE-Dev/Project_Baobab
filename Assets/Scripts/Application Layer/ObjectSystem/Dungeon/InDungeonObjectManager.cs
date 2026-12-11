@@ -135,6 +135,35 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // 던전 정리 때 올라간다. 한 프레임 뒤에 터지려고 기다리던 대폭발이 다음 맵의 나무를 때리지 않게 한다.
     private int sporeBigExplosionVersion = 0;
 
+    // [새 게임+ 전용] 포자 대폭발에 "균사망 연쇄"를 덧붙인다. 대폭발(판정·이펙트·소리)은 그대로 두고, 대폭발이 터지면
+    // 그 나무 밑동에서 균사가 사방으로 퍼져 범위 밖 나무로 뻗어 닿는 나무마다 터지고, 터진 나무에서 다시 다음 나무로 뻗는다
+    // (대폭발과 같은 단계 피해 + 피해 증폭, NGPlusMyceliumBuilder, VFX_NGPlusMycelium). 대폭발 범위 안 나무는 잇지 않는다(이미 맞았다).
+    // 잇는 그루 수·거리·빠르기는 밸런스 작업 전 임시값이다. 일반 모드는 쓰지 않는다.
+    [Header("새 게임+ 균사망 연쇄")]
+    [SerializeField, Range(1, NGPlusMycelium_MaxLinks), Tooltip("I단계 균사가 잇는 나무 수")]
+    private int ngPlusMyceliumTier1Links = 6;
+    [SerializeField, Range(1, NGPlusMycelium_MaxLinks)] private int ngPlusMyceliumTier2Links = 9;
+    [SerializeField, Range(1, NGPlusMycelium_MaxLinks)] private int ngPlusMyceliumTier3Links = 12;
+    [SerializeField, Tooltip("I단계 대폭발 중심에서 균사가 닿을 수 있는 거리 - 등각 타원 장반경(대폭발 범위와 같은 단위)")]
+    private float ngPlusMyceliumTier1Reach = 6f;
+    [SerializeField] private float ngPlusMyceliumTier2Reach = 7f;
+    [SerializeField] private float ngPlusMyceliumTier3Reach = 8f;
+    [SerializeField, Tooltip("균사가 마디에서 다음 나무로 한 번에 건너는 최대 거리(등각, 첫 가지는 대폭발 가장자리부터 잰다)")]
+    private float ngPlusMyceliumHopMax = 3f;
+    [SerializeField, Tooltip("균사가 바닥을 기어 자라는 빠르기(월드/초) - 닿은 나무가 터지면 그 나무에서 다음 균사가 돋는다")]
+    private float ngPlusMyceliumGrowSpeed = 6f;
+    [SerializeField, Tooltip("균사망 연쇄 재질(BrandWrapGlow 셰이더)")]
+    private Material ngPlusMyceliumMaterial;
+    private const int NGPlusMycelium_MaxLinks = PresentationLayer.VFX.NGPlusMyceliumNetwork.MaxNodes - 4;
+    // 균사에 맞은 나무가 단계 색으로 번쩍이는 길이(기본 흰 번쩍임 0.15초보다 조금 길게)
+    private const float NGPlusMyceliumTreeFlashDuration = 0.24f;
+    // 대폭발이 터지는 순간 그 나무 밑동에서 균사가 뻗기 시작한다.
+    private static float NGPlusMyceliumRootStartTime => PresentationLayer.VFX.VFX_SporeBigExplosion.BurstDelay;
+    // 밑동에서 나는 가지 수(못 찾은 가지는 범위 밖까지 조금 기다 멈춘다), 마디마다 갈라지는 가지 수 - 한 덩어리로 뭉치지 않고 덩굴처럼 뻗는다.
+    private const int NGPlusMyceliumRootBranches = 3;
+    private const int NGPlusMyceliumBranches = 2;
+    private readonly Stack<NGPlusMyceliumChain> spareMyceliumChains = new Stack<NGPlusMyceliumChain>();
+
     // "별빛 나침반" - "3-2"(StarrootForest_2)에서 확률 드랍, "3-3"(StarrootForest_3) 이후 모든 숲에서 구제 보장.
     // 한 곳에서 획득하면 다른 숲에서는 더 이상 드랍되지 않는다(영구 플래그).
     // 효과: 플레이어 공격으로 나무를 벨 때마다 유성우 게이지가 차고, 가득 차면 지속시간 동안 발동 순간의 캐릭터 주변
@@ -190,8 +219,21 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     private int ngPlusMeteorShowerTier1Count = 80;
     [SerializeField, Range(1, PresentationLayer.VFX.VFX_StarRain.WaveMaxCount)] private int ngPlusMeteorShowerTier2Count = 100;
     [SerializeField, Range(1, PresentationLayer.VFX.VFX_StarRain.WaveMaxCount)] private int ngPlusMeteorShowerTier3Count = 120;
-    [SerializeField, Tooltip("별빛 물결 모양(폭·밝기·색). 3스테이지 숲의 숨결과 같은 값이 기본이다. 사이 시간·땅 머티리얼은 쓰지 않는다.")]
-    private ForestBreathSettings ngPlusMeteorWaveLook = new ForestBreathSettings();
+    [SerializeField, Tooltip("별빛 물결 모양(폭·밝기·색). 폭·빠르기는 3스테이지 숲의 숨결과 같고, 밝기는 유성우답게 더 화려하게 올렸다. 사이 시간·땅 머티리얼은 쓰지 않는다.")]
+    private ForestBreathSettings ngPlusMeteorWaveLook = new ForestBreathSettings
+    {
+        flowerBrightness = 2.4f,
+        decoBrightness = 1.5f,
+        waterSparkleCoverage = 1f,
+        shoreGlow = 1f,
+        surfaceSheen = 0.18f,
+        treeStarBrightness = 9f,
+        treeBrightness = 0.9f,
+        groundGlowColor = new Color(0.7f, 0.9f, 1f, 1f),
+        groundSheen = 0.14f,
+        groundGlintCoverage = 0.7f,
+        groundGlintBrightness = 2.6f,
+    };
     [SerializeField, Tooltip("땅이 숲의 숨결을 직접 그리지 않는 스테이지(1·2·4)에서 바닥 위에 겹쳐 그리는 머티리얼(NGPlusStarWaveGround)")]
     private Material ngPlusMeteorWaveGroundMaterial;
     // 이번 숲 방문에 적용되는 단계(0이면 효과 없음). 숲에 들어올 때 정하고 방문 도중에는 바꾸지 않는다.
@@ -232,7 +274,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // "흑요 부적"(기획 이름 용암 씨앗/나무, 코드 이름은 안 바꿈) - "4-1"(MagmaForest_1)에서 확률 드랍,
     // "4-2"(MagmaForest_2) 이후 모든 숲에서 구제 보장.
     // 효과: 불씨를 주울 때마다 지진 게이지가 차고, 가득 차면 캐릭터 자리에서 지진이 일어난다. 바닥 물결(EnvironmentSystem의
-    // 지진 물결 연출)의 앞머리가 지나가는 순서대로 화면 전체(기준 화면 1920×1080 크기) 나무에 피해를 준다(QuakeRoutine). 프레스티지 레벨에 따라
+    // 지진 물결 연출)의 앞머리가 지나가는 순서대로 화면 전체(기준 화면 1920×1080 크기) 나무에 피해를 준다(QuakeRoutine).
+    // "과열 지진"이라 맞은 나무에는 과열 화상이 걸리고, 연출은 과열 3단계와 같은 푸른 불꽃 색이다. 프레스티지 레벨에 따라
     // I(씨앗) → III(나무)로 성장하고(꽃 단계 없음), 효과는 다음 숲 방문부터 적용된다(obsidianCharmTierThisRun).
     public bool bHasAcquiredObsidianCharm { get; set; }
     private bool bObsidianCharmSpawnedThisRun;
@@ -976,6 +1019,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         bSporePotionSpawnedThisRun = false;
         sporePotionFluffyTreeKillCount = 0;
         sporePotionTierThisRun = GetLootGrowthTier(LootType.SporePotion);
+        // [새 게임+] 균사망 연쇄 드라이버를 첫 발동 전에 만들어 둔다(첫 발동 프레임에 메쉬를 만들지 않게).
+        if (NewGamePlusMode.IsActive && 0 < sporePotionTierThisRun) PresentationLayer.VFX.VFX_NGPlusMycelium.Prepare(ngPlusMyceliumMaterial);
 
         bStarCompassSpawnedThisRun = false;
         starCompassTreeKillCount = 0;
@@ -1275,8 +1320,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         ResetRunEnd();
 
         // 쿨타임 대기로 가득 찬 채 기다리던 지진("흑요 부적")의 자동 발동을 끈다. 이 매니저는 마을에서도 Update가 돌아서,
-        // 끄지 않으면 바로 위 ResetRunEnd로 귀환 대기가 풀린 뒤 쿨타임이 끝나는 순간 마을에서 지진이 발동하고
-        // 용암 숲 분출(용암 나무 사망 폭발 이펙트)이 마을에 터졌다. 스택은 버리지 않고 남긴다 - 가득 찬 채 넘어간 스택은
+        // 끄지 않으면 바로 위 ResetRunEnd로 귀환 대기가 풀린 뒤 쿨타임이 끝나는 순간 마을에서 지진이 발동했다. 스택은 버리지 않고 남긴다 - 가득 찬 채 넘어간 스택은
         // 다음 숲에서 불씨를 주울 때 발동한다(BeginQuakeVisit, ChargeQuake).
         quakeCooldownRemaining = 0f;
         bQuakeWaitingCooldown = false;
@@ -1354,6 +1398,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
             StopGrowth();
             StopDelayedGrassOpen();
             ClearTrees();
+
+            // 별뿌리숲 기믹 안내 화살표는 캐릭터가 조작 가능해질 때(이 뒤) 안내가 다시 뜨면 켜진다.
+            SetStarMarkGuideActive(false);
 
             // 보석 사망 이펙트 공유 이미터를 던전이 공개되기 전에 만든다(이번 원정에서 나올 수 있는 단계만).
             // 계열·1스테이지 임팩트는 아래 초기 스폰에서 나무가 나올 때 만든다(OnGetTree).
@@ -1714,6 +1761,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         bMeteorShowerActive = false;
         // 새 게임+ 별빛 물결도 바로 끝낸다(숲의 숨결 전역값을 돌려준다).
         NGPlusStarWave.End();
+        // 새 게임+ 균사망도 지운다(판정은 위 sporeBigExplosionVersion으로 멈춘다). 일반 모드에서는 드라이버가 없어 아무것도 하지 않는다.
+        PresentationLayer.VFX.VFX_NGPlusMycelium.StopAll();
         // 퍼지던 지진("흑요 부적" 효과)도 더 때리지 않는다. 바닥 물결 연출은 EnvironmentSystem이 맵을 바꿀 때 멈춘다.
         quakeVersion++;
         // 지진에 쓰러져 공중에 떠 있던 나무 대역은 터뜨리지 않고 숨긴다.
@@ -2510,6 +2559,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
             inDungeonVFXManager?.ReleaseBrandStarWrap(brandWrap);
         }
 
+        // 별뿌리숲 기믹 안내 중이면 이 나무 위 화살표를 내린다(쓰러짐·원정 정리 모두 여기를 지난다).
+        if (0 < starMarkGuideIndicators.Count) HideStarMarkGuideIndicator(_tree, true);
+
         // 나무는 스폰 뒤 이동하지 않으므로 스폰 때 기록한 셀(SetCellPos)을 그대로 쓴다 - Tilemap.WorldToCell 네이티브 호출 생략.
         // (ClearTrees는 반환 전에 위치를 맵 밖으로 옮겨 예전엔 음수 셀로 건너뛰었지만, 어차피 직후 treeGridMap 전체를 비우므로 결과는 같다)
         Vector3Int cellPos = _tree.CellPos;
@@ -2603,6 +2655,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         quakeTreeLaunch?.Tick(Time.deltaTime);
 
         TickQuakeCooldown();
+
+        // 별뿌리숲 기믹 안내 중에만 화면 근처 별 표식 나무에 화살표를 나눠 띄운다(안내 중이 아니면 바로 돌아간다).
+        TickStarMarkGuide();
     }
 
     private void OnDestroy()
@@ -2870,6 +2925,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         float gainEfficiency = emberController != null ? emberController.GetGainEfficiency(character.OverheatValue) : 1f;
         character.AddOverheat(overheatPerEmber * character.OverheatGainMultiplier * gainEfficiency);
 
+        // 캐릭터 머리 위에 지금 공격력 · 공격속도 배율을 잠깐 띄운다(과열을 올린 뒤의 값).
+        if (emberController != null) emberController.PlayMultiplierPopup();
+
         // "흑요 부적" 지진 게이지는 과열과 따로 찬다(과열이 최대여도 찬다).
         if (0 < obsidianCharmTierThisRun) ChargeQuake();
 
@@ -2899,6 +2957,218 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     {
         if (itemManager != null) itemManager.CollectGuideEmbers(_results);
         else _results.Clear();
+    }
+
+    // ── 별뿌리숲 기믹 안내: 별 표식 나무 화살표 ──
+    // 안내(Quest UI)가 떠 있는 동안만 별 표식 나무에 화살표(용암숲 불씨 화살표와 같은 프리팹)를 띄운다.
+    // 숲 하나에 별 표식 나무가 500그루 넘게 있어(2026-11-29 실측 510~535) 전부 띄우면 안내가 켜지는 한 프레임에 화살표 생성이
+    // 몰리고(500개 생성만 에디터 7~8ms), 화면 밖 화살표까지 매 프레임 위치를 갱신한다. 그래서
+    // - 카메라 화면에 여유(starMarkGuideShowMargin)를 더한 범위 안의 나무에만 띄우고, 그보다 넓은 범위(starMarkGuideHideMargin) 밖으로
+    //   나가면 내린다(경계에서 깜빡이지 않게 두 범위를 둔다). 범위 밖 화살표는 화면에 안 보이므로 연출 없이 바로 내린다.
+    // - 새로 띄우는 화살표는 한 프레임에 starMarkGuideMaxShowsPerFrame개까지, 화면 가운데에 가까운 나무부터 띄운다.
+    // 쓰러진 나무는 풀로 돌아갈 때(OnReleaseTree) 화살표를 내리고, 안내가 끝나면(클리어·못 깸) 전부 내린다.
+    [Header("별뿌리숲 기믹 안내")]
+    [SerializeField, Tooltip("별 표식 나무 윗부분 그림의 위 끝에서 화살표를 더 띄우는 높이(월드 단위)")]
+    private float starMarkGuideIndicatorMargin = 0.5f;
+    [SerializeField, Tooltip("카메라 화면 가장자리에서 이만큼 바깥(월드 단위, 나무 밑동 기준)까지의 별 표식 나무에 화살표를 띄운다. 화살표가 밑동보다 2유닛쯤 위에 떠서 그보다 크게 잡는다")]
+    private float starMarkGuideShowMargin = 3f;
+    [SerializeField, Tooltip("화살표를 띄운 나무가 화면 가장자리에서 이만큼 바깥(월드 단위)으로 벗어나면 내린다. 띄우는 범위보다 커야 경계에서 깜빡이지 않는다")]
+    private float starMarkGuideHideMargin = 5f;
+    [SerializeField, Min(1), Tooltip("한 프레임에 새로 띄우는 화살표 수 상한(화면 가운데에 가까운 나무부터)")]
+    private int starMarkGuideMaxShowsPerFrame = 6;
+
+    // 안내 대상 나무 하나. 나무는 스폰 뒤 움직이지 않으므로(SpawnTreeAt·ClearTrees 때만 움직임) 밑동 위치는 안내가 켜질 때 한 번만 읽는다.
+    private struct StarMarkGuideCandidate
+    {
+        public TreeObj tree;
+        public Vector2 position;
+        public bool bShown;
+    }
+
+    private struct StarMarkGuidePending
+    {
+        public int candidateIndex;
+        public float sqrDistance;
+    }
+
+    private bool bStarMarkGuideActive;
+    private readonly List<StarMarkGuideCandidate> starMarkGuideCandidates = new List<StarMarkGuideCandidate>(64);
+    private readonly List<StarMarkGuidePending> starMarkGuidePending = new List<StarMarkGuidePending>(32);
+    private readonly Dictionary<TreeObj, QuestIndicator> starMarkGuideIndicators = new Dictionary<TreeObj, QuestIndicator>(16);
+    private readonly Stack<QuestIndicator> freeStarMarkGuideIndicators = new Stack<QuestIndicator>(16);
+    private readonly List<TreeObj> starMarkGuideCleanupList = new List<TreeObj>(16);
+    private Camera starMarkGuideCamera;
+    // 나무에는 반짝임을 넣지 않는다. 반짝임은 나무 피격 번쩍임과 같은 셰이더 값(_FlashAmount)을 매 프레임 덮어써 타격감을 지운다.
+    private static readonly SpriteRenderer[] NoShimmerRenderers = new SpriteRenderer[0];
+    // List.Sort(Comparison)은 정렬마다 비교 객체를 새로 만들어서 IComparer 하나를 두고 쓴다.
+    private sealed class StarMarkGuidePendingComparer : IComparer<StarMarkGuidePending>
+    {
+        public static readonly StarMarkGuidePendingComparer Instance = new StarMarkGuidePendingComparer();
+        public int Compare(StarMarkGuidePending _a, StarMarkGuidePending _b) => _a.sqrDistance.CompareTo(_b.sqrDistance);
+    }
+
+    /// <summary>
+    /// 별뿌리숲 기믹 안내(Quest UI)가 시작되거나(true) 끝날 때(false) InDungeonSystem이 부른다.
+    /// 켜지면 살아 있는 별 표식 나무를 후보로 모으고, 화살표는 TickStarMarkGuide가 화면 근처 나무에만 나눠 띄운다.
+    /// </summary>
+    public void SetStarMarkGuideActive(bool _bActive)
+    {
+        bStarMarkGuideActive = _bActive;
+        starMarkGuideCandidates.Clear();
+        starMarkGuidePending.Clear();
+        // 게임 카메라는 씬마다 새로 생긴다(CameraFinder가 씬을 불러올 때 다시 찾는다). 지난 씬의 카메라가 남아 있어도
+        // 그것을 계속 쓰지 않도록 안내가 켜지고 꺼질 때마다 다시 찾게 한다.
+        starMarkGuideCamera = null;
+
+        if (false == _bActive)
+        {
+            HideAllStarMarkGuideIndicators();
+            return;
+        }
+
+        for (int i = 0; i < activeTrees.Count; i++)
+        {
+            TreeObj tree = activeTrees[i];
+            if (tree == null || false == tree.bStarMarked || tree.bDead) continue;
+
+            starMarkGuideCandidates.Add(new StarMarkGuideCandidate
+            {
+                tree = tree,
+                position = tree.transform.position,
+                bShown = starMarkGuideIndicators.ContainsKey(tree),
+            });
+        }
+    }
+
+    // Update에서 부른다. 안내 중이 아니면 바로 돌아간다.
+    private void TickStarMarkGuide()
+    {
+        if (false == bStarMarkGuideActive || 0 == starMarkGuideCandidates.Count) return;
+
+        if (starMarkGuideCamera == null)
+        {
+            starMarkGuideCamera = CameraFinder.Instance != null ? CameraFinder.Instance.PPMainCamera : null;
+            if (starMarkGuideCamera == null) starMarkGuideCamera = Camera.main;
+            if (starMarkGuideCamera == null) return;
+        }
+
+        // 풀로 돌아갔거나 쓰러진 나무는 후보에서 뺀다(화살표는 OnReleaseTree가 이미 내렸다).
+        // 아래 범위 검사가 후보 번호를 기록하므로 빼기는 먼저 따로 한다.
+        for (int i = starMarkGuideCandidates.Count - 1; i >= 0; i--)
+        {
+            TreeObj tree = starMarkGuideCandidates[i].tree;
+            if (tree != null && false == tree.IsPooled && false == tree.bDead && tree.bStarMarked) continue;
+
+            if (tree != null) HideStarMarkGuideIndicator(tree, true);
+
+            int lastIdx = starMarkGuideCandidates.Count - 1;
+            if (i != lastIdx) starMarkGuideCandidates[i] = starMarkGuideCandidates[lastIdx];
+            starMarkGuideCandidates.RemoveAt(lastIdx);
+        }
+
+        Transform cameraTransform = starMarkGuideCamera.transform;
+        Vector3 cameraPos = cameraTransform.position;
+        float halfHeight = starMarkGuideCamera.orthographicSize;
+        float halfWidth = halfHeight * starMarkGuideCamera.aspect;
+        float showMargin = starMarkGuideShowMargin;
+        float hideMargin = Mathf.Max(starMarkGuideShowMargin, starMarkGuideHideMargin);
+
+        starMarkGuidePending.Clear();
+        for (int i = 0; i < starMarkGuideCandidates.Count; i++)
+        {
+            StarMarkGuideCandidate candidate = starMarkGuideCandidates[i];
+            float dx = Mathf.Abs(candidate.position.x - cameraPos.x) - halfWidth;
+            float dy = Mathf.Abs(candidate.position.y - cameraPos.y) - halfHeight;
+
+            if (candidate.bShown)
+            {
+                if (dx <= hideMargin && dy <= hideMargin) continue;
+
+                HideStarMarkGuideIndicator(candidate.tree, true);
+                candidate.bShown = false;
+                starMarkGuideCandidates[i] = candidate;
+            }
+            else if (dx <= showMargin && dy <= showMargin)
+            {
+                float cx = candidate.position.x - cameraPos.x;
+                float cy = candidate.position.y - cameraPos.y;
+                starMarkGuidePending.Add(new StarMarkGuidePending { candidateIndex = i, sqrDistance = cx * cx + cy * cy });
+            }
+        }
+
+        if (0 == starMarkGuidePending.Count) return;
+
+        int showCount = Mathf.Min(starMarkGuidePending.Count, Mathf.Max(1, starMarkGuideMaxShowsPerFrame));
+        if (showCount < starMarkGuidePending.Count) starMarkGuidePending.Sort(StarMarkGuidePendingComparer.Instance);
+
+        for (int k = 0; k < showCount; k++)
+        {
+            int index = starMarkGuidePending[k].candidateIndex;
+            StarMarkGuideCandidate candidate = starMarkGuideCandidates[index];
+            if (false == ShowStarMarkGuideIndicator(candidate.tree)) break;
+
+            candidate.bShown = true;
+            starMarkGuideCandidates[index] = candidate;
+        }
+
+        starMarkGuidePending.Clear();
+    }
+
+    // 화살표를 띄웠으면(이미 떠 있으면) true. 프리팹이 없으면 false.
+    private bool ShowStarMarkGuideIndicator(TreeObj _tree)
+    {
+        if (starMarkGuideIndicators.ContainsKey(_tree)) return true;
+
+        QuestIndicator indicator;
+        if (0 < freeStarMarkGuideIndicators.Count)
+        {
+            indicator = freeStarMarkGuideIndicators.Pop();
+        }
+        else
+        {
+            EmberItemController emberController = itemManager != null ? itemManager.emberItemController : null;
+            QuestIndicator prefab = emberController != null ? emberController.GuideIndicatorPrefab : null;
+            if (prefab == null) return false;
+
+            indicator = Instantiate(prefab, transform);
+            indicator.HideImmediately();
+        }
+
+        // 나무는 스폰 뒤 움직이지 않으므로 꼭대기 높이는 띄우는 순간 한 번만 잰다.
+        Vector3 treePos = _tree.transform.position;
+        float topY = _tree.treeVisualComponent != null ? _tree.treeVisualComponent.GetTopSpriteTopWorldY() : treePos.y;
+        Vector3 offset = new Vector3(0f, topY - treePos.y + starMarkGuideIndicatorMargin, 0f);
+
+        starMarkGuideIndicators.Add(_tree, indicator);
+        indicator.Show(_tree.transform, offset, NoShimmerRenderers);
+        return true;
+    }
+
+    // _bImmediately: 나무가 풀로 돌아갈 때. 퇴장 연출 중에도 화살표는 대상을 따라가므로, 그 사이 이 나무가 다른 자리로
+    // 재사용되면 화살표가 따라가 버린다. 나무가 사라지는 순간이라 연출 없이 바로 내린다.
+    private void HideStarMarkGuideIndicator(TreeObj _tree, bool _bImmediately)
+    {
+        if (false == starMarkGuideIndicators.TryGetValue(_tree, out QuestIndicator indicator)) return;
+
+        starMarkGuideIndicators.Remove(_tree);
+        if (indicator == null) return;
+
+        if (_bImmediately) indicator.HideImmediately();
+        else indicator.Hide();
+        freeStarMarkGuideIndicators.Push(indicator);
+    }
+
+    private void HideAllStarMarkGuideIndicators()
+    {
+        if (0 == starMarkGuideIndicators.Count) return;
+
+        starMarkGuideCleanupList.Clear();
+        starMarkGuideCleanupList.AddRange(starMarkGuideIndicators.Keys);
+        for (int i = 0; i < starMarkGuideCleanupList.Count; i++)
+        {
+            HideStarMarkGuideIndicator(starMarkGuideCleanupList[i], false);
+        }
+        starMarkGuideCleanupList.Clear();
     }
 
     /// <summary>
@@ -3467,6 +3737,112 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         inDungeonVFXManager?.PlaySporeBigExplosionVFX(_centerPos, sporeBigExplosionRange, _tier);
         StartCoroutine(SporeBigExplosionRoutine(_centerPos, _tier));
         StartCoroutine(SporeBigExplosionSoundRoutine(_centerPos));
+
+        // [새 게임+ 전용] 대폭발 나무 밑동에서 균사망 연쇄가 퍼져 나간다.
+        if (NewGamePlusMode.IsActive) StartCoroutine(NGPlusMyceliumRoutine(_centerPos, _tier));
+    }
+
+    /// <summary>
+    /// [새 게임+ 전용] 포자 대폭발에 덧붙는 균사망 연쇄. 대폭발 범위 밖에서 균사가 닿는 나무를 하나씩 찾아 이어 가고(그물은 발동 순간 한 번 정한다),
+    /// 균사가 닿아 밑동을 감은 나무마다 터지며 대폭발과 같은 단계 피해를 주고 피해 증폭을 건다(나무는 단계 색으로 번쩍인다).
+    /// 이펙트와 같은 시각표(NGPlusMyceliumNetwork)를 쓴다. 이을 때 있던 나무가 그 사이 쓰러지거나 다른 자리에 다시 쓰였으면 건너뛴다.
+    /// 대폭발 판정과 같은 이유로 한 프레임 뒤에 시작하고, 던전 정리(sporeBigExplosionVersion)에 멈춘다.
+    /// </summary>
+    private IEnumerator NGPlusMyceliumRoutine(Vector3 _rootPos, int _tier)
+    {
+        int version = sporeBigExplosionVersion;
+
+        yield return null;
+
+        if (version != sporeBigExplosionVersion || CollisionSystem.Instance == null) yield break;
+
+        int links = (3 == _tier) ? ngPlusMyceliumTier3Links : (2 == _tier) ? ngPlusMyceliumTier2Links : ngPlusMyceliumTier1Links;
+        float reach = Mathf.Max(0f, (3 == _tier) ? ngPlusMyceliumTier3Reach : (2 == _tier) ? ngPlusMyceliumTier2Reach : ngPlusMyceliumTier1Reach);
+        float damage = (3 == _tier) ? sporeBigExplosionTier3Damage : (2 == _tier) ? sporeBigExplosionTier2Damage : sporeBigExplosionTier1Damage;
+        float damageAmplify = (3 == _tier) ? sporeBigExplosionTier3DamageAmplify : (2 == _tier) ? sporeBigExplosionTier2DamageAmplify : sporeBigExplosionTier1DamageAmplify;
+        uint seed = (uint)UnityEngine.Random.Range(1, int.MaxValue);
+
+        NGPlusMyceliumChain chain = 0 < spareMyceliumChains.Count ? spareMyceliumChains.Pop() : new NGPlusMyceliumChain();
+        try
+        {
+            List<IStaticCollidable> scanResults = RentExplosionScanList();
+            try
+            {
+                CollisionSystem.Instance.GetCollidablesInRadius(_rootPos, reach, treeLayerForExplosion.value, scanResults);
+                NGPlusMyceliumBuilder.Build(chain, _rootPos, scanResults, links, sporeBigExplosionRange, reach, ngPlusMyceliumHopMax,
+                    NGPlusMyceliumRootBranches, NGPlusMyceliumBranches, seed, NGPlusMyceliumRootStartTime, ngPlusMyceliumGrowSpeed,
+                    environmentProvider?.tilemapDataProvider);
+            }
+            finally
+            {
+                ReturnExplosionScanList(scanResults);
+            }
+
+            PresentationLayer.VFX.NGPlusMyceliumNetwork network = chain.network;
+            PresentationLayer.VFX.VFX_NGPlusMycelium.Play(network, _tier, seed);
+
+            // 이펙트와 같은 시각(재생 시작 = 0초)으로 센다. 막다른 끝은 터질 나무가 없어 세지 않는다.
+            float elapsed = 0f;
+            int remaining = 0;
+            for (int i = 1; i < network.count; i++)
+            {
+                if (null != chain.trees[i]) remaining++;
+                else chain.popped[i] = true;
+            }
+            bool bHapticPlayed = false;
+            Color treeFlashColor = PresentationLayer.VFX.VFX_NGPlusMycelium.GetTreeFlashColor(_tier);
+
+            while (0 < remaining)
+            {
+                yield return null;
+                elapsed += Time.deltaTime;
+
+                // 기다리는 사이 던전을 떠났으면 다음 맵의 나무를 때리지 않는다.
+                if (version != sporeBigExplosionVersion) yield break;
+
+                bool bBatchOpen = false;
+                try
+                {
+                    for (int i = 1; i < network.count; i++)
+                    {
+                        if (chain.popped[i] || network.PopTime(i) > elapsed) continue;
+
+                        chain.popped[i] = true;
+                        remaining--;
+
+                        TreeObj tree = chain.trees[i];
+                        if (false == NGPlusMyceliumBuilder.IsSameLiveTree(tree, chain.treePositions[i])) continue;
+
+                        // 이번 프레임에 터지는 나무들의 타일맵 쓰기를 한 번에 반영한다(결과는 같다 - TreeTileWriteBatch 참고).
+                        if (false == bBatchOpen)
+                        {
+                            TreeTileWriteBatch.Begin();
+                            bBatchOpen = true;
+                        }
+
+                        // 진동은 연쇄 한 번에 한 번만 낸다.
+                        tree.TakeDamage(damage, false == bHapticPlayed);
+                        bHapticPlayed = true;
+                        tree.ApplySporeDamageAmplify(damageAmplify);
+
+                        // 균사에 맞은 나무는 흰색 대신 단계 색으로 번쩍인다(쓰러져 풀로 돌아갔으면 건너뛴다).
+                        if (NGPlusMyceliumBuilder.IsSameLiveTree(tree, chain.treePositions[i]) && null != tree.treeVisualComponent)
+                        {
+                            tree.treeVisualComponent.PlayTintFlash(treeFlashColor, NGPlusMyceliumTreeFlashDuration);
+                        }
+                    }
+                }
+                finally
+                {
+                    if (bBatchOpen) TreeTileWriteBatch.End();
+                }
+            }
+        }
+        finally
+        {
+            chain.Clear();
+            spareMyceliumChains.Push(chain);
+        }
     }
 
     // 포자 대폭발 음원(SporeBigExplosion 큐 3종)은 재생 후 약 0.1초에 터지는 소리가 시작된다.
@@ -3682,7 +4058,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         int impactCount = NGPlusStarWave.BuildImpacts(origin, duration, requestedCount, seed, ngPlusMeteorWaveLook, meteorImpacts);
         System.Array.Clear(meteorImpactDone, 0, meteorImpactDone.Length);
 
-        inDungeonVFXManager?.PlayStarRainWaveVFX(origin, meteorImpacts, impactCount, seed, _tier);
+        inDungeonVFXManager?.PlayStarRainWaveVFX(origin, meteorImpacts, impactCount, seed, _tier, NGPlusStarWave.WaveOrigin);
         int waveId = NGPlusStarWave.Begin(ngPlusMeteorWaveLook, ngPlusMeteorWaveGroundMaterial);
         Sound.Play(SoundID.SFXShootingStar1, origin);
         Sound.Play(SoundID.SFXShootingStar2, origin);
@@ -3906,26 +4282,12 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // 앞머리가 이미 지나간 거리. 이 안쪽 나무는 이미 맞았다(음수면 아직 아무도 안 맞았다).
         float reached = -1f;
 
-        // 용암 숲(4스테이지)이면 앞머리가 지나가는 바닥 몇 곳에서 용암이 터져 오른다(연출만, 피해 없음).
-        List<Vector3> eruptions = MapType.MagmaForest == currentMapType && null != inDungeonVFXManager
-            ? PickQuakeEruptionPoints(origin, strikeRect, bScreenWide ? float.PositiveInfinity : range)
-            : null;
-        int nextEruption = 0;
-
         while (reached < range)
         {
             // 던전을 떠났으면(나무 정리) 다음 맵의 나무를 때리지 않고 끝낸다.
             if (version != quakeVersion) yield break;
 
             float front = Mathf.Min(range, elapsed * frontSpeed);
-
-            while (null != eruptions && nextEruption < eruptions.Count && eruptions[nextEruption].z <= front)
-            {
-                Vector3 ground = eruptions[nextEruption];
-                ground.z = 0f;
-                inDungeonVFXManager.PlayQuakeEruptionVFX(ground);
-                nextEruption++;
-            }
 
             // 귀환 절차 중(경고창·탑승 연출)이나 쓰러진 뒤에는 피해를 주지 않는다. 앞머리는 그대로 퍼진다(유성우와 같은 규칙).
             if (false == (bStarGazeSuspendedByGameEnd || character == null || character.bDead))
@@ -3939,48 +4301,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
     }
 
-    // 지진 용암 분출 개수와, 진원에서 이 바닥 평면 거리 안쪽은 고르지 않는 거리(캐릭터 발밑에서 터지지 않게).
-    private const int QuakeEruptionCount = 12;
-    private const float QuakeEruptionMinDistance = 2f;
-    private const int QuakeEruptionTries = 4;
-    // 지진 연출(분출 자리·쓰러진 나무 기울기) 전용 난수. 게임 판정이 쓰는 UnityEngine.Random 순서를 건드리지 않도록 따로 둔다.
+    // 지진 연출(쓰러진 나무 기울기) 전용 난수. 게임 판정이 쓰는 UnityEngine.Random 순서를 건드리지 않도록 따로 둔다.
     private static readonly System.Random quakeVisualRandom = new System.Random();
-
-    // 분출 자리 정렬 비교(z 오름차순). 정렬마다 비교 객체를 새로 만들지 않도록 하나를 쓴다(같은 비교, 같은 정렬 알고리즘).
-    private sealed class QuakeEruptionPointZComparer : IComparer<Vector3>
-    {
-        public int Compare(Vector3 _a, Vector3 _b) => _a.z.CompareTo(_b.z);
-    }
-
-    private static readonly QuakeEruptionPointZComparer QuakeEruptionPointComparer = new QuakeEruptionPointZComparer();
-
-    // 피해 범위(_strikeRect 안, 진원에서 바닥 평면 거리 _maxDistance 이하) 안에서 분출 자리를 고른다.
-    // x·y = 바닥 자리, z = 진원에서의 바닥 평면 거리(앞머리가 닿는 순서로 정렬).
-    private static List<Vector3> PickQuakeEruptionPoints(Vector3 _origin, Rect _strikeRect, float _maxDistance)
-    {
-        List<Vector3> points = new List<Vector3>(QuakeEruptionCount);
-        float minSq = QuakeEruptionMinDistance * QuakeEruptionMinDistance;
-        float maxSq = float.IsPositiveInfinity(_maxDistance) ? float.PositiveInfinity : _maxDistance * _maxDistance;
-
-        for (int i = 0; i < QuakeEruptionCount; i++)
-        {
-            for (int t = 0; t < QuakeEruptionTries; t++)
-            {
-                float x = _strikeRect.xMin + (float)quakeVisualRandom.NextDouble() * _strikeRect.width;
-                float y = _strikeRect.yMin + (float)quakeVisualRandom.NextDouble() * _strikeRect.height;
-                float dx = x - _origin.x;
-                float dy = (y - _origin.y) * 2f;
-                float distSq = dx * dx + dy * dy;
-                if (distSq < minSq || distSq > maxSq) continue;
-
-                points.Add(new Vector3(x, y, Mathf.Sqrt(distSq)));
-                break;
-            }
-        }
-
-        points.Sort(QuakeEruptionPointComparer);
-        return points;
-    }
 
     // 지진 피해 탐색에서 나무 위치(transform)와 충돌 격자에 등록된 중심(위치 + 충돌 오프셋, 0.2 이하)의 차이로 넉넉히 잡은 값.
     private const float QuakeScanPositionSlack = 0.5f;
@@ -4026,6 +4348,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
                     // 진동은 지진 연출이 한 번 낸다.
                     tree.TakeDamage(tree.health.GetMaxHealth() * _maxHpRatio, false);
                     bQuakeStrikeInProgress = false;
+                    // 과열 지진: 맞은 나무에 과열 화상(충격파·부메랑·드론과 같은 화상 - 방금 들어간 피해의 비율, 지금 과열 구간 값)을 건다.
+                    // 이 타격으로 쓰러졌으면 ApplyOverheatBurn이 풀 반환·비활성 가드로 알아서 무시한다.
+                    character.ApplyOverheatBurn(tree);
                     // 맞은 나무만 위로 한 번 튀어 보인다(물결 위 물체 연출).
                     environmentProvider?.NotifyQuakeStruck(tree.transform);
                 }
