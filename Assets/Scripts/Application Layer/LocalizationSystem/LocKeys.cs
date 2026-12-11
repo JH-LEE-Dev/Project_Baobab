@@ -405,6 +405,8 @@ public static class LocKeys
         public const int abilityDescriptionShockWavePlusExplosionDensity = 4203526;
         public const int abilityDescriptionBaseAttackIncrease = 4203527;
         public const int abilityDescriptionLegendaryLumberjack = 4203528;
+        public const int regionGateRequirement = 4203529;
+        public const int regionGateRequirementComplete = 4203530;
     }
 
     public static class DemoNoticeUI

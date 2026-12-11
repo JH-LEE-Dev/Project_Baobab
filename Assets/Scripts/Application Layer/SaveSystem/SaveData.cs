@@ -15,6 +15,7 @@ public struct SkillTreeSaveData
 {
     public int prestigeLevel;
     public int skillExperience;
+    public long highestDiscoveredCoinCost;
     public List<SkillSaveData> skillSaveDatas;
 
     public void Initialize()

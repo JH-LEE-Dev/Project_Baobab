@@ -241,7 +241,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
         {
         }
 
-        private PrestigeHUDState(bool _isValid, int _prestigeLevel, int _experience, int _experienceLimit, bool _isLocked, AbilityHUD.RegionState _region)
+        private PrestigeHUDState(bool _isValid, int _prestigeLevel, int _experience, int _experienceLimit, bool _isLocked,
+            AbilityHUD.RegionState _region)
         {
             IsValid = _isValid;
             PrestigeLevel = Mathf.Max(0, _prestigeLevel);
@@ -267,6 +268,16 @@ public class UI_TentAbilityComponent : MonoBehaviour
     [Header("Ability Node Setup")]
     [SerializeField] private AbilityNode abilityNodePrefab;
     [SerializeField] private AbilityBuildVariantData abilityBuildVariantData;
+    [SerializeField] private Sprite[] outlineAreaIcons;
+    private readonly Texture2D[] areaIconShineSheets = new Texture2D[3];
+    private RectTransform areaIconOverlay;
+    private double areaIconShineStartTime;
+    private AbilityCostFilter costFilter;
+    private AbilityCostTier costTier;
+    private bool padCostFilterShoulderWasHeld;
+    private readonly HashSet<SkillType> costFilterMatches = new HashSet<SkillType>();
+    internal float NodeZoom => currentZoom;
+    internal double AreaIconShineElapsed => Time.unscaledTimeAsDouble - areaIconShineStartTime;
     [SerializeField] private float gridCellSize = 32f;
     [SerializeField] private int prewarmNodePoolCount = 64;
     [SerializeField] private List<AbilityPictureBinding> pictureBindings = new List<AbilityPictureBinding>();
@@ -514,9 +525,16 @@ public class UI_TentAbilityComponent : MonoBehaviour
     {
         RefreshLocalizedNodeTexts();
         RefreshKeyGuideTexts();
+        RefreshRegionGateTexts();
 
         if (currentToolTipNode != null)
             ShowToolTip(currentToolTipNode);
+    }
+
+    private void RefreshRegionGateTexts()
+    {
+        if (abilityHUD != null)
+            abilityHUD.SetRegionGateText(ResolveLocalizedText(LocKeys.AbilityUI.regionGateRequirement));
     }
 
     private void RefreshKeyGuideTexts()
@@ -680,7 +698,10 @@ public class UI_TentAbilityComponent : MonoBehaviour
             return;
 
         nodeHoverSoundEnableUnscaledTime = Time.unscaledTime + Mathf.Max(0f, nodeHoverSoundSuppressDurationAfterOpen);
+        areaIconShineStartTime = Time.unscaledTimeAsDouble;
         hasOpenedView = true;
+        costTier = AbilityCostTier.All;
+        costFilter?.ResetFilter();
         wasInputAllowedLastTick = false;
         // 창이 닫혀 있는 동안 쌓인 휠 입력이 열자마자 줌으로 반영되지 않게 잔량을 버린다.
         ClearPendingWheelNotches();
@@ -811,6 +832,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
             CreateNode(nodeBuildOrder[i]);
         }
         BuildLines();
+        if (areaIconOverlay != null)
+            areaIconOverlay.SetAsLastSibling();
         hasBuiltNodes = true;
     }
 
@@ -838,11 +861,71 @@ public class UI_TentAbilityComponent : MonoBehaviour
             ResolvePicture(_skillType),
             ResolveLevelBadgeSprite(ParseLevelBadge(nodeDefinition.levelBadge)),
             gridCellSize);
+        SetNodeAreaIcon(node);
         spawnedNodes.Add(node);
         spawnedNodeMap[_skillType] = node;
         RegisterPadHoverNode(node);
 
         return node;
+    }
+
+    private void SetNodeAreaIcon(AbilityNode node)
+    {
+        int index = (skillSystemProvider?.GetGimmickRegion(node.SkillType) ?? 0) - 2;
+        if (outlineAreaIcons == null || index < 0 || index >= outlineAreaIcons.Length || index >= areaIconShineSheets.Length)
+        {
+            node.SetRegionIcon(null, null);
+            return;
+        }
+
+        Sprite sprite = outlineAreaIcons[index];
+        if (areaIconShineSheets[index] == null)
+            areaIconShineSheets[index] = CreateAreaIconShineSheet(sprite);
+        if (areaIconOverlay == null && sprite != null)
+        {
+            var overlay = new GameObject("Node Area Icon Overlay", typeof(RectTransform));
+            overlay.layer = moveTarget.gameObject.layer;
+            areaIconOverlay = (RectTransform)overlay.transform;
+            areaIconOverlay.SetParent(moveTarget, false);
+            areaIconOverlay.sizeDelta = Vector2.zero;
+        }
+        node.SetRegionIcon(sprite, areaIconShineSheets[index], areaIconOverlay, index);
+    }
+
+    private static Texture2D CreateAreaIconShineSheet(Sprite sprite)
+    {
+        if (!HUD_BuffPixelUtil.TryGetSpritePixels(sprite, out var pixels, out int width, out int height))
+            return null;
+
+        const int highlightWidth = 4;
+        // 알파가 있는 픽셀 전체에 흰색 사선을 얹어 검은 외곽선에도 윤기가 지나가게 한다.
+        int sheetWidth = width * (width + height - 1 + highlightWidth);
+        var frames = new Color32[sheetWidth * height];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            Color32 pixel = pixels[y * width + x];
+            if (pixel.a == 0)
+                continue;
+
+            int firstFrame = x + height - 1 - y;
+            int index = y * sheetWidth + firstFrame * width + x;
+            for (int step = 0; step < highlightWidth; step++)
+                frames[index + step * width] = new Color32(255, 255, 255, pixel.a);
+
+            frames[index + highlightWidth * width] = new Color32(255, 255, 255, (byte)(pixel.a * 3 / 4));
+        }
+
+        var sheet = new Texture2D(sheetWidth, height, TextureFormat.RGBA32, false)
+        {
+            name = sprite.name + " Shine",
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.DontSave
+        };
+        sheet.SetPixels32(frames);
+        sheet.Apply(false, true);
+        return sheet;
     }
 
     private void RegisterPadHoverNode(AbilityNode _node)
@@ -1395,6 +1478,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
             SaveCurrentView();
 
         hasOpenedView = false;
+        costFilter?.SetGamepadShoulderHeld(false);
 
         BindAbilityHUDIfNeeded();
         abilityHUD?.CancelPresentation();
@@ -1488,7 +1572,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
     // 드래그 중에는 눌렀던 노드 하나만 Hover 연출의 소유권을 유지한다.
     public bool CanShowNodeHover(AbilityNode _node)
     {
-        if (false == IsNodeInteractionAvailable(_node))
+        if (false == IsNodeHoverAvailable(_node))
             return false;
 
         return hoverCaptureMode == HoverCaptureMode.None ||
@@ -1504,7 +1588,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
     public void CaptureNodeHover(AbilityNode _node)
     {
-        if (false == IsNodeInteractionAvailable(_node) ||
+        if (false == IsNodeHoverAvailable(_node) ||
             _node.IsPointerInside == false ||
             IsViewInputEnabled() == false)
             return;
@@ -1597,7 +1681,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
         Sound.PlayUI(SoundID.AbilityHover);
     }
 
-    public void HideSelectionCursor(AbilityNode _node)
+    public void HideSelectionCursor(AbilityNode _node, bool immediate = false)
     {
         if (currentCursorNode != null && _node != currentCursorNode)
             return;
@@ -1606,7 +1690,12 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
         // 패드 모드에서는 Hide 모션을 사용하지 않는다. 자석 타깃은 Pad Hover 시스템이 별도로 갱신한다.
         if (selectionCursorInstance != null && IsMouseKeyboardControlMode)
-            selectionCursorInstance.Hide();
+        {
+            if (immediate)
+                selectionCursorInstance.HideImmediately();
+            else
+                selectionCursorInstance.Hide();
+        }
     }
 
 
@@ -2018,14 +2107,19 @@ public class UI_TentAbilityComponent : MonoBehaviour
     }
 
     // 현재 노드에 대한 툴팁을 숨긴다.
-    public void HideToolTip(AbilityNode _node)
+    public void HideToolTip(AbilityNode _node, bool immediate = false)
     {
         if (currentToolTipNode != null && _node != currentToolTipNode)
             return;
 
         currentToolTipNode = null;
 
-        if (toolTipInstance != null)
+        if (toolTipInstance == null)
+            return;
+
+        if (immediate)
+            toolTipInstance.HideImmediately();
+        else
             toolTipInstance.Hide();
     }
 
@@ -2059,6 +2153,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
             padInputSuppressedFrame = Time.frameCount;
         wasInputAllowedLastTick = _inputAllowed;
 
+        bool padCostFilterPressed = UpdatePadCostFilter(_inputAllowed);
         bool padViewChanged = UpdatePadCursor(_inputAllowed);
 
         if (isCloseFading)
@@ -2104,7 +2199,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
                 ? HandleZoom()
                 : HandlePadZoom();
 
-            if (false == IsMouseKeyboardControlMode)
+            if (false == IsMouseKeyboardControlMode && !padCostFilterPressed)
                 HandlePadNodeSelection();
         }
         else
@@ -2150,6 +2245,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
         }
 
         currentControlMode = _mode;
+        padCostFilterShoulderWasHeld = Gamepad.current?.rightShoulder.isPressed == true;
+        costFilter?.SetGamepadMode(_mode == TentAbilityControlMode.Pad);
         ResetPadViewFollowState();
         viewMoveSubPixelCarry = Vector2.zero;
         EnsurePadCursorInstance();
@@ -2827,7 +2924,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
     private void RefreshPadCursorHover()
     {
-        if (false == IsViewInputEnabled() || padHoverNodeGridIndex.Count == 0)
+        if (false == IsViewInputEnabled() || padHoverNodeGridIndex.Count == 0 || IsPadOverCostFilter())
         {
             ClearPadCursorHover();
             return;
@@ -2854,7 +2951,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
         Vector2 _releaseHalfSize = _halfSize + Vector2.one * _releasePadding;
         AbilityNode _nearestNode = FindNearestPadHoverNode(_halfSize, out float _nearestSqrDistance);
 
-        if (false == IsPadHoverNodeAvailable(currentPadCursorNode) ||
+        if (false == IsNodeHoverAvailable(currentPadCursorNode) ||
             false == IsPadCursorInsideNodeArea(currentPadCursorNode, _releaseHalfSize))
             return _nearestNode;
 
@@ -2893,7 +2990,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
                 for (int i = 0; i < _nodesAtPosition.Count; i++)
                 {
                     AbilityNode _candidate = _nodesAtPosition[i];
-                    if (false == IsPadHoverNodeAvailable(_candidate))
+                    if (false == IsNodeHoverAvailable(_candidate))
                         continue;
 
                     Vector2 _nodeCenter = GetNodeGridLocalCenter(_candidate);
@@ -2928,9 +3025,9 @@ public class UI_TentAbilityComponent : MonoBehaviour
             Mathf.Round(_gridPosition.y * gridCellSize));
     }
 
-    private static bool IsPadHoverNodeAvailable(AbilityNode _node)
+    private static bool IsNodeHoverAvailable(AbilityNode _node)
     {
-        return IsNodeInteractionAvailable(_node);
+        return IsNodeInteractionAvailable(_node) && !_node.IsCostFilterDimmed;
     }
 
     private static bool IsNodeInteractionAvailable(AbilityNode _node)
@@ -3453,6 +3550,30 @@ public class UI_TentAbilityComponent : MonoBehaviour
         padZoomMinimumRemaining = 0f;
     }
 
+    private bool UpdatePadCostFilter(bool inputAllowed)
+    {
+        if (costFilter == null)
+            return false;
+
+        Gamepad gamepad = Gamepad.current;
+        bool held = gamepad?.rightShoulder.isPressed == true;
+        bool newlyHeld = held && !padCostFilterShoulderWasHeld;
+        padCostFilterShoulderWasHeld = held;
+        bool canUse = !IsMouseKeyboardControlMode && inputAllowed && IsViewInputEnabled() &&
+                      costFilter.CanPress && gamepad != null;
+        costFilter.SetGamepadShoulderHeld(canUse && held);
+
+        if (!canUse || Time.frameCount == padInputSuppressedFrame)
+            return false;
+
+        // The edge also covers quick taps that are released before this update reads the hold.
+        if (!newlyHeld && (held || !gamepad.rightShoulder.wasPressedThisFrame))
+            return false;
+
+        costFilter.Press();
+        return true;
+    }
+
     private void HandlePadNodeSelection()
     {
         if (Time.frameCount == padInputSuppressedFrame || false == IsViewInputEnabled())
@@ -3461,11 +3582,42 @@ public class UI_TentAbilityComponent : MonoBehaviour
         if (null == inputManager || false == inputManager.WasGamepadUIConfirmPressedThisFrame)
             return;
 
+        if (IsPadOverCostFilter())
+        {
+            costFilter.Press();
+            return;
+        }
+
         AbilityNode _targetNode = currentPadCursorNode;
-        if (false == IsPadHoverNodeAvailable(_targetNode))
+        if (false == IsNodeHoverAvailable(_targetNode))
             return;
 
         _targetNode.SubmitPadSelection();
+    }
+
+    private bool IsPadOverCostFilter()
+    {
+        if (costFilter == null || !costFilter.CanPress || padCursorRect == null || !padCursorRect.gameObject.activeInHierarchy)
+            return false;
+
+        Camera camera = GetCanvasEventCamera();
+        Vector2 position = RectTransformUtility.WorldToScreenPoint(camera, padCursorRect.position);
+        return RectTransformUtility.RectangleContainsScreenPoint(costFilter.HitArea, position, camera);
+    }
+
+    internal void BindCostFilter(AbilityCostFilter filter) => costFilter = filter;
+
+    internal bool CanChangeCostFilter() => IsViewInputEnabled();
+
+    internal void SetCostTier(AbilityCostTier tier)
+    {
+        if (costTier == tier)
+            return;
+
+        costTier = tier;
+        RefreshNodeAvailabilityVisuals();
+        if (!IsMouseKeyboardControlMode)
+            RefreshPadCursorHover();
     }
 
     // 목표 줌 값을 따라가며 현재 줌을 부드럽게 갱신한다.
@@ -3713,12 +3865,12 @@ public class UI_TentAbilityComponent : MonoBehaviour
     // 두 점 사이의 한 구간에 대해 4px 또는 8px 세그먼트를 반복 배치한다.
     // 가로 또는 세로 선은 하나의 선분 오브젝트를 늘려서 표현한다.
     // 부모와 연결된 라인 색상은 도착 자식 노드의 현재 찍기 가능 여부를 따른다.
-    private Color GetLineColor(SkillType _childSkillType)
+    private Color GetLineColor(AbilityLineConnection _connection)
     {
-        if (spawnedNodeMap.TryGetValue(_childSkillType, out AbilityNode childNode) == false)
-            return DefaultLineColor;
-
-        return GetNodeStateColor(childNode);
+        AbilityNode child = _connection.ChildNode;
+        Color color = GetNodeStateColor(child);
+        color.a *= child.CostFilterAlpha;
+        return color;
     }
 
     private int GetLineShineColorIndex(SkillType _childSkillType)
@@ -4193,6 +4345,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
             return;
 
         PrestigeHUDState _state = GetPrestigeHUDState();
+        RefreshRegionGateTexts();
         abilityHUD.SetState(_state.Experience, _state.ExperienceLimit, _state.PrestigeLevel, _state.IsLocked, _state.Region);
     }
 
@@ -4211,6 +4364,9 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
         SetInputManager(null);
         SetLocalizationManager(null);
+        foreach (Texture2D sheet in areaIconShineSheets)
+            if (sheet != null)
+                Destroy(sheet);
     }
 
     private void PlayAbilityHUDEffect(PrestigeHUDState _previousState, PrestigeHUDState _currentState)
@@ -4243,7 +4399,6 @@ public class UI_TentAbilityComponent : MonoBehaviour
             _currentState.IsLocked != _previousState.IsLocked ||
             false == _currentState.Region.Equals(_previousState.Region))
         {
-            abilityHUD.SetFlowerStack(_currentState.PrestigeLevel);
             abilityHUD.SetExperience_Effect(_currentState.Experience, _currentState.ExperienceLimit,
                 _currentState.IsLocked, _currentState.Region);
             return;
@@ -4602,6 +4757,9 @@ public class UI_TentAbilityComponent : MonoBehaviour
     {
         // 창 열기나 구매로 즉시 갱신했다면 예약된 재화 갱신도 처리한 것으로 본다.
         moneyVisualRefreshPending = false;
+        costFilterMatches.Clear();
+        long recordedCost = skillSystemProvider?.HighestDiscoveredCoinCost ?? 0L;
+        long highestDiscoveredCost = recordedCost;
         for (int i = 0; i < spawnedNodes.Count; i++)
         {
             AbilityNode node = spawnedNodes[i];
@@ -4619,6 +4777,12 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
             SkillInfo skillInfo = GetSkillInfo(node.SkillType);
             node.ApplyLevelProgressBar(skillInfo.currentLevel, skillInfo.maxLevel);
+            if (TryGetCostTier(skillInfo, out AbilityCostTier tier))
+            {
+                highestDiscoveredCost = Math.Max(highestDiscoveredCost, skillInfo.nextCost);
+                if (costTier == tier)
+                    costFilterMatches.Add(node.SkillType);
+            }
 
             Color baseColor = CannotApplyNodeColor;
             if (isCompleted)
@@ -4632,8 +4796,34 @@ public class UI_TentAbilityComponent : MonoBehaviour
                 isCompleted);
         }
 
+        if (highestDiscoveredCost > recordedCost)
+            skillSystemProvider?.RecordDiscoveredCoinCost(highestDiscoveredCost);
+
+        AbilityCostTier highestUnlockedTier = AbilityCostFilter.GetPriceTier(highestDiscoveredCost);
+        if (highestUnlockedTier < AbilityCostTier.M || costTier > highestUnlockedTier)
+            costTier = AbilityCostTier.All;
+        costFilter?.SetHighestUnlockedTier(highestUnlockedTier);
+
+        for (int i = 0; i < spawnedNodes.Count; i++)
+        {
+            AbilityNode node = spawnedNodes[i];
+            if (node != null)
+                node.SetCostFilterDimmed(costTier != AbilityCostTier.All && !costFilterMatches.Contains(node.SkillType));
+        }
+
         lineRenderer.InvalidateVisualData();
         RefreshLines();
+    }
+
+    private static bool TryGetCostTier(SkillInfo skill, out AbilityCostTier tier)
+    {
+        tier = AbilityCostTier.All;
+        if (skill.maxLevel <= 0 || skill.currentLevel >= skill.maxLevel ||
+            (skill.moneyType != MoneyType.Coin && skill.moneyType != MoneyType.None))
+            return false;
+
+        tier = AbilityCostFilter.GetPriceTier(skill.nextCost);
+        return true;
     }
 
     // 부모가 모두 1레벨 이상이면 자식 노드를 표시한다. 부모가 없으면 시작 노드로 본다.

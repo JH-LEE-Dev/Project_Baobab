@@ -29,11 +29,13 @@ public class SkillNode
     public bool GetNextLevelCost(out long _money, out long _carrot)
     {
         int nextLevel = currentLevel + 1;
-        _money = EvaluateCost(cost.moneyCurve, nextLevel);
+        _money = GetLevelCoinCost(nextLevel);
         _carrot = EvaluateCost(cost.carrotCurve, nextLevel);
 
         return true;
     }
+
+    internal long GetLevelCoinCost(int level) => EvaluateCost(cost.moneyCurve, level);
 
     private static long EvaluateCost(ProgressionCurve _curve, int _targetLevel)
     {
@@ -54,6 +56,13 @@ public struct SkillDispatchInfo
 
 public class SkillManager : MonoBehaviour, ISkillSystemProvider
 {
+    public long HighestDiscoveredCoinCost { get; private set; }
+
+    public void RecordDiscoveredCoinCost(long cost)
+    {
+        HighestDiscoveredCoinCost = Math.Max(HighestDiscoveredCoinCost, cost);
+    }
+
     public event Action<SkillDispatchInfo> SkillValuePreviewRequestEvent;
     public event Action<int> PrestigeLevelIncreasedEvent;
     public Action<SkillDispatchInfo> DispatchSkillsEvent;
@@ -128,6 +137,7 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
     public void Initialize(IInventoryForSkill _inventory)
     {
         inventory = _inventory;
+        HighestDiscoveredCoinCost = 0L;
 
         SkillDataBase skillDataBase = abilityBuildVariantData != null
             ? abilityBuildVariantData.CurrentSkillDataBase
@@ -213,6 +223,7 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
         if (moneyCost > 0) inventory.DecreaseMoney(moneyCost);
         if (carrotCost > 0) inventory.DecreaseCarrot(carrotCost);
 
+        RecordDiscoveredCoinCost(moneyCost);
         // 레벨업
         node.currentLevel++;
 
@@ -315,6 +326,7 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
 
         // 재화 차감 및 검사 로직 생략 (비용 없이 레벨업 진행)
 
+        RecordDiscoveredCoinCost(node.GetLevelCoinCost(node.currentLevel + 1));
         // 레벨업
         node.currentLevel++;
 
@@ -418,6 +430,7 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
     {
         _saveData.prestigeLevel = prestigeLevel;
         _saveData.skillExperience = skillExperience;
+        _saveData.highestDiscoveredCoinCost = HighestDiscoveredCoinCost;
         _saveData.skillSaveDatas.Clear();
 
         foreach (var pair in skillNodeMap)
@@ -441,6 +454,8 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
     {
         prestigeLevel = _data.prestigeLevel;
         skillExperience = _data.skillExperience;
+        HighestDiscoveredCoinCost = Math.Max(0L, _data.highestDiscoveredCoinCost);
+        bool restoreLegacyCosts = HighestDiscoveredCoinCost == 0L;
 
         if (_data.skillSaveDatas == null) return;
 
@@ -453,6 +468,12 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
             if (skillNodeMap.TryGetValue(type, out SkillNode node))
             {
                 node.currentLevel = data.currentLevel;
+                if (restoreLegacyCosts)
+                {
+                    int acquiredLevels = Mathf.Min(node.currentLevel, node.maxLevel);
+                    for (int level = 1; level <= acquiredLevels; level++)
+                        RecordDiscoveredCoinCost(node.GetLevelCoinCost(level));
+                }
 
                 // 스킬 효과 재적용 (각 레벨에 대해 이벤트를 발송해야 할 수도 있으나, 
                 // 현재 구조상 마지막 레벨의 효과만 발송해도 누적되는지 확인 필요.
@@ -597,6 +618,31 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
         int index = _region - FirstGimmickRegion;
         return index >= 0 && index < RegionGimmickSkills.Length ? RegionGimmickSkills[index] : null;
     }
+
+    public int GetGimmickRegion(SkillType _type)
+    {
+        for (int region = FirstGimmickRegion; region <= LastGimmickRegion; region++)
+        {
+            if (Array.IndexOf(GetRegionGimmickSkills(region), _type) >= 0)
+                return region;
+        }
+
+        return 0;
+    }
+
+    public int GetFirstLockedPrestigeLevel()
+    {
+        for (int region = FirstGimmickRegion; region <= LastGimmickRegion; region++)
+        {
+            int targetLevel = GetRegionGatePrestigeLevel(region);
+            if (targetLevel > prestigeLevel && IsRegionGateLocked(targetLevel))
+                return targetLevel;
+        }
+
+        return MaxPrestigeLevel + 1;
+    }
+
+    internal static int GetRegionGatePrestigeLevel(int region) => region * PrestigeLevelsPerRegion;
 
     public void RequestSkillValuePreviewData(SkillType _type)
     {

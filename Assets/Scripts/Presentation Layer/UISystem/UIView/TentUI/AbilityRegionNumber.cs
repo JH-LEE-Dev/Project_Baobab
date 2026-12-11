@@ -31,8 +31,59 @@ public class AbilityRegionNumber : MonoBehaviour
     private int contentWidth;
     private int shownCurrent = int.MinValue;
     private int shownMax = int.MinValue;
+    private Image icon;
+    private int iconInkWidth;
+    private int iconInkStart;
 
     public RawImage Image => image;
+
+    public void SetIcon(Sprite sprite)
+    {
+        if (sprite == null)
+        {
+            if (icon != null)
+                icon.enabled = false;
+            iconInkWidth = 0;
+        }
+        else
+        {
+            if (icon == null)
+            {
+                var go = new GameObject("Area Icon", typeof(RectTransform), typeof(Image));
+                go.layer = gameObject.layer;
+                icon = go.GetComponent<Image>();
+                icon.rectTransform.SetParent(transform, false);
+                icon.raycastTarget = false;
+            }
+
+            icon.enabled = true;
+            icon.sprite = sprite;
+            icon.rectTransform.sizeDelta = sprite.rect.size;
+            iconInkStart = 0;
+            iconInkWidth = Mathf.RoundToInt(sprite.rect.width);
+            if (HUD_BuffPixelUtil.TryGetSpritePixels(sprite, out var pixels, out int width, out int height))
+            {
+                int left = width;
+                int right = -1;
+                for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    if (pixels[y * width + x].a == 0)
+                        continue;
+                    left = Mathf.Min(left, x);
+                    right = Mathf.Max(right, x);
+                }
+                if (right >= left)
+                {
+                    iconInkStart = left;
+                    iconInkWidth = right - left + 1;
+                }
+            }
+        }
+
+        if (contentWidth > 0)
+            ApplyRect();
+    }
 
     public void SetFraction(int _current, int _max)
     {
@@ -205,7 +256,14 @@ public class AbilityRegionNumber : MonoBehaviour
         _rect.anchorMax = new Vector2(0.5f, 0.5f);
         _rect.pivot = new Vector2(0f, 0f);
         _rect.sizeDelta = new Vector2(contentWidth, Height);
-        _rect.anchoredPosition = new Vector2(-(contentWidth / 2), baselineY);
+        int iconAdvance = iconInkWidth > 0 ? iconInkWidth + 2 : 0;
+        int left = -(contentWidth + iconAdvance) / 2;
+        _rect.anchoredPosition = new Vector2(left + iconAdvance, baselineY);
+        if (icon != null && icon.enabled)
+        {
+            icon.rectTransform.pivot = new Vector2(0f, 0.5f);
+            icon.rectTransform.anchoredPosition = new Vector2(left - iconInkStart, baselineY + Height * 0.5f);
+        }
     }
 
     private void OnDestroy()

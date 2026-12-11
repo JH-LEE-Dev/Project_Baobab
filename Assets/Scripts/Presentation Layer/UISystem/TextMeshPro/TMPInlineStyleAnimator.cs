@@ -14,6 +14,7 @@ namespace PresentationLayer.UISystem
     public sealed class TMPInlineStyleAnimator : MonoBehaviour, ITextPreprocessor
     {
         private const int MaxColorCount = 5;
+        internal const float DefaultColorCycleDuration = 0.75f;
 
         private struct ColorStyle
         {
@@ -33,7 +34,7 @@ namespace PresentationLayer.UISystem
         [SerializeField] private bool animateInEditMode = true;
 
         [Header("Color")]
-        [SerializeField] private float colorCycleDuration = 0.75f;
+        [SerializeField] private float colorCycleDuration = DefaultColorCycleDuration;
 
         [Header("Pixel Snap")]
         [Tooltip("Shake/Char_shake/Wave 오프셋을 360p 기준 1픽셀(캔버스 1유닛) 단위로 반올림한다. 고해상도에서도 저해상도의 픽셀 단위 움직임으로 보인다.")]
@@ -811,14 +812,21 @@ namespace PresentationLayer.UISystem
 
         private Color32 GetCharacterColor(float _time, CharacterStyle _style)
         {
-            if (_style.colorStyle.enabled == false || _style.colorStyle.colors == null || _style.colorStyle.colors.Length == 0)
+            if (!_style.colorStyle.enabled)
                 return Color.white;
 
-            Color32[] colors = _style.colorStyle.colors;
-            if (colors.Length == 1 || colorCycleDuration <= 0.0f)
+            return EvaluateColorCycle(_style.colorStyle.colors, _time, colorCycleDuration);
+        }
+
+        internal static Color32 EvaluateColorCycle(Color32[] colors, float time, float duration)
+        {
+            if (colors == null || colors.Length == 0)
+                return Color.white;
+
+            if (colors.Length == 1 || duration <= 0f)
                 return colors[0];
 
-            float progress = Mathf.Repeat(_time / colorCycleDuration, 1.0f);
+            float progress = Mathf.Repeat(time / duration, 1f);
             float scaledProgress = progress * colors.Length;
             int startIndex = Mathf.FloorToInt(scaledProgress) % colors.Length;
             int endIndex = (startIndex + 1) % colors.Length;

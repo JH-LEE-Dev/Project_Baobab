@@ -1,6 +1,7 @@
 using System;
 using PresentationLayer.UISystem.CustomNumber;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class UIView_Tent : UIView
 {
@@ -16,6 +17,9 @@ public class UIView_Tent : UIView
     [SerializeField] private UI_TentAbilityComponent abilityUIComponent;
     [SerializeField] private RectTransform moneyPivot;
     [SerializeField] private GameObject currencyCounterHUDPrefab;
+    [SerializeField] private Sprite costSortingIcon;
+    [SerializeField] private Sprite costFilterShoulderIcon;
+    [SerializeField] private Sprite[] costTierGlyphs;
 
     [Header("Tutorial HUD Presentation")]
     [SerializeField, Min(0.0f)] private float tutorialHUDRevealDelay = 0.2f;
@@ -25,6 +29,8 @@ public class UIView_Tent : UIView
     private AbilityHUD abilityHUD;
     private CanvasGroup abilityHUDCanvasGroup;
     private CanvasGroup coinCounterCanvasGroup;
+    private CanvasGroup costFilterCanvasGroup;
+    private AbilityCostFilter costFilter;
 
     private bool isInitialOpen = false;
     private bool playSoundsForCurrentPresentation;
@@ -60,6 +66,7 @@ public class UIView_Tent : UIView
     // Tent UI가 사용하는 하위 컴포넌트들을 초기화한다.
     private void InitializeComponents()
     {
+        InitializeCostFilter();
         abilityUIComponent?.Initialize(skillSystemProvider, viewCtx?.inputManager, viewCtx?.localizationManager);
         InitializeMoneyCounters();
         ApplyTutorialHUDAlpha(tutorialHUDAlpha);
@@ -84,6 +91,27 @@ public class UIView_Tent : UIView
 
         if (moneyPivot == null)
             moneyPivot = FindChildByName(transform, "MoneyPivot") as RectTransform;
+    }
+
+    private void InitializeCostFilter()
+    {
+        if (costFilter != null || abilityUIComponent == null || costSortingIcon == null || costTierGlyphs == null ||
+            costTierGlyphs.Length != 4 || Array.Exists(costTierGlyphs, sprite => sprite == null))
+            return;
+
+        if (moneyPivot == null)
+            moneyPivot = FindChildByName(transform, "MoneyPivot") as RectTransform;
+        if (moneyPivot == null)
+            return;
+
+        var filterObject = new GameObject("Cost Filter", typeof(RectTransform), typeof(Image), typeof(Button),
+            typeof(CanvasGroup), typeof(AbilityCostFilter));
+        filterObject.layer = moneyPivot.gameObject.layer;
+        filterObject.transform.SetParent(moneyPivot.parent, false);
+        costFilterCanvasGroup = filterObject.GetComponent<CanvasGroup>();
+        costFilter = filterObject.GetComponent<AbilityCostFilter>();
+        costFilter.Initialize(moneyPivot, costSortingIcon, costTierGlyphs, costFilterShoulderIcon, abilityUIComponent);
+        abilityUIComponent.BindCostFilter(costFilter);
     }
 
     // 능력창이 열려 있는 동안 입력 처리와 상태 갱신을 진행한다.
@@ -412,6 +440,9 @@ public class UIView_Tent : UIView
 
         ApplyCanvasGroupAlpha(abilityHUDCanvasGroup, tutorialHUDAlpha);
         ApplyCanvasGroupAlpha(coinCounterCanvasGroup, tutorialHUDAlpha);
+        ApplyCanvasGroupAlpha(costFilterCanvasGroup, tutorialHUDAlpha);
+        if (costFilterCanvasGroup != null)
+            costFilterCanvasGroup.interactable = costFilterCanvasGroup.blocksRaycasts = tutorialHUDAlpha > 0.01f;
     }
 
     private CanvasGroup GetOrAddCanvasGroup(GameObject _target)

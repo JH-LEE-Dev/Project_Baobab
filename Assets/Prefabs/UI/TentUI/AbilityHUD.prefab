@@ -445,6 +445,10 @@ MonoBehaviour:
   number: {fileID: 6211937864566188114}
   numberRoot: {fileID: 4995184044251358822}
   fillMaterialTemplate: {fileID: 2100000, guid: 4b0041fde5da33e498494c4db19fc020, type: 2}
+  regionIcons:
+  - {fileID: 21300000, guid: cb24916800a67a74b8af59f97c0ef4e7, type: 3}
+  - {fileID: 21300000, guid: f78526c2466989d46a289c2d0a317dc9, type: 3}
+  - {fileID: 21300000, guid: 41cbcf8ffe650a645a5970a95317c768, type: 3}
   fullColor: {r: 0.34509805, g: 0.84313726, b: 0.9490196, a: 1}
 --- !u!1 &4034657515482584019
 GameObject:
@@ -493,12 +497,12 @@ GameObject:
   - component: {fileID: 7782251269782864270}
   - component: {fileID: 7618873546070736598}
   m_Layer: 5
-  m_Name: FlowerPivot
+  m_Name: Level Digit Source
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &913802642584626678
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1163,8 +1167,21 @@ MonoBehaviour:
   fillImage: {fileID: 7556093624110330012}
   fontMakerForBar: {fileID: 2667846567939392531}
   maxExperienceSprite: {fileID: 21300000, guid: 11986ca14e06ac74c8abfd8024abe6e1, type: 3}
-  fontMakerForFlowerStack: {fileID: 3869543332551439926}
   barFontMotionPlayer: {fileID: 7818384371705231086}
+  levelLabel: {fileID: 21300000, guid: 9e5081b29df839b4ebbccf9c81534ec7, type: 3}
+  levelDigits:
+  - {fileID: 21300000, guid: fd54dd86a865725408f1c68f5e0f85ce, type: 3}
+  - {fileID: 21300000, guid: 4b61233f5194df94a97941e9a715f2a6, type: 3}
+  - {fileID: 21300000, guid: 3b5086c4c1106fe439214ca88f69ebf2, type: 3}
+  - {fileID: 21300000, guid: 26ec6cfc7c4a0c046b624b05c029e370, type: 3}
+  - {fileID: 21300000, guid: 4d6d56277ceb15242a26f876a9ee38c4, type: 3}
+  - {fileID: 21300000, guid: aa8931fb0e954c34695ce8b010449d88, type: 3}
+  - {fileID: 21300000, guid: 80ebad6da8aa7124ebf6835ff1f1cd25, type: 3}
+  - {fileID: 21300000, guid: 55d55453215d23f4d97fb7ecc8f4d8fe, type: 3}
+  - {fileID: 21300000, guid: 0a62482f62b0400498711ed169f74693, type: 3}
+  - {fileID: 21300000, guid: bfd6730166c875e43a6d9a56f56d76f9, type: 3}
+  levelDisplayParent: {fileID: 4320669372818654834}
+  levelRightInset: 8
   levelUpSpriteEffectRoot: {fileID: 3009689682171308371}
   levelUpAboveEffectImage: {fileID: 4339682024040492222}
   levelUpAboveEffectFrames:
@@ -1246,12 +1263,11 @@ MonoBehaviour:
   resetShakeVibrato: 60
   lockSprite: {fileID: 21300000, guid: 8f60560be2c3a384cbbfb149f0bf6982, type: 3}
   regionBar: {fileID: 457460400374393274}
-  flowerPivot: {fileID: 913802642584626678}
+  regionGateHintFont: {fileID: 11400000, guid: 4909044e3da435245a063b33ac595034, type: 2}
   regionFontExperienceMotionTag: RegionExperience
   regionBarShownY: -15
   regionBarDropDelay: 0.15
   regionBarDropDuration: 0.7
-  flowerStack: 0
   flowerObjectPivot: {fileID: 3177250869080350349}
   flowerVisualPrefab: {fileID: 7275742710314546911, guid: 3134aad6ce36cd940b77cf386ec14930, type: 3}
   flowerObjectMinX: -55
@@ -1259,12 +1275,9 @@ MonoBehaviour:
   flowerObjectMinY: 0
   flowerObjectMaxY: 2
   flowerObjectRandomOffsetX: 2
-  flowerStackPopScale: 1.8
-  flowerStackPopDuration: 0.45
   flowerObjectPositions: []
   debugEffectExperience: 50
   debugEffectMaxExperience: 50
-  debugEffectFlowerStack: 3
 --- !u!223 &951415046715606095
 Canvas:
   m_ObjectHideFlags: 0
@@ -1721,7 +1734,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8443237922729590139, guid: 97d3436c2b4a2b04999ff852ad959c92, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 23
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8443237922729590139, guid: 97d3436c2b4a2b04999ff852ad959c92, type: 3}
       propertyPath: m_SizeDelta.y
@@ -1945,7 +1958,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1856791263693798459, guid: 97d3436c2b4a2b04999ff852ad959c92, type: 3}
       propertyPath: m_Name
-      value: FontMaker_For_FlowerStack
+      value: LevelDigitTemplate
       objectReference: {fileID: 0}
     - target: {fileID: 2609300829220485911, guid: 97d3436c2b4a2b04999ff852ad959c92, type: 3}
       propertyPath: m_IsActive
@@ -2092,17 +2105,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 97d3436c2b4a2b04999ff852ad959c92, type: 3}
---- !u!114 &3869543332551439926 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 744114621388400001, guid: 97d3436c2b4a2b04999ff852ad959c92, type: 3}
-  m_PrefabInstance: {fileID: 4602891465212957623}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8e9c7a763e4e4c14a8f15e57c0d84237, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!224 &5389869008974868172 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 8443237922729590139, guid: 97d3436c2b4a2b04999ff852ad959c92, type: 3}

@@ -79,7 +79,10 @@ public static class HUD_BuffPixelUtil
 
             if (null != _readback)
             {
-                Object.Destroy(_readback);
+                if (Application.isPlaying)
+                    Object.Destroy(_readback);
+                else
+                    Object.DestroyImmediate(_readback);
             }
         }
 
