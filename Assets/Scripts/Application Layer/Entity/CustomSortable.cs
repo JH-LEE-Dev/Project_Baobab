@@ -11,6 +11,7 @@ public class CustomSortable : MonoBehaviour
     // 내부 의존성 및 설정
     private static readonly List<SpriteRenderer> tempRenderers = new List<SpriteRenderer>(32);
     private SortingGroup sortingGroup;
+    private Transform excludedRoot;   // 이 아래 렌더러는 정렬 순서를 넣지 않는다(ExcludeChildRenderers)
     [SerializeField] private int offset;
     [SerializeField] private int precision = 100;
     protected float height = 0;
@@ -80,6 +81,30 @@ public class CustomSortable : MonoBehaviour
         if (spriteRenderers.Count == 0)
         {
             spriteRenderers.AddRange(GetComponentsInChildren<SpriteRenderer>(true));
+        }
+
+        RemoveExcludedRenderers();
+    }
+
+    /// <summary>
+    /// _root 아래 렌더러는 이 정렬기가 정렬 순서를 넣지 않는다(지금 모인 것은 빼고, 나중에 Initialize로 다시 모아도 뺀다).
+    /// 자기 정렬 순서를 따로 넣는 것(캐릭터 강조 표시 조각)이 쓴다 - 매 프레임 두 번 덮어쓰지 않게.
+    /// </summary>
+    public void ExcludeChildRenderers(Transform _root)
+    {
+        excludedRoot = _root;
+        RemoveExcludedRenderers();
+    }
+
+    private void RemoveExcludedRenderers()
+    {
+        if (null == excludedRoot) return;
+
+        for (int i = spriteRenderers.Count - 1; i >= 0; i--)
+        {
+            SpriteRenderer _renderer = spriteRenderers[i];
+            if (null != _renderer && _renderer.transform.IsChildOf(excludedRoot))
+                spriteRenderers.RemoveAt(i);
         }
     }
 

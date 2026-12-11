@@ -17,7 +17,8 @@ using UnityEngine.Rendering;
 ///   1) 표시: 캐릭터 모양에 스텐실 128(+ 화면 색 상한)  2) 윤곽(윤곽 모드)  3) 반전(반전 모드, 128 지움)  4) 캐릭터 그림  5) 지우기(128 지움)
 ///   - 정렬 그룹(SortingGroup)으로 묶으면 그룹 사이에서 스텐실이 이어지지 않았다(임시 씬 렌더로 확인). 그래서 그룹을 쓰지 않는다.
 ///   - 캐릭터의 CustomSortable은 초기화 때 자식 SpriteRenderer를 모두 모아 정렬 순서를 매 프레임 덮어쓴다. 조각이 그보다 먼저 생기면
-///     같이 모이므로, 캐릭터 LateUpdate(CustomSortable·도끼 순서) 뒤에 도는 이 컴포넌트가 매 프레임 다시 넣는다.
+///     같이 모이므로, 조각 묶음을 만들 때 부모 정렬기들에서 뺀다(ExcludeChildRenderers - 나중에 다시 모아도 빠진다).
+///     조각의 정렬 순서는 이 컴포넌트만 넣는다(달라졌을 때만).
 ///   - 캐릭터 그림 조각은 원본끼리의 정렬 순서 차이(도끼가 몸통 앞/뒤로 바뀌는 것)를 그대로 옮긴다. 차이가 같으면 자리·정렬 기준점이
 ///     원본과 같으므로 앞뒤가 원본과 같은 규칙으로 정해진다.
 /// 셰이더 설명은 CharacterHighlight.shader 참고.
@@ -239,6 +240,11 @@ public class CharacterHighlightOverlay : MonoBehaviour
         // 조각은 캐릭터와 같은 레이어에 둔다(카메라 컬링 마스크를 캐릭터와 똑같이 따르게).
         overlayRoot = new GameObject("CharacterHighlight") { layer = gameObject.layer };
         overlayRoot.transform.SetParent(transform, false);
+
+        // 캐릭터 정렬기가 조각까지 모아 매 프레임 순서를 덮어쓰고 이 컴포넌트가 다시 넣던 것을 없앤다.
+        // 조각은 꺼져 있으면 그려지지 않고, 켤 때는 CopyPart가 순서를 먼저 넣으므로 그려지는 순서는 같다.
+        CustomSortable[] sortables = GetComponentsInParent<CustomSortable>(true);
+        for (int i = 0; i < sortables.Length; i++) sortables[i].ExcludeChildRenderers(overlayRoot.transform);
 
         int count = sources.Length;
         maskParts = CreateGroup("Mask", count, maskMaterial);

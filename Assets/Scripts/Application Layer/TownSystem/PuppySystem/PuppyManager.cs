@@ -89,6 +89,8 @@ public class PuppyManager : MonoBehaviour
 
     // 강아지가 웬만하면 들어가 머물지 않을 상호작용 영역(집·상점·원목 상자). 섬 일주 중에 지나가는 건 막지 않는다.
     private readonly List<Collider2D> avoidZones = new List<Collider2D>(4);
+    // 피할 영역 경계 상자 사전 확인에 더하는 여유(월드 단위). 결과가 바뀌지 않게 넉넉히 둔다.
+    private const float AvoidZoneBoundsSlack = 0.05f;
 
     private bool bInTown = false;
 
@@ -526,6 +528,19 @@ public class PuppyManager : MonoBehaviour
         Collider2D _zone = avoidZones[_zoneIndex];
         if (false == IsZoneActive(_zone)) return false;
 
+        // 영역 모양이 경계 상자 안에 들어 있으면, 점이 경계 상자에서 여유보다 멀 때 모양에서도 여유보다 멀다(결과 false).
+        // 그때는 물리 질의(ClosestPoint)를 건너뛴다. 경계 근처의 부동소수 오차를 피하려고 상자 쪽 여유를 조금 더 둔다.
+        // 모서리를 둥글린(edgeRadius) 박스 등은 경계 상자가 둥근 테두리를 다 담지 못해(대조에서 불일치) 늘 질의한다.
+        if (true == IsBoundsContainingShape(_zone))
+        {
+            Bounds _bounds = _zone.bounds;
+            float _reach = avoidZoneMargin + AvoidZoneBoundsSlack;
+            Vector3 _min = _bounds.min;
+            Vector3 _max = _bounds.max;
+            if (_point.x < _min.x - _reach || _point.x > _max.x + _reach || _point.y < _min.y - _reach || _point.y > _max.y + _reach)
+                return false;
+        }
+
         // 안쪽이면 ClosestPoint가 _point 자신을 돌려준다.
         return (_zone.ClosestPoint(_point) - _point).sqrMagnitude <= avoidZoneMargin * avoidZoneMargin;
     }
@@ -566,6 +581,13 @@ public class PuppyManager : MonoBehaviour
         }
 
         return _bFound;
+    }
+
+    // Collider2D.bounds가 모양 전체를 담는 종류(대조로 확인: 둥글리지 않은 박스·원·캡슐·다각형).
+    private static bool IsBoundsContainingShape(Collider2D _zone)
+    {
+        if (_zone is BoxCollider2D _box) return 0f == _box.edgeRadius;
+        return _zone is CircleCollider2D || _zone is CapsuleCollider2D || _zone is PolygonCollider2D;
     }
 
     private static bool IsZoneActive(Collider2D _zone)

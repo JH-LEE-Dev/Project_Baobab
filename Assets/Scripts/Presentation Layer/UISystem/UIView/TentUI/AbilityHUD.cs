@@ -567,6 +567,13 @@ public class AbilityHUD : MonoBehaviour
     private void ApplyRegionValues(RegionState _region)
     {
         BindReferencesIfNeeded();
+        ApplyBoundRegionValues(_region);
+    }
+
+    // 참조가 이미 잡힌 뒤에 매 프레임 부르는 곳(UpdateResetDrain)용. 그 연출은 PlayResetExperienceEffect가
+    // BindReferencesIfNeeded를 부른 뒤에만 돌므로, 매 프레임 입자 목록을 다시 모으고(할당) 설정을 다시 넣지 않는다.
+    private void ApplyBoundRegionValues(RegionState _region)
+    {
         if (null == regionBar)
             return;
 
@@ -842,7 +849,7 @@ public class AbilityHUD : MonoBehaviour
         {
             int _regionExperience = Mathf.RoundToInt(Mathf.Lerp(regionResetTarget.Limit, regionResetTarget.Experience, _progress));
             regionState = new RegionState(regionResetTarget.Region, _regionExperience, regionResetTarget.Limit);
-            ApplyRegionValues(regionState);
+            ApplyBoundRegionValues(regionState);
         }
 
         ApplyResetFlashColors(resetColorDuration + (resetDrainDuration * _progress), _progress);
