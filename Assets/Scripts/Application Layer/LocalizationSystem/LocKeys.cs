@@ -600,6 +600,11 @@ public static class LocKeys
         public const int dataConsentDeclined = 18874483;
         public const int characterHighlightOutline = 18874497;
         public const int characterHighlightSilhouette = 18874498;
+        public const int highlightColorWhite = 18874499;
+        public const int highlightColorYellow = 18874500;
+        public const int highlightColorCyan = 18874501;
+        public const int highlightColorPink = 18874502;
+        public const int highlightColorLime = 18874503;
         public const int language = 18874569;
         public const int resolution = 18874570;
         public const int windowMode = 18874571;
@@ -618,6 +623,7 @@ public static class LocKeys
         public const int virtualCursorSensitivity = 18874584;
         public const int dataConsent = 18874585;
         public const int characterHighlight = 18874586;
+        public const int highlightColor = 18874587;
         public const int tabGameplay = 18874669;
         public const int tabSound = 18874670;
         public const int tabGraphic = 18874671;

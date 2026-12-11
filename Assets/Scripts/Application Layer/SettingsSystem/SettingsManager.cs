@@ -551,6 +551,29 @@ public class SettingsManager : MonoBehaviour
         ApplyGraphicsSettingsLive();
     }
 
+    /// <summary>
+    /// 캐릭터 강조 표시 색을 순환시킵니다. 강조 표시와 같이 고르는 즉시 그래픽 설정을 알립니다. (저장은 CommitChanges)
+    /// </summary>
+    public void CycleCharacterHighlightColor(int _delta)
+    {
+        EnsureLoaded();
+
+        ECharacterHighlightColor _next = (ECharacterHighlightColor)IterateEnum((int)current.characterHighlightColor, SettingsData.CHARACTER_HIGHLIGHT_COLOR_COUNT, _delta);
+        SetCharacterHighlightColor(_next);
+    }
+
+    /// <summary>캐릭터 강조 표시 색을 직접 지정하고 바로 반영합니다. (되돌리기용)</summary>
+    public void SetCharacterHighlightColor(ECharacterHighlightColor _value)
+    {
+        EnsureLoaded();
+        if (_value == current.characterHighlightColor) return;
+
+        current.characterHighlightColor = _value;
+        MarkDirty();
+
+        ApplyGraphicsSettingsLive();
+    }
+
     public void SetCameraShake(float _val) { EnsureLoaded(); current.cameraShake = _val; MarkDirty(); }
     public void SetCrosshairBrightness(float _val) { EnsureLoaded(); current.crosshairBrightness = _val; MarkDirty(); }
     public void SetChromaticAberration(float _val) { EnsureLoaded(); current.chromaticAberration = _val; MarkDirty(); }

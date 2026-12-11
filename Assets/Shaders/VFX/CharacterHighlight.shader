@@ -1,13 +1,10 @@
 Shader "Custom/VFX/CharacterHighlight"
 {
-    // 옵션 "캐릭터 강조 표시"용(CharacterHighlightOverlay). 캐릭터 스프라이트 모양(알파 0.5 이상인 칸)만 쓰고 원래 색은 쓰지 않는다
-    // (캐릭터 그림 자체는 오버레이가 원본 재질로 따로 그린다).
-    // 한 셰이더를 재질 값만 바꿔 네 역할로 쓴다(CharacterHighlightOverlay.CreateMaterials가 정한다).
-    //   표시(Mask)    : 캐릭터 모양에 스텐실 128을 찍으면서 화면 색을 1 이하로 자른다(BlendOp Min, 흰색).
-    //                   자르기는 반전 전에 필요하다(HDR 화면은 1을 넘을 수 있고 1 - 색이 음수가 된다).
+    // 옵션 "캐릭터 강조 표시 - 윤곽선"용(CharacterHighlightOverlay). 캐릭터 스프라이트 모양(알파 0.5 이상인 칸)만 쓰고 원래 색은 쓰지 않는다
+    // (캐릭터 그림 자체는 오버레이가 원본 재질로 따로 그린다). 실루엣 모드는 CharacterOcclusionSilhouette.shader를 쓴다.
+    // 한 셰이더를 재질 값만 바꿔 세 역할로 쓴다(CharacterHighlightOverlay.CreateMaterials가 정한다).
+    //   표시(Mask)    : 화면 색은 그대로 두고(Blend Zero One) 캐릭터 모양에 스텐실 128을 찍는다.
     //   윤곽(Outline) : 1픽셀씩 밀린 사본 4장. 128이 없는 칸(캐릭터 바깥)에만 _Color를 칠한다.
-    //   반전(Invert)  : 화면 색을 1 - 색으로 바꾼다(Blend OneMinusDstColor Zero). 128이 있는 칸만, 한 번만 하고 128을 지운다
-    //                   (몸통·얼굴·도끼가 겹친 칸을 두 번 반전하면 원래 색으로 돌아오기 때문이다).
     //   지우기(Clear) : 화면 색은 그대로 두고(Blend Zero One) 캐릭터 모양의 128을 지운다(마지막).
     // 스텐실 비트 128은 다른 셰이더가 쓰지 않는다(나무 윤곽 32·64, 그림자 4, 물 1·2, 나무 표식 16).
     Properties
