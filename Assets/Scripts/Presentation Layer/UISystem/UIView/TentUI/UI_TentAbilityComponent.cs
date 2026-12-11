@@ -272,11 +272,11 @@ public class UI_TentAbilityComponent : MonoBehaviour
     private readonly Texture2D[] areaIconShineSheets = new Texture2D[3];
     private RectTransform areaIconOverlay;
     private double areaIconShineStartTime;
+    private int areaIconPrestigeLevel = -1;
     private AbilityCostFilter costFilter;
     private AbilityCostTier costTier;
     private bool padCostFilterShoulderWasHeld;
     private readonly HashSet<SkillType> costFilterMatches = new HashSet<SkillType>();
-    internal float NodeZoom => currentZoom;
     internal double AreaIconShineElapsed => Time.unscaledTimeAsDouble - areaIconShineStartTime;
     [SerializeField] private float gridCellSize = 32f;
     [SerializeField] private int prewarmNodePoolCount = 64;
@@ -657,7 +657,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
         if (padCursorRect != null || padCursorSprite == null)
             return;
 
-        RectTransform _parent = transform as RectTransform;
+        RectTransform _parent = abilityBackground;
         if (_parent == null)
             return;
 
@@ -886,10 +886,33 @@ public class UI_TentAbilityComponent : MonoBehaviour
             var overlay = new GameObject("Node Area Icon Overlay", typeof(RectTransform));
             overlay.layer = moveTarget.gameObject.layer;
             areaIconOverlay = (RectTransform)overlay.transform;
-            areaIconOverlay.SetParent(moveTarget, false);
+            areaIconOverlay.SetParent(abilityBackground, false);
             areaIconOverlay.sizeDelta = Vector2.zero;
         }
         node.SetRegionIcon(sprite, areaIconShineSheets[index], areaIconOverlay, index);
+        int prestigeLevel = skillSystemProvider?.GetCurrentPrestigeLevel() ?? 0;
+        node.SetRegionIconCleared(prestigeLevel >= SkillManager.GetRegionGatePrestigeLevel(index + 2), false);
+    }
+
+    private void RefreshNodeAreaIconProgress(bool animate)
+    {
+        // Keep the old glyphs visible while the HUD is still draining the old region bar.
+        if (animate && abilityHUD != null && abilityHUD.IsPrestigeResetPlaying)
+            return;
+
+        int level = skillSystemProvider?.GetCurrentPrestigeLevel() ?? 0;
+        if (animate && areaIconPrestigeLevel == level)
+            return;
+
+        areaIconPrestigeLevel = level;
+        foreach (AbilityNode node in spawnedNodes)
+        {
+            if (node == null || node.AreaIconRegion == 0)
+                continue;
+
+            bool cleared = level >= SkillManager.GetRegionGatePrestigeLevel(node.AreaIconRegion);
+            node.SetRegionIconCleared(cleared, animate);
+        }
     }
 
     private static Texture2D CreateAreaIconShineSheet(Sprite sprite)
@@ -2162,6 +2185,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
             return;
         }
 
+        RefreshNodeAreaIconProgress(true);
         bool boundsAdjusted = EnsureViewWithinBounds();
 
         if (isOpeningZoomReveal || isCircleRevealPlaying)
@@ -2260,7 +2284,6 @@ public class UI_TentAbilityComponent : MonoBehaviour
             if (_showPadCursor)
             {
                 SetPadCursorAlphaImmediate(1f);
-                padCursorRect.SetAsLastSibling();
                 CenterPadCursor();
                 padInputSuppressedFrame = Time.frameCount;
                 TryAcquirePadInputFocus(_forceRefresh);
@@ -2272,7 +2295,10 @@ public class UI_TentAbilityComponent : MonoBehaviour
         }
 
         if (_showPadCursor)
+        {
             ActivatePadSelectionCursorIdle();
+            RefreshPadCursorDrawOrder();
+        }
         else
         {
             ReleasePadInputFocus();
@@ -2321,7 +2347,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
             MovePadCursorOnGrid(_screenDelta);
         }
 
-        // 커서는 TentUI 최상단에 그리지만 실제 위치는 moveTarget의 그리드 좌표에서 매 프레임 투영한다.
+        // 커서의 화면 위치는 moveTarget의 그리드 좌표에서 매 프레임 투영한다.
         // 따라서 화면이 따라오면 노드와 마찬가지로 커서의 화면 위치도 함께 중앙 쪽으로 이동한다.
         UpdatePadCursorScreenPositionFromGrid();
 
@@ -2336,37 +2362,25 @@ public class UI_TentAbilityComponent : MonoBehaviour
         UpdatePadSelectionCursorMagnet();
         UpdatePadCursorAlpha();
 
-        // 툴팁이나 노드 이펙트가 런타임에 생성되어도 커서는 항상 TentUI 최상단에 둔다.
-        // 선택 커서를 맨 뒤로 보낸 다음 패드 커서를 맨 뒤로 보낸 것과 같은 최종 순서가 이미 맞으면 건드리지 않는다
-        // (매 프레임 두 커서의 순서를 맞바꿨다가 되돌리며 캔버스 계층을 바꾸던 것을 없앤다. 최종 순서는 같다).
-        if (false == ArePadCursorsAlreadyOnTop())
-        {
-            if (selectionCursorInstance != null)
-                selectionCursorInstance.transform.SetAsLastSibling();
-            padCursorRect.SetAsLastSibling();
-        }
+        RefreshPadCursorDrawOrder();
 
         return _viewChanged;
     }
 
-    private bool ArePadCursorsAlreadyOnTop()
+    private void RefreshPadCursorDrawOrder()
     {
-        Transform _padParent = padCursorRect.parent;
-        if (_padParent == null || padCursorRect.GetSiblingIndex() != _padParent.childCount - 1)
-            return false;
+        Transform parent = padCursorRect.parent;
+        Transform selection = selectionCursorInstance != null ? selectionCursorInstance.transform : null;
+        int lastIndex = parent.childCount - 1;
+        int padIndex = areaIconOverlay != null ? lastIndex - 1 : lastIndex;
+        if (padCursorRect.GetSiblingIndex() == padIndex &&
+            (selection == null || selection.GetSiblingIndex() == padIndex - 1) &&
+            (areaIconOverlay == null || areaIconOverlay.GetSiblingIndex() == lastIndex))
+            return;
 
-        if (selectionCursorInstance == null)
-            return true;
-
-        Transform _selection = selectionCursorInstance.transform;
-        Transform _selectionParent = _selection.parent;
-        if (_selectionParent == null)
-            return false;
-
-        int _expectedSelectionIndex = _selectionParent == _padParent
-            ? _padParent.childCount - 2
-            : _selectionParent.childCount - 1;
-        return _selection.GetSiblingIndex() == _expectedSelectionIndex;
+        selection?.SetAsLastSibling();
+        padCursorRect.SetAsLastSibling();
+        areaIconOverlay?.SetAsLastSibling();
     }
 
     private void MovePadCursorOnGrid(Vector2 _screenDelta)
@@ -2565,8 +2579,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
         if (selectionCursorInstance == null || padCursorRect == null)
             return;
 
-        // 패드 커서와 노드의 화면 투영 위치를 같은 좌표계에서 보간하기 위해 TentUI 루트로 옮긴다.
-        RectTransform _overlayParent = transform as RectTransform;
+        // 패드 커서와 노드의 화면 투영 위치를 같은 좌표계에서 보간하기 위해 패드 커서 부모로 옮긴다.
+        RectTransform _overlayParent = padCursorRect.parent as RectTransform;
         RectTransform _selectionRect = selectionCursorInstance.transform as RectTransform;
         if (_overlayParent == null || _selectionRect == null)
             return;
@@ -4340,6 +4354,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
     private void RefreshAbilityHUDImmediately()
     {
         BindAbilityHUDIfNeeded();
+        RefreshNodeAreaIconProgress(false);
 
         if (abilityHUD == null || skillSystemProvider == null)
             return;

@@ -107,8 +107,11 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     public bool IsCostFilterDimmed => CostFilterAlpha < 1f;
     private RectTransform areaIconLayoutRoot;
     private float areaIconInkWidth;
-    private float areaIconFrameBottom;
+    private Vector2 areaIconFrameCorner = Vector2.one;
     private float areaIconFrameWidth = 1f;
+    private bool areaIconCleared;
+    private float areaIconProgressAlpha = 1f;
+    private Tween areaIconFade;
     private RawImage areaIconShine;
     private int areaIconShineFrames;
     private int areaIconShineGroup;
@@ -116,6 +119,9 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     private const double AreaIconSweepDuration = 0.62;
     private const double AreaIconShineInterval = 1.5;
     private const double AreaIconShineCycle = AreaIconShineInterval * 3;
+    private const float AreaIconFadeDuration = 0.2f;
+
+    internal int AreaIconRegion => areaIcon != null && areaIcon.sprite != null ? areaIconShineGroup + 2 : 0;
 
     public SkillType SkillType => skillType;
     public string DisplayName => displayName;
@@ -171,6 +177,8 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         StopMaxLevelUpEffect();
         CancelHoverState();
         consumedRapidClick = false;
+        if (areaIconFade != null)
+            FinishAreaIconFade();
         if (areaIcon != null)
             areaIcon.gameObject.SetActive(false);
     }
@@ -190,6 +198,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
 
     private void OnDestroy()
     {
+        areaIconFade?.Kill(false);
         if (areaIcon == null || areaIconLayoutRoot == RectTransform)
             return;
 
@@ -201,6 +210,10 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
 
     public void SetRegionIcon(Sprite sprite, Texture2D shineSheet, RectTransform overlay = null, int shineGroup = 0)
     {
+        areaIconFade?.Kill(false);
+        areaIconFade = null;
+        areaIconCleared = false;
+        areaIconProgressAlpha = 1f;
         if (sprite == null)
         {
             if (areaIcon != null)
@@ -238,9 +251,46 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         lastShineFrame = -1;
         areaIconShine.enabled = false;
         CacheAreaIconInk(sprite);
-        CacheAreaIconFrameEdge();
+        CacheAreaIconFrameCorner();
         ApplyCostFilterIconAlpha();
         UpdateAreaIconVisibility();
+    }
+
+    internal void SetRegionIconCleared(bool cleared, bool animate)
+    {
+        if (areaIcon == null || (areaIconCleared == cleared && animate))
+            return;
+
+        areaIconCleared = cleared;
+        if (cleared && animate && areaIcon.isActiveAndEnabled)
+        {
+            areaIconFade = DOVirtual.Float(areaIconProgressAlpha, 0f, AreaIconFadeDuration, SetAreaIconProgressAlpha)
+                .SetEase(Ease.OutSine)
+                .SetUpdate(true)
+                .OnComplete(() =>
+                {
+                    areaIconFade = null;
+                    UpdateAreaIconVisibility();
+                });
+            return;
+        }
+
+        FinishAreaIconFade();
+    }
+
+    private void FinishAreaIconFade()
+    {
+        Tween fade = areaIconFade;
+        areaIconFade = null;
+        fade?.Kill(false);
+        SetAreaIconProgressAlpha(areaIconCleared ? 0f : 1f);
+        UpdateAreaIconVisibility();
+    }
+
+    private void SetAreaIconProgressAlpha(float alpha)
+    {
+        areaIconProgressAlpha = alpha;
+        ApplyCostFilterIconAlpha();
     }
 
     public void SetCostFilterDimmed(bool dimmed)
@@ -274,7 +324,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
             return;
 
         float alpha = areaIconLayoutRoot == RectTransform ? 1f : CostFilterAlpha;
-        areaIcon.color = new Color(1f, 1f, 1f, alpha);
+        areaIcon.color = new Color(1f, 1f, 1f, alpha * areaIconProgressAlpha);
         areaIconShine.color = areaIcon.color;
     }
 
@@ -303,13 +353,15 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         areaIcon.rectTransform.pivot = new Vector2((left + right + 1f) / (2f * width), 0.5f);
     }
 
-    private void CacheAreaIconFrameEdge()
+    private void CacheAreaIconFrameCorner()
     {
+        areaIconFrameCorner = Vector2.one;
+        areaIconFrameWidth = 1f;
         if (abilityBaseImage == null ||
             !HUD_BuffPixelUtil.TryGetSpritePixels(abilityBaseImage.sprite, out var pixels, out int width, out int height))
             return;
 
-        for (int y = 0; y < height; y++)
+        for (int y = height - 1; y >= 0; y--)
         {
             int left = 0;
             while (left < width && pixels[y * width + left].a == 0)
@@ -321,7 +373,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
             while (pixels[y * width + right].a == 0)
                 right--;
 
-            areaIconFrameBottom = y / (float)height;
+            areaIconFrameCorner = new Vector2((right + 1f) / width, (y + 1f) / height);
             areaIconFrameWidth = (right - left + 1f) / width;
             return;
         }
@@ -332,7 +384,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         if (areaIcon == null)
             return;
 
-        bool visible = isActiveAndEnabled && !visualHidden && areaIcon.sprite != null;
+        bool visible = isActiveAndEnabled && !visualHidden && areaIcon.sprite != null && areaIconProgressAlpha > 0f;
         areaIcon.gameObject.SetActive(visible);
         if (visible)
         {
@@ -348,14 +400,13 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
 
         RectTransform frame = abilityBaseImage.rectTransform;
         Rect bounds = frame.rect;
-        float bottomY = bounds.yMin + bounds.height * areaIconFrameBottom;
-        Vector3 bottom = frame.TransformPoint(new Vector3(bounds.center.x, bottomY, 0f));
+        Vector2 corner = bounds.min + Vector2.Scale(bounds.size, areaIconFrameCorner);
+        Vector3 worldCorner = frame.TransformPoint(corner);
         Vector3 frameWidth = frame.TransformVector(Vector3.right * (bounds.width * areaIconFrameWidth));
         float widthInOverlay = Mathf.Abs(areaIconLayoutRoot.InverseTransformVector(frameWidth).x);
-        float zoom = Mathf.Max(0.0001f, owner != null ? owner.NodeZoom : 1f);
-        float iconScale = Mathf.Min(1f / zoom, widthInOverlay / areaIconInkWidth);
+        float iconScale = Mathf.Min(1f, widthInOverlay / areaIconInkWidth);
         RectTransform iconRect = areaIcon.rectTransform;
-        Vector3 position = areaIconLayoutRoot.InverseTransformPoint(bottom);
+        Vector3 position = areaIconLayoutRoot.InverseTransformPoint(worldCorner);
         Vector3 scale = new Vector3(iconScale, iconScale, 1f);
         if (iconRect.localPosition != position)
             iconRect.localPosition = position;

@@ -12,6 +12,7 @@ Shader "UI/AbilityRegionFill"
         _Theme ("Theme (0 Spore, 1 Star, 2 Lava)", Float) = 0
         _FillTime ("Fill Time", Float) = 0
         _FullPulse ("Full Brightness Pulse", Range(0,1)) = 0
+        _FullHdrGain ("Full Pulse Peak HDR Gain", Range(1,5)) = 2.4
         _SporeTint ("Spore Tint", Color) = (0.79, 0.95, 0.54, 1)
         [HideInInspector] _StencilComp ("Stencil Comparison", Float) = 8
         [HideInInspector] _Stencil ("Stencil ID", Float) = 0
@@ -63,6 +64,7 @@ Shader "UI/AbilityRegionFill"
             sampler2D _MainTex;
             float4 _SpriteUVRect, _SpritePixelSize, _ClipRect;
             float _Theme, _FillTime, _FullPulse;
+            half _FullHdrGain;
             half4 _SporeTint;
 
             Varyings vert(appdata_full v)
@@ -204,6 +206,7 @@ Shader "UI/AbilityRegionFill"
                     themeColor = LavaColor(p, time);
 
                 themeColor = lerp(themeColor, half3(1, 1, 1), _FullPulse * 0.25h);
+                themeColor *= lerp(1.0h, _FullHdrGain, _FullPulse);
                 #ifdef UNITY_UI_CLIP_RECT
                 alpha *= UnityGet2DClipping(i.localPosition, _ClipRect);
                 #endif
