@@ -32,7 +32,7 @@ public sealed class AbilityLineRenderer
     private float gridCellSize;
     private Material lineMaterial;
     private bool hasConfiguredLineLayer;
-    private Func<SkillType, Color> lineColorResolver;
+    private Func<AbilityLineConnection, Color> lineColorResolver;
     private Func<SkillType, int> lineShineColorIndexResolver;
 
     public void Initialize(
@@ -42,7 +42,7 @@ public sealed class AbilityLineRenderer
         Canvas _rootCanvas,
         float _gridCellSize,
         Material _lineMaterial,
-        Func<SkillType, Color> _lineColorResolver,
+        Func<AbilityLineConnection, Color> _lineColorResolver,
         Func<SkillType, int> _lineShineColorIndexResolver)
     {
         abilityBackground = _abilityBackground;
@@ -327,7 +327,7 @@ public sealed class AbilityLineRenderer
 
             SkillType childSkillType = connection.ChildNode.SkillType;
             if (GetLineRevealProgress(childSkillType) != shiftSnapshotProgress[i] ||
-                GetLineColor(childSkillType) != shiftSnapshotColor[i] ||
+                GetLineColor(connection) != shiftSnapshotColor[i] ||
                 GetLineShineColorIndex(childSkillType) != shiftSnapshotShineIndex[i])
             {
                 return false;
@@ -559,7 +559,7 @@ public sealed class AbilityLineRenderer
             return;
 
         float connectionProgress = GetLineRevealProgress(_connection.ChildNode.SkillType);
-        Color color = GetLineColor(_connection.ChildNode.SkillType);
+        Color color = GetLineColor(_connection);
         int shineColorIndex = GetLineShineColorIndex(_connection.ChildNode.SkillType);
         shiftSnapshotCulled[_connectionIndex] = false;
         shiftSnapshotProgress[_connectionIndex] = connectionProgress;
@@ -1006,9 +1006,9 @@ public sealed class AbilityLineRenderer
                minY > viewRect.yMax + margin;
     }
 
-    private Color GetLineColor(SkillType _childSkillType)
+    private Color GetLineColor(AbilityLineConnection _connection)
     {
-        return lineColorResolver != null ? lineColorResolver(_childSkillType) : Color.white;
+        return lineColorResolver != null ? lineColorResolver(_connection) : Color.white;
     }
 
     private int GetLineShineColorIndex(SkillType _childSkillType)

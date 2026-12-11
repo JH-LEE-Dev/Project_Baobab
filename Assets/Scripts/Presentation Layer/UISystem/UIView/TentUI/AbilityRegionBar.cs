@@ -14,16 +14,19 @@ public class AbilityRegionBar : MonoBehaviour
     private const int FillLoopSeconds = 28900;
     private const int FillLoopSteps = FillLoopSeconds * FillStepsPerSecond;
     private const int FirstRegion = 2;
+    private const float FullPulsePeriod = 2f;
 
     private static readonly int SpriteUvRectId = Shader.PropertyToID("_SpriteUVRect");
     private static readonly int SpritePixelSizeId = Shader.PropertyToID("_SpritePixelSize");
     private static readonly int ThemeId = Shader.PropertyToID("_Theme");
     private static readonly int FillTimeId = Shader.PropertyToID("_FillTime");
+    private static readonly int FullPulseId = Shader.PropertyToID("_FullPulse");
 
     [SerializeField] private Image fillImage;
     [SerializeField] private AbilityRegionNumber number;
     [SerializeField] private RectTransform numberRoot;
     [SerializeField] private Material fillMaterialTemplate;
+    [SerializeField] private Sprite[] regionIcons;
     [SerializeField, Tooltip("대지역 경험치가 가득 찼을 때의 숫자 색(게임 공통 '가득 참' 색)")]
     private Color fullColor = new Color32(0x58, 0xD7, 0xF2, 0xFF);
 
@@ -36,10 +39,12 @@ public class AbilityRegionBar : MonoBehaviour
 #else
     private const bool bAllowEditModePreview = false;
 #endif
+    public static bool IsEditorPreviewEnabled => bAllowEditModePreview;
     private int region;
     private int experience;
     private int experienceLimit = 1;
     private bool bFullColorShown;
+    private float fullPulseTime;
     // 시간은 1/30초 칸 수(정수)로 세어 오래 켜 두어도 누적 오차 없이 되감는다.
     private int fillStep;
     private float fillStepTimer;
@@ -52,19 +57,27 @@ public class AbilityRegionBar : MonoBehaviour
     public RectTransform NumberRoot => numberRoot;
     public Image FillImage => fillImage;
     public int Region => region;
+    public Color FullColor => fullColor;
     public bool IsFull => experience >= experienceLimit;
 
     public void SetValues(int _region, int _experience, int _experienceLimit)
     {
+        bool wasFull = IsFull;
+        bool regionChanged = region != _region;
         experienceLimit = Mathf.Max(1, _experienceLimit);
         experience = Mathf.Clamp(_experience, 0, experienceLimit);
-        if (region != _region)
+        if (regionChanged)
         {
             region = _region;
             ApplyTheme();
+            int index = region - FirstRegion;
+            if (number != null)
+                number.SetIcon(regionIcons != null && index >= 0 && index < regionIcons.Length ? regionIcons[index] : null);
         }
 
         Refresh();
+        if (regionChanged || wasFull != IsFull)
+            ResetFullPulse();
     }
 
     public void Refresh()
@@ -180,7 +193,7 @@ public class AbilityRegionBar : MonoBehaviour
         if (null == fillMaterial)
             return;
 
-        fillMaterial.SetFloat(ThemeId, Mathf.Clamp(region - FirstRegion, 0, 2));
+        SetFillFloat(ThemeId, Mathf.Clamp(region - FirstRegion, 0, 2));
     }
 
     private void Update()
@@ -192,14 +205,47 @@ public class AbilityRegionBar : MonoBehaviour
         if (null == fillImage || fillImage.fillAmount <= 0f)
             return;
 
-        fillStepTimer += Time.unscaledDeltaTime;
+        float deltaTime = Time.unscaledDeltaTime;
+        UpdateFullPulse(deltaTime);
+        fillStepTimer += deltaTime;
         if (fillStepTimer < FillStepInterval)
             return;
 
         int _steps = Mathf.FloorToInt(fillStepTimer / FillStepInterval);
         fillStepTimer -= _steps * FillStepInterval;
         fillStep = (fillStep + _steps % FillLoopSteps) % FillLoopSteps;
-        fillMaterial.SetFloat(FillTimeId, fillStep / (float)FillStepsPerSecond);
+        SetFillFloat(FillTimeId, fillStep / (float)FillStepsPerSecond);
+    }
+
+    private void UpdateFullPulse(float deltaTime)
+    {
+        if (!IsFull || fillMaterial == null)
+            return;
+
+        fullPulseTime = Mathf.Repeat(fullPulseTime + deltaTime, FullPulsePeriod);
+        float phase = fullPulseTime / FullPulsePeriod * 2f * Mathf.PI;
+        SetFillFloat(FullPulseId, 0.5f - 0.5f * Mathf.Cos(phase));
+    }
+
+    private void ResetFullPulse()
+    {
+        fullPulseTime = 0f;
+        if (fillMaterial != null)
+            SetFillFloat(FullPulseId, 0f);
+    }
+
+    private void OnDisable() => ResetFullPulse();
+
+    private void SetFillFloat(int property, float value)
+    {
+        fillMaterial.SetFloat(property, value);
+        if (fillImage.canvasRenderer.materialCount == 0)
+            return;
+
+        // UI 마스크가 적용된 Canvas는 원본 재질 대신 스텐실용 복사본을 렌더링한다.
+        Material rendered = fillImage.canvasRenderer.GetMaterial();
+        if (rendered != null && rendered != fillMaterial && rendered != fillMaterialTemplate && rendered.HasProperty(property))
+            rendered.SetFloat(property, value);
     }
 
     private void OnDestroy()

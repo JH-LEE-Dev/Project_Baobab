@@ -12,6 +12,8 @@ public interface ISkillSystemProvider
     bool IsApplied(SkillType _type, out int _level);
     List<SkillNode> GetPrerequisites(SkillType _type);
     SkillInfo GetSkillInfo(SkillType _type);
+    long HighestDiscoveredCoinCost { get; }
+    void RecordDiscoveredCoinCost(long cost);
     int GetCurrentPrestigeLevel();
     int GetCurrentPrestigeExp();
     int GetPrestigeExpLimit();
@@ -20,4 +22,6 @@ public interface ISkillSystemProvider
     int GetCurrentRegion();
     int GetRegionExp(int _region);
     int GetRegionExpLimit(int _region);
+    int GetGimmickRegion(SkillType _type);
+    int GetFirstLockedPrestigeLevel();
 }

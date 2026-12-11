@@ -101,6 +101,21 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     private float levelUpWaveReturnOvershoot;
     private float levelUpWaveElapsed;
     private bool isLevelUpWavePlaying;
+    private Image areaIcon;
+    private CanvasGroup costFilterCanvasGroup;
+    public float CostFilterAlpha { get; private set; } = 1f;
+    public bool IsCostFilterDimmed => CostFilterAlpha < 1f;
+    private RectTransform areaIconLayoutRoot;
+    private float areaIconInkWidth;
+    private float areaIconFrameBottom;
+    private float areaIconFrameWidth = 1f;
+    private RawImage areaIconShine;
+    private int areaIconShineFrames;
+    private int areaIconShineGroup;
+    private int lastShineFrame = -1;
+    private const double AreaIconSweepDuration = 0.62;
+    private const double AreaIconShineInterval = 1.5;
+    private const double AreaIconShineCycle = AreaIconShineInterval * 3;
 
     public SkillType SkillType => skillType;
     public string DisplayName => displayName;
@@ -146,6 +161,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         RefreshImportantNodeEffect();
         CacheMaxLevelUpEffectReference();
         HideMaxLevelUpEffect();
+        UpdateAreaIconVisibility();
     }
 
     private void OnDisable()
@@ -155,12 +171,219 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         StopMaxLevelUpEffect();
         CancelHoverState();
         consumedRapidClick = false;
+        if (areaIcon != null)
+            areaIcon.gameObject.SetActive(false);
     }
 
     private void Update()
     {
         UpdateImportantNodeLoopEffect();
         UpdateLevelUpWave();
+        UpdateAreaIconShine(owner?.AreaIconShineElapsed ?? Time.unscaledTimeAsDouble);
+    }
+
+    private void LateUpdate()
+    {
+        if (areaIcon != null && areaIcon.isActiveAndEnabled)
+            LayoutAreaIcon();
+    }
+
+    private void OnDestroy()
+    {
+        if (areaIcon == null || areaIconLayoutRoot == RectTransform)
+            return;
+
+        if (Application.isPlaying)
+            Destroy(areaIcon.gameObject);
+        else
+            DestroyImmediate(areaIcon.gameObject);
+    }
+
+    public void SetRegionIcon(Sprite sprite, Texture2D shineSheet, RectTransform overlay = null, int shineGroup = 0)
+    {
+        if (sprite == null)
+        {
+            if (areaIcon != null)
+            {
+                areaIcon.sprite = null;
+                areaIcon.gameObject.SetActive(false);
+            }
+            areaIconShineFrames = 0;
+            return;
+        }
+
+        if (areaIcon == null)
+        {
+            CacheInteractionReferences();
+            var icon = new GameObject("Area Icon", typeof(RectTransform), typeof(Image));
+            icon.layer = gameObject.layer;
+            areaIcon = icon.GetComponent<Image>();
+            areaIcon.raycastTarget = false;
+
+            var shine = new GameObject("Diagonal Shine", typeof(RectTransform), typeof(RawImage));
+            shine.layer = gameObject.layer;
+            areaIconShine = shine.GetComponent<RawImage>();
+            areaIconShine.rectTransform.SetParent(areaIcon.rectTransform, false);
+            areaIconShine.raycastTarget = false;
+        }
+
+        areaIconLayoutRoot = overlay != null ? overlay : RectTransform;
+        areaIcon.rectTransform.SetParent(areaIconLayoutRoot, false);
+        areaIcon.sprite = sprite;
+        areaIcon.rectTransform.sizeDelta = sprite.rect.size;
+        areaIconShine.rectTransform.sizeDelta = sprite.rect.size;
+        areaIconShine.texture = shineSheet;
+        areaIconShineFrames = shineSheet != null ? shineSheet.width / Mathf.RoundToInt(sprite.rect.width) : 0;
+        areaIconShineGroup = shineGroup;
+        lastShineFrame = -1;
+        areaIconShine.enabled = false;
+        CacheAreaIconInk(sprite);
+        CacheAreaIconFrameEdge();
+        ApplyCostFilterIconAlpha();
+        UpdateAreaIconVisibility();
+    }
+
+    public void SetCostFilterDimmed(bool dimmed)
+    {
+        float alpha = dimmed ? 0.1f : 1f;
+        if (CostFilterAlpha == alpha)
+            return;
+
+        CostFilterAlpha = alpha;
+        if (costFilterCanvasGroup == null && !TryGetComponent(out costFilterCanvasGroup))
+            costFilterCanvasGroup = gameObject.AddComponent<CanvasGroup>();
+        costFilterCanvasGroup.alpha = alpha;
+        ApplyCostFilterIconAlpha();
+
+        // Keep tracking the pointer while dimmed so restoring the node needs no new enter event.
+        if (dimmed)
+        {
+            EndHover(immediate: true);
+            return;
+        }
+
+        bool mouseMode = owner?.IsMouseKeyboardControlMode ?? true;
+        bool pointerOverNode = mouseMode ? isPointerInside : isPadCursorInside;
+        if (pointerOverNode && (owner == null || owner.CanShowNodeHover(this)))
+            BeginHover();
+    }
+
+    private void ApplyCostFilterIconAlpha()
+    {
+        if (areaIcon == null)
+            return;
+
+        float alpha = areaIconLayoutRoot == RectTransform ? 1f : CostFilterAlpha;
+        areaIcon.color = new Color(1f, 1f, 1f, alpha);
+        areaIconShine.color = areaIcon.color;
+    }
+
+    private void CacheAreaIconInk(Sprite sprite)
+    {
+        areaIconInkWidth = sprite.rect.width;
+        areaIcon.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+        if (!HUD_BuffPixelUtil.TryGetSpritePixels(sprite, out var pixels, out int width, out int height))
+            return;
+
+        int left = width;
+        int right = -1;
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            if (pixels[y * width + x].a == 0)
+                continue;
+            left = Mathf.Min(left, x);
+            right = Mathf.Max(right, x);
+        }
+
+        if (right < left)
+            return;
+
+        areaIconInkWidth = right - left + 1;
+        areaIcon.rectTransform.pivot = new Vector2((left + right + 1f) / (2f * width), 0.5f);
+    }
+
+    private void CacheAreaIconFrameEdge()
+    {
+        if (abilityBaseImage == null ||
+            !HUD_BuffPixelUtil.TryGetSpritePixels(abilityBaseImage.sprite, out var pixels, out int width, out int height))
+            return;
+
+        for (int y = 0; y < height; y++)
+        {
+            int left = 0;
+            while (left < width && pixels[y * width + left].a == 0)
+                left++;
+            if (left == width)
+                continue;
+
+            int right = width - 1;
+            while (pixels[y * width + right].a == 0)
+                right--;
+
+            areaIconFrameBottom = y / (float)height;
+            areaIconFrameWidth = (right - left + 1f) / width;
+            return;
+        }
+    }
+
+    private void UpdateAreaIconVisibility()
+    {
+        if (areaIcon == null)
+            return;
+
+        bool visible = isActiveAndEnabled && !visualHidden && areaIcon.sprite != null;
+        areaIcon.gameObject.SetActive(visible);
+        if (visible)
+        {
+            LayoutAreaIcon();
+            UpdateAreaIconShine(owner?.AreaIconShineElapsed ?? Time.unscaledTimeAsDouble);
+        }
+    }
+
+    private void LayoutAreaIcon()
+    {
+        if (abilityBaseImage == null || areaIconLayoutRoot == null || areaIconInkWidth <= 0f)
+            return;
+
+        RectTransform frame = abilityBaseImage.rectTransform;
+        Rect bounds = frame.rect;
+        float bottomY = bounds.yMin + bounds.height * areaIconFrameBottom;
+        Vector3 bottom = frame.TransformPoint(new Vector3(bounds.center.x, bottomY, 0f));
+        Vector3 frameWidth = frame.TransformVector(Vector3.right * (bounds.width * areaIconFrameWidth));
+        float widthInOverlay = Mathf.Abs(areaIconLayoutRoot.InverseTransformVector(frameWidth).x);
+        float zoom = Mathf.Max(0.0001f, owner != null ? owner.NodeZoom : 1f);
+        float iconScale = Mathf.Min(1f / zoom, widthInOverlay / areaIconInkWidth);
+        RectTransform iconRect = areaIcon.rectTransform;
+        Vector3 position = areaIconLayoutRoot.InverseTransformPoint(bottom);
+        Vector3 scale = new Vector3(iconScale, iconScale, 1f);
+        if (iconRect.localPosition != position)
+            iconRect.localPosition = position;
+        if (iconRect.localScale != scale)
+            iconRect.localScale = scale;
+    }
+
+    private void UpdateAreaIconShine(double elapsed)
+    {
+        if (areaIconShineFrames <= 0 || visualHidden || !areaIcon.gameObject.activeSelf)
+            return;
+
+        // All nodes use the same TentUI clock, including nodes that just became visible.
+        double sweepTime = elapsed % AreaIconShineCycle - areaIconShineGroup * AreaIconShineInterval;
+        if (sweepTime < 0 || sweepTime >= AreaIconSweepDuration)
+        {
+            areaIconShine.enabled = false;
+            lastShineFrame = -1;
+            return;
+        }
+
+        int frame = (int)(sweepTime / AreaIconSweepDuration * areaIconShineFrames);
+        if (frame == lastShineFrame)
+            return;
+
+        lastShineFrame = frame;
+        areaIconShine.uvRect = new Rect(frame / (float)areaIconShineFrames, 0f, 1f / areaIconShineFrames, 1f);
+        areaIconShine.enabled = true;
     }
 
     public void PlayLevelUpWave(
@@ -523,6 +746,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         ApplyImageAlpha(abilityPictureImage, _visible ? 1f : 0f);
         ApplyImageAlpha(abilityPlusImage, _visible ? 1f : 0f);
         ApplyImageAlpha(abilityLevelImage, _visible ? 1f : 0f);
+        UpdateAreaIconVisibility();
         RefreshImportantNodeEffect();
     }
 
@@ -1152,7 +1376,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
 
     private void BeginHover()
     {
-        if (isPointerHovering)
+        if (isPointerHovering || IsCostFilterDimmed)
             return;
 
         isPointerHovering = true;
@@ -1162,15 +1386,23 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         PlayHoverMotion();
     }
 
-    private void EndHover()
+    private void EndHover(bool immediate = false)
     {
         if (isPointerHovering == false)
             return;
 
         isPointerHovering = false;
-        owner?.HideSelectionCursor(this);
-        owner?.HideToolTip(this);
-        PlayUnHoverMotion();
+        owner?.HideSelectionCursor(this, immediate);
+        owner?.HideToolTip(this, immediate);
+        if (immediate)
+        {
+            ResetEntryMotion(hoverMotionEntry);
+            ResetEntryMotion(unHoverMotionEntry);
+        }
+        else
+        {
+            PlayUnHoverMotion();
+        }
     }
 
     private void CacheInteractionReferences()

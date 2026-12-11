@@ -8,7 +8,7 @@ using UnityEngine.TextCore;
 
 /// <summary>
 /// 스프라이트 PNG에서 TMP Sprite Asset을 만드는 도구. 사용법은 Docs/TMPSpriteAsset_Guide.md 참고.
-///  - LootGrowthIcons: 전리품 성장 문구용 "꽃"(flower) · "UP 배지"(up) · "M 배지"(master) 아이콘. 세 개별 PNG를 이어 붙인 시트(LootGrowthIcons_Atlas.png)를 쓴다.
+///  - LootGrowthIcons: 전리품 성장 문구용 Lv · UP · M 아이콘. 세 PNG를 합친 LootGrowthIcons_Atlas.png를 쓴다.
 ///  - KeyIcons_*: 문구 속 키 아이콘. 키 아이콘 시트(슬라이스된 PNG) 한 장당 에셋 하나. 스프라이트 이름은 원본 그대로라
 ///    KeyIconDatabase가 돌려준 Sprite의 이름으로 바로 찾을 수 있다(TMPKeyIconFormatter 참고).
 /// 같은 이름의 에셋이 이미 있으면 내용을 다시 채워 덮어쓴다(참조를 유지한다).
@@ -17,13 +17,14 @@ public static class TMPSpriteAssetBuilder
 {
     private const string OutputDir = "Assets/TextMesh Pro/Resources/Sprite Assets";
     private const string AssetName = "LootGrowthIcons";
-    private const string FlowerTexturePath = "Assets/Graphics/Icons/Currency/Icon_Flower.png";
-    private const string FlowerSpriteName = "flower";
+    private const string LevelTexturePath = "Assets/Graphics/Ability/Level.png";
+    private const string LevelSpriteName = "level";
+    private const int LevelIconSize = 8;
     private const string GrowthUpTexturePath = "Assets/Graphics/Icons/Currency/Icon_GrowthUp.png";
     private const string GrowthUpSpriteName = "up";
     private const string GrowthMasterTexturePath = "Assets/Graphics/Icons/Currency/Icon_GrowthMaster.png";
     private const string GrowthMasterSpriteName = "master";
-    // LootGrowthIcons는 꽃(0,0) · UP 배지(16,0) · M 배지(32,0)를 한 장으로 묶은 시트를 쓴다(TMP 스프라이트 에셋은 시트가 한 장이다). 빌더가 세 PNG에서 만든다.
+    // Lv(0,0) · UP 배지(16,0) · M 배지(32,0)를 한 장으로 묶는다.
     private const string LootGrowthAtlasPath = "Assets/Graphics/Icons/Currency/LootGrowthIcons_Atlas.png";
     private const int IconSize = 16;
     // UP · M 배지 아이콘은 글자 크기 12에서 원본 16px 1:1로 보이게 키운다(키 아이콘과 같은 규칙). 아래쪽 3px이 기준선 아래로 내려간다.
@@ -63,34 +64,34 @@ public static class TMPSpriteAssetBuilder
         if (null == _asset)
             return;
 
-        AddGlyph(_asset, 0, new Rect(0f, 0f, IconSize, IconSize), FlowerSpriteName);
+        AddGlyph(_asset, 0, new Rect(0f, 0f, LevelIconSize, LevelIconSize), LevelSpriteName, -1f, SparkDisplayScale);
         AddGlyph(_asset, 1, new Rect(IconSize, 0f, IconSize, IconSize), GrowthUpSpriteName, SparkDescent, SparkDisplayScale);
         AddGlyph(_asset, 2, new Rect(IconSize * 2, 0f, IconSize, IconSize), GrowthMasterSpriteName, SparkDescent, SparkDisplayScale);
 
         SaveSpriteAsset(_asset);
 
         Debug.Log("[TMPSpriteAssetBuilder] " + (_bNew ? "생성" : "갱신") + ": " + _path
-            + " (sprite name=\"" + FlowerSpriteName + "\", \"" + GrowthUpSpriteName + "\", \"" + GrowthMasterSpriteName + "\")");
+            + " (sprite name=\"" + LevelSpriteName + "\", \"" + GrowthUpSpriteName + "\", \"" + GrowthMasterSpriteName + "\")");
     }
 
-    // 꽃(Icon_Flower.png) · UP 배지(Icon_GrowthUp.png) · M 배지(Icon_GrowthMaster.png)를 가로로 이어 붙인 시트 PNG를 만들어 불러온다. 원본 PNG는 건드리지 않는다.
     private static Texture2D BuildLootGrowthAtlas()
     {
-        Color32[] _flower = ReadIconPixels(FlowerTexturePath);
+        Color32[] _level = ReadIconPixels(LevelTexturePath, LevelIconSize);
         Color32[] _spark = ReadIconPixels(GrowthUpTexturePath);
         Color32[] _master = ReadIconPixels(GrowthMasterTexturePath);
 
-        if (null == _flower || null == _spark || null == _master)
+        if (null == _level || null == _spark || null == _master)
             return null;
 
         int _sheetWidth = IconSize * 3;
         Color32[] _pixels = new Color32[_sheetWidth * IconSize];
+        for (int y = 0; y < LevelIconSize; y++)
+            System.Array.Copy(_level, y * LevelIconSize, _pixels, y * _sheetWidth, LevelIconSize);
 
         for (int y = 0; y < IconSize; y++)
         {
             for (int x = 0; x < IconSize; x++)
             {
-                _pixels[y * _sheetWidth + x] = _flower[y * IconSize + x];
                 _pixels[y * _sheetWidth + IconSize + x] = _spark[y * IconSize + x];
                 _pixels[y * _sheetWidth + IconSize * 2 + x] = _master[y * IconSize + x];
             }
@@ -119,8 +120,8 @@ public static class TMPSpriteAssetBuilder
         return AssetDatabase.LoadAssetAtPath<Texture2D>(LootGrowthAtlasPath);
     }
 
-    // 16x16 아이콘 PNG를 파일에서 직접 읽는다(원본은 읽기 불가 설정이라 Texture2D.GetPixels를 못 쓴다).
-    private static Color32[] ReadIconPixels(string _path)
+    // 원본의 Read/Write 설정과 관계없이 PNG를 직접 읽는다.
+    private static Color32[] ReadIconPixels(string _path, int _size = IconSize)
     {
         if (false == File.Exists(_path))
         {
@@ -131,13 +132,13 @@ public static class TMPSpriteAssetBuilder
         Texture2D _src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
         Color32[] _pixels = null;
 
-        if (true == _src.LoadImage(File.ReadAllBytes(_path)) && IconSize == _src.width && IconSize == _src.height)
+        if (true == _src.LoadImage(File.ReadAllBytes(_path)) && _size == _src.width && _size == _src.height)
         {
             _pixels = _src.GetPixels32();
         }
         else
         {
-            Debug.LogError("[TMPSpriteAssetBuilder] 아이콘 PNG가 " + IconSize + "x" + IconSize + "이 아닙니다: " + _path);
+            Debug.LogError("[TMPSpriteAssetBuilder] 아이콘 PNG가 " + _size + "x" + _size + "이 아닙니다: " + _path);
         }
 
         UnityEngine.Object.DestroyImmediate(_src);
@@ -408,11 +409,6 @@ public static class TMPSpriteAssetBuilder
     }
 
     // 시트의 _rect 영역을 글리프 하나로 등록한다. 아래쪽 1/8이 기준선 아래로 내려가 글자 높이와 맞는다.
-    private static void AddGlyph(TMP_SpriteAsset _asset, uint _index, Rect _rect, string _spriteName)
-    {
-        AddGlyph(_asset, _index, _rect, _spriteName, IconSize * 0.125f, 1f);
-    }
-
     // _descent: 기준선 아래로 내려가는 픽셀 수, _scale: 표시 배율(TMP_SpriteGlyph.scale)
     private static void AddGlyph(TMP_SpriteAsset _asset, uint _index, Rect _rect, string _spriteName, float _descent, float _scale)
     {

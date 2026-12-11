@@ -3,6 +3,7 @@ using DG.Tweening;
 using NaughtyAttributes;
 using PresentationLayer.DOTweenAnimationSystem;
 using PresentationLayer.UISystem.CustomNumber;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,7 +16,7 @@ public class AbilityHUD : MonoBehaviour
 {
     private const float DownTickMinimumInterval = 0.04f;
     private const float LevelUpParticleReferencePixelsPerUnit = 32.0f;
-    public const int MaxPrestigeLevel = 12;
+    public const int MaxPrestigeLevel = SkillManager.MaxPrestigeLevel;
     private enum EventSpriteEffectType
     {
         LevelUpSpark,
@@ -28,8 +29,15 @@ public class AbilityHUD : MonoBehaviour
     [SerializeField] private Image fillImage;
     [SerializeField] private FontMaker fontMakerForBar;
     [SerializeField] private Sprite maxExperienceSprite;
-    [SerializeField] private FontMaker fontMakerForFlowerStack;
     [SerializeField] private ObjectMotionPlayer barFontMotionPlayer;
+
+    [Header("Prestige Level Display")]
+    [SerializeField] private Sprite levelLabel;
+    [SerializeField] private Sprite[] levelDigits;
+    [SerializeField] private RectTransform levelDisplayParent;
+    [SerializeField] private float levelRightInset = 8f;
+    private AbilityPrestigeLevelDisplay prestigeLevelDisplay;
+    private int prestigeLevel;
 
     [Header("Level Up Sprite Effect")]
     [SerializeField] private GameObject levelUpSpriteEffectRoot;
@@ -80,7 +88,9 @@ public class AbilityHUD : MonoBehaviour
 
     [Header("Region Bar (대지역 경험치)")]
     [SerializeField] private AbilityRegionBar regionBar;
-    [SerializeField] private RectTransform flowerPivot;
+    [SerializeField] private TMP_FontAsset regionGateHintFont;
+    private AbilityRegionGateHint regionGateHint;
+    private string pendingRegionGateText = AbilityRegionGateHint.DefaultPendingText;
     [SerializeField] private string regionFontExperienceMotionTag = "RegionExperience";
     [SerializeField, Tooltip("대지역 바가 다 내려왔을 때 Visual 기준 Y. 숨어 있을 때는 0(프레스티지 바 뒤).")]
     private float regionBarShownY = -15.0f;
@@ -88,7 +98,6 @@ public class AbilityHUD : MonoBehaviour
     [SerializeField] private float regionBarDropDuration = 0.7f;
 
     [Header("Flower Stack")]
-    [SerializeField] private int flowerStack;
     [SerializeField] private RectTransform flowerObjectPivot;
     [SerializeField] private GameObject flowerVisualPrefab;
     [SerializeField] private float flowerObjectMinX = -55.0f;
@@ -96,8 +105,6 @@ public class AbilityHUD : MonoBehaviour
     [SerializeField] private int flowerObjectMinY = 0;
     [SerializeField] private int flowerObjectMaxY = 2;
     [SerializeField] private float flowerObjectRandomOffsetX = 2.0f;
-    [SerializeField] private float flowerStackPopScale = 1.8f;
-    [SerializeField] private float flowerStackPopDuration = 0.45f;
     [SerializeField, HideInInspector] private List<Vector2> flowerObjectPositions = new List<Vector2>();
 
 #if UNITY_EDITOR
@@ -105,15 +112,13 @@ public class AbilityHUD : MonoBehaviour
     [Header("Debug Effect Buttons (빌드에는 포함되지 않음)")]
     [SerializeField] private int debugEffectExperience = 10;
     [SerializeField] private int debugEffectMaxExperience = 50;
-    [SerializeField] private int debugEffectFlowerStack = 3;
 #endif
 
     public int CurrentExperience => currentExperience;
     public int MaxExperience => maxExperience;
-    public int FlowerStack => flowerStack;
+
 
     private Sequence resetEffectSequence;
-    private Sequence flowerStackPopSequence;
     private Tween levelUpSpriteEffectTween;
     private Tween levelUpParticleStopTween;
     private readonly Tween[] eventSpriteEffectTweens = new Tween[(int)EventSpriteEffectType.Count];
@@ -124,15 +129,12 @@ public class AbilityHUD : MonoBehaviour
     private readonly List<RectTransform> spawnedFlowerObjects = new List<RectTransform>();
     private readonly List<RectTransform> pooledFlowerObjects = new List<RectTransform>();
     private RectTransform barFontRectTransform;
-    private RectTransform flowerStackFontRectTransform;
     private Vector3 barFontInitialScale = Vector3.one;
     private Vector2 barFontInitialAnchoredPosition;
-    private Vector3 flowerStackFontInitialScale = Vector3.one;
-    private Vector2 flowerStackFontInitialAnchoredPosition;
     private Color fillInitialColor = Color.white;
     private AudioHandle downStartSoundHandle = AudioHandle.Invalid;
     private int resetDrainTargetExperience;
-    private int resetTargetFlowerStack;
+    private int resetTargetPrestigeLevel;
     private int resetStartExperience;
     private float resetFlashTweenDuration;
     private float levelUpSpriteEffectActiveFrameRate;
@@ -175,11 +177,8 @@ public class AbilityHUD : MonoBehaviour
     private bool bRegionResetActive;
     private bool playRegionMotionAfterReset;
     private Tween regionDropTween;
-    private float regionDropProgress;
     private bool bLayoutBaseCached;
     private float regionBarHiddenY;
-    private Vector2 flowerPivotBasePosition;
-    private Vector2 fontSparkBasePosition;
     private RectTransform regionNumberRect;
     private Vector3 regionNumberInitialScale = Vector3.one;
     private Vector2 regionNumberInitialAnchoredPosition;
@@ -230,7 +229,7 @@ public class AbilityHUD : MonoBehaviour
         SortSerializedSpriteEffectFrames();
         maxExperience = Mathf.Max(1, maxExperience);
         currentExperience = Mathf.Clamp(currentExperience, 0, maxExperience);
-        flowerStack = Mathf.Max(0, flowerStack);
+        prestigeLevel = Mathf.Max(0, prestigeLevel);
 
         // OnValidate 중 Canvas 설정을 건드리면 SendMessage 경고가 발생하므로 지연 적용한다.
         deferCanvasSortingSettings = true;
@@ -259,21 +258,21 @@ public class AbilityHUD : MonoBehaviour
         RefreshAbilityBar();
     }
 
-    public void SetState(int _currentExperience, int _maxExperience, int _flowerStack)
+    public void SetState(int _currentExperience, int _maxExperience, int _prestigeLevel)
     {
         StopResetExperienceEffect(true);
         ClearDeferredExperienceMotion();
         maxExperience = Mathf.Max(1, _maxExperience);
         currentExperience = ClampExperience(_currentExperience);
-        flowerStack = Mathf.Max(0, _flowerStack);
-        bMaxExperienceShown = flowerStack >= MaxPrestigeLevel;
+        prestigeLevel = Mathf.Max(0, _prestigeLevel);
+        bMaxExperienceShown = prestigeLevel >= MaxPrestigeLevel;
         Refresh();
     }
 
     /// <summary>
     /// 연출 없이 바로 맞춘다. 대지역 바는 보여야 하면 다 내려온 자리에, 아니면 프레스티지 바 뒤에 숨긴다.
     /// </summary>
-    public void SetState(int _currentExperience, int _maxExperience, int _flowerStack, bool _prestigeLocked, RegionState _region)
+    public void SetState(int _currentExperience, int _maxExperience, int _prestigeLevel, bool _prestigeLocked, RegionState _region)
     {
         StopResetExperienceEffect(true);
         StopRegionDrop();
@@ -283,7 +282,7 @@ public class AbilityHUD : MonoBehaviour
         regionState = _region;
         SetRegionDropProgress(_region.IsVisible ? 1.0f : 0.0f);
         ApplyRegionValues(_region);
-        SetState(_currentExperience, _maxExperience, _flowerStack);
+        SetState(_currentExperience, _maxExperience, _prestigeLevel);
     }
 
     /// <summary>
@@ -325,7 +324,7 @@ public class AbilityHUD : MonoBehaviour
     /// 프레스티지 레벨업 연출. 여러 레벨을 한 번에 올라도 한 번의 연출로 뛴다.
     /// 대지역 바는 처음 보일 때(2-1 진입) 프레스티지 바 뒤에서 내려오고, 대지역이 바뀌면 프레스티지 바와 같은 연출로 새 대지역 값으로 줄어든다.
     /// </summary>
-    public void ResetExperience_Effect(int _targetExperience, int _maxExperience, int _targetFlowerStack, bool _prestigeLocked, RegionState _region)
+    public void ResetExperience_Effect(int _targetExperience, int _maxExperience, int _targetPrestigeLevel, bool _prestigeLocked, RegionState _region)
     {
         // 앞 연출이 아직 돌고 있으면 먼저 끝난 상태로 맞춘다(대지역 값도 그 연출의 목표로 확정).
         if (IsResetExperienceEffectPlaying())
@@ -354,7 +353,7 @@ public class AbilityHUD : MonoBehaviour
             _playRegionMotion = _region.IsVisible;
         }
 
-        ResetExperience_Effect(_targetExperience, _maxExperience, _targetFlowerStack);
+        ResetExperience_Effect(_targetExperience, _maxExperience, _targetPrestigeLevel);
 
         // 레벨업 연출 시작이 지연 모션 표시를 비우므로, 대지역 숫자 모션 예약은 그 뒤에 건다.
         if (_playRegionMotion)
@@ -375,8 +374,9 @@ public class AbilityHUD : MonoBehaviour
         StopAllEventSpriteEffects();
         StopDownStartSound();
         StopBarFontExperienceMotion();
-        StopFlowerStackPopEffect();
         StopFlowerVisualPresentationEffects();
+        if (prestigeLevelDisplay != null)
+            prestigeLevelDisplay.CompletePresentation();
     }
 
     public void SetExperience_Effect(int _currentExperience)
@@ -397,58 +397,33 @@ public class AbilityHUD : MonoBehaviour
             return;
         }
 
-        int _previousExperience = currentExperience;
+        int previousExperience = currentExperience;
         currentExperience = _clampedExperience;
 
         // TODO: Add experience number/bar animation timing here.
         RefreshAbilityBar();
         PlayBarFontExperienceMotion();
 
-        if (currentExperience > _previousExperience)
+        if (currentExperience > previousExperience)
             PlayFlowerDangleEffect();
     }
 
     public void ResetExperience_Effect()
     {
-        ResetExperience_Effect(0, maxExperience, flowerStack + 1);
+        ResetExperience_Effect(0, maxExperience, prestigeLevel + 1);
     }
 
-    public void ResetExperience_Effect(int _targetExperience, int _maxExperience, int _targetFlowerStack)
+    public void ResetExperience_Effect(int _targetExperience, int _maxExperience, int _targetPrestigeLevel)
     {
         maxExperience = Mathf.Max(1, _maxExperience);
         resetDrainTargetExperience = ClampExperience(_targetExperience);
-        resetTargetFlowerStack = Mathf.Max(0, _targetFlowerStack);
+        resetTargetPrestigeLevel = Mathf.Max(0, _targetPrestigeLevel);
         PlayResetExperienceEffect();
     }
 
     public void AddExperience(int _amount)
     {
         SetExperience(currentExperience + _amount);
-    }
-
-    public void SetFlowerStack(int _flowerStack)
-    {
-        int _targetFlowerStack = Mathf.Max(0, _flowerStack);
-        if (IsResetExperienceEffectPlaying())
-        {
-            resetTargetFlowerStack = _targetFlowerStack;
-            return;
-        }
-
-        SetFlowerStackImmediate(_targetFlowerStack);
-    }
-
-    public void SetFlowerStack_Effect(int _flowerStack)
-    {
-        int _targetFlowerStack = Mathf.Max(0, _flowerStack);
-        if (IsResetExperienceEffectPlaying())
-        {
-            resetTargetFlowerStack = _targetFlowerStack;
-            return;
-        }
-
-        // TODO: Add flower stack change animation timing here.
-        SetFlowerStackImmediate(_targetFlowerStack);
     }
 
     // 인스펙터 테스트 버튼 - 에디터에서 사람이 눌러야만 실행되므로 빌드에는 넣지 않는다.
@@ -465,17 +440,13 @@ public class AbilityHUD : MonoBehaviour
         ResetExperience_Effect();
     }
 
-    [Button("SetFlowerStack_Effect")]
-    private void DebugSetFlowerStackEffect()
-    {
-        SetFlowerStack_Effect(debugEffectFlowerStack);
-    }
 #endif
 
     public void Refresh()
     {
         RefreshAbilityBar();
-        RefreshFlowerStack();
+        RefreshFlowers();
+        RefreshPrestigeLevelDisplay();
     }
 
     private void RefreshOrSchedule()
@@ -568,6 +539,47 @@ public class AbilityHUD : MonoBehaviour
     {
         BindReferencesIfNeeded();
         ApplyBoundRegionValues(_region);
+        RefreshRegionGateHint(_region);
+    }
+
+    public void SetRegionGateText(string pending)
+    {
+        pendingRegionGateText = string.IsNullOrEmpty(pending) ? AbilityRegionGateHint.DefaultPendingText : pending;
+        if (regionGateHint != null)
+            regionGateHint.SetText(pendingRegionGateText);
+    }
+
+    private void RefreshRegionGateHint(RegionState actualRegion)
+    {
+        if (regionBar == null)
+            return;
+
+        if (!actualRegion.IsVisible || actualRegion.Experience >= actualRegion.Limit)
+        {
+            regionGateHint?.SetVisible(false);
+            return;
+        }
+
+        if (regionGateHint == null)
+        {
+            if ((!Application.isPlaying && !AbilityRegionBar.IsEditorPreviewEnabled) ||
+                regionGateHintFont == null || lockSprite == null || levelLabel == null ||
+                levelDigits == null || levelDigits.Length != 10 || System.Array.Exists(levelDigits, sprite => sprite == null))
+                return;
+
+            var hint = new GameObject("Region Gate Hint", typeof(RectTransform), typeof(AbilityRegionGateHint));
+            hint.layer = regionBar.gameObject.layer;
+            hint.transform.SetParent(regionBar.transform, false);
+            if (!Application.isPlaying)
+                hint.hideFlags = HideFlags.DontSave;
+            regionGateHint = hint.GetComponent<AbilityRegionGateHint>();
+            regionGateHint.Initialize(regionGateHintFont, lockSprite, levelLabel, levelDigits);
+            regionGateHint.SetText(pendingRegionGateText);
+        }
+
+        int displayedGateLevel = SkillManager.GetRegionGatePrestigeLevel(actualRegion.Region) + 1;
+        regionGateHint.SetLevel(displayedGateLevel);
+        regionGateHint.SetVisible(true);
     }
 
     // 참조가 이미 잡힌 뒤에 매 프레임 부르는 곳(UpdateResetDrain)용. 그 연출은 PlayResetExperienceEffect가
@@ -588,7 +600,7 @@ public class AbilityHUD : MonoBehaviour
             regionBar.ApplyBaseNumberColor();
     }
 
-    // 2-1 진입(프레스티지 레벨 3) 때 대지역 바가 프레스티지 바 뒤에서 내려오고, 꽃 아이콘·숫자도 같은 만큼 함께 내려간다.
+    // 2-1 진입(프레스티지 레벨 3) 때 대지역 바가 프레스티지 바 뒤에서 내려온다.
     private void PlayRegionDrop()
     {
         StopRegionDrop();
@@ -620,19 +632,11 @@ public class AbilityHUD : MonoBehaviour
     private void SetRegionDropProgress(float _progress)
     {
         CacheLayoutBase();
-        regionDropProgress = Mathf.Clamp01(_progress);
-
         // 픽셀 단위로만 움직이고, 다 내려온 자리(regionBarShownY)보다 더 내려가지 않는다.
-        float _offset = Mathf.Round((regionBarShownY - regionBarHiddenY) * regionDropProgress);
+        float _offset = Mathf.Round((regionBarShownY - regionBarHiddenY) * Mathf.Clamp01(_progress));
 
         if (null != regionBar)
             SetAnchoredY(regionBar.transform as RectTransform, regionBarHiddenY + _offset);
-
-        if (null != flowerPivot)
-            SetAnchoredY(flowerPivot, flowerPivotBasePosition.y + _offset);
-
-        if (null != fontSparkEffectImage)
-            SetAnchoredY(fontSparkEffectImage.rectTransform, fontSparkBasePosition.y + _offset);
     }
 
     private static void SetAnchoredY(RectTransform _rect, float _y)
@@ -653,8 +657,59 @@ public class AbilityHUD : MonoBehaviour
         bLayoutBaseCached = true;
         RectTransform _regionRect = null == regionBar ? null : regionBar.transform as RectTransform;
         regionBarHiddenY = null == _regionRect ? 0.0f : _regionRect.anchoredPosition.y;
-        flowerPivotBasePosition = null == flowerPivot ? Vector2.zero : flowerPivot.anchoredPosition;
-        fontSparkBasePosition = null == fontSparkEffectImage ? Vector2.zero : fontSparkEffectImage.rectTransform.anchoredPosition;
+    }
+
+    private void RefreshPrestigeLevelDisplay()
+    {
+        if (fillImage == null || levelDisplayParent == null)
+            return;
+
+        if (prestigeLevelDisplay == null)
+        {
+            if ((!Application.isPlaying && !AbilityRegionBar.IsEditorPreviewEnabled) ||
+                levelDigits == null || levelDigits.Length != 10 || System.Array.Exists(levelDigits, sprite => sprite == null) ||
+                levelLabel == null)
+                return;
+
+            var display = new GameObject("Prestige Level Display", typeof(RectTransform), typeof(AbilityPrestigeLevelDisplay));
+            display.layer = gameObject.layer;
+            display.transform.SetParent(levelDisplayParent, false);
+            if (!Application.isPlaying)
+                display.hideFlags = HideFlags.DontSave;
+            prestigeLevelDisplay = display.GetComponent<AbilityPrestigeLevelDisplay>();
+            prestigeLevelDisplay.Initialize(levelDigits, levelLabel);
+        }
+
+        RectTransform bar = fillImage.rectTransform;
+        Vector3 edge = bar.TransformPoint(new Vector3(bar.rect.xMax - levelRightInset, bar.rect.center.y, 0f));
+        prestigeLevelDisplay.SetPosition(levelDisplayParent.InverseTransformPoint(edge));
+        prestigeLevelDisplay.SetLevel(prestigeLevel, false);
+    }
+
+    private void PlayPrestigeSlide()
+    {
+        int previousPrestigeLevel = prestigeLevel;
+        prestigeLevel = resetTargetPrestigeLevel;
+        prestigeLevelDisplay?.SetLevel(prestigeLevel, true);
+        RefreshFlowers();
+        if (prestigeLevel <= previousPrestigeLevel)
+            return;
+
+        if (prestigeLevelDisplay != null)
+            PlayEventSpriteEffect(EventSpriteEffectType.FontSpark, prestigeLevelDisplay.transform as RectTransform, new Vector2(-12f, 0f));
+        RectTransform newestFlower = spawnedFlowerObjects.Find(flower => GetFlowerObjectIndex(flower) == prestigeLevel - 1);
+        if (newestFlower == null || !newestFlower.TryGetComponent(out FlowerVisual visual))
+            return;
+
+        Sound.PlayUI(SoundID.AbilityHUDFlowerGrow);
+        PlayEventSpriteEffect(EventSpriteEffectType.FlowerAppear, newestFlower, flowerAppearEffectOffset);
+        visual.PlayGrow();
+    }
+
+    private void RefreshFlowers()
+    {
+        if (Application.isPlaying || AbilityRegionBar.IsEditorPreviewEnabled)
+            SyncFlowerObjects();
     }
 
     // MAX 글자처럼 바 숫자 자리에 띄운다(숫자 모션이 그대로 자물쇠에도 걸린다).
@@ -729,7 +784,7 @@ public class AbilityHUD : MonoBehaviour
             // 연출 없이 끝나므로 대지역 바도 바로 목표값으로 확정한다(전환 중 표시가 남지 않게).
             FinishRegionReset();
             currentExperience = ClampExperience(resetDrainTargetExperience);
-            SetFlowerStack(resetTargetFlowerStack);
+            prestigeLevel = resetTargetPrestigeLevel;
             Refresh();
             return;
         }
@@ -741,14 +796,7 @@ public class AbilityHUD : MonoBehaviour
             barFontInitialAnchoredPosition = barFontRectTransform.anchoredPosition;
         }
 
-        flowerStackFontRectTransform = null == fontMakerForFlowerStack ? null : fontMakerForFlowerStack.GetComponent<RectTransform>();
-        if (null != flowerStackFontRectTransform)
-        {
-            flowerStackFontInitialScale = flowerStackFontRectTransform.localScale;
-            flowerStackFontInitialAnchoredPosition = flowerStackFontRectTransform.anchoredPosition;
-        }
-
-        // 대지역이 바뀌는 레벨업이면 대지역 바도 프레스티지 바와 같은 연출(새 대지역 최대치로 가득 → 점멸 → 목표값으로 줄어듦)을 탄다.
+        // 기존 대지역을 가득 채운 상태에서 시작해 전환이 끝날 때까지 그 테마를 유지한다.
         regionNumberRect = bRegionResetActive && null != regionBar ? regionBar.NumberRoot : null;
         if (null != regionNumberRect)
         {
@@ -758,7 +806,7 @@ public class AbilityHUD : MonoBehaviour
 
         if (bRegionResetActive)
         {
-            regionState = new RegionState(regionResetTarget.Region, regionResetTarget.Limit, regionResetTarget.Limit);
+            regionState = new RegionState(regionState.Region, regionState.Limit, regionState.Limit);
             ApplyRegionValues(regionState);
         }
 
@@ -779,17 +827,17 @@ public class AbilityHUD : MonoBehaviour
         if (null != regionNumberRect)
             resetEffectSequence.Join(BuildSquashTween(regionNumberRect, regionNumberInitialScale));
         resetEffectSequence.Join(BuildResetColorFlashTween());
-        resetEffectSequence.AppendCallback(PlayFlowerStackGrowEffect);
-        if (resetTargetFlowerStack < MaxPrestigeLevel)
+        resetEffectSequence.AppendCallback(PlayPrestigeSlide);
+        if (resetTargetPrestigeLevel < MaxPrestigeLevel)
         {
             resetEffectSequence.AppendCallback(PlayDownStartSound);
             resetEffectSequence.Append(DOVirtual.Float(0.0f, 1.0f, Mathf.Max(0.0f, resetDrainDuration), UpdateResetDrain).SetEase(Ease.Linear));
         }
         else
         {
-            // 꽃 성장과 숫자 팝은 끝까지 재생하며, MAX 게이지는 유지하고 색상만 원래대로 돌린다.
+            // MAX 게이지는 유지하고 색상만 원래대로 돌린다.
             resetEffectSequence.Append(DOVirtual.Float(0f, 1f,
-                Mathf.Max(flowerStackPopDuration, resetDrainDuration), UpdateMaxColorReturn).SetEase(Ease.Linear));
+                Mathf.Max(0.7f, resetDrainDuration), UpdateMaxColorReturn).SetEase(Ease.Linear));
         }
         resetEffectSequence.OnKill(RestoreResetExperienceEffectState);
         resetEffectSequence.OnComplete(CompleteResetEffect);
@@ -797,7 +845,7 @@ public class AbilityHUD : MonoBehaviour
 
     private void PlayResetStartEffects()
     {
-        if (resetTargetFlowerStack >= MaxPrestigeLevel)
+        if (resetTargetPrestigeLevel >= MaxPrestigeLevel)
         {
             bMaxExperienceShown = true;
             RefreshAbilityBar();
@@ -828,6 +876,7 @@ public class AbilityHUD : MonoBehaviour
 
     private void UpdateMaxColorReturn(float _progress)
     {
+        UpdateRegionResetDrain(_progress);
         // 점멸의 마지막 색에서 이어서 복원해 색상이 멈추거나 다시 점멸하지 않게 한다.
         fontMakerForBar?.SetGlyphColor(GetResetFontFlashColor(resetFlashTweenDuration, _progress));
         if (null != maxExperienceImage)
@@ -845,15 +894,19 @@ public class AbilityHUD : MonoBehaviour
             _previousExperience,
             currentExperience,
             resetDrainDuration * _progress);
-        if (bRegionResetActive)
-        {
-            int _regionExperience = Mathf.RoundToInt(Mathf.Lerp(regionResetTarget.Limit, regionResetTarget.Experience, _progress));
-            regionState = new RegionState(regionResetTarget.Region, _regionExperience, regionResetTarget.Limit);
-            ApplyBoundRegionValues(regionState);
-        }
+        UpdateRegionResetDrain(_progress);
 
         ApplyResetFlashColors(resetColorDuration + (resetDrainDuration * _progress), _progress);
         RefreshAbilityBar();
+    }
+
+    private void UpdateRegionResetDrain(float progress)
+    {
+        if (!bRegionResetActive)
+            return;
+
+        int experience = Mathf.RoundToInt(Mathf.Lerp(regionState.Limit, 0f, progress));
+        ApplyBoundRegionValues(new RegionState(regionState.Region, experience, regionState.Limit));
     }
 
     private void CompleteResetEffect()
@@ -896,63 +949,6 @@ public class AbilityHUD : MonoBehaviour
         return DOTween.Sequence()
             .Append(_target.DOScale(_targetScale, _halfDuration).SetEase(Ease.OutBack))
             .Append(_target.DOScale(_initialScale, _halfDuration).SetEase(Ease.OutBack));
-    }
-
-    private void PlayFlowerStackGrowEffect()
-    {
-        int _previousFlowerStack = flowerStack;
-        FlowerVisual _newFlowerVisual = AddFlowerStackFromReset();
-        if (flowerStack != _previousFlowerStack)
-            PlayEventSpriteEffect(EventSpriteEffectType.FontSpark);
-
-        if (null != _newFlowerVisual)
-        {
-            Sound.PlayUI(SoundID.AbilityHUDFlowerGrow);
-            PlayEventSpriteEffect(
-                EventSpriteEffectType.FlowerAppear,
-                _newFlowerVisual.transform as RectTransform,
-                flowerAppearEffectOffset);
-        }
-
-        if (null == flowerStackFontRectTransform)
-        {
-            _newFlowerVisual?.PlayGrow();
-            return;
-        }
-
-        StopFlowerStackPopEffect();
-        flowerStackFontRectTransform.DOKill(false);
-        flowerStackFontRectTransform.localScale = flowerStackFontInitialScale;
-        flowerStackFontRectTransform.anchoredPosition = flowerStackFontInitialAnchoredPosition;
-
-        flowerStackPopSequence = DOTween.Sequence();
-        flowerStackPopSequence.Append(flowerStackFontRectTransform.DOScale(flowerStackFontInitialScale * flowerStackPopScale, flowerStackPopDuration * 0.22f).SetEase(Ease.OutExpo));
-        flowerStackPopSequence.Append(flowerStackFontRectTransform.DOScale(flowerStackFontInitialScale * 0.86f, flowerStackPopDuration * 0.22f).SetEase(Ease.InOutSine));
-        flowerStackPopSequence.Append(flowerStackFontRectTransform.DOScale(flowerStackFontInitialScale * 1.12f, flowerStackPopDuration * 0.20f).SetEase(Ease.InOutSine));
-        flowerStackPopSequence.Append(flowerStackFontRectTransform.DOScale(flowerStackFontInitialScale, flowerStackPopDuration * 0.36f).SetEase(Ease.OutBack));
-        flowerStackPopSequence.OnComplete(CompleteFlowerStackPopEffect);
-
-        _newFlowerVisual?.PlayGrow();
-    }
-
-    private void CompleteFlowerStackPopEffect()
-    {
-        flowerStackPopSequence = null;
-    }
-
-    private void StopFlowerStackPopEffect()
-    {
-        bool _wasPlaying = null != flowerStackPopSequence && flowerStackPopSequence.IsActive();
-        if (_wasPlaying)
-            flowerStackPopSequence.Kill(false);
-
-        flowerStackPopSequence = null;
-
-        if (_wasPlaying && null != flowerStackFontRectTransform)
-        {
-            flowerStackFontRectTransform.localScale = flowerStackFontInitialScale;
-            flowerStackFontRectTransform.anchoredPosition = flowerStackFontInitialAnchoredPosition;
-        }
     }
 
     private void StopFlowerVisualPresentationEffects()
@@ -1098,6 +1094,9 @@ public class AbilityHUD : MonoBehaviour
         {
             // 중간에 끊겨도 대지역 바는 연출이 향하던 값으로 확정한다.
             FinishRegionReset();
+            prestigeLevel = resetTargetPrestigeLevel;
+            prestigeLevelDisplay?.SetLevel(prestigeLevel, false);
+            RefreshFlowers();
             RestoreResetExperienceEffectState();
         }
 
@@ -1116,6 +1115,7 @@ public class AbilityHUD : MonoBehaviour
         StopAllEventSpriteEffects();
         StopDownStartSound();
         StopBarFontExperienceMotion();
+        StopFlowerVisualPresentationEffects();
 
         if (null != barFontRectTransform)
         {
@@ -1123,16 +1123,6 @@ public class AbilityHUD : MonoBehaviour
             barFontRectTransform.localScale = barFontInitialScale;
             barFontRectTransform.anchoredPosition = barFontInitialAnchoredPosition;
         }
-
-        if (null != flowerStackFontRectTransform)
-        {
-            StopFlowerStackPopEffect();
-            flowerStackFontRectTransform.DOKill(false);
-            flowerStackFontRectTransform.localScale = flowerStackFontInitialScale;
-            flowerStackFontRectTransform.anchoredPosition = flowerStackFontInitialAnchoredPosition;
-        }
-
-        StopFlowerVisualPresentationEffects();
 
         if (null != regionNumberRect)
         {
@@ -1156,45 +1146,6 @@ public class AbilityHUD : MonoBehaviour
             fillImage.color = fillInitialColor;
     }
 
-    private void RefreshFlowerStack()
-    {
-        if (null != fontMakerForFlowerStack)
-            // 내부 프레스티지 레벨은 0부터지만 화면 숫자는 1부터 보여준다(꽃 개수는 내부 값 그대로).
-            fontMakerForFlowerStack.SetNumber(flowerStack + 1);
-
-        if (Application.isPlaying)
-            SyncFlowerObjects();
-#if UNITY_EDITOR
-        else
-            ScheduleEditorFlowerObjectSync();
-#endif
-    }
-
-    private void SetFlowerStackImmediate(int _flowerStack)
-    {
-        flowerStack = Mathf.Max(0, _flowerStack);
-        RefreshFlowerStack();
-    }
-
-#if UNITY_EDITOR
-    private void ScheduleEditorFlowerObjectSync()
-    {
-        EditorApplication.delayCall -= DelayedEditorFlowerObjectSync;
-        EditorApplication.delayCall += DelayedEditorFlowerObjectSync;
-    }
-
-    private void DelayedEditorFlowerObjectSync()
-    {
-        EditorApplication.delayCall -= DelayedEditorFlowerObjectSync;
-
-        if (null == this || Application.isPlaying)
-            return;
-
-        BindReferencesIfNeeded();
-        SyncFlowerObjects();
-    }
-#endif
-
     private void SyncFlowerObjects()
     {
         if (null == flowerObjectPivot)
@@ -1203,16 +1154,15 @@ public class AbilityHUD : MonoBehaviour
         if (null == flowerVisualPrefab)
             return;
 
-        flowerStack = Mathf.Max(0, flowerStack);
-        EnsureFlowerObjectPositionCount(flowerStack);
+        EnsureFlowerObjectPositionCount(prestigeLevel);
         CollectFlowerObjectLists();
 
-        for (int i = spawnedFlowerObjects.Count - 1; i >= flowerStack; i--)
+        for (int i = spawnedFlowerObjects.Count - 1; i >= prestigeLevel; i--)
             ReleaseFlowerObject(spawnedFlowerObjects[i]);
 
         CollectFlowerObjectLists();
 
-        while (spawnedFlowerObjects.Count < flowerStack)
+        while (spawnedFlowerObjects.Count < prestigeLevel)
         {
             RectTransform _flowerObject = CreateFlowerObject(spawnedFlowerObjects.Count);
             if (null == _flowerObject)
@@ -1221,7 +1171,7 @@ public class AbilityHUD : MonoBehaviour
             spawnedFlowerObjects.Add(_flowerObject);
         }
 
-        int _visibleCount = Mathf.Min(flowerStack, spawnedFlowerObjects.Count);
+        int _visibleCount = Mathf.Min(prestigeLevel, spawnedFlowerObjects.Count);
         for (int i = 0; i < _visibleCount; i++)
         {
             RectTransform _flowerObject = spawnedFlowerObjects[i];
@@ -1322,11 +1272,6 @@ public class AbilityHUD : MonoBehaviour
         spawnedFlowerObjects.Sort(CompareFlowerObjectIndex);
     }
 
-    private void CollectSpawnedFlowerObjects()
-    {
-        CollectFlowerObjectLists();
-    }
-
     private RectTransform CreateFlowerObject(int _index)
     {
         RectTransform _pooledFlowerObject = GetPooledFlowerObject();
@@ -1425,29 +1370,6 @@ public class AbilityHUD : MonoBehaviour
         }
     }
 
-    private FlowerVisual AddFlowerStackFromReset()
-    {
-        int _previousFlowerStack = flowerStack;
-        int _targetFlowerStack = Mathf.Max(0, resetTargetFlowerStack);
-        SetFlowerStackImmediate(_targetFlowerStack);
-
-        if (_targetFlowerStack <= _previousFlowerStack)
-            return null;
-
-        int _newFlowerIndex = _targetFlowerStack - 1;
-        CollectFlowerObjectLists();
-
-        for (int i = 0; i < spawnedFlowerObjects.Count; i++)
-        {
-            if (GetFlowerObjectIndex(spawnedFlowerObjects[i]) != _newFlowerIndex)
-                continue;
-
-            return spawnedFlowerObjects[i].GetComponent<FlowerVisual>();
-        }
-
-        return null;
-    }
-
     private void ReleaseFlowerObject(RectTransform _flowerObject)
     {
         if (null == _flowerObject)
@@ -1496,14 +1418,8 @@ public class AbilityHUD : MonoBehaviour
         if (null == fontMakerForBar)
             fontMakerForBar = FindChildComponent<FontMaker>("FontMaker_For_Bar");
 
-        if (null == fontMakerForFlowerStack)
-            fontMakerForFlowerStack = FindChildComponent<FontMaker>("FontMaker_For_FlowerStack");
-
         if (null == flowerObjectPivot)
             flowerObjectPivot = FindChildComponent<RectTransform>("FlowerObjectPivot");
-
-        if (null == flowerPivot)
-            flowerPivot = FindChildComponent<RectTransform>("FlowerPivot");
 
         if (null == regionBar)
             regionBar = FindChildComponent<AbilityRegionBar>("AdditionalBar");
