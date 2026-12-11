@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 44fb0ed1fde087841bf6e4746fc9d1c2
+guid: 2e4bc758d9502e54698bcacb888bc477
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -4855719239860542697
-    second: AbilityHUD_Fillbar_0
+      213: 6768555913566650363
+    second: abilitybar - 3_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: AbilityHUD_Fillbar_0
+      name: abilitybar - 3_0
       rect:
         serializedVersion: 2
-        x: 0
-        y: 0
-        width: 132
-        height: 14
+        x: 26
+        y: 4
+        width: 77
+        height: 19
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 713251bf3150d9cb0800000000000000
-      internalID: -4855719239860542697
+      spriteID: bff7286fdbdbeed50800000000000000
+      internalID: 6768555913566650363
       vertices: []
       indices: 
       edges: []
@@ -135,7 +135,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      AbilityHUD_Fillbar_0: -4855719239860542697
+      abilitybar - 3_0: 6768555913566650363
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
