@@ -226,24 +226,30 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
     private struct PrestigeHUDState
     {
-        public static PrestigeHUDState Invalid => new PrestigeHUDState(false, 0, 0, 1);
+        public static PrestigeHUDState Invalid => new PrestigeHUDState(false, 0, 0, 1, false, default);
 
         public bool IsValid { get; }
         public int PrestigeLevel { get; }
         public int Experience { get; }
         public int ExperienceLimit { get; }
+        public int RawExperience { get; }
+        public bool IsLocked { get; }
+        public AbilityHUD.RegionState Region { get; }
 
-        public PrestigeHUDState(int _prestigeLevel, int _experience, int _experienceLimit)
-            : this(true, _prestigeLevel, _experience, _experienceLimit)
+        public PrestigeHUDState(int _prestigeLevel, int _experience, int _experienceLimit, bool _isLocked, AbilityHUD.RegionState _region)
+            : this(true, _prestigeLevel, _experience, _experienceLimit, _isLocked, _region)
         {
         }
 
-        private PrestigeHUDState(bool _isValid, int _prestigeLevel, int _experience, int _experienceLimit)
+        private PrestigeHUDState(bool _isValid, int _prestigeLevel, int _experience, int _experienceLimit, bool _isLocked, AbilityHUD.RegionState _region)
         {
             IsValid = _isValid;
             PrestigeLevel = Mathf.Max(0, _prestigeLevel);
             ExperienceLimit = Mathf.Max(1, _experienceLimit);
             Experience = Mathf.Clamp(_experience, 0, ExperienceLimit);
+            RawExperience = Mathf.Max(0, _experience);
+            IsLocked = _isLocked;
+            Region = _region;
         }
     }
 
@@ -4187,7 +4193,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
             return;
 
         PrestigeHUDState _state = GetPrestigeHUDState();
-        abilityHUD.SetState(_state.Experience, _state.ExperienceLimit, _state.PrestigeLevel);
+        abilityHUD.SetState(_state.Experience, _state.ExperienceLimit, _state.PrestigeLevel, _state.IsLocked, _state.Region);
     }
 
     private void OnDisable()
@@ -4216,26 +4222,35 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
         if (false == _previousState.IsValid)
         {
-            abilityHUD.SetState(_currentState.Experience, _currentState.ExperienceLimit, _currentState.PrestigeLevel);
+            abilityHUD.SetState(_currentState.Experience, _currentState.ExperienceLimit, _currentState.PrestigeLevel,
+                _currentState.IsLocked, _currentState.Region);
             return;
         }
 
         if (_currentState.PrestigeLevel > _previousState.PrestigeLevel)
         {
-            abilityHUD.SetState(_previousState.ExperienceLimit, _previousState.ExperienceLimit, _previousState.PrestigeLevel);
-            abilityHUD.ResetExperience_Effect(_currentState.Experience, _currentState.ExperienceLimit, _currentState.PrestigeLevel);
+            abilityHUD.SetState(_previousState.ExperienceLimit, _previousState.ExperienceLimit, _previousState.PrestigeLevel,
+                false, _previousState.Region);
+            abilityHUD.ResetExperience_Effect(_currentState.Experience, _currentState.ExperienceLimit, _currentState.PrestigeLevel,
+                _currentState.IsLocked, _currentState.Region);
             return;
         }
 
+        // 자물쇠가 걸린 동안에는 표시 경험치가 가득 찬 채로 그대로지만, 특성을 찍었으니 숫자(자물쇠) 모션은 재생한다.
         if (_currentState.Experience != _previousState.Experience ||
-            _currentState.ExperienceLimit != _previousState.ExperienceLimit)
+            _currentState.ExperienceLimit != _previousState.ExperienceLimit ||
+            _currentState.RawExperience != _previousState.RawExperience ||
+            _currentState.IsLocked != _previousState.IsLocked ||
+            false == _currentState.Region.Equals(_previousState.Region))
         {
             abilityHUD.SetFlowerStack(_currentState.PrestigeLevel);
-            abilityHUD.SetExperience_Effect(_currentState.Experience, _currentState.ExperienceLimit);
+            abilityHUD.SetExperience_Effect(_currentState.Experience, _currentState.ExperienceLimit,
+                _currentState.IsLocked, _currentState.Region);
             return;
         }
 
-        abilityHUD.SetState(_currentState.Experience, _currentState.ExperienceLimit, _currentState.PrestigeLevel);
+        abilityHUD.SetState(_currentState.Experience, _currentState.ExperienceLimit, _currentState.PrestigeLevel,
+            _currentState.IsLocked, _currentState.Region);
     }
 
     private PrestigeHUDState GetPrestigeHUDState()
@@ -4243,10 +4258,23 @@ public class UI_TentAbilityComponent : MonoBehaviour
         if (skillSystemProvider == null)
             return PrestigeHUDState.Invalid;
 
+        int prestigeLevel = skillSystemProvider.GetCurrentPrestigeLevel();
+        int region = skillSystemProvider.GetCurrentRegion();
+        AbilityHUD.RegionState regionState = default;
+        if (region > 0)
+        {
+            int regionLimit = skillSystemProvider.GetRegionExpLimit(region);
+            // 최대 레벨(소풍)이면 대지역 바는 항상 가득으로 보인다. 관문이 생기기 전 세이브는 기믹을 다 찍지 않고 12레벨에 닿았을 수 있다.
+            int regionExp = prestigeLevel >= AbilityHUD.MaxPrestigeLevel ? regionLimit : skillSystemProvider.GetRegionExp(region);
+            regionState = new AbilityHUD.RegionState(region, regionExp, regionLimit);
+        }
+
         return new PrestigeHUDState(
-            skillSystemProvider.GetCurrentPrestigeLevel(),
+            prestigeLevel,
             skillSystemProvider.GetCurrentPrestigeExp(),
-            skillSystemProvider.GetPrestigeExpLimit());
+            skillSystemProvider.GetPrestigeExpLimit(),
+            skillSystemProvider.IsPrestigeLevelUpLocked(),
+            regionState);
     }
 
     private void SyncNodeLevelsFromProvider()

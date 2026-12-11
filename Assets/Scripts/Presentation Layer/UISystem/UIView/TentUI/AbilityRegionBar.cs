@@ -1,0 +1,218 @@
+using UnityEngine;
+using UnityEngine.Sprites;
+using UnityEngine.UI;
+
+/// <summary>
+/// 텐트 UI 대지역 경험치 바(프레스티지 경험치 바 아래로 내려오는 AdditionalBar)의 화면 표시.
+/// 채움 양·숫자·대지역별 채움 셰이더·가득 참 색만 다룬다. 등장(내려오기)과 레벨업 연출 순서는 AbilityHUD가 정한다.
+/// </summary>
+public class AbilityRegionBar : MonoBehaviour
+{
+    private const float FillStepInterval = 1f / 30f;
+    private const int FillStepsPerSecond = 30;
+    // 셰이더(UI_AbilityRegionFill)의 FILL_LOOP_SECONDS와 같은 값. 모든 채움 움직임이 이 주기에 맞물려 되감아도 끊기지 않는다.
+    private const int FillLoopSeconds = 28900;
+    private const int FillLoopSteps = FillLoopSeconds * FillStepsPerSecond;
+    private const int FirstRegion = 2;
+
+    private static readonly int SpriteUvRectId = Shader.PropertyToID("_SpriteUVRect");
+    private static readonly int SpritePixelSizeId = Shader.PropertyToID("_SpritePixelSize");
+    private static readonly int ThemeId = Shader.PropertyToID("_Theme");
+    private static readonly int FillTimeId = Shader.PropertyToID("_FillTime");
+
+    [SerializeField] private Image fillImage;
+    [SerializeField] private AbilityRegionNumber number;
+    [SerializeField] private RectTransform numberRoot;
+    [SerializeField] private Material fillMaterialTemplate;
+    [SerializeField, Tooltip("대지역 경험치가 가득 찼을 때의 숫자 색(게임 공통 '가득 참' 색)")]
+    private Color fullColor = new Color32(0x58, 0xD7, 0xF2, 0xFF);
+
+    private Material fillMaterial;
+#if UNITY_EDITOR
+    // 편집 모드에서는 런타임 텍스처·재질을 만들지 않는다(프리팹에 저장되지 않는 참조가 섞이지 않게).
+    // 임시 씬 렌더 확인 때만 켠다.
+    public static bool EditorPreviewInEditMode;
+    private static bool bAllowEditModePreview => EditorPreviewInEditMode;
+#else
+    private const bool bAllowEditModePreview = false;
+#endif
+    private int region;
+    private int experience;
+    private int experienceLimit = 1;
+    private bool bFullColorShown;
+    // 시간은 1/30초 칸 수(정수)로 세어 오래 켜 두어도 누적 오차 없이 되감는다.
+    private int fillStep;
+    private float fillStepTimer;
+    // Fill 스프라이트에서 실제로 칠해진 열 범위(스프라이트 폭 128 중 가운데만 칠해져 있다).
+    private bool bFillColumnsCached;
+    private int fillColumnStart;
+    private int fillColumnWidth;
+    private int fillSpriteWidth = 1;
+
+    public RectTransform NumberRoot => numberRoot;
+    public Image FillImage => fillImage;
+    public int Region => region;
+    public bool IsFull => experience >= experienceLimit;
+
+    public void SetValues(int _region, int _experience, int _experienceLimit)
+    {
+        experienceLimit = Mathf.Max(1, _experienceLimit);
+        experience = Mathf.Clamp(_experience, 0, experienceLimit);
+        if (region != _region)
+        {
+            region = _region;
+            ApplyTheme();
+        }
+
+        Refresh();
+    }
+
+    public void Refresh()
+    {
+        if (false == Application.isPlaying && false == bAllowEditModePreview)
+            return;
+
+        EnsureMaterial();
+
+        if (null != fillImage)
+        {
+            fillImage.type = Image.Type.Filled;
+            fillImage.fillMethod = Image.FillMethod.Horizontal;
+            fillImage.fillOrigin = 0;
+            fillImage.fillAmount = GetPixelFillAmount();
+        }
+
+        if (null != number)
+            number.SetFraction(experience, experienceLimit);
+
+        bFullColorShown = IsFull;
+    }
+
+    // 채움 비율을 칠해진 열 범위 안의 정수 픽셀로 옮긴다. 조금이라도 찼으면 1칸 이상, 가득 차기 전에는 마지막 칸을 비운다.
+    private float GetPixelFillAmount()
+    {
+        CacheFillColumns();
+        if (experience <= 0 || fillColumnWidth <= 0)
+            return 0f;
+
+        int _pixels = experience >= experienceLimit
+            ? fillColumnWidth
+            : Mathf.Clamp(Mathf.FloorToInt((float)experience / experienceLimit * fillColumnWidth), 1, fillColumnWidth - 1);
+
+        return Mathf.Clamp01((fillColumnStart + _pixels) / (float)fillSpriteWidth);
+    }
+
+    private void CacheFillColumns()
+    {
+        if (bFillColumnsCached || null == fillImage || null == fillImage.sprite)
+            return;
+
+        bFillColumnsCached = true;
+        fillSpriteWidth = Mathf.Max(1, Mathf.RoundToInt(fillImage.sprite.rect.width));
+        fillColumnStart = 0;
+        fillColumnWidth = fillSpriteWidth;
+
+        if (false == HUD_BuffPixelUtil.TryGetSpritePixels(fillImage.sprite, out Color32[] _pixels, out int _w, out int _h))
+            return;
+
+        int _first = _w;
+        int _last = -1;
+        for (int x = 0; x < _w; x++)
+        {
+            for (int y = 0; y < _h; y++)
+            {
+                if (0 < _pixels[y * _w + x].a)
+                {
+                    _first = Mathf.Min(_first, x);
+                    _last = x;
+                    break;
+                }
+            }
+        }
+
+        if (_last < _first)
+            return;
+
+        fillColumnStart = _first;
+        fillColumnWidth = _last - _first + 1;
+    }
+
+    /// <summary>
+    /// 숫자 기본 색. 대지역 경험치가 가득 찼으면 '가득 참' 색, 아니면 흰색(레벨업 점멸 색은 여기에 곱해진다).
+    /// </summary>
+    public Color GetBaseNumberColor()
+    {
+        return bFullColorShown ? fullColor : Color.white;
+    }
+
+    public void SetNumberColor(Color _color)
+    {
+        if (null != number)
+            number.SetColor(_color);
+    }
+
+    public void ApplyBaseNumberColor()
+    {
+        SetNumberColor(GetBaseNumberColor());
+    }
+
+    private void EnsureMaterial()
+    {
+        if (null != fillMaterial || null == fillImage || null == fillMaterialTemplate)
+            return;
+
+        fillMaterial = new Material(fillMaterialTemplate);
+        fillMaterial.name = fillMaterialTemplate.name + " (Instance)";
+        fillMaterial.hideFlags = HideFlags.DontSave;
+        if (null != fillImage.sprite)
+        {
+            fillMaterial.SetVector(SpriteUvRectId, DataUtility.GetOuterUV(fillImage.sprite));
+            Rect _rect = fillImage.sprite.rect;
+            fillMaterial.SetVector(SpritePixelSizeId, new Vector4(_rect.width, _rect.height, 0f, 0f));
+        }
+
+        fillImage.material = fillMaterial;
+        ApplyTheme();
+    }
+
+    private void ApplyTheme()
+    {
+        if (null == fillMaterial)
+            return;
+
+        fillMaterial.SetFloat(ThemeId, Mathf.Clamp(region - FirstRegion, 0, 2));
+    }
+
+    private void Update()
+    {
+        if (null == fillMaterial)
+            return;
+
+        // 바가 비어 있으면 보이는 칸이 없으므로 시간을 넣지 않는다.
+        if (null == fillImage || fillImage.fillAmount <= 0f)
+            return;
+
+        fillStepTimer += Time.unscaledDeltaTime;
+        if (fillStepTimer < FillStepInterval)
+            return;
+
+        int _steps = Mathf.FloorToInt(fillStepTimer / FillStepInterval);
+        fillStepTimer -= _steps * FillStepInterval;
+        fillStep = (fillStep + _steps % FillLoopSteps) % FillLoopSteps;
+        fillMaterial.SetFloat(FillTimeId, fillStep / (float)FillStepsPerSecond);
+    }
+
+    private void OnDestroy()
+    {
+        if (null == fillMaterial)
+            return;
+
+        if (null != fillImage && fillImage.material == fillMaterial)
+            fillImage.material = null;
+
+        if (Application.isPlaying)
+            Destroy(fillMaterial);
+        else
+            DestroyImmediate(fillMaterial);
+    }
+}

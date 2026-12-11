@@ -15,7 +15,7 @@ public class AbilityHUD : MonoBehaviour
 {
     private const float DownTickMinimumInterval = 0.04f;
     private const float LevelUpParticleReferencePixelsPerUnit = 32.0f;
-    private const int MaxPrestigeLevel = 12;
+    public const int MaxPrestigeLevel = 12;
     private enum EventSpriteEffectType
     {
         LevelUpSpark,
@@ -75,6 +75,18 @@ public class AbilityHUD : MonoBehaviour
     [SerializeField] private float resetShakeStrength = 1.0f;
     [SerializeField] private int resetShakeVibrato = 40;
 
+    [Header("Prestige Lock (대지역 경험치 부족으로 레벨업이 막힘)")]
+    [SerializeField] private Sprite lockSprite;
+
+    [Header("Region Bar (대지역 경험치)")]
+    [SerializeField] private AbilityRegionBar regionBar;
+    [SerializeField] private RectTransform flowerPivot;
+    [SerializeField] private string regionFontExperienceMotionTag = "RegionExperience";
+    [SerializeField, Tooltip("대지역 바가 다 내려왔을 때 Visual 기준 Y. 숨어 있을 때는 0(프레스티지 바 뒤).")]
+    private float regionBarShownY = -15.0f;
+    [SerializeField] private float regionBarDropDelay = 0.15f;
+    [SerializeField] private float regionBarDropDuration = 0.7f;
+
     [Header("Flower Stack")]
     [SerializeField] private int flowerStack;
     [SerializeField] private RectTransform flowerObjectPivot;
@@ -132,6 +144,45 @@ public class AbilityHUD : MonoBehaviour
     private bool deferCanvasSortingSettings;
     private bool bMaxExperienceShown;
     private Image maxExperienceImage;
+
+    // 대지역 경험치 표시 상태
+    [System.Serializable]
+    public struct RegionState
+    {
+        public int Region;
+        public int Experience;
+        public int Limit;
+
+        public RegionState(int _region, int _experience, int _limit)
+        {
+            Region = Mathf.Max(0, _region);
+            Limit = Mathf.Max(1, _limit);
+            Experience = Mathf.Clamp(_experience, 0, Limit);
+        }
+
+        public bool IsVisible => Region > 0;
+
+        public bool Equals(RegionState _other)
+        {
+            return Region == _other.Region && Experience == _other.Experience && Limit == _other.Limit;
+        }
+    }
+
+    private bool bPrestigeLocked;
+    private Image lockImage;
+    private RegionState regionState;
+    private RegionState regionResetTarget;
+    private bool bRegionResetActive;
+    private bool playRegionMotionAfterReset;
+    private Tween regionDropTween;
+    private float regionDropProgress;
+    private bool bLayoutBaseCached;
+    private float regionBarHiddenY;
+    private Vector2 flowerPivotBasePosition;
+    private Vector2 fontSparkBasePosition;
+    private RectTransform regionNumberRect;
+    private Vector3 regionNumberInitialScale = Vector3.one;
+    private Vector2 regionNumberInitialAnchoredPosition;
 
     private void Awake()
     {
@@ -219,10 +270,106 @@ public class AbilityHUD : MonoBehaviour
         Refresh();
     }
 
+    /// <summary>
+    /// 연출 없이 바로 맞춘다. 대지역 바는 보여야 하면 다 내려온 자리에, 아니면 프레스티지 바 뒤에 숨긴다.
+    /// </summary>
+    public void SetState(int _currentExperience, int _maxExperience, int _flowerStack, bool _prestigeLocked, RegionState _region)
+    {
+        StopResetExperienceEffect(true);
+        StopRegionDrop();
+        // 바로 맞추는 호출이므로 남아 있을 수 있는 대지역 전환 표시도 끝낸다.
+        bRegionResetActive = false;
+        bPrestigeLocked = _prestigeLocked;
+        regionState = _region;
+        SetRegionDropProgress(_region.IsVisible ? 1.0f : 0.0f);
+        ApplyRegionValues(_region);
+        SetState(_currentExperience, _maxExperience, _flowerStack);
+    }
+
+    /// <summary>
+    /// 레벨업 없이 경험치만 바뀌었을 때(특성 하나 찍음). 대지역 경험치가 바뀌었으면 대지역 숫자도 프레스티지 숫자처럼 튄다.
+    /// </summary>
+    public void SetExperience_Effect(int _currentExperience, int _maxExperience, bool _prestigeLocked, RegionState _region)
+    {
+        bPrestigeLocked = _prestigeLocked;
+
+        if (IsResetExperienceEffectPlaying())
+        {
+            if (bRegionResetActive)
+            {
+                regionResetTarget = _region;
+            }
+            else if (false == regionState.Equals(_region))
+            {
+                regionState = _region;
+                ApplyRegionValues(_region);
+                playRegionMotionAfterReset = true;
+            }
+
+            SetExperience_Effect(_currentExperience, _maxExperience);
+            return;
+        }
+
+        bool _regionChanged = false == regionState.Equals(_region);
+        regionState = _region;
+        if (_regionChanged)
+            ApplyRegionValues(_region);
+
+        SetExperience_Effect(_currentExperience, _maxExperience);
+
+        if (_regionChanged && _region.IsVisible)
+            PlayRegionExperienceMotion();
+    }
+
+    /// <summary>
+    /// 프레스티지 레벨업 연출. 여러 레벨을 한 번에 올라도 한 번의 연출로 뛴다.
+    /// 대지역 바는 처음 보일 때(2-1 진입) 프레스티지 바 뒤에서 내려오고, 대지역이 바뀌면 프레스티지 바와 같은 연출로 새 대지역 값으로 줄어든다.
+    /// </summary>
+    public void ResetExperience_Effect(int _targetExperience, int _maxExperience, int _targetFlowerStack, bool _prestigeLocked, RegionState _region)
+    {
+        // 앞 연출이 아직 돌고 있으면 먼저 끝난 상태로 맞춘다(대지역 값도 그 연출의 목표로 확정).
+        if (IsResetExperienceEffectPlaying())
+            StopResetExperienceEffect(true);
+
+        bPrestigeLocked = _prestigeLocked;
+        RegionState _previousRegion = regionState;
+        bRegionResetActive = false;
+        bool _playRegionMotion = false;
+
+        if (false == _previousRegion.IsVisible && _region.IsVisible)
+        {
+            regionState = _region;
+            ApplyRegionValues(_region);
+            PlayRegionDrop();
+        }
+        else if (_previousRegion.IsVisible && _region.IsVisible && _previousRegion.Region != _region.Region)
+        {
+            regionResetTarget = _region;
+            bRegionResetActive = true;
+        }
+        else if (false == _previousRegion.Equals(_region))
+        {
+            regionState = _region;
+            ApplyRegionValues(_region);
+            _playRegionMotion = _region.IsVisible;
+        }
+
+        ResetExperience_Effect(_targetExperience, _maxExperience, _targetFlowerStack);
+
+        // 레벨업 연출 시작이 지연 모션 표시를 비우므로, 대지역 숫자 모션 예약은 그 뒤에 건다.
+        if (_playRegionMotion)
+        {
+            playRegionMotionAfterReset = true;
+            if (false == IsResetExperienceEffectPlaying())
+                ScheduleDeferredExperienceMotion();
+        }
+    }
+
     public void CancelPresentation()
     {
         StopResetExperienceEffect(true);
         ClearDeferredExperienceMotion();
+        StopRegionDrop();
         StopLevelUpSpriteEffect();
         StopLevelUpParticleEffect();
         StopAllEventSpriteEffects();
@@ -365,12 +512,16 @@ public class AbilityHUD : MonoBehaviour
 
     private void RefreshAbilityBar()
     {
+        // 자물쇠: 프레스티지 경험치는 다 찼지만 대지역 경험치가 모자라 다음 레벨로 못 오르는 상태. 레벨업 연출 중에는 숨긴다.
+        bool _showLock = bPrestigeLocked && false == bMaxExperienceShown && null != lockSprite &&
+            false == IsResetExperienceEffectPlaying();
+
         if (null != fillImage)
         {
             fillImage.type = Image.Type.Filled;
             fillImage.fillMethod = Image.FillMethod.Horizontal;
             fillImage.fillOrigin = 0;
-            fillImage.fillAmount = bMaxExperienceShown ? 1f : Mathf.Clamp01((float)currentExperience / maxExperience);
+            fillImage.fillAmount = bMaxExperienceShown || _showLock ? 1f : Mathf.Clamp01((float)currentExperience / maxExperience);
         }
 
         if (null != fontMakerForBar)
@@ -380,14 +531,154 @@ public class AbilityHUD : MonoBehaviour
                 EnsureMaxExperienceImage();
                 fontMakerForBar.Clear();
                 maxExperienceImage.gameObject.SetActive(true);
+                SetLockImageActive(false);
+            }
+            else if (_showLock)
+            {
+                if (null != maxExperienceImage)
+                    maxExperienceImage.gameObject.SetActive(false);
+                fontMakerForBar.Clear();
+                SetLockImageActive(true);
             }
             else
             {
                 if (null != maxExperienceImage)
                     maxExperienceImage.gameObject.SetActive(false);
+                SetLockImageActive(false);
                 fontMakerForBar.SetFraction(currentExperience, maxExperience);
             }
         }
+    }
+
+    private void SetLockImageActive(bool _active)
+    {
+        if (false == _active)
+        {
+            if (null != lockImage && lockImage.gameObject.activeSelf)
+                lockImage.gameObject.SetActive(false);
+            return;
+        }
+
+        EnsureLockImage();
+        if (null != lockImage && false == lockImage.gameObject.activeSelf)
+            lockImage.gameObject.SetActive(true);
+    }
+
+    private void ApplyRegionValues(RegionState _region)
+    {
+        BindReferencesIfNeeded();
+        if (null == regionBar)
+            return;
+
+        if (regionBar.gameObject.activeSelf != _region.IsVisible)
+            regionBar.gameObject.SetActive(_region.IsVisible);
+
+        if (false == _region.IsVisible)
+            return;
+
+        regionBar.SetValues(_region.Region, _region.Experience, _region.Limit);
+        if (false == bRegionResetActive)
+            regionBar.ApplyBaseNumberColor();
+    }
+
+    // 2-1 진입(프레스티지 레벨 3) 때 대지역 바가 프레스티지 바 뒤에서 내려오고, 꽃 아이콘·숫자도 같은 만큼 함께 내려간다.
+    private void PlayRegionDrop()
+    {
+        StopRegionDrop();
+        SetRegionDropProgress(0.0f);
+        regionDropTween = DOVirtual.Float(0.0f, 1.0f, Mathf.Max(0.01f, regionBarDropDuration), SetRegionDropProgress)
+            .SetDelay(Mathf.Max(0.0f, regionBarDropDelay))
+            .SetEase(Ease.OutCubic)
+            .OnComplete(CompleteRegionDrop);
+    }
+
+    private void CompleteRegionDrop()
+    {
+        regionDropTween = null;
+        SetRegionDropProgress(1.0f);
+    }
+
+    // 진행 중이던 내려오기를 멈추고 지금 상태의 최종 자리로 맞춘다.
+    private void StopRegionDrop()
+    {
+        if (null != regionDropTween && regionDropTween.IsActive())
+        {
+            regionDropTween.Kill(false);
+            SetRegionDropProgress(regionState.IsVisible ? 1.0f : 0.0f);
+        }
+
+        regionDropTween = null;
+    }
+
+    private void SetRegionDropProgress(float _progress)
+    {
+        CacheLayoutBase();
+        regionDropProgress = Mathf.Clamp01(_progress);
+
+        // 픽셀 단위로만 움직이고, 다 내려온 자리(regionBarShownY)보다 더 내려가지 않는다.
+        float _offset = Mathf.Round((regionBarShownY - regionBarHiddenY) * regionDropProgress);
+
+        if (null != regionBar)
+            SetAnchoredY(regionBar.transform as RectTransform, regionBarHiddenY + _offset);
+
+        if (null != flowerPivot)
+            SetAnchoredY(flowerPivot, flowerPivotBasePosition.y + _offset);
+
+        if (null != fontSparkEffectImage)
+            SetAnchoredY(fontSparkEffectImage.rectTransform, fontSparkBasePosition.y + _offset);
+    }
+
+    private static void SetAnchoredY(RectTransform _rect, float _y)
+    {
+        if (null == _rect || _rect.anchoredPosition.y == _y)
+            return;
+
+        _rect.anchoredPosition = new Vector2(_rect.anchoredPosition.x, _y);
+    }
+
+    // 프리팹에 놓인 자리(대지역 바가 숨은 상태)를 기준으로 기억한다.
+    private void CacheLayoutBase()
+    {
+        if (bLayoutBaseCached)
+            return;
+
+        BindReferencesIfNeeded();
+        bLayoutBaseCached = true;
+        RectTransform _regionRect = null == regionBar ? null : regionBar.transform as RectTransform;
+        regionBarHiddenY = null == _regionRect ? 0.0f : _regionRect.anchoredPosition.y;
+        flowerPivotBasePosition = null == flowerPivot ? Vector2.zero : flowerPivot.anchoredPosition;
+        fontSparkBasePosition = null == fontSparkEffectImage ? Vector2.zero : fontSparkEffectImage.rectTransform.anchoredPosition;
+    }
+
+    // MAX 글자처럼 바 숫자 자리에 띄운다(숫자 모션이 그대로 자물쇠에도 걸린다).
+    private void EnsureLockImage()
+    {
+        if (null != lockImage || null == fontMakerForBar || null == lockSprite)
+            return;
+
+        Transform _existing = fontMakerForBar.transform.Find("LockImage");
+        if (null != _existing)
+        {
+            lockImage = _existing.GetComponent<Image>();
+            if (null != lockImage)
+                return;
+        }
+
+        GameObject _lockObject = new GameObject("LockImage", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        _lockObject.layer = fontMakerForBar.gameObject.layer;
+        if (false == Application.isPlaying)
+            _lockObject.hideFlags = HideFlags.DontSave;
+        _lockObject.transform.SetParent(fontMakerForBar.transform, false);
+        lockImage = _lockObject.GetComponent<Image>();
+        lockImage.sprite = lockSprite;
+        lockImage.raycastTarget = false;
+        RectTransform _lockRect = lockImage.rectTransform;
+        _lockRect.anchorMin = _lockRect.anchorMax = new Vector2(0.5f, 0.5f);
+        // 홀수 크기(15x15)라도 픽셀 칸에 맞도록 pivot을 정수 칸에 둔다. 바 Fill 중앙(0.5, 0.5)에 맞춘다.
+        Vector2 _size = lockSprite.rect.size;
+        _lockRect.pivot = new Vector2(Mathf.Floor(_size.x * 0.5f) / _size.x, Mathf.Floor(_size.y * 0.5f) / _size.y);
+        _lockRect.sizeDelta = _size;
+        _lockRect.anchoredPosition = Vector2.zero;
     }
 
     private void EnsureMaxExperienceImage()
@@ -428,6 +719,8 @@ public class AbilityHUD : MonoBehaviour
 
         if (null == fontMakerForBar)
         {
+            // 연출 없이 끝나므로 대지역 바도 바로 목표값으로 확정한다(전환 중 표시가 남지 않게).
+            FinishRegionReset();
             currentExperience = ClampExperience(resetDrainTargetExperience);
             SetFlowerStack(resetTargetFlowerStack);
             Refresh();
@@ -448,6 +741,20 @@ public class AbilityHUD : MonoBehaviour
             flowerStackFontInitialAnchoredPosition = flowerStackFontRectTransform.anchoredPosition;
         }
 
+        // 대지역이 바뀌는 레벨업이면 대지역 바도 프레스티지 바와 같은 연출(새 대지역 최대치로 가득 → 점멸 → 목표값으로 줄어듦)을 탄다.
+        regionNumberRect = bRegionResetActive && null != regionBar ? regionBar.NumberRoot : null;
+        if (null != regionNumberRect)
+        {
+            regionNumberInitialScale = regionNumberRect.localScale;
+            regionNumberInitialAnchoredPosition = regionNumberRect.anchoredPosition;
+        }
+
+        if (bRegionResetActive)
+        {
+            regionState = new RegionState(regionResetTarget.Region, regionResetTarget.Limit, regionResetTarget.Limit);
+            ApplyRegionValues(regionState);
+        }
+
         // The reset begins from a visually full bar using the newly applied limit.
         // The previous limit can differ, so using the old absolute experience here
         // would make the fill jump before the drain starts.
@@ -462,6 +769,8 @@ public class AbilityHUD : MonoBehaviour
         resetEffectSequence = DOTween.Sequence();
         resetEffectSequence.AppendCallback(PlayResetStartEffects);
         resetEffectSequence.Join(BuildResetSquashTween());
+        if (null != regionNumberRect)
+            resetEffectSequence.Join(BuildSquashTween(regionNumberRect, regionNumberInitialScale));
         resetEffectSequence.Join(BuildResetColorFlashTween());
         resetEffectSequence.AppendCallback(PlayFlowerStackGrowEffect);
         if (resetTargetFlowerStack < MaxPrestigeLevel)
@@ -499,6 +808,15 @@ public class AbilityHUD : MonoBehaviour
                 90.0f,
                 false,
                 true);
+
+        if (null != regionNumberRect)
+            regionNumberRect.DOShakeAnchorPos(
+                Mathf.Max(0.0f, resetColorDuration + resetDrainDuration),
+                resetShakeStrength,
+                Mathf.Max(1, resetShakeVibrato),
+                90.0f,
+                false,
+                true);
     }
 
     private void UpdateMaxColorReturn(float _progress)
@@ -520,17 +838,36 @@ public class AbilityHUD : MonoBehaviour
             _previousExperience,
             currentExperience,
             resetDrainDuration * _progress);
+        if (bRegionResetActive)
+        {
+            int _regionExperience = Mathf.RoundToInt(Mathf.Lerp(regionResetTarget.Limit, regionResetTarget.Experience, _progress));
+            regionState = new RegionState(regionResetTarget.Region, _regionExperience, regionResetTarget.Limit);
+            ApplyRegionValues(regionState);
+        }
+
         ApplyResetFlashColors(resetColorDuration + (resetDrainDuration * _progress), _progress);
         RefreshAbilityBar();
     }
 
     private void CompleteResetEffect()
     {
+        // 자물쇠는 연출이 끝나야 다시 보이므로 시퀀스를 먼저 비운다.
+        resetEffectSequence = null;
         currentExperience = ClampExperience(resetDrainTargetExperience);
+        FinishRegionReset();
         RefreshAbilityBar();
         RestoreResetExperienceEffectState();
-        resetEffectSequence = null;
         ScheduleDeferredExperienceMotion();
+    }
+
+    private void FinishRegionReset()
+    {
+        if (false == bRegionResetActive)
+            return;
+
+        bRegionResetActive = false;
+        regionState = regionResetTarget;
+        ApplyRegionValues(regionState);
     }
 
     private Tween BuildResetSquashTween()
@@ -538,15 +875,20 @@ public class AbilityHUD : MonoBehaviour
         if (null == barFontRectTransform)
             return DOVirtual.DelayedCall(Mathf.Max(0.0f, resetSquashDuration), DoNothing);
 
+        return BuildSquashTween(barFontRectTransform, barFontInitialScale);
+    }
+
+    private Tween BuildSquashTween(RectTransform _target, Vector3 _initialScale)
+    {
         float _halfDuration = Mathf.Max(0.0f, resetSquashDuration) * 0.5f;
         Vector3 _targetScale = new Vector3(
-            barFontInitialScale.x * resetSquashScale.x,
-            barFontInitialScale.y * resetSquashScale.y,
-            barFontInitialScale.z * resetSquashScale.z);
+            _initialScale.x * resetSquashScale.x,
+            _initialScale.y * resetSquashScale.y,
+            _initialScale.z * resetSquashScale.z);
 
         return DOTween.Sequence()
-            .Append(barFontRectTransform.DOScale(_targetScale, _halfDuration).SetEase(Ease.OutBack))
-            .Append(barFontRectTransform.DOScale(barFontInitialScale, _halfDuration).SetEase(Ease.OutBack));
+            .Append(_target.DOScale(_targetScale, _halfDuration).SetEase(Ease.OutBack))
+            .Append(_target.DOScale(_initialScale, _halfDuration).SetEase(Ease.OutBack));
     }
 
     private void PlayFlowerStackGrowEffect()
@@ -686,6 +1028,19 @@ public class AbilityHUD : MonoBehaviour
 
         if (null != fillImage)
             fillImage.color = GetResetFillFlashColor(_elapsedTime, _whiteBlend);
+
+        if (bRegionResetActive && null != regionBar)
+        {
+            // 점멸이 끝나 갈수록 흰색 대신 대지역 바의 기본 숫자 색(가득 차면 하늘색)으로 돌아간다.
+            float _flashProgress = GetResetFlashProgress(_elapsedTime);
+            Color _flashColor = Color.Lerp(resetHighlightYellow, resetHighlightRed, _flashProgress);
+            regionBar.SetNumberColor(Color.Lerp(_flashColor, regionBar.GetBaseNumberColor(), Mathf.Clamp01(_whiteBlend)));
+            if (null != regionBar.FillImage)
+            {
+                Color _fillHighlight = Color.Lerp(Color.white, resetFillHighlightYellow, _flashProgress);
+                regionBar.FillImage.color = Color.Lerp(_fillHighlight, Color.white, Mathf.Clamp01(_whiteBlend));
+            }
+        }
     }
 
     private Color GetResetFontFlashColor(float _elapsedTime, float _whiteBlend)
@@ -733,12 +1088,17 @@ public class AbilityHUD : MonoBehaviour
         resetEffectSequence = null;
 
         if (_restoreState && _wasPlaying)
+        {
+            // 중간에 끊겨도 대지역 바는 연출이 향하던 값으로 확정한다.
+            FinishRegionReset();
             RestoreResetExperienceEffectState();
+        }
 
         if (_wasPlaying == false)
         {
             playExperienceMotionAfterReset = false;
             playFlowerDangleAfterReset = false;
+            playRegionMotionAfterReset = false;
         }
     }
 
@@ -766,6 +1126,21 @@ public class AbilityHUD : MonoBehaviour
         }
 
         StopFlowerVisualPresentationEffects();
+
+        if (null != regionNumberRect)
+        {
+            regionNumberRect.DOKill(false);
+            regionNumberRect.localScale = regionNumberInitialScale;
+            regionNumberRect.anchoredPosition = regionNumberInitialAnchoredPosition;
+            regionNumberRect = null;
+        }
+
+        if (null != regionBar)
+        {
+            regionBar.ApplyBaseNumberColor();
+            if (null != regionBar.FillImage)
+                regionBar.FillImage.color = Color.white;
+        }
 
         fontMakerForBar?.ResetGlyphColor();
         if (null != maxExperienceImage)
@@ -1118,6 +1493,12 @@ public class AbilityHUD : MonoBehaviour
 
         if (null == flowerObjectPivot)
             flowerObjectPivot = FindChildComponent<RectTransform>("FlowerObjectPivot");
+
+        if (null == flowerPivot)
+            flowerPivot = FindChildComponent<RectTransform>("FlowerPivot");
+
+        if (null == regionBar)
+            regionBar = FindChildComponent<AbilityRegionBar>("AdditionalBar");
 
         if (null == barFontMotionPlayer)
             barFontMotionPlayer = GetComponent<ObjectMotionPlayer>();
@@ -1645,10 +2026,28 @@ public class AbilityHUD : MonoBehaviour
 
     private void StopBarFontExperienceMotion()
     {
-        if (null == barFontMotionPlayer || string.IsNullOrEmpty(barFontExperienceMotionTag))
+        if (null == barFontMotionPlayer)
             return;
 
-        barFontMotionPlayer.Stop(barFontExperienceMotionTag);
+        if (false == string.IsNullOrEmpty(barFontExperienceMotionTag))
+            barFontMotionPlayer.Stop(barFontExperienceMotionTag);
+
+        if (false == string.IsNullOrEmpty(regionFontExperienceMotionTag))
+            barFontMotionPlayer.Stop(regionFontExperienceMotionTag);
+    }
+
+    private void PlayRegionExperienceMotion()
+    {
+        if (null == barFontMotionPlayer || string.IsNullOrEmpty(regionFontExperienceMotionTag))
+            return;
+
+        if (IsResetExperienceEffectPlaying())
+        {
+            playRegionMotionAfterReset = true;
+            return;
+        }
+
+        barFontMotionPlayer.Play(regionFontExperienceMotionTag, bReset: resetBarFontMotionBeforePlay);
     }
 
     private void PlayDeferredExperienceMotion()
@@ -1664,11 +2063,18 @@ public class AbilityHUD : MonoBehaviour
             playFlowerDangleAfterReset = false;
             PlayFlowerDangleEffect();
         }
+
+        if (playRegionMotionAfterReset)
+        {
+            playRegionMotionAfterReset = false;
+            if (regionState.IsVisible)
+                PlayRegionExperienceMotion();
+        }
     }
 
     private void ScheduleDeferredExperienceMotion()
     {
-        if (playExperienceMotionAfterReset == false && playFlowerDangleAfterReset == false)
+        if (playExperienceMotionAfterReset == false && playFlowerDangleAfterReset == false && playRegionMotionAfterReset == false)
             return;
 
         DOVirtual.DelayedCall(0.0f, PlayDeferredExperienceMotion).SetUpdate(true);
@@ -1678,6 +2084,7 @@ public class AbilityHUD : MonoBehaviour
     {
         playExperienceMotionAfterReset = false;
         playFlowerDangleAfterReset = false;
+        playRegionMotionAfterReset = false;
     }
 
     private T FindChildComponent<T>(string _name) where T : Component

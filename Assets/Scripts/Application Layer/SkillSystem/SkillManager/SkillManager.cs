@@ -79,6 +79,49 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
     [Tooltip("프레스티지 레벨 구간별 필요 경험치 (0-1, 1-2 등). 인덱스 초과 시 마지막 값을 사용합니다.")]
     [SerializeField] private int[] experienceToLevelUp = new int[] { 40 };
 
+    // 프레스티지 최대 레벨. 여기서 더 오르지 않고, 경험치도 초기화하지 않는다(HUD는 MAX로 표기).
+    public const int MaxPrestigeLevel = 12;
+
+    // 대지역 하나는 소지역 3개다. 프레스티지 레벨 3마다 다음 대지역(2-1, 3-1, 4-1, 소풍)으로 넘어간다.
+    private const int PrestigeLevelsPerRegion = 3;
+    private const int FirstGimmickRegion = 2;
+    private const int LastGimmickRegion = 4;
+
+    // 대지역 경험치 = 그 대지역 기믹 특성들의 현재 레벨 합. 다 채워야 다음 대지역으로 가는 레벨업(6·9·12)이 열린다.
+    // 최대치는 각 특성의 최대 레벨 합이다(정식: 2스테이지 36, 3스테이지 62, 4스테이지 71).
+    private static readonly SkillType[][] RegionGimmickSkills =
+    {
+        // 2스테이지 - 포자막 회복 억제 I·M, 포자 절단 I·M, 포자 충격 I·M, 포자막 폭발, 포자막 폭발 증폭
+        new[]
+        {
+            SkillType.SporeShieldRegenBlock1, SkillType.SporeShieldRegenBlock3,
+            SkillType.SporeShieldCut1, SkillType.SporeShieldCut3,
+            SkillType.SporeShieldPenetration1, SkillType.SporeShieldPenetration3,
+            SkillType.ShieldExplosionUnlock, SkillType.ShieldExplosionDamage1,
+        },
+        // 3스테이지 - 별 고리 베기 I·II·M, 별길 걸음 I·M, 방어막 관통력 I·M, 별자리 데미지 I·M, 발현 낙인 I·M, 별자리 잔상
+        new[]
+        {
+            SkillType.StarMarkDamage1, SkillType.StarMarkDamage2, SkillType.StarMarkDamage3,
+            SkillType.StarPathSpeedBoost1, SkillType.StarPathSpeedBoost2,
+            SkillType.BarrierPenetration1, SkillType.BarrierPenetration2,
+            SkillType.ConstellationDamage1, SkillType.ConstellationDamage2,
+            SkillType.ManifestationBrand1, SkillType.ManifestationBrand2,
+            SkillType.ConstellationAfterimage1,
+        },
+        // 4스테이지 - 불씨 과열 획득량 증가 I·II·M, 불씨 드랍량 증가 I·M, 열기 내성 강화 I·M, 산불조심, 과열 효율 증가, 과열 최대치 증가, 예열 I·M
+        new[]
+        {
+            SkillType.OverheatGainBonus1, SkillType.OverheatGainBonus2, SkillType.OverheatGainBonus3,
+            SkillType.EmberDropBonus1, SkillType.EmberDropBonus2,
+            SkillType.TreeHeatResistance1, SkillType.TreeHeatResistance2,
+            SkillType.EmberEverywhere,
+            SkillType.OverheatEfficiency,
+            SkillType.OverheatMaxIncrease,
+            SkillType.Preheat1, SkillType.Preheat2,
+        },
+    };
+
     /// <summary>
     /// 스킬 매니저 초기화 및 스킬 트리 구축
     /// </summary>
@@ -180,17 +223,7 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
 
         // 경험치 증가 및 프레스티지 레벨업 처리
         skillExperience++;
-        if (skillExperience >= GetPrestigeExpLimit())
-        {
-            skillExperience = 0;
-            prestigeLevel++;
-
-            // 프레스티지 레벨업은 특성 습득 진동보다 훨씬 세고 길어서, 같은 프레임에 겹쳐도
-            // GamepadHaptics의 "더 강한 쪽이 이긴다" 규칙에 따라 이쪽 파형이 남는다.
-            Rumble.Play(EHapticEvent.PrestigeLevelUp);
-
-            PrestigeLevelIncreasedEvent?.Invoke(prestigeLevel);
-        }
+        ProcessPrestigeLevelUp();
 
         // 스킬 적용 이벤트 발생 (등록된 모든 커맨드 발송)
         if (node.commands != null)
@@ -290,17 +323,7 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
 
         // 경험치 증가 및 프레스티지 레벨업 처리
         skillExperience++;
-        if (skillExperience >= GetPrestigeExpLimit())
-        {
-            skillExperience = 0;
-            prestigeLevel++;
-
-            // 프레스티지 레벨업은 특성 습득 진동보다 훨씬 세고 길어서, 같은 프레임에 겹쳐도
-            // GamepadHaptics의 "더 강한 쪽이 이긴다" 규칙에 따라 이쪽 파형이 남는다.
-            Rumble.Play(EHapticEvent.PrestigeLevelUp);
-
-            PrestigeLevelIncreasedEvent?.Invoke(prestigeLevel);
-        }
+        ProcessPrestigeLevelUp();
 
         // 스킬 적용 이벤트 발생 (등록된 모든 커맨드 발송)
         if (node.commands != null)
@@ -462,9 +485,117 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
 
     public int GetPrestigeExpLimit()
     {
+        return GetPrestigeExpLimit(prestigeLevel);
+    }
+
+    private int GetPrestigeExpLimit(int _prestigeLevel)
+    {
         if (experienceToLevelUp == null || experienceToLevelUp.Length == 0) return 40;
-        int index = Mathf.Min(prestigeLevel, experienceToLevelUp.Length - 1);
+        int index = Mathf.Clamp(_prestigeLevel, 0, experienceToLevelUp.Length - 1);
         return experienceToLevelUp[index];
+    }
+
+    /// <summary>
+    /// 쌓인 경험치로 오를 수 있는 만큼 프레스티지 레벨을 올린다.
+    /// 다음 대지역으로 넘어가는 레벨(6·9·12)은 지금 대지역 경험치를 다 채워야 열린다. 잠긴 동안에도 경험치는 계속 쌓이고,
+    /// 잠금이 풀리면 넘친 만큼 한 번에 여러 레벨을 오를 수 있다(남은 경험치는 다음 레벨로 이월 - 유실 없음).
+    /// </summary>
+    private void ProcessPrestigeLevelUp()
+    {
+        int levelBefore = prestigeLevel;
+
+        while (prestigeLevel < MaxPrestigeLevel &&
+               skillExperience >= GetPrestigeExpLimit(prestigeLevel) &&
+               false == IsRegionGateLocked(prestigeLevel + 1))
+        {
+            skillExperience -= GetPrestigeExpLimit(prestigeLevel);
+            prestigeLevel++;
+        }
+
+        if (prestigeLevel == levelBefore)
+            return;
+
+        // 프레스티지 레벨업은 특성 습득 진동보다 훨씬 세고 길어서, 같은 프레임에 겹쳐도
+        // GamepadHaptics의 "더 강한 쪽이 이긴다" 규칙에 따라 이쪽 파형이 남는다.
+        Rumble.Play(EHapticEvent.PrestigeLevelUp);
+
+        // 여러 레벨을 한 번에 올라도 알림은 한 번만 보낸다(지역 해금·전리품 성장은 최종 레벨 기준으로 처리된다).
+        PrestigeLevelIncreasedEvent?.Invoke(prestigeLevel);
+    }
+
+    // _targetLevel로 오르는 것이 대지역 경험치 때문에 막혀 있는가.
+    private bool IsRegionGateLocked(int _targetLevel)
+    {
+        if (_targetLevel % PrestigeLevelsPerRegion != 0)
+            return false;
+
+        int region = _targetLevel / PrestigeLevelsPerRegion;
+        if (region < FirstGimmickRegion || region > LastGimmickRegion)
+            return false;
+
+        int limit = GetRegionExpLimit(region);
+        return limit > 0 && GetRegionExp(region) < limit;
+    }
+
+    /// <summary>
+    /// 지금 진행 중인 대지역(2~4). 2-1에 들어가기 전(프레스티지 레벨 3 미만)이거나 기믹 특성이 없는 데이터(데모)면 0.
+    /// 프레스티지 레벨 12(소풍)는 4스테이지를 다 채운 상태로 본다.
+    /// </summary>
+    public int GetCurrentRegion()
+    {
+        if (prestigeLevel < (FirstGimmickRegion - 1) * PrestigeLevelsPerRegion)
+            return 0;
+
+        int region = Mathf.Clamp(prestigeLevel / PrestigeLevelsPerRegion + 1, FirstGimmickRegion, LastGimmickRegion);
+        return GetRegionExpLimit(region) > 0 ? region : 0;
+    }
+
+    public int GetRegionExp(int _region)
+    {
+        SkillType[] skills = GetRegionGimmickSkills(_region);
+        if (skills == null || skillNodeMap == null)
+            return 0;
+
+        int sum = 0;
+        for (int i = 0; i < skills.Length; i++)
+        {
+            if (skillNodeMap.TryGetValue(skills[i], out SkillNode node))
+                sum += node.currentLevel;
+        }
+
+        return sum;
+    }
+
+    public int GetRegionExpLimit(int _region)
+    {
+        SkillType[] skills = GetRegionGimmickSkills(_region);
+        if (skills == null || skillNodeMap == null)
+            return 0;
+
+        int sum = 0;
+        for (int i = 0; i < skills.Length; i++)
+        {
+            if (skillNodeMap.TryGetValue(skills[i], out SkillNode node))
+                sum += node.maxLevel;
+        }
+
+        return sum;
+    }
+
+    /// <summary>
+    /// 프레스티지 경험치는 다 찼는데 대지역 경험치가 모자라 다음 레벨로 못 오르는 상태(HUD 자물쇠).
+    /// </summary>
+    public bool IsPrestigeLevelUpLocked()
+    {
+        return prestigeLevel < MaxPrestigeLevel &&
+               skillExperience >= GetPrestigeExpLimit(prestigeLevel) &&
+               IsRegionGateLocked(prestigeLevel + 1);
+    }
+
+    private static SkillType[] GetRegionGimmickSkills(int _region)
+    {
+        int index = _region - FirstGimmickRegion;
+        return index >= 0 && index < RegionGimmickSkills.Length ? RegionGimmickSkills[index] : null;
     }
 
     public void RequestSkillValuePreviewData(SkillType _type)

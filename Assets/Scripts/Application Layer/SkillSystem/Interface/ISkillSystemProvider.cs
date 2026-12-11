@@ -15,4 +15,9 @@ public interface ISkillSystemProvider
     int GetCurrentPrestigeLevel();
     int GetCurrentPrestigeExp();
     int GetPrestigeExpLimit();
+    bool IsPrestigeLevelUpLocked();
+    // 대지역 경험치(기믹 특성 레벨 합). 대지역은 2~4, 0이면 표시할 대지역 없음.
+    int GetCurrentRegion();
+    int GetRegionExp(int _region);
+    int GetRegionExpLimit(int _region);
 }
