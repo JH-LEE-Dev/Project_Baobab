@@ -19,8 +19,10 @@ using UnityEngine.Rendering;
 ///   - 캐릭터의 CustomSortable은 초기화 때 자식 SpriteRenderer를 모두 모아 정렬 순서를 매 프레임 덮어쓴다. 조각이 그보다 먼저 생기면
 ///     같이 모이므로, 조각 묶음을 만들 때 부모 정렬기들에서 뺀다(ExcludeChildRenderers - 나중에 다시 모아도 빠진다).
 ///     조각의 정렬 순서는 이 컴포넌트만 넣는다(달라졌을 때만).
-///   - 캐릭터 그림 조각은 원본끼리의 정렬 순서 차이(도끼가 몸통 앞/뒤로 바뀌는 것)를 그대로 옮긴다. 차이가 같으면 자리·정렬 기준점이
-///     원본과 같으므로 앞뒤가 원본과 같은 규칙으로 정해진다.
+///   - 캐릭터 그림 조각은 원본끼리의 정렬 순서 차이(도끼가 몸통 앞/뒤로 바뀌는 것)를 그대로 옮기고, 순서가 같은 원본끼리는
+///     Base Visuals 계층 순서(몸통 → 팔 → 얼굴(눈) → 깜빡임 얼굴 → 기절 별)대로 한 칸씩 벌린다. 몸통과 얼굴은 층·순서·정렬 기준점·
+///     피벗·재질이 모두 같아 엔진이 앞뒤를 정하지 않으므로(같은 값이면 실행 조건에 따라 몸통이 앞에 나와 눈이 가려졌다),
+///     조각끼리 앞뒤를 직접 정해야 한다.
 /// 셰이더 설명은 CharacterHighlight.shader 참고.
 /// </summary>
 [DefaultExecutionOrder(10000)] // 몸통·팔·얼굴 스프라이트와 팔 회전이 이번 프레임 값으로 바뀐 뒤에 옮겨 찍는다
@@ -36,8 +38,10 @@ public class CharacterHighlightOverlay : MonoBehaviour
     private const int MaskOrder = -30000;
     private const int OutlineOrder = -29999;
     private const int InvertOrder = -29998;
-    private const int ArtOrder = -29990;          // + 원본끼리의 순서 차이(0 ~ ArtOrderRange)
+    private const int ArtOrder = -29990;          // + 원본끼리의 순서 차이 × ArtRankCount + 계층 순위(0 ~ ArtOrderRange - 1)
+    private const int ArtRankCount = 8;           // 순서가 같은 원본끼리 계층 순서로 벌리는 칸 수(원본 스프라이트 수보다 커야 한다)
     private const int ArtOrderRange = 40;
+    private const int ArtMaxOrderDelta = (ArtOrderRange - 1) / ArtRankCount; // 원본끼리의 순서 차이 상한(4)
     private const int ClearOrder = ArtOrder + ArtOrderRange + 1;
     private const float PixelsPerUnit = 32f;
     private const int StencilBit = 128;
@@ -160,7 +164,12 @@ public class CharacterHighlightOverlay : MonoBehaviour
                 CopyPart(source, outlineParts[i * OutlineDirectionCount + d], bVisible && bOutline, localPosition + offset, localRotation, localScale, OutlineOrder);
             }
 
-            int artOrder = ArtOrder + (true == bVisible ? Mathf.Clamp(source.sortingOrder - minSourceOrder, 0, ArtOrderRange) : 0);
+            int artOrder = ArtOrder;
+            if (true == bVisible)
+            {
+                int orderDelta = Mathf.Clamp(source.sortingOrder - minSourceOrder, 0, ArtMaxOrderDelta);
+                artOrder += orderDelta * ArtRankCount + Mathf.Min(i, ArtRankCount - 1);
+            }
             SpriteRenderer art = artParts[i];
             CopyPart(source, art, bVisible, localPosition, localRotation, localScale, artOrder);
             if (true == bVisible) CopyArtLook(source, art, bOutline ? 1f : silhouetteArtAlpha);
