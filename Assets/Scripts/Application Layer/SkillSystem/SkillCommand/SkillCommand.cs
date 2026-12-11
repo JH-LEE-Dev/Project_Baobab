@@ -13,8 +13,16 @@ public abstract class SkillCommand : ScriptableObject
 
     public abstract void Execute(ICommandHandleSystem _system);
     public abstract void Undo(ICommandHandleSystem _system);
+    // 세이브를 불러오는 동안 켠다(SkillManager.LoadSaveData). 그때는 특성마다 레벨 1부터 다시 보내므로
+    // 한 프레임에 로그가 수백 줄 몰린다.
+    public static bool bSuppressDebugLog;
+
+    // 개발용 확인 로그다. 에디터에서 특성을 찍을 때만 남기고, 그 밖에서는 호출째(문자열 만들기까지) 빠진다.
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
     public void PrintDebug()
     {
+        if (true == bSuppressDebugLog) return;
+
         Debug.Log($"특성 스킬 실행 : {skillCommandType}, 값 : {amount}");
     }
 }
