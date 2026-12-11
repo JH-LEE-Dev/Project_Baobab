@@ -16,4 +16,13 @@ public struct StartSkyProductionSignal
     }
 }
 public struct RollbackSkyProductionSignal { }
-public struct ActivateWarningUISignal { }
+public struct ActivateWarningUISignal
+{
+    // true면 마을 차량 출발 경고(운반 상자에 원목이 남아 있음) 문구로 띄운다. 기본값은 숲 귀환 경고.
+    public bool bTownDeparture;
+
+    public ActivateWarningUISignal(bool _bTownDeparture)
+    {
+        bTownDeparture = _bTownDeparture;
+    }
+}

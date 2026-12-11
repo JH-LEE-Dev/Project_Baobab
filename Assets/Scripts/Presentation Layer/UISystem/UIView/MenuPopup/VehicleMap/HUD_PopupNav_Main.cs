@@ -173,7 +173,6 @@ public class HUD_PopupNav_Main : MonoBehaviour
     private TweenCallback onAdditionalElementsAppearStartedCallback;
     private TweenCallback onNavImageDownStartedCallback;
     private Action<Vector2> cachedOnMoveEvent;
-    private Action cachedOnUICancel;
     private Action<EInputDeviceType> cachedOnInputDeviceChanged;
     private UnityEngine.Events.UnityAction onBackgroundDimClickedAction;
     private float demoNoticeClosedGraceTime = 0f;
@@ -283,14 +282,11 @@ public class HUD_PopupNav_Main : MonoBehaviour
         onNavImageDownStartedCallback = PlayNavImageDownSound;
         onBackgroundDimClickedAction = OnBackgroundDimClicked;
         if (null == cachedOnMoveEvent) cachedOnMoveEvent = OnMoveInputReceived;
-        if (null == cachedOnUICancel) cachedOnUICancel = OnUICancelPressed;
         if (null == cachedOnInputDeviceChanged) cachedOnInputDeviceChanged = OnInputDeviceChanged;
         if (null != inputManager && null != inputManager.inputReader)
         {
             inputManager.inputReader.MoveEvent -= cachedOnMoveEvent;
             inputManager.inputReader.MoveEvent += cachedOnMoveEvent;
-            inputManager.inputReader.UICancelEvent -= cachedOnUICancel;
-            inputManager.inputReader.UICancelEvent += cachedOnUICancel;
             inputManager.inputReader.InputDeviceChangedEvent -= cachedOnInputDeviceChanged;
             inputManager.inputReader.InputDeviceChangedEvent += cachedOnInputDeviceChanged;
         }
@@ -2374,22 +2370,35 @@ public class HUD_PopupNav_Main : MonoBehaviour
         }
     }
 
-    private void OnUICancelPressed()
+    /// <summary>
+    /// 취소(패드 B / ESC)가 이 창을 닫기 전에 불립니다(UIView_MenuPopup.TryHandleBack ← UIDepthController).
+    /// 패드 커서가 소지역 칸에 있으면 대지역 칸으로 돌려보내고 true(= 창을 닫지 않음)를 반환합니다.
+    ///
+    /// 취소 입력은 UICancelEvent를 직접 구독하지 않고 뎁스 스택 한 경로로만 받습니다. 직접 구독하면
+    /// B 한 번이 여기와 GameplayUICoordinator(→ TryCloseTopView) 양쪽에 동시에 가서, 커서를 돌려보내도
+    /// 창이 같이 닫히거나 위에 뜬 다른 팝업만 닫으려던 B에 내비까지 닫힙니다. 창 닫기와 데모 안내 닫기는
+    /// 뎁스 스택이 처리합니다(데모 안내는 스스로 스택에 올라가 내비 창보다 위에 있습니다).
+    /// </summary>
+    public bool TryHandleBack()
     {
-        if (false == gameObject.activeInHierarchy || true == isClosing) return;
-        if (null != demoNotice && true == demoNotice.IsDemoNoticeActive)
-        {
-            if (false == demoNotice.IsHiding)
-            {
-                demoNotice.HideDemoNoticeOverlay();
-            }
+        if (false == gameObject.activeInHierarchy || true == isClosing) return false;
+        if (null == inputManager) return false;
+        // 패드 B로 들어온 취소만 되돌린다. 같은 TryCloseTopView를 타는 ESC 액션(키보드 ESC · 패드 Start)은
+        // 예전처럼 창을 닫는다. 장치 판정(IsGamepadMode)만 보면 안 되는 이유: 판정은 InputManager.Update에서
+        // 갱신되고 ESC 콜백은 그보다 먼저 오므로, 패드 모드에서 키보드 ESC를 누르면 아직 패드 모드로 읽혀
+        // 첫 ESC가 닫기 대신 되돌리기로 먹힌다.
+        // "이번 프레임 눌림"이 아니라 "지금 누르고 있음"으로 본다. B 액션 콜백 시점에는 버튼 상태가 이미
+        // 기록돼 있어 확실히 참이고, 키보드 ESC·Start와 B를 동시에 누르고 있는 경우만 구분하지 못한다.
+        if (false == inputManager.IsGamepadUICancelHeld) return false;
+        if (ENavFocusArea.SubRegionList != currentFocusArea) return false;
+        // 해금 연출·데모 안내 등으로 입력이 막혀 있으면 기존처럼 닫기 쪽으로 넘긴다.
+        if (true == IsInputBlockedExceptTransition) return false;
 
-            return;
-        }
-
-        if (true == IsInputBlocked) return;
-
-        Close();
+        // isNavigationAxisInUse는 건드리지 않는다. 풀면 스틱을 오른쪽으로 민 채 B를 누를 때 다음 프레임의
+        // 오른쪽 입력이 새 입력으로 읽혀 대지역에서 곧바로 소지역으로 다시 들어간다.
+        navigationRepeatDelta = 0;
+        ReturnFocusToRegionList(_playSound: true);
+        return true;
     }
 
     private void OnInputDeviceChanged(EInputDeviceType _device)
@@ -2670,12 +2679,10 @@ public class HUD_PopupNav_Main : MonoBehaviour
         if (null != inputManager && null != inputManager.inputReader)
         {
             if (null != cachedOnMoveEvent) inputManager.inputReader.MoveEvent -= cachedOnMoveEvent;
-            if (null != cachedOnUICancel) inputManager.inputReader.UICancelEvent -= cachedOnUICancel;
             if (null != cachedOnInputDeviceChanged) inputManager.inputReader.InputDeviceChangedEvent -= cachedOnInputDeviceChanged;
         }
 
         cachedOnMoveEvent = null;
-        cachedOnUICancel = null;
         cachedOnInputDeviceChanged = null;
         inputManager = null;
     }

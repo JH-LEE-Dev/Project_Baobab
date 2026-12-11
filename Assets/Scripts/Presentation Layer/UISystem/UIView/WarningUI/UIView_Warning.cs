@@ -13,6 +13,9 @@ public class UIView_Warning : UIView
     private const int WarningLocalizationJsonId = 4;
     private const int MainTextEntryId = 1;
     private const int SubTextEntryId = 2;
+    // 마을 차량 출발 경고(운반 상자에 원목이 남아 있음). LocKeys.WarningUI.townMainText / townSubText.
+    private const int TownMainTextEntryId = 3;
+    private const int TownSubTextEntryId = 4;
     private const float HiddenBGWidth = 0f;
     private const float WarningBGTargetAlpha = 0.95f;
 
@@ -72,6 +75,8 @@ public class UIView_Warning : UIView
     private bool isClosing;
     private bool playSoundsForCurrentPresentation;
     private bool isUICancelPausedForPresentation;
+    // 지금 띄운(또는 마지막으로 띄운) 문구 종류. 언어가 바뀌어 다시 채울 때도 이 값을 따른다.
+    private bool bTownDepartureText;
 
     private sealed class WarningBGPiece
     {
@@ -107,8 +112,15 @@ public class UIView_Warning : UIView
         BindButtonEvents();
     }
 
-    public void ShowWarning()
+    /// <param name="_bTownDeparture">true면 마을 차량 출발 경고 문구, false면 숲 귀환 경고 문구로 띄운다.</param>
+    public void ShowWarning(bool _bTownDeparture = false)
     {
+        if (bTownDepartureText != _bTownDeparture)
+        {
+            bTownDepartureText = _bTownDeparture;
+            RefreshLocalizedTexts();
+        }
+
         playSoundsForCurrentPresentation = true;
         PauseSharedUICancelForPresentation();
         Show();
@@ -316,8 +328,8 @@ public class UIView_Warning : UIView
 
     private void RefreshLocalizedTexts()
     {
-        SetLocalizedText(mainTMPText, MainTextEntryId);
-        SetLocalizedText(subTMPText, SubTextEntryId);
+        SetLocalizedText(mainTMPText, bTownDepartureText ? TownMainTextEntryId : MainTextEntryId);
+        SetLocalizedText(subTMPText, bTownDepartureText ? TownSubTextEntryId : SubTextEntryId);
     }
 
     private void SetLocalizedText(TMP_Text text, int entryId)

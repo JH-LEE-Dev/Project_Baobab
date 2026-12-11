@@ -1034,6 +1034,20 @@ public class TreeVisualComponent : MonoBehaviour
             StartFlash(hitFlashDuration, hitFlashCurve, hitFlashColor, false);
     }
 
+    /// <summary>
+    /// [새 게임+ 균사망 연쇄] 피격 번쩍임을 흰색 대신 _color로 _duration 동안 건다(맞은 직후 불러 흰 번쩍임을 덮는다).
+    /// 치명타 점멸 중이면 PlayHitFlash와 같이 건너뛴다. 일반 모드에서는 부르지 않는다.
+    /// </summary>
+    public void PlayTintFlash(Color _color, float _duration)
+    {
+        if (Time.time < criticalFlashEndTime)
+        {
+            return;
+        }
+
+        PlayFlash(_duration, hitFlashCurve, _color, false);
+    }
+
     // 묘목이 다 자라 스케일이 최대가 되는 순간, 피격 플래시와 같은 셰이더로 한 번 하얗게 반짝인다.
     public void PlayGrowUpFlash()
     {
@@ -1850,6 +1864,15 @@ public class TreeVisualComponent : MonoBehaviour
 
     // VFX 재생에 필요한 위치/회전/색상 데이터를 외부(InDungeonVFXManager)에 제공한다.
     public Vector3 GetTopRootPosition() => topRoot != null ? topRoot.position : transform.position;
+
+    /// <summary>윗부분 그림의 위 끝 높이(월드 y). 그림이 없으면 윗부분 루트 높이. 나무 위에 띄우는 안내 화살표 자리용.</summary>
+    public float GetTopSpriteTopWorldY()
+    {
+        if (topRenderer == null || topRenderer.sprite == null) return GetTopRootPosition().y;
+
+        Transform topTransform = topRenderer.transform;
+        return topTransform.position.y + topRenderer.sprite.bounds.max.y * topTransform.lossyScale.y;
+    }
     public Vector3 GetBottomRootPosition() => bottomRoot != null ? bottomRoot.position : transform.position;
     public Quaternion GetTopRootRotation() => topRoot != null ? topRoot.rotation : Quaternion.identity;
     public Quaternion GetBottomRootRotation() => bottomRoot != null ? bottomRoot.rotation : Quaternion.identity;

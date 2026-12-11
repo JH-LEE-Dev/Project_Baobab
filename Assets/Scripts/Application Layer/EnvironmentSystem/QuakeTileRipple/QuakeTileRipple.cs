@@ -26,7 +26,7 @@ public sealed class QuakeTileRippleSettings
 
     [Header("아웃라인")]
     [Tooltip("출렁이는 칸 윗면 테두리 색. 바닥과 같은 재질(조명 영향)로 그린다. 알파는 최대 진하기다.")]
-    public Color outlineColor = new Color(1f, 0.64f, 0.38f, 0.9f);
+    public Color outlineColor = new Color(0.5f, 0.8f, 1f, 0.9f);
     [Tooltip("칸에 물결이 닿은 뒤 테두리가 다 드러나는 구간(물결 길이 대비 비율).")]
     [Range(0.01f, 1f)] public float outlineFadeIn = 0.08f;
     [Tooltip("물결 끝에서 테두리가 사라지기 시작하는 지점(물결 길이 대비 비율). 거기서 물결 끝까지 서서히 사라진다.")]
@@ -36,9 +36,12 @@ public sealed class QuakeTileRippleSettings
     [Tooltip("칸이 수평(높이 0)을 지날 때의 테두리 진하기 비율. 마루·골에서 1이다. 낮을수록 마루·골의 띠만 또렷하다.")]
     [Range(0f, 1f)] public float outlineOnLevel = 0.15f;
 
-    [Header("용암 틈 빛")]
-    [Tooltip("칸이 앞 칸보다 솟아 틈(옆벽)이 드러나면, 틈 바닥을 따라 용암 빛을 비춘다. 물(용암) 층과 같은 재질·HDR 세기로 그려 블룸·낮밤 밝기가 용암과 같다.")]
+    [Header("틈 빛")]
+    [Tooltip("칸이 앞 칸보다 솟아 틈(옆벽)이 드러나면, 틈 바닥을 따라 빛을 비춘다. 물(용암) 층 재질 사본으로 그려 조명·낮밤 밝기가 물(용암) 층과 같다.")]
     public bool crackGlow = true;
+    [Tooltip("틈 빛 재질 사본에 씌우는 셰이더(과열 지진 - 물(용암) 그림의 밝기를 푸른 불꽃 색으로 다시 칠하는 QuakeOverheatCrackGlow). " +
+             "속성은 물 셰이더와 같아야 한다. 비워 두면 물(용암) 층 셰이더 그대로 그린다.")]
+    public Shader crackGlowShader;
     [Tooltip("틈 빛 HDR 세기. 용암 층(4스테이지 1.85)보다 높여 틈 빛에서 블룸이 번지게 한다. 2.5쯤부터 은은하게, 3.2쯤이면 또렷하게 번진다.")]
     [Min(0f)] public float crackGlowHDRIntensity = 3.2f;
     [Tooltip("물결이 터지는 순간 틈 빛 HDR 세기를 이 비율만큼 더 올렸다가(0.9 = 1.9배) crackGlowFlashSeconds 동안 원래 세기로 내린다. 0이면 번쩍이지 않는다.")]
@@ -52,7 +55,7 @@ public sealed class QuakeTileRippleSettings
     [Tooltip("앞머리 줄 칸 이음매에 까는 용암 틈 빛 굵기(줄 수, 0~16). 실제로 솟은 틈이 더 깊으면 그 틈을 그대로 둔다. 0이면 깔지 않는다.")]
     [Range(0, 16)] public int frontGlowRows = 6;
     [Tooltip("앞머리 줄 칸의 윗면 테두리 색. 진원에서 먼 칸도 이 진하기로 드러난다.")]
-    public Color frontOutlineColor = new Color(1f, 0.93f, 0.72f, 1f);
+    public Color frontOutlineColor = new Color(0.85f, 0.97f, 1f, 1f);
 
     [Header("물체")]
     [Tooltip("물결 위의 물체(나무·원목·아이템·차량·캐릭터 등)도 선 칸 높이만큼 함께 출렁인다. 화면을 그리는 동안에만 옮겨 판정·정렬·충돌은 그대로다.")]
@@ -102,10 +105,10 @@ public sealed class QuakeTileRippleSettings
     [Min(0f)] public float hitStopSeconds = 0.12f;
     [Tooltip("히트스톱 동안의 게임 시간 배율.")]
     [Range(0f, 1f)] public float hitStopTimeScale = 0.02f;
-    [Tooltip("터지는 순간 화면이 주황빛으로 번쩍이는 세기(노출 EV에 더한다). 0이면 번쩍이지 않는다.")]
+    [Tooltip("터지는 순간 화면이 푸른빛으로 번쩍이는 세기(노출 EV에 더한다). 0이면 번쩍이지 않는다.")]
     [Min(0f)] public float flashExposure = 1f;
     [Tooltip("번쩍이는 동안 화면에 곱하는 색(HDR). 1보다 크면 그 색 쪽으로 밝아진다.")]
-    [ColorUsage(false, true)] public Color flashTint = new Color(1.7f, 1.15f, 0.7f, 1f);
+    [ColorUsage(false, true)] public Color flashTint = new Color(0.75f, 1.15f, 1.8f, 1f);
     [Tooltip("번쩍임이 차오르는 시간·사라지는 시간(실제 초).")]
     public float flashInSeconds = 0.04f;
     public float flashOutSeconds = 0.45f;
@@ -355,6 +358,8 @@ public sealed class QuakeTileRipple
     private readonly Dictionary<TilemapRenderer, Material> liftMaterials = new Dictionary<TilemapRenderer, Material>(4);
     // 틈 빛 복제층 재질: 물 복제층 재질 사본에 셰이더 타일 애니메이션 표시를 끄고 HDR 세기만 올린 것(ApplyGlowMaterial). 복제층과 함께 지운다.
     private Material glowMaterial;
+    // glowMaterial을 만든 물(용암) 층 재질의 셰이더(사본에 다른 셰이더를 씌웠을 때도 원본이 바뀌었는지 가린다).
+    private Shader glowMaterialSourceShader;
     private static readonly int HDRIntensityId = Shader.PropertyToID("_HDRIntensity");
 
     private BoundsInt region;
@@ -2154,11 +2159,11 @@ public sealed class QuakeTileRipple
         if (cell.index >= width) MarkGlowDirty(orderOfIndex[cell.index - width]);
     }
 
-    // // 용암 틈 빛
+    // // 틈 빛
 
     /// <summary>
-    /// 틈 빛 복제층 재질을 물(용암) 복제층 재질 사본으로 맞춘다(조명·낮밤 밝기가 용암과 같다). HDR 세기만 crackGlowHDRIntensity로 올려
-    /// 틈 빛에서 블룸이 번지게 한다. 물 층이 없거나 꺼 두면 그리지 않는다.
+    /// 틈 빛 복제층 재질을 물(용암) 복제층 재질 사본으로 맞춘다(조명·낮밤 밝기가 물(용암) 층과 같다). 과열 지진 셰이더(crackGlowShader)가 있으면
+    /// 사본에 씌워 푸른 불꽃 색으로 다시 칠하고, HDR 세기를 crackGlowHDRIntensity로 올려 틈 빛에서 블룸이 번지게 한다. 물 층이 없거나 꺼 두면 그리지 않는다.
     /// </summary>
     private void ApplyGlowMaterial()
     {
@@ -2167,10 +2172,14 @@ public sealed class QuakeTileRipple
         if (false == bGlow) return;
 
         // 사본은 매번 지금 물 복제층 재질 값으로 다시 맞춘다. 틈 빛은 애니메이션 없는 그림이라 셰이더 타일 애니메이션 표시는 끈다.
-        if (null == glowMaterial || glowMaterial.shader != source.shader)
+        // 셰이더를 바꿔 씌운 사본은 원본과 셰이더가 다르므로, 원본 셰이더가 바뀌었는지는 따로 기억해 둔 값으로 가린다.
+        Shader glowShader = null != settings.crackGlowShader ? settings.crackGlowShader : source.shader;
+        if (null == glowMaterial || glowMaterialSourceShader != source.shader || glowMaterial.shader != glowShader)
         {
             if (null != glowMaterial) DestroyObject(glowMaterial);
             glowMaterial = new Material(source) { name = source.name + " (QuakeGlow)" };
+            if (glowMaterial.shader != glowShader) glowMaterial.shader = glowShader;
+            glowMaterialSourceShader = source.shader;
         }
         else
         {
@@ -2277,7 +2286,8 @@ public sealed class QuakeTileRipple
     }
 
     /// <summary>
-    /// 틈 빛 타일(띠 _rows줄). 칸 그림과 같은 32픽셀 폭에, 칸 윗면 마름모 위쪽 16줄을 더 덮는 그림이다(피벗이 칸 중심).
+    /// 틈 빛 타일(띠 _rows줄). 칸 그림과 같은 32픽셀 폭에, 칸 윗면 마름모 위쪽 16줄 + 불길 자리 GlowFlameRows줄을 더 덮는 그림이다(피벗이 칸 중심).
+    /// 불길 자리는 알파 0인 표시만 담고, 과열 지진 틈 빛 셰이더가 그 자리에 틈에서 솟는 불길을 그린다(QuakeOverheatGlow.hlsl QuakeCrackFlame).
     /// 모서리 바로 위가 틈 바닥이라 가장 밝고, 위로 갈수록 주황 → 붉은 빛이 옅어진다. 색은 용암 타일 그림의 색 그대로이고
     /// 재질의 HDR 세기가 곱해져 깊은 틈에서 블룸이 난다. 틈이 좁으면 은은하다.
     /// </summary>
@@ -2297,11 +2307,19 @@ public sealed class QuakeTileRipple
         new Color32(215, 51, 3, 255),
     };
 
+    // 틈 빛 타일 그림 위쪽에 더 붙이는 빈 줄 수. 과열 지진 틈 빛 셰이더(QuakeOverheatCrackGlow)가 여기에 틈에서 솟는 불길을 그린다.
+    private const int GlowFlameRows = 16;
+    // 불길 자리 표시(알파 0인 픽셀의 색): R = 띠 맨 위에서 몇 줄 위인지 × 12, G = 틈 깊이(띠 줄 수) × 15, B = 255.
+    // 알파가 0이라 다른 셰이더로 그리면 보이지 않는다. 셰이더는 sRGB로 되돌려 읽는다(QuakeCrackFlame).
+    private const int GlowFlameRowStep = 12;
+    private const int GlowFlameDepthStep = 15;
+
     private static void BuildGlowTiles(Color32[] _palette, string _name, out Tile[] _leftTiles, out Tile[] _rightTiles)
     {
         const int size = 32;
-        // 띠 높이별 32x32 칸을 가로로, 왼쪽(아래 줄)·오른쪽(위 줄)을 세로로 늘어놓은 한 장.
-        Texture2D texture = new Texture2D(size * MaxGlowRows, size * 2, TextureFormat.RGBA32, false);
+        const int height = size + GlowFlameRows;
+        // 띠 높이별 32x48 칸을 가로로, 왼쪽(아래 줄)·오른쪽(위 줄)을 세로로 늘어놓은 한 장. 칸 그림 위 GlowFlameRows줄은 불길 자리다.
+        Texture2D texture = new Texture2D(size * MaxGlowRows, height * 2, TextureFormat.RGBA32, false);
         texture.name = _name;
         texture.filterMode = FilterMode.Point;
         texture.wrapMode = TextureWrapMode.Clamp;
@@ -2316,13 +2334,14 @@ public sealed class QuakeTileRipple
                 float strength = Mathf.Lerp(GlowMinStrength, GlowMaxStrength, Mathf.Clamp01((rows - GlowMinRows) / (float)(GlowFullRows - GlowMinRows)));
                 int firstColor = rows >= GlowCoreRows ? 0 : 1;
                 int originX = (rows - 1) * size;
-                int originY = side * size;
+                int originY = side * height;
 
                 for (int column = 0; column < size / 2; column++)
                 {
                     // 칸 그림 기준 열. 그 열에서 칸 윗면 마름모가 시작하는 줄(위에서부터): 꼭짓점 쪽 0 ~ 옆 꼭짓점 쪽 7.
                     int x = 0 == side ? column : size / 2 + column;
                     int faceTop = 0 == side ? (size / 2 - 1 - x) / 2 : (x - size / 2) / 2;
+                    int topRow = int.MaxValue;
 
                     for (int d = 0; d < rows; d++)
                     {
@@ -2336,6 +2355,17 @@ public sealed class QuakeTileRipple
                         float alpha = strength * Mathf.Clamp01(1f - d / (float)GlowFadeRows);
                         color.a = (byte)Mathf.RoundToInt(255f * alpha);
                         pixels[(originX + x) + (originY + size - 1 - glowRow) * texture.width] = color;
+                        // 불길은 띠가 실제로 보이는 맨 위 줄 바로 위에서 시작한다(옅어져 다 사라진 줄은 불길 자리로 쓴다).
+                        if (color.a > 0) topRow = glowRow;
+                    }
+
+                    // 띠 위(그림 줄이 작은 쪽, 붙인 불길 줄까지)에 불길 자리 표시를 깐다.
+                    if (int.MaxValue == topRow) continue;
+                    for (int k = 1; topRow - k >= -GlowFlameRows && k * GlowFlameRowStep <= 255; k++)
+                    {
+                        int row = topRow - k;
+                        Color32 mark = new Color32((byte)(k * GlowFlameRowStep), (byte)(rows * GlowFlameDepthStep), 255, 0);
+                        pixels[(originX + x) + (originY + size - 1 - row) * texture.width] = mark;
                     }
                 }
             }
@@ -2351,7 +2381,7 @@ public sealed class QuakeTileRipple
             Tile[] tiles = 0 == side ? _leftTiles : _rightTiles;
             for (int rows = 1; rows <= MaxGlowRows; rows++)
             {
-                Rect rect = new Rect((rows - 1) * size, side * size, size, size);
+                Rect rect = new Rect((rows - 1) * size, side * height, size, height);
                 Tile tile = ScriptableObject.CreateInstance<Tile>();
                 tile.name = _name + "_" + (0 == side ? "L" : "R") + rows;
                 // 피벗은 그림 아래 가운데 = 칸 그림의 중심(칸 그림 위에서 16줄).

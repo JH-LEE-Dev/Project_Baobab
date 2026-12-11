@@ -42,9 +42,10 @@ Shader "Custom/VFX/OverheatBurstRing"
             static const float RingTailLength = 2.2;
             // 앞머리가 울퉁불퉁하게 일그러지는 폭(바닥 평면 거리)
             static const float RingWobble = 0.55;
-            static const half3 RingFrontColor = half3(3.0, 2.2, 0.9);
-            static const half3 RingFlameColor = half3(2.4, 1.0, 0.22);
-            static const half3 RingTailColor = half3(1.0, 0.24, 0.04);
+            // 과열 지진(흑요 부적)의 푸른 불꽃 색: 흰빛 도는 하늘색 앞머리 -> 파랑 불띠 -> 남색 잔불(과열 3단계 아우라와 같은 결).
+            static const half3 RingFrontColor = half3(1.5, 2.5, 3.2);
+            static const half3 RingFlameColor = half3(0.25, 0.9, 2.6);
+            static const half3 RingTailColor = half3(0.07, 0.12, 1.1);
 
             struct Attributes
             {

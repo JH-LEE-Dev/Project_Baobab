@@ -1398,7 +1398,7 @@ public class GameplayUICoordinator
         // 해제는 어떤 경로로 닫히든 항상 발행되는 DeActivateWarningUIEvent(=UIView_Warning.OnHide)에서.
         inputManager.SetInventoryKeyLock(InputReader.INVENTORY_LOCK_OWNER_WARNINGUI, true);
 
-        warningUI.ShowWarning();
+        warningUI.ShowWarning(_activateWarningUISignal.bTownDeparture);
     }
 
     private void DeActivateWarningUI()

@@ -39,6 +39,7 @@ public class UIDepthController : MonoBehaviour
 
     /// <summary>
     /// 스택 맨 위의 살아있는 뷰를 닫습니다. 닫을 것이 있었으면 true를 반환합니다.
+    /// 그 뷰가 IUIDepthBackHandler이고 안쪽 단계를 되돌렸다면 닫지 않고 true를 반환합니다.
     ///
     /// 위에서부터 훑으면서 죽은 엔트리(파괴됨/비활성)는 그 자리에서 걷어내고 아래로 내려갑니다.
     /// 등록은 Show(), 해제는 Hide()에서 이뤄지므로 "등록되어 있다 = 활성"이 정상 상태이고,
@@ -59,6 +60,14 @@ public class UIDepthController : MonoBehaviour
             {
                 activeViews.RemoveAt(i);
                 continue;
+            }
+
+            // 창 안에 단계가 있는 뷰는 닫기 전에 한 칸 되돌릴 기회를 준다(IUIDepthBackHandler).
+            // 처리됐으면 닫지 않지만 true는 유지한다 - 호출부가 false를 "닫을 게 없음"으로 보고
+            // ESC 메뉴를 열어버리기 때문이다.
+            if (view is IUIDepthBackHandler _backHandler && true == _backHandler.TryHandleBack())
+            {
+                return true;
             }
 
             view.Hide();

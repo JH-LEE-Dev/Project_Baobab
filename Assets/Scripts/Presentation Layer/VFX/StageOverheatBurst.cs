@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// 과열이 가득 차는 순간의 열기 물결. 캐릭터 발밑에서 불 고리가 바닥을 따라 퍼져 나가고,
-/// 고리가 닿는 나무는 통째로 달아올랐다가 식는다.
+/// 과열 지진(흑요 부적 III)이 터지는 순간의 열기 물결(EnvironmentSystem.PlayQuakeFeedback). 진원에서 푸른 불 고리가 바닥을 따라 퍼져 나가고,
+/// 고리가 닿는 나무는 통째로 푸르게 달아올랐다가 식는다.
 /// 이 컴포넌트는 물결이 도는 동안 전역값 하나(_OverheatBurstWave: 진원·앞머리 거리·세기)만 매 프레임 채운다.
 /// 불 고리(Custom/VFX/OverheatBurstRing)와 나무(OverheatBurstWave.hlsl)가 같은 값을 읽어 그리므로 서로 어긋나지 않는다.
 /// 렌더링만 하고 게임 동작에는 영향이 없다(시간 배율도 건드리지 않는다). 처음 쓸 때 던전 씬에 만들어 두므로
