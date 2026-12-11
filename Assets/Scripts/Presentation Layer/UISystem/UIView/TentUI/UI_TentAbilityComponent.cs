@@ -437,6 +437,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
         {
             inputManager.inputReader.KeyBindingsChangedEvent -= CacheKeyboardMoveControls;
             inputManager.inputReader.InputDeviceChangedEvent -= OnInputDeviceChanged;
+            inputManager.inputReader.GamepadIconSetChangedEvent -= OnGamepadIconSetChanged;
             inputManager.UIScrollNotchEvent -= OnUIScrollNotch;
         }
 
@@ -447,6 +448,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
         {
             inputManager.inputReader.KeyBindingsChangedEvent += CacheKeyboardMoveControls;
             inputManager.inputReader.InputDeviceChangedEvent += OnInputDeviceChanged;
+            inputManager.inputReader.GamepadIconSetChangedEvent += OnGamepadIconSetChanged;
             inputManager.UIScrollNotchEvent += OnUIScrollNotch;
         }
 
@@ -475,6 +477,18 @@ public class UI_TentAbilityComponent : MonoBehaviour
             MinPadCursorSensitivity,
             SettingsData.SLIDER_MAX);
         padCursorSpeedPixelsPerSecond = _sensitivity * PadCursorSensitivitySpeedMultiplier;
+    }
+
+    private void OnGamepadIconSetChanged(EGamepadIconSet _iconSet)
+    {
+        costFilter?.SetGamepadIconSet(_iconSet);
+    }
+
+    private EGamepadIconSet GetCurrentGamepadIconSet()
+    {
+        return inputManager != null && inputManager.inputReader != null
+            ? inputManager.inputReader.CurrentGamepadIconSet
+            : EGamepadIconSet.Generic;
     }
 
     private void OnInputDeviceChanged(EInputDeviceType _device)
@@ -2246,7 +2260,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
         currentControlMode = _mode;
         padCostFilterShoulderWasHeld = Gamepad.current?.rightShoulder.isPressed == true;
-        costFilter?.SetGamepadMode(_mode == TentAbilityControlMode.Pad);
+        costFilter?.SetGamepadMode(_mode == TentAbilityControlMode.Pad, GetCurrentGamepadIconSet());
         ResetPadViewFollowState();
         viewMoveSubPixelCarry = Vector2.zero;
         EnsurePadCursorInstance();

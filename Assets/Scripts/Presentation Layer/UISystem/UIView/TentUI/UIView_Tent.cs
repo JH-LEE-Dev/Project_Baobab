@@ -18,7 +18,7 @@ public class UIView_Tent : UIView
     [SerializeField] private RectTransform moneyPivot;
     [SerializeField] private GameObject currencyCounterHUDPrefab;
     [SerializeField] private Sprite costSortingIcon;
-    [SerializeField] private Sprite costFilterShoulderIcon;
+    [SerializeField] private KeyIconDatabase costFilterKeyIcons;
     [SerializeField] private Sprite[] costTierGlyphs;
 
     [Header("Tutorial HUD Presentation")]
@@ -110,7 +110,7 @@ public class UIView_Tent : UIView
         filterObject.transform.SetParent(moneyPivot.parent, false);
         costFilterCanvasGroup = filterObject.GetComponent<CanvasGroup>();
         costFilter = filterObject.GetComponent<AbilityCostFilter>();
-        costFilter.Initialize(moneyPivot, costSortingIcon, costTierGlyphs, costFilterShoulderIcon, abilityUIComponent);
+        costFilter.Initialize(moneyPivot, costSortingIcon, costTierGlyphs, costFilterKeyIcons, abilityUIComponent);
         abilityUIComponent.BindCostFilter(costFilter);
     }
 

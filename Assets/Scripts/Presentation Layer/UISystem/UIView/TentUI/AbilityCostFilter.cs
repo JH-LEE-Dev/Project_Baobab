@@ -25,6 +25,8 @@ public sealed class AbilityCostFilter : MonoBehaviour, IPointerEnterHandler, IPo
     private Button button;
     private RectTransform iconRect;
     private Image shoulderPrompt;
+    private KeyIconDatabase keyIconDatabase;
+    private const string ShoulderBindingPath = "<Gamepad>/rightShoulder";
     private Image tierLabel;
     private Sprite[] tierSprites;
     private RawImage iconOutline;
@@ -42,9 +44,10 @@ public sealed class AbilityCostFilter : MonoBehaviour, IPointerEnterHandler, IPo
     public bool CanPress => highestUnlockedTier >= AbilityCostTier.M &&
                             isActiveAndEnabled && button != null && button.IsInteractable();
 
-    public void Initialize(RectTransform moneyPivot, Sprite icon, Sprite[] labels, Sprite shoulderIcon, UI_TentAbilityComponent ability)
+    public void Initialize(RectTransform moneyPivot, Sprite icon, Sprite[] labels, KeyIconDatabase keyIcons, UI_TentAbilityComponent ability)
     {
         owner = ability;
+        keyIconDatabase = keyIcons;
         tierSprites = labels;
         var anchor = new Vector2(1f - moneyPivot.anchorMin.x, moneyPivot.anchorMin.y);
         HitArea.pivot = new Vector2(1f, 0.5f);
@@ -69,6 +72,8 @@ public sealed class AbilityCostFilter : MonoBehaviour, IPointerEnterHandler, IPo
         SetOutlineTexture(iconOutline, iconOutlineTexture);
         tierOutline = CreateOutline(tierLabel.rectTransform);
         tierOutlineTextures = System.Array.ConvertAll(tierSprites, BuildOutlineTexture);
+        // 패드 종류에 맞는 RB/R1 아이콘은 패드 모드로 바뀔 때 고른다. 처음 크기는 엑스박스 아이콘으로 잡는다.
+        Sprite shoulderIcon = GetShoulderIcon(EGamepadIconSet.Xbox);
         if (shoulderIcon != null)
         {
             shoulderPrompt = CreateImage("RB Prompt", shoulderIcon, iconRect);
@@ -138,14 +143,31 @@ public sealed class AbilityCostFilter : MonoBehaviour, IPointerEnterHandler, IPo
         RefreshHover();
     }
 
-    internal void SetGamepadMode(bool enabled)
+    internal void SetGamepadMode(bool enabled, EGamepadIconSet iconSet)
     {
         if (shoulderPrompt != null)
+        {
+            if (enabled)
+                SetGamepadIconSet(iconSet);
             shoulderPrompt.enabled = enabled;
+        }
 
         SetGamepadShoulderHeld(false);
         RefreshHover();
     }
+
+    internal void SetGamepadIconSet(EGamepadIconSet iconSet)
+    {
+        Sprite icon = GetShoulderIcon(iconSet);
+        if (shoulderPrompt == null || icon == null || shoulderPrompt.sprite == icon)
+            return;
+
+        shoulderPrompt.sprite = icon;
+        shoulderPrompt.rectTransform.sizeDelta = icon.rect.size;
+    }
+
+    private Sprite GetShoulderIcon(EGamepadIconSet iconSet) =>
+        keyIconDatabase != null ? keyIconDatabase.GetIcon(ShoulderBindingPath, iconSet) : null;
 
     internal void SetGamepadShoulderHeld(bool held)
     {
