@@ -6503,6 +6503,17 @@
         },
         {
             "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Value",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlight/Visuals/TMP_Value",
+            "contextDepth": 2,
+            "entryId": "OptionUI/CharacterHighlightOutlineAndSilhouette",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
             "slotPath": "Visuals/TMP_Title",
             "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
             "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Title",

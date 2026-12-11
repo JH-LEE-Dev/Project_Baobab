@@ -21,6 +21,12 @@ public class CustomSortable : MonoBehaviour
 
     public int CurrentSortingOrder { get; private set; }
 
+    /// <summary>정렬 순서를 넣는 정렬 그룹(없으면 null). 읽기 전용(캐릭터 강조 표시 실루엣이 가림 물체의 앞뒤를 볼 때 쓴다).</summary>
+    public SortingGroup SortingGroup => sortingGroup;
+
+    /// <summary>정렬 순서를 넣는 스프라이트들. 읽기 전용(캐릭터 강조 표시 실루엣이 가림 물체 그림을 찾을 때 쓴다).</summary>
+    public IReadOnlyList<SpriteRenderer> SortedRenderers => spriteRenderers;
+
     /// <summary>
     /// 지면 위치(GroundPosition)가 달라질 수 있는 일이 생길 때마다 바뀌는 번호: 켜질 때(풀에서 다시 꺼내져 다른 자리에 놓일 수 있다),
     /// 공중 높이가 바뀔 때, 기준점이 바뀔 때. 제자리에 서 있는 물체(IsStaticGround)의 지면 위치를 기억해 두는 쪽(QuakeObjectRide)은

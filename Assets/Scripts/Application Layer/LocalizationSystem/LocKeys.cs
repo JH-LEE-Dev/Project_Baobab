@@ -647,6 +647,7 @@ public static class LocKeys
         public const int languageSpanishShort = 18874688;
         public const int languageSpanishLatAmShort = 18874689;
         public const int languageIndonesianShort = 18874690;
+        public const int characterHighlightOutlineAndSilhouette = 18874691;
     }
 
     public static class ResultUI

@@ -6,8 +6,10 @@ using UnityEngine.Rendering;
 /// 옵션 "캐릭터 강조 표시". 이펙트가 많은 화면에서 캐릭터를 찾기 쉽게 한다.
 ///   - 윤곽선: 캐릭터를 이펙트보다 위(WorldUI 정렬 층 맨 아래)에 한 번 더 그린다. 캐릭터 둘레 1픽셀을 한 가지 색으로 칠하고,
 ///     그 안에 캐릭터 그림(원본 재질·색·플래시·무적 깜빡임 그대로)을 그린다. 아래 [모양 옮기기]·[그리는 순서]는 이 모드 이야기다.
-///   - 실루엣: 캐릭터가 무언가에 가려진 픽셀에만 한 가지 색(강조 색)을 칠한다. 가려지지 않은 부분은 원래 화면 그대로다.
-///     조각을 만들지 않고 CharacterOcclusionSilhouettePass에 원본 스프라이트를 넘긴다(그 파일 참고).
+///   - 실루엣: 캐릭터가 물체(나무·바위·건물·차량 등)에 가려진 픽셀에만 한 가지 색(강조 색)을 칠한다. 가려지지 않은 부분은 원래 화면 그대로다.
+///     이펙트는 가림으로 보지 않는다. 조각을 만들지 않고 CharacterOcclusionSilhouettePass에 원본 그림을 넘긴다(그 파일 참고).
+///   - 윤곽선+실루엣: 둘을 함께 켠다. 실루엣 칠하기가 모든 층을 그린 뒤라 윤곽선 조각(캐릭터 그림 복사본) 위에 물체에 가려진 칸만 칠한다.
+///     윤곽선 조각은 실루엣의 UI 덮임 계산에서 빠지도록 전용 렌더링 레이어(CharacterOcclusionSilhouettePass.OutlineOverlayRenderingLayer)만 쓴다.
 /// 꺼짐(기본)이면 그리는 것도 갱신하는 것도 없다.
 ///
 /// [모양 옮기기] Base Visuals 아래 스프라이트(몸통·팔(도끼)·얼굴)를 매 프레임 그대로 옮겨 찍는다(대시 잔상과 같은 방식).
@@ -72,6 +74,7 @@ public class CharacterHighlightOverlay : MonoBehaviour
 
     private MaterialPropertyBlock propertyBlock;
     private readonly List<Renderer> silhouetteScratch = new List<Renderer>(16);
+    private SortingGroup sortingGroup; // Base Visuals의 정렬 그룹(실루엣 앞뒤 판단)
 
     // 강조 색(윤곽선 색, 실루엣 색). 옵션 "강조 색"(SettingsData.characterHighlightColor)을 따른다.
     private Color highlightColor = Color.white;
@@ -137,14 +140,24 @@ public class CharacterHighlightOverlay : MonoBehaviour
         if (null != outlineMaterial) outlineMaterial.SetColor("_Color", highlightColor);
     }
 
+    private static bool UsesOutline(ECharacterHighlight _mode)
+    {
+        return ECharacterHighlight.Outline == _mode || ECharacterHighlight.OutlineAndSilhouette == _mode;
+    }
+
+    private static bool UsesSilhouette(ECharacterHighlight _mode)
+    {
+        return ECharacterHighlight.Silhouette == _mode || ECharacterHighlight.OutlineAndSilhouette == _mode;
+    }
+
     private void SetMode(ECharacterHighlight _mode)
     {
         mode = _mode;
 
-        if (ECharacterHighlight.Silhouette == mode && null != sourceRoot) CharacterOcclusionSilhouettePass.Register(this, silhouetteShader);
+        if (true == UsesSilhouette(mode) && null != sourceRoot) CharacterOcclusionSilhouettePass.Register(this, silhouetteShader);
         else CharacterOcclusionSilhouettePass.Unregister(this);
 
-        if (ECharacterHighlight.Outline != mode)
+        if (false == UsesOutline(mode))
         {
             if (null != overlayRoot && true == overlayRoot.activeSelf) overlayRoot.SetActive(false);
             return;
@@ -158,59 +171,50 @@ public class CharacterHighlightOverlay : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (ECharacterHighlight.Outline != mode || false == bBuilt) return;
+        if (false == UsesOutline(mode) || false == bBuilt) return;
         Refresh();
     }
 
     /// <summary>
-    /// 실루엣 모드: Base Visuals 아래 지금 보이는 렌더러(몸통·팔·얼굴 스프라이트 + 도끼 궤적 메쉬)를 그리는 순서대로 넣는다.
+    /// 실루엣 모드: Base Visuals 아래 지금 보이는 렌더러(몸통·팔·얼굴 스프라이트 + 도끼 궤적 메쉬)를 담는다(그리는 순서는 상관없다 - 덮은 자리만 쓴다).
     /// 렌더 직전(beginCameraRendering)에 불린다. 도끼 궤적은 스윙 때 나중에 생기므로 매번 다시 모은다.
-    /// 궤적도 넣는 까닭: 궤적은 몸 앞을 지나가며 불투명하게(알파 1) 그려지는 캐릭터 자신의 그림이라, 빼면 스윙마다 가림으로 잡힌다.
-    /// _orderA는 (정렬 층, 정렬 순서, 계층 순서), _orderB는 정렬 층·순서가 같은 것끼리만 계층 역순이다
-    /// (몸통·얼굴처럼 정렬 값이 모두 같으면 엔진이 앞뒤를 정하지 않아 화면에는 어느 쪽이든 나올 수 있다).
     /// </summary>
-    public void CollectSilhouetteParts(List<Renderer> _orderA, List<Renderer> _orderB)
+    public void CollectSilhouetteParts(List<Renderer> _parts)
     {
         if (null == sourceRoot) return;
 
         silhouetteScratch.Clear();
         sourceRoot.GetComponentsInChildren(false, silhouetteScratch);
-
-        int startA = _orderA.Count;
-        int startB = _orderB.Count;
         for (int i = 0; i < silhouetteScratch.Count; i++)
         {
             Renderer source = silhouetteScratch[i];
-            if (false == IsSilhouettePart(source)) continue;
-
-            int layerValue = SortingLayer.GetLayerValueFromID(source.sortingLayerID);
-            int order = source.sortingOrder;
-
-            // 계층 순서대로 돌므로 A는 키가 같은 것 뒤에, B는 키가 같은 것 앞에 넣는다.
-            _orderA.Insert(FindInsertIndex(_orderA, startA, layerValue, order, true), source);
-            _orderB.Insert(FindInsertIndex(_orderB, startB, layerValue, order, false), source);
+            if (true == IsSilhouettePart(source)) _parts.Add(source);
         }
         silhouetteScratch.Clear();
     }
 
-    // 스프라이트와 메쉬(도끼 궤적)만 기대 색으로 그릴 수 있다. 그 밖의 렌더러(파티클 등)가 Base Visuals 아래 생기면 가리는 것으로 본다.
+    /// <summary>
+    /// 실루엣 모드: 캐릭터 그림이 그려지는 정렬 값(Base Visuals의 정렬 그룹). 이보다 뒤에 그려지는 물체가 캐릭터를 가린다.
+    /// </summary>
+    public bool TryGetSortKey(out int _layerValue, out int _order)
+    {
+        _layerValue = 0;
+        _order = 0;
+        if (null == sourceRoot) return false;
+        if (null == sortingGroup) sourceRoot.TryGetComponent(out sortingGroup);
+        if (null == sortingGroup || false == sortingGroup.isActiveAndEnabled) return false;
+
+        _layerValue = SortingLayer.GetLayerValueFromID(sortingGroup.sortingLayerID);
+        _order = sortingGroup.sortingOrder;
+        return true;
+    }
+
+    // 스프라이트와 메쉬(도끼 궤적)만 덮은 자리를 그릴 수 있다.
     private static bool IsSilhouettePart(Renderer _renderer)
     {
         if (_renderer is SpriteRenderer sprite) return IsVisible(sprite);
         if (false == (_renderer is MeshRenderer)) return false;
         return true == _renderer.enabled && false == _renderer.forceRenderingOff && null != _renderer.sharedMaterial;
-    }
-
-    private static int FindInsertIndex(List<Renderer> _list, int _start, int _layerValue, int _order, bool _bAfterEqual)
-    {
-        for (int i = _start; i < _list.Count; i++)
-        {
-            int layerValue = SortingLayer.GetLayerValueFromID(_list[i].sortingLayerID);
-            int order = _list[i].sortingOrder;
-            int compare = layerValue != _layerValue ? layerValue.CompareTo(_layerValue) : order.CompareTo(_order);
-            if (compare > 0 || (0 == compare && false == _bAfterEqual)) return i;
-        }
-        return _list.Count;
     }
 
     private void Refresh()
@@ -365,6 +369,7 @@ public class CharacterHighlightOverlay : MonoBehaviour
             partObject.transform.SetParent(_parent, false);
 
             SpriteRenderer sr = partObject.AddComponent<SpriteRenderer>();
+            sr.renderingLayerMask = CharacterOcclusionSilhouettePass.OutlineOverlayRenderingLayer;
             if (null != _material) sr.sharedMaterial = _material;
             sr.sortingLayerName = SortingLayerName;
             sr.enabled = false;
