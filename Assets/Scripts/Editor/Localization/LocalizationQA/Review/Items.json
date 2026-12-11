@@ -4346,6 +4346,17 @@
             "samples": ""
         },
         {
+            "slotGuid": "1896f9058a0bdab42ae4341930bfa21c",
+            "slotPath": "AbiliyBG/AbilityHUD/Visual/AdditionalBar/Region Gate Hint/Condition Text",
+            "contextGuid": "1896f9058a0bdab42ae4341930bfa21c",
+            "contextPath": "AbiliyBG/AbilityHUD/Visual/AdditionalBar/Region Gate Hint/Condition Text",
+            "contextDepth": 1,
+            "entryId": "AbilityUI/RegionGateRequirement",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
             "slotGuid": "28f9903af375d014baa13e3c51fbc1d3",
             "slotPath": "Visuals/NameGroup/TMP_Title",
             "contextGuid": "28f9903af375d014baa13e3c51fbc1d3",
@@ -6147,7 +6158,7 @@
             "entryId": "LootTooltipUI/growth_next",
             "source": "코드분석",
             "template": "",
-            "samples": "3"
+            "samples": "<sprite=\"LootGrowthIcons\" name=\"level\"> <COLOR=54D86A>3</COLOR>"
         },
         {
             "slotGuid": "f9cf806ea42d58849800b366300ef44c",
@@ -6406,6 +6417,17 @@
             "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
             "slotPath": "Visuals/TMP_Title",
             "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlight/Visuals/TMP_Title",
+            "contextDepth": 2,
+            "entryId": "OptionUI/CharacterHighlight",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Title",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
             "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_DataConsent/Visuals/TMP_Title",
             "contextDepth": 2,
             "entryId": "OptionUI/DataConsent",
@@ -6439,6 +6461,17 @@
             "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
             "slotPath": "Visuals/TMP_Title",
             "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Title",
+            "contextDepth": 2,
+            "entryId": "OptionUI/HighlightColor",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Title",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
             "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_Language/Visuals/TMP_Title",
             "contextDepth": 2,
             "entryId": "OptionUI/Language",
@@ -6461,20 +6494,20 @@
             "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
             "slotPath": "Visuals/TMP_Title",
             "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
-            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlight/Visuals/TMP_Title",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_Resolution/Visuals/TMP_Title",
             "contextDepth": 2,
-            "entryId": "OptionUI/CharacterHighlight",
+            "entryId": "OptionUI/Resolution",
             "source": "코드분석",
             "template": "",
             "samples": ""
         },
         {
             "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
-            "slotPath": "Visuals/TMP_Value",
+            "slotPath": "Visuals/TMP_Title",
             "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
-            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlight/Visuals/TMP_Value",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_WindowMode/Visuals/TMP_Title",
             "contextDepth": 2,
-            "entryId": "OptionUI/Off",
+            "entryId": "OptionUI/WindowMode",
             "source": "코드분석",
             "template": "",
             "samples": ""
@@ -6496,7 +6529,7 @@
             "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
             "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlight/Visuals/TMP_Value",
             "contextDepth": 2,
-            "entryId": "OptionUI/CharacterHighlightSilhouette",
+            "entryId": "OptionUI/CharacterHighlightOutlineAndSilhouette",
             "source": "코드분석",
             "template": "",
             "samples": ""
@@ -6507,95 +6540,7 @@
             "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
             "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlight/Visuals/TMP_Value",
             "contextDepth": 2,
-            "entryId": "OptionUI/CharacterHighlightOutlineAndSilhouette",
-            "source": "코드분석",
-            "template": "",
-            "samples": ""
-        },
-        {
-            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
-            "slotPath": "Visuals/TMP_Title",
-            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
-            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Title",
-            "contextDepth": 2,
-            "entryId": "OptionUI/HighlightColor",
-            "source": "코드분석",
-            "template": "",
-            "samples": ""
-        },
-        {
-            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
-            "slotPath": "Visuals/TMP_Value",
-            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
-            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Value",
-            "contextDepth": 2,
-            "entryId": "OptionUI/HighlightColorWhite",
-            "source": "코드분석",
-            "template": "",
-            "samples": ""
-        },
-        {
-            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
-            "slotPath": "Visuals/TMP_Value",
-            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
-            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Value",
-            "contextDepth": 2,
-            "entryId": "OptionUI/HighlightColorYellow",
-            "source": "코드분석",
-            "template": "",
-            "samples": ""
-        },
-        {
-            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
-            "slotPath": "Visuals/TMP_Value",
-            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
-            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Value",
-            "contextDepth": 2,
-            "entryId": "OptionUI/HighlightColorCyan",
-            "source": "코드분석",
-            "template": "",
-            "samples": ""
-        },
-        {
-            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
-            "slotPath": "Visuals/TMP_Value",
-            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
-            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Value",
-            "contextDepth": 2,
-            "entryId": "OptionUI/HighlightColorPink",
-            "source": "코드분석",
-            "template": "",
-            "samples": ""
-        },
-        {
-            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
-            "slotPath": "Visuals/TMP_Value",
-            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
-            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Value",
-            "contextDepth": 2,
-            "entryId": "OptionUI/HighlightColorLime",
-            "source": "코드분석",
-            "template": "",
-            "samples": ""
-        },
-        {
-            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
-            "slotPath": "Visuals/TMP_Title",
-            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
-            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_Resolution/Visuals/TMP_Title",
-            "contextDepth": 2,
-            "entryId": "OptionUI/Resolution",
-            "source": "코드분석",
-            "template": "",
-            "samples": ""
-        },
-        {
-            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
-            "slotPath": "Visuals/TMP_Title",
-            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
-            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_WindowMode/Visuals/TMP_Title",
-            "contextDepth": 2,
-            "entryId": "OptionUI/WindowMode",
+            "entryId": "OptionUI/CharacterHighlightSilhouette",
             "source": "코드분석",
             "template": "",
             "samples": ""
@@ -6651,6 +6596,61 @@
             "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_ControllerSelector/Visuals/TMP_Value",
             "contextDepth": 2,
             "entryId": "OptionUI/GamepadIconGeneric",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Value",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Value",
+            "contextDepth": 2,
+            "entryId": "OptionUI/HighlightColorCyan",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Value",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Value",
+            "contextDepth": 2,
+            "entryId": "OptionUI/HighlightColorLime",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Value",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Value",
+            "contextDepth": 2,
+            "entryId": "OptionUI/HighlightColorPink",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Value",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Value",
+            "contextDepth": 2,
+            "entryId": "OptionUI/HighlightColorWhite",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Value",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlightColor/Visuals/TMP_Value",
+            "contextDepth": 2,
+            "entryId": "OptionUI/HighlightColorYellow",
             "source": "코드분석",
             "template": "",
             "samples": ""
@@ -6858,6 +6858,17 @@
             "slotPath": "Visuals/TMP_Value",
             "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
             "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_PauseOnUnfocus/Visuals/TMP_Value",
+            "contextDepth": 2,
+            "entryId": "OptionUI/Off",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fdd5be21d9568a442a2f5bf7d71f5414",
+            "slotPath": "Visuals/TMP_Value",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_CharacterHighlight/Visuals/TMP_Value",
             "contextDepth": 2,
             "entryId": "OptionUI/Off",
             "source": "코드분석",
@@ -8187,6 +8198,10 @@
         {
             "entryId": "AbilityUI/ShockWavePlus3_Name",
             "reason": "특성 노드 데이터(데모·정식)에 없는 노드라 툴팁에 나오지 않음"
+        },
+        {
+            "entryId": "AbilityUI/RegionGateRequirementComplete",
+            "reason": "코드에서 참조하지 않음 (LocKeys에만 있음. 대지역 해금 조건 칸은 바가 다 차면 문구 없이 숨는다)"
         }
     ]
 }
