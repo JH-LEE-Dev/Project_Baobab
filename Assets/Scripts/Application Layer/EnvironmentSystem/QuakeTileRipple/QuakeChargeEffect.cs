@@ -3,7 +3,9 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// 나무 지진(흑요 부적 III) 기 모음 연출(EnvironmentSystem이 돌린다). 전조 동안 푸른 불꽃 기운(과열 지진)이 진원으로 휘몰아쳐 모이고,
+/// 나무 지진(흑요 부적 III) 기 모음 연출(EnvironmentSystem이 돌린다). 색은 일반 모드가 용암 계열, 새 게임+ 과열 지진이 아래 적은
+/// 푸른 불꽃 계열이다(SetOverheat - 자리마다 짝: 하늘빛↔밝은 노랑, 파랑↔주황, 남보라↔진홍, 검푸른↔검붉은).
+/// 전조 동안 불꽃 기운이 진원으로 휘몰아쳐 모이고,
 /// 히트스톱 동안 한 점에 눌려 담겼다가, 물결이 퍼지는 순간 고리로 터져 나간다. 게임 판정·피해·다른 연출과 상관없는 그림이다.
 ///
 /// [흡수 - 전조(게임 시간)] 굵은 기운 줄기 여덟 가닥이 아이소 타원(세로 절반)을 따라 소용돌이치며 진원으로 빨려 든다.
@@ -65,17 +67,36 @@ public sealed class QuakeChargeEffect
     private const float GlowMin = 1f;
     private const float GlowMax = 2.4f;
 
-    // 과열 지진 푸른 불꽃 계열(화면에서 #EFFCFF -> #9EE8FF -> #3D8BFF -> #3A2BC0 -> #100C3C, 과열 3단계 아우라와 같은 결).
-    // 셰이더가 정점 색을 리니어 값 그대로 내므로 화면 색(sRGB)을 리니어로 바꿔 넣는다. 발광 세기(알파)는 용암 계열 때와 같다.
+    // 일반 모드 지진 - 용암 계열(화면에서 흰 -> #FFE9A0 -> #FF9A3C -> #D9412B -> #5A1A1A). 셰이더가 정점 색을 리니어 값 그대로 내므로
+    // 화면 색(sRGB)을 리니어로 바꿔 넣는다.
+    private static readonly Color32 LavaWhite = new Color32(255, 255, 222, 255);
+    private static readonly Color32 LavaLight = new Color32(255, 206, 90, 90);
+    private static readonly Color32 LavaOrange = new Color32(255, 82, 12, 0);
+    private static readonly Color32 LavaCrimson = new Color32(177, 13, 6, 0);
+    private static readonly Color32 LavaDark = new Color32(26, 3, 3, 0);
+    // 방출 고리의 흰 띠·밝은 노랑 띠. 색은 같고 발광 세기만 낮춰 블룸이 LavaWhite·LavaLight의 80%가 되게 했다
+    // (URP 블룸 프리필터: 임계 = Mathf.GammaToLinearSpace(1.345) ≈ 1.9195, 무릎 = 임계 × 0.5. 알파 255 -> 227, 90 -> 80).
+    private static readonly Color32 LavaRingWhite = new Color32(255, 255, 222, 227);
+    private static readonly Color32 LavaRingLight = new Color32(255, 206, 90, 80);
+
+    // [새 게임+] 과열 지진 - 푸른 불꽃 계열(화면에서 #EFFCFF -> #9EE8FF -> #3D8BFF -> #3A2BC0 -> #100C3C, 과열 3단계 아우라와 같은 결).
+    // 자리마다 용암 계열과 짝이다(흰 - 밝은 노랑/하늘빛 - 주황/파랑 - 진홍/남보라 - 검붉은/검푸른). 발광 세기(알파)는 용암 계열과 같다.
     private static readonly Color32 FlameWhite = new Color32(220, 248, 255, 255);
     private static readonly Color32 FlameLight = new Color32(87, 206, 255, 90);
     private static readonly Color32 FlameBlue = new Color32(12, 66, 255, 0);
     private static readonly Color32 FlameIndigo = new Color32(11, 6, 134, 0);
     private static readonly Color32 FlameDark = new Color32(1, 1, 12, 0);
-    // 방출 고리의 흰 띠·하늘빛 띠. 색은 같고 발광 세기만 낮춰 블룸이 FlameWhite·FlameLight의 80%가 되게 했다
-    // (URP 블룸 프리필터: 임계 = Mathf.GammaToLinearSpace(1.345) ≈ 1.9195, 무릎 = 임계 × 0.5. 알파 255 -> 227, 90 -> 80).
-    private static readonly Color32 ReleaseRingWhite = new Color32(220, 248, 255, 227);
-    private static readonly Color32 ReleaseRingLight = new Color32(87, 206, 255, 80);
+    private static readonly Color32 FlameRingWhite = new Color32(220, 248, 255, 227);
+    private static readonly Color32 FlameRingLight = new Color32(87, 206, 255, 80);
+
+    // 지금 지진에 쓰는 색(SetOverheat). 기본은 일반 모드 용암 계열이다.
+    private Color32 colorWhite = LavaWhite;
+    private Color32 colorLight = LavaLight;
+    private Color32 colorMid = LavaOrange;
+    private Color32 colorDeep = LavaCrimson;
+    private Color32 colorDark = LavaDark;
+    private Color32 colorRingWhite = LavaRingWhite;
+    private Color32 colorRingLight = LavaRingLight;
 
     private const string GroundSortingLayerName = "ShockWave";
     private const string AirSortingLayerName = "FlyingItem";
@@ -196,6 +217,21 @@ public sealed class QuakeChargeEffect
         airMesh = null;
         groundRenderer = null;
         airRenderer = null;
+    }
+
+    /// <summary>
+    /// 다음 지진의 색을 정한다. false면 일반 모드 지진(용암 계열), true면 새 게임+ 과열 지진(푸른 불꽃 계열).
+    /// 지진을 새로 시작할 때(EnvironmentSystem.PlayQuakeRipple) 부른다.
+    /// </summary>
+    public void SetOverheat(bool _bOverheat)
+    {
+        colorWhite = _bOverheat ? FlameWhite : LavaWhite;
+        colorLight = _bOverheat ? FlameLight : LavaLight;
+        colorMid = _bOverheat ? FlameBlue : LavaOrange;
+        colorDeep = _bOverheat ? FlameIndigo : LavaCrimson;
+        colorDark = _bOverheat ? FlameDark : LavaDark;
+        colorRingWhite = _bOverheat ? FlameRingWhite : LavaRingWhite;
+        colorRingLight = _bOverheat ? FlameRingLight : LavaRingLight;
     }
 
     /// <summary>전조가 시작되는 프레임에 부른다. _center(진원, 보통 발동 순간 캐릭터 자리)로 기운이 모여 든다.</summary>
@@ -392,9 +428,9 @@ public sealed class QuakeChargeEffect
         float k = (_p - PreCoreStart) / (1f - PreCoreStart);
         int r = Mathf.RoundToInt(Mathf.Lerp(1f, 5f, k));
         int cy = centerY + CoreLiftPx;
-        FillEllipse(centerX, cy, r + 2, Mathf.Max(1, Mathf.RoundToInt((r + 2) * 0.85f)), FlameBlue);
-        FillEllipse(centerX, cy, r + 1, Mathf.Max(1, Mathf.RoundToInt((r + 1) * 0.85f)), FlameLight);
-        FillEllipse(centerX, cy, r, Mathf.Max(1, Mathf.RoundToInt(r * 0.85f)), FlameWhite);
+        FillEllipse(centerX, cy, r + 2, Mathf.Max(1, Mathf.RoundToInt((r + 2) * 0.85f)), colorMid);
+        FillEllipse(centerX, cy, r + 1, Mathf.Max(1, Mathf.RoundToInt((r + 1) * 0.85f)), colorLight);
+        FillEllipse(centerX, cy, r, Mathf.Max(1, Mathf.RoundToInt(r * 0.85f)), colorWhite);
     }
 
     /// <summary>줄기 i의 경로 위 점(u: 0 출발 ~ 1 진원). 소용돌이는 진원에 가까울수록 더 감긴다.</summary>
@@ -459,7 +495,7 @@ public sealed class QuakeChargeEffect
                 int dotX = 0 == ((x + y) & 1) ? x : x + 1;
                 if (-1 == lastHalf && dotX == lastX && y == lastY) continue;
 
-                painter.Dot(dotX, y, FlameDark);
+                painter.Dot(dotX, y, colorDark);
                 lastX = dotX;
                 lastY = y;
                 lastHalf = -1;
@@ -467,7 +503,7 @@ public sealed class QuakeChargeEffect
             }
 
             int half = StreakHalfWidth(s) + 1;
-            Color32 color = s < whiteEnd + 0.1f ? FlameBlue : FlameIndigo;
+            Color32 color = s < whiteEnd + 0.1f ? colorMid : colorDeep;
             if (half == lastHalf && x == lastX && y == lastY && SameColor(color, lastColor)) continue;
 
             painter.Rect(x - half, y - half, x + half + 1, y + half + 1, color);
@@ -487,7 +523,7 @@ public sealed class QuakeChargeEffect
             int x = trailX[k];
             int y = trailY[k];
             int half = StreakHalfWidth(s);
-            Color32 color = s < whiteEnd ? FlameWhite : (s < lightEnd ? FlameLight : (s < 0.5f ? FlameBlue : FlameIndigo));
+            Color32 color = s < whiteEnd ? colorWhite : (s < lightEnd ? colorLight : (s < 0.5f ? colorMid : colorDeep));
             if (half == lastHalf && x == lastX && y == lastY && SameColor(color, lastColor)) continue;
 
             painter.Rect(x - half, y - half, x + half + 1, y + half + 1, color);
@@ -522,7 +558,7 @@ public sealed class QuakeChargeEffect
             float uu = Mathf.Lerp(u, uTail, k / (float)samples);
             float s = (u - uu) / EchoTrail;
             StreakPoint(_i, uu, EchoRadiusRatio, -0.4f, out float fx, out float fy);
-            painter.Dot(Mathf.RoundToInt(fx), Mathf.RoundToInt(fy), s < 0.4f ? FlameBlue : FlameIndigo);
+            painter.Dot(Mathf.RoundToInt(fx), Mathf.RoundToInt(fy), s < 0.4f ? colorMid : colorDeep);
         }
     }
 
@@ -543,11 +579,11 @@ public sealed class QuakeChargeEffect
         float k = (_p - 0.08f) / 0.92f;
         int rx = Mathf.RoundToInt(Mathf.Lerp(StartRadiusPx * 1.02f, GatherRingMinPx, 1f - (1f - k) * (1f - k)));
         int ry = Mathf.Max(1, Mathf.RoundToInt(rx * 0.5f));
-        Color32 color = k < 0.45f ? FlameBlue : (k < 0.8f ? FlameLight : FlameWhite);
+        Color32 color = k < 0.45f ? colorMid : (k < 0.8f ? colorLight : colorWhite);
         float shift = _p * 40f;
 
-        painter.RingArc(centerX, centerY, rx + 2, ry + 1, 6, 4, shift, FlameIndigo);
-        painter.RingArc(centerX, centerY, rx + 1, ry + 1, 6, 4, shift, FlameIndigo);
+        painter.RingArc(centerX, centerY, rx + 2, ry + 1, 6, 4, shift, colorDeep);
+        painter.RingArc(centerX, centerY, rx + 1, ry + 1, 6, 4, shift, colorDeep);
         painter.RingArc(centerX, centerY, rx, ry, 6, 4, shift, color);
         painter.RingArc(centerX, centerY, rx - 1, ry, 6, 4, shift, color);
     }
@@ -563,8 +599,8 @@ public sealed class QuakeChargeEffect
             int x = Mathf.RoundToInt(centerX + emberCos[i] * r);
             int y = Mathf.RoundToInt(centerY + emberSin[i] * r * 0.5f + emberRise[i] * e);
 
-            if (e < 0.6f) painter.Shape(emberShape[i], x, y, FlameLight);
-            else painter.Dot(x, y, FlameBlue);
+            if (e < 0.6f) painter.Shape(emberShape[i], x, y, colorLight);
+            else painter.Dot(x, y, colorMid);
         }
     }
 
@@ -590,8 +626,8 @@ public sealed class QuakeChargeEffect
     {
         // 검푸른 체커 고리가 핵으로 조여 든다(섬광 속에서 핵의 윤곽을 잡는다). 안쪽 가장자리는 남보라 실선.
         int r = Mathf.RoundToInt(Mathf.Lerp(StartRadiusPx * 0.35f, 14f, Mathf.Pow(_q, 0.7f)));
-        FillBand(centerX, centerY, r, Mathf.Max(1, Mathf.RoundToInt(r * 0.5f)), r - 3, (r - 3) * 0.5f, FlameDark, true);
-        FillBand(centerX, centerY, r - 3, Mathf.Max(1, Mathf.RoundToInt((r - 3) * 0.5f)), r - 4, (r - 4) * 0.5f, FlameIndigo, false);
+        FillBand(centerX, centerY, r, Mathf.Max(1, Mathf.RoundToInt(r * 0.5f)), r - 3, (r - 3) * 0.5f, colorDark, true);
+        FillBand(centerX, centerY, r - 3, Mathf.Max(1, Mathf.RoundToInt((r - 3) * 0.5f)), r - 4, (r - 4) * 0.5f, colorDeep, false);
     }
 
     private void DrawCompressAir(float _q)
@@ -611,23 +647,23 @@ public sealed class QuakeChargeEffect
             int y0 = cy + Mathf.RoundToInt(s * (ry + 3));
             int x1 = cx + Mathf.RoundToInt(c * (rx + 3 + rayLength));
             int y1 = cy + Mathf.RoundToInt(s * (ry + 3 + rayLength));
-            painter.Line(x0, y0, x1, y1, 2, 1, 0, FlameLight);
+            painter.Line(x0, y0, x1, y1, 2, 1, 0, colorLight);
         }
 
         // 십자 광채: 눌릴수록 가로는 길어지고 세로는 짧아진다.
         int halfH = rx + Mathf.RoundToInt(Mathf.Lerp(8f, 22f, _q));
         int halfV = ry + Mathf.RoundToInt(Mathf.Lerp(8f, 16f, _q) * (1f - 0.7f * squash));
-        painter.HLine(cx - halfH, cx + halfH, cy, FlameLight);
-        painter.Rect(cx, cy - halfV, cx + 1, cy + halfV + 1, FlameLight);
+        painter.HLine(cx - halfH, cx + halfH, cy, colorLight);
+        painter.Rect(cx, cy - halfV, cx + 1, cy + halfV + 1, colorLight);
         int whiteH = Mathf.RoundToInt(halfH * 0.6f);
         int whiteV = Mathf.RoundToInt(halfV * 0.6f);
-        painter.HLine(cx - whiteH, cx + whiteH, cy, FlameWhite);
-        painter.Rect(cx, cy - whiteV, cx + 1, cy + whiteV + 1, FlameWhite);
+        painter.HLine(cx - whiteH, cx + whiteH, cy, colorWhite);
+        painter.Rect(cx, cy - whiteV, cx + 1, cy + whiteV + 1, colorWhite);
 
         // 핵: 파랑 테두리 -> 하늘빛 후광 -> 흰 덩어리
-        FillEllipse(cx, cy, rx + 3, ry + 2, FlameBlue);
-        FillEllipse(cx, cy, rx + 1, ry + 1, FlameLight);
-        FillEllipse(cx, cy, rx, ry, FlameWhite);
+        FillEllipse(cx, cy, rx + 3, ry + 2, colorMid);
+        FillEllipse(cx, cy, rx + 1, ry + 1, colorLight);
+        FillEllipse(cx, cy, rx, ry, colorWhite);
     }
 
     /// <summary>압축 진행 _q의 핵 크기. 앞 60%는 부풀고, 뒤 40%는 가로로 퍼지며 납작하게 눌려 땅으로 내려온다(_squash 0 ~ 1).</summary>
@@ -672,11 +708,11 @@ public sealed class QuakeChargeEffect
         int darkInner = crimsonInner - 4;
 
         // 안쪽 띠부터 그려 바깥 띠가 위에 온다.
-        DrawIsoBand(crimsonInner, darkInner, FlameDark, true);
-        DrawIsoBand(orangeInner, crimsonInner, FlameIndigo, false);
-        DrawIsoBand(lightInner, orangeInner, FlameBlue, false);
-        if (lightWidth > 0) DrawIsoBand(whiteInner, lightInner, ReleaseRingLight, false);
-        if (whiteWidth > 0) DrawIsoBand(edge, whiteInner, ReleaseRingWhite, false);
+        DrawIsoBand(crimsonInner, darkInner, colorDark, true);
+        DrawIsoBand(orangeInner, crimsonInner, colorDeep, false);
+        DrawIsoBand(lightInner, orangeInner, colorMid, false);
+        if (lightWidth > 0) DrawIsoBand(whiteInner, lightInner, colorRingLight, false);
+        if (whiteWidth > 0) DrawIsoBand(edge, whiteInner, colorRingWhite, false);
     }
 
     private void DrawReleaseAir()
@@ -687,8 +723,8 @@ public sealed class QuakeChargeEffect
             float k = releaseElapsed / 0.06f;
             int rx = Mathf.RoundToInt(Mathf.Lerp(18f, 10f, k));
             int ry = Mathf.RoundToInt(Mathf.Lerp(3f, 1f, k));
-            FillEllipse(centerX, centerY + 2, rx + 2, ry + 1, FlameBlue);
-            FillEllipse(centerX, centerY + 2, rx, ry, FlameLight);
+            FillEllipse(centerX, centerY + 2, rx + 2, ry + 1, colorMid);
+            FillEllipse(centerX, centerY + 2, rx, ry, colorLight);
         }
 
         for (int i = 0; i < SparkCount; i++) DrawSpark(i);
@@ -709,10 +745,10 @@ public sealed class QuakeChargeEffect
         SparkPosition(Mathf.Max(0f, t - SparkStreakSeconds), speed, up, dirX, dirY, out int x0, out int y0);
 
         float age = t / life;
-        Color32 body = age < 0.5f ? FlameBlue : FlameIndigo;
+        Color32 body = age < 0.5f ? colorMid : colorDeep;
         painter.Line(x0, y0, x1, y1, 0, 0, 0, body);
         painter.Line(x0, y0 - 1, x1, y1 - 1, 0, 0, 0, body);
-        painter.Rect(x1 - 1, y1 - 1, x1 + 1, y1 + 1, age < 0.4f ? FlameLight : FlameBlue);
+        painter.Rect(x1 - 1, y1 - 1, x1 + 1, y1 + 1, age < 0.4f ? colorLight : colorMid);
     }
 
     private void SparkPosition(float _t, float _speed, float _up, float _dirX, float _dirY, out int _x, out int _y)

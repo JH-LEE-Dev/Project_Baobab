@@ -25,8 +25,8 @@ public sealed class QuakeTileRippleSettings
     public float troughShade = 0.3f;
 
     [Header("아웃라인")]
-    [Tooltip("출렁이는 칸 윗면 테두리 색. 바닥과 같은 재질(조명 영향)로 그린다. 알파는 최대 진하기다.")]
-    public Color outlineColor = new Color(0.5f, 0.8f, 1f, 0.9f);
+    [Tooltip("출렁이는 칸 윗면 테두리 색(일반 모드 지진). 바닥과 같은 재질(조명 영향)로 그린다. 알파는 최대 진하기다.")]
+    public Color outlineColor = new Color(1f, 0.64f, 0.38f, 0.9f);
     [Tooltip("칸에 물결이 닿은 뒤 테두리가 다 드러나는 구간(물결 길이 대비 비율).")]
     [Range(0.01f, 1f)] public float outlineFadeIn = 0.08f;
     [Tooltip("물결 끝에서 테두리가 사라지기 시작하는 지점(물결 길이 대비 비율). 거기서 물결 끝까지 서서히 사라진다.")]
@@ -39,9 +39,6 @@ public sealed class QuakeTileRippleSettings
     [Header("틈 빛")]
     [Tooltip("칸이 앞 칸보다 솟아 틈(옆벽)이 드러나면, 틈 바닥을 따라 빛을 비춘다. 물(용암) 층 재질 사본으로 그려 조명·낮밤 밝기가 물(용암) 층과 같다.")]
     public bool crackGlow = true;
-    [Tooltip("틈 빛 재질 사본에 씌우는 셰이더(과열 지진 - 물(용암) 그림의 밝기를 푸른 불꽃 색으로 다시 칠하는 QuakeOverheatCrackGlow). " +
-             "속성은 물 셰이더와 같아야 한다. 비워 두면 물(용암) 층 셰이더 그대로 그린다.")]
-    public Shader crackGlowShader;
     [Tooltip("틈 빛 HDR 세기. 용암 층(4스테이지 1.85)보다 높여 틈 빛에서 블룸이 번지게 한다. 2.5쯤부터 은은하게, 3.2쯤이면 또렷하게 번진다.")]
     [Min(0f)] public float crackGlowHDRIntensity = 3.2f;
     [Tooltip("물결이 터지는 순간 틈 빛 HDR 세기를 이 비율만큼 더 올렸다가(0.9 = 1.9배) crackGlowFlashSeconds 동안 원래 세기로 내린다. 0이면 번쩍이지 않는다.")]
@@ -54,8 +51,8 @@ public sealed class QuakeTileRippleSettings
     [Min(0f)] public float frontBand = 0.8f;
     [Tooltip("앞머리 줄 칸 이음매에 까는 용암 틈 빛 굵기(줄 수, 0~16). 실제로 솟은 틈이 더 깊으면 그 틈을 그대로 둔다. 0이면 깔지 않는다.")]
     [Range(0, 16)] public int frontGlowRows = 6;
-    [Tooltip("앞머리 줄 칸의 윗면 테두리 색. 진원에서 먼 칸도 이 진하기로 드러난다.")]
-    public Color frontOutlineColor = new Color(0.85f, 0.97f, 1f, 1f);
+    [Tooltip("앞머리 줄 칸의 윗면 테두리 색(일반 모드 지진). 진원에서 먼 칸도 이 진하기로 드러난다.")]
+    public Color frontOutlineColor = new Color(1f, 0.93f, 0.72f, 1f);
 
     [Header("물체")]
     [Tooltip("물결 위의 물체(나무·원목·아이템·차량·캐릭터 등)도 선 칸 높이만큼 함께 출렁인다. 화면을 그리는 동안에만 옮겨 판정·정렬·충돌은 그대로다.")]
@@ -105,13 +102,24 @@ public sealed class QuakeTileRippleSettings
     [Min(0f)] public float hitStopSeconds = 0.12f;
     [Tooltip("히트스톱 동안의 게임 시간 배율.")]
     [Range(0f, 1f)] public float hitStopTimeScale = 0.02f;
-    [Tooltip("터지는 순간 화면이 푸른빛으로 번쩍이는 세기(노출 EV에 더한다). 0이면 번쩍이지 않는다.")]
+    [Tooltip("터지는 순간 화면이 번쩍이는 세기(노출 EV에 더한다). 0이면 번쩍이지 않는다.")]
     [Min(0f)] public float flashExposure = 1f;
-    [Tooltip("번쩍이는 동안 화면에 곱하는 색(HDR). 1보다 크면 그 색 쪽으로 밝아진다.")]
-    [ColorUsage(false, true)] public Color flashTint = new Color(0.75f, 1.15f, 1.8f, 1f);
+    [Tooltip("번쩍이는 동안 화면에 곱하는 색(HDR, 일반 모드 지진 - 주황빛). 1보다 크면 그 색 쪽으로 밝아진다.")]
+    [ColorUsage(false, true)] public Color flashTint = new Color(1.7f, 1.15f, 0.7f, 1f);
     [Tooltip("번쩍임이 차오르는 시간·사라지는 시간(실제 초).")]
     public float flashInSeconds = 0.04f;
     public float flashOutSeconds = 0.45f;
+
+    [Header("[새 게임+] 과열 지진")]
+    [Tooltip("새 게임+ 과열 지진의 칸 윗면 테두리 색(outlineColor 대신). 일반 모드 지진은 outlineColor를 쓴다.")]
+    public Color overheatOutlineColor = new Color(0.5f, 0.8f, 1f, 0.9f);
+    [Tooltip("새 게임+ 과열 지진의 앞머리 줄 테두리 색(frontOutlineColor 대신).")]
+    public Color overheatFrontOutlineColor = new Color(0.85f, 0.97f, 1f, 1f);
+    [Tooltip("새 게임+ 과열 지진의 섬광 색(flashTint 대신, 푸른빛).")]
+    [ColorUsage(false, true)] public Color overheatFlashTint = new Color(0.75f, 1.15f, 1.8f, 1f);
+    [Tooltip("새 게임+ 과열 지진의 틈 빛 재질 사본에 씌우는 셰이더(물(용암) 그림의 밝기를 푸른 불꽃 색으로 다시 칠하고 틈에서 솟는 불길을 그리는 " +
+             "QuakeOverheatCrackGlow). 속성은 물 셰이더와 같아야 한다. 비워 두면 물(용암) 층 셰이더 그대로 그린다. 일반 모드 지진은 늘 물(용암) 층 셰이더다.")]
+    public Shader overheatCrackGlowShader;
 
     [Header("충격파 왜곡")]
     [Tooltip("물결 앞머리를 따라 화면이 고리 모양으로 일그러진다(VFX_QuakeShockwave 셰이더 재질). 비워 두면 그리지 않는다.")]
@@ -333,6 +341,10 @@ public sealed class QuakeTileRipple
     private static readonly TileChangeData[][] changeBatches = new TileChangeData[24][];
 
     private QuakeTileRippleSettings settings;
+    // 이번 물결이 새 게임+ 과열 지진인지와, 그에 맞춘 테두리 색(SetOverheat).
+    private bool bOverheat;
+    private Color outlineColor;
+    private Color frontOutlineColor;
 
     // 옮겨 그릴 실제 층(스텐실 제외). 바닥(움직임) - 0번이 바닥 블록, 물·해안선(제자리).
     private readonly List<Tilemap> floorLayers = new List<Tilemap>(4);
@@ -583,7 +595,19 @@ public sealed class QuakeTileRipple
     public void Initialize(QuakeTileRippleSettings _settings)
     {
         settings = _settings ?? new QuakeTileRippleSettings();
+        SetOverheat(false);
         ClearTreeShake();
+    }
+
+    /// <summary>
+    /// 다음 물결(Begin·Prewarm)을 새 게임+ 과열 지진(true - 푸른 테두리·틈 빛 셰이더)으로 낼지, 일반 모드 지진(false - 원래 색)으로 낼지 정한다.
+    /// Begin 앞에 부른다. 틈 빛 재질은 복제층이 보이기 시작할 때(ApplyGlowMaterial) 이 값으로 맞춘다.
+    /// </summary>
+    public void SetOverheat(bool _bOverheat)
+    {
+        bOverheat = _bOverheat;
+        outlineColor = _bOverheat ? settings.overheatOutlineColor : settings.outlineColor;
+        frontOutlineColor = _bOverheat ? settings.overheatFrontOutlineColor : settings.frontOutlineColor;
     }
 
     /// <summary>
@@ -1327,7 +1351,7 @@ public sealed class QuakeTileRipple
             Vector3Int cell = cells[i].cell;
             if (lastOutlineSteps[i] > 0)
             {
-                Color color = frontFlags[i] ? settings.frontOutlineColor : settings.outlineColor;
+                Color color = frontFlags[i] ? frontOutlineColor : outlineColor;
                 color.a *= lastOutlineSteps[i] / (float)OutlineSteps;
                 outlineChanges.Add(new TileChangeData(cell, OffsetTile(OutlineTile, new Vector2Int(0, lastPixels[i])), color, Matrix4x4.identity));
             }
@@ -2162,8 +2186,8 @@ public sealed class QuakeTileRipple
     // // 틈 빛
 
     /// <summary>
-    /// 틈 빛 복제층 재질을 물(용암) 복제층 재질 사본으로 맞춘다(조명·낮밤 밝기가 물(용암) 층과 같다). 과열 지진 셰이더(crackGlowShader)가 있으면
-    /// 사본에 씌워 푸른 불꽃 색으로 다시 칠하고, HDR 세기를 crackGlowHDRIntensity로 올려 틈 빛에서 블룸이 번지게 한다. 물 층이 없거나 꺼 두면 그리지 않는다.
+    /// 틈 빛 복제층 재질을 물(용암) 복제층 재질 사본으로 맞춘다(조명·낮밤 밝기가 물(용암) 층과 같다). 새 게임+ 과열 지진이고 과열 지진 셰이더
+    /// (overheatCrackGlowShader)가 있으면 사본에 씌워 푸른 불꽃 색으로 다시 칠한다(일반 모드 지진은 물(용암) 층 셰이더 그대로). HDR 세기를 crackGlowHDRIntensity로 올려 틈 빛에서 블룸이 번지게 한다. 물 층이 없거나 꺼 두면 그리지 않는다.
     /// </summary>
     private void ApplyGlowMaterial()
     {
@@ -2173,7 +2197,7 @@ public sealed class QuakeTileRipple
 
         // 사본은 매번 지금 물 복제층 재질 값으로 다시 맞춘다. 틈 빛은 애니메이션 없는 그림이라 셰이더 타일 애니메이션 표시는 끈다.
         // 셰이더를 바꿔 씌운 사본은 원본과 셰이더가 다르므로, 원본 셰이더가 바뀌었는지는 따로 기억해 둔 값으로 가린다.
-        Shader glowShader = null != settings.crackGlowShader ? settings.crackGlowShader : source.shader;
+        Shader glowShader = bOverheat && null != settings.overheatCrackGlowShader ? settings.overheatCrackGlowShader : source.shader;
         if (null == glowMaterial || glowMaterialSourceShader != source.shader || glowMaterial.shader != glowShader)
         {
             if (null != glowMaterial) DestroyObject(glowMaterial);
@@ -2407,7 +2431,7 @@ public sealed class QuakeTileRipple
         Vector3Int cell = cells[_order].cell;
         if (_step > 0)
         {
-            Color color = _bFront ? settings.frontOutlineColor : settings.outlineColor;
+            Color color = _bFront ? frontOutlineColor : outlineColor;
             color.a *= _step / (float)OutlineSteps;
             outlineChanges.Add(new TileChangeData(cell, OffsetTile(OutlineTile, new Vector2Int(0, lastPixels[_order])), color, Matrix4x4.identity));
         }

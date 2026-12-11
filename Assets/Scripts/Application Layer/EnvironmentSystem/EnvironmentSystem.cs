@@ -43,6 +43,8 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
     private float quakeStrikeRadius;
     private bool bQuakeHitStop = true;
     private float quakeFlashScale = 1f;
+    // 지금 지진이 새 게임+ 과열 지진인지(푸른 불꽃 연출). 일반 모드는 과열 지진 이전의 용암빛 지진이다. 지진을 시작할 때 정한다.
+    private bool bQuakeOverheat;
     // 흙먼지·파편·잔돌 낙하(QuakeDebrisEffect). 물결이 퍼지기 시작할 때 함께 시작한다.
     private readonly QuakeDebrisEffect quakeDebris = new QuakeDebrisEffect();
     // 히트스톱이 걸리는 지진(나무 지진)에서만 전조·히트스톱 동안 기운이 모였다가 터지는 연출을 낸다.
@@ -271,6 +273,9 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
         _center.z = 0f;
         // 앞의 지진 연출(전조 어두워짐·여진·왜곡·흙먼지)이 남아 있으면 끊고 새로 시작한다.
         StopQuakeEffects();
+        bQuakeOverheat = NewGamePlusMode.IsActive;
+        quakeRipple.SetOverheat(bQuakeOverheat);
+        quakeCharge.SetOverheat(bQuakeOverheat);
         if (false == quakeRipple.Begin(grid, quakeFloorLayers, quakeWaterLayers, quakeShoreLayers, _center, viewRect, _strikeRadius, _bReachIsStrike)) return false;
 
         quakeCenter = _center;
@@ -300,6 +305,7 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
         float halfWidth = halfHeight * camera.aspect;
         _center.z = 0f;
         Rect viewRect = new Rect(_center.x - halfWidth, _center.y - halfHeight, halfWidth * 2f, halfHeight * 2f);
+        quakeRipple.SetOverheat(NewGamePlusMode.IsActive);
         quakeRipple.Prewarm(quakeFloorLayers[0].layoutGrid, quakeFloorLayers, quakeWaterLayers, quakeShoreLayers, _center, viewRect);
     }
 
@@ -319,13 +325,13 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
         Sound.Play(SoundID.Earthquake, quakeCenter);
 
         // 히트스톱·섬광을 걸고(섬광이 전조 어두워짐을 덮는다), 여진·충격파 왜곡을 이어 간다. 앞머리를 따라 흙먼지가 일고 위에서 잔돌이 떨어진다.
-        quakeImpact.Play(quakeCenter, quakeStrikeRadius, bQuakeHitStop, quakeFlashScale);
+        quakeImpact.Play(quakeCenter, quakeStrikeRadius, bQuakeHitStop, quakeFlashScale, bQuakeOverheat);
         // 나무 지진(히트스톱이 걸리는 지진)이면 진원에서 열기 물결(불 고리 + 닿는 나무가 달아오름)도 함께 퍼진다.
         // 물결은 게임 시간으로 진행하므로 히트스톱 동안은 진원에 머물렀다가 풀리면서 퍼져 나간다.
         if (bQuakeHitStop)
         {
             quakeCharge.Burst(quakeCenter, quakeRipple);
-            StageOverheatBurst.Play(quakeCenter);
+            StageOverheatBurst.Play(quakeCenter, bQuakeOverheat);
         }
         PostProcessSettingsApplier.Instance?.StopQuakeDarken();
         quakeDebris.Play(quakeRipple);

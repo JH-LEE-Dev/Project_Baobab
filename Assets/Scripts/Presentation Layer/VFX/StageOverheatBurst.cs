@@ -2,9 +2,9 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// 과열 지진(흑요 부적 III)이 터지는 순간의 열기 물결(EnvironmentSystem.PlayQuakeFeedback). 진원에서 푸른 불 고리가 바닥을 따라 퍼져 나가고,
-/// 고리가 닿는 나무는 통째로 푸르게 달아올랐다가 식는다.
-/// 이 컴포넌트는 물결이 도는 동안 전역값 하나(_OverheatBurstWave: 진원·앞머리 거리·세기)만 매 프레임 채운다.
+/// 나무 지진(흑요 부적 III)이 터지는 순간의 열기 물결(EnvironmentSystem.PlayQuakeFeedback). 진원에서 불 고리가 바닥을 따라 퍼져 나가고,
+/// 고리가 닿는 나무는 통째로 달아올랐다가 식는다. 일반 모드 지진은 주황 불, 새 게임+ 과열 지진은 푸른 불꽃이다(_OverheatBurstFlame).
+/// 이 컴포넌트는 물결이 도는 동안 전역값 하나(_OverheatBurstWave: 진원·앞머리 거리·세기)만 매 프레임 채운다(색 전역값은 시작할 때 한 번).
 /// 불 고리(Custom/VFX/OverheatBurstRing)와 나무(OverheatBurstWave.hlsl)가 같은 값을 읽어 그리므로 서로 어긋나지 않는다.
 /// 렌더링만 하고 게임 동작에는 영향이 없다(시간 배율도 건드리지 않는다). 처음 쓸 때 던전 씬에 만들어 두므로
 /// 씬이 내려가면 같이 사라지고, 사라질 때 전역값을 0으로 돌린다.
@@ -30,6 +30,7 @@ public class StageOverheatBurst : MonoBehaviour
     private const int SortingOrder = 0;
 
     private static readonly int BurstWaveID = Shader.PropertyToID("_OverheatBurstWave");
+    private static readonly int BurstFlameID = Shader.PropertyToID("_OverheatBurstFlame");
 
     private static StageOverheatBurst current;
     // 머티리얼을 찾지 못했으면 다시 찾지 않는다.
@@ -43,8 +44,9 @@ public class StageOverheatBurst : MonoBehaviour
     private bool bPlaying;
 
     // // 퍼블릭 제어 메서드
-    /// <summary>진원(캐릭터 발밑)에서 열기 물결을 한 번 퍼뜨린다. 도는 중에 다시 부르면 새 진원에서 다시 시작한다.</summary>
-    public static void Play(Vector3 _center)
+    /// <summary>진원(캐릭터 발밑)에서 열기 물결을 한 번 퍼뜨린다. 도는 중에 다시 부르면 새 진원에서 다시 시작한다.
+    /// _bOverheat면 새 게임+ 과열 지진의 푸른 불꽃, 아니면 일반 모드 지진의 주황 불이다.</summary>
+    public static void Play(Vector3 _center, bool _bOverheat = false)
     {
         if (bMaterialMissing)
         {
@@ -56,6 +58,7 @@ public class StageOverheatBurst : MonoBehaviour
             return;
         }
 
+        Shader.SetGlobalFloat(BurstFlameID, _bOverheat ? 1f : 0f);
         current.Begin(_center);
     }
 

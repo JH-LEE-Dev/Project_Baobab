@@ -42,10 +42,14 @@ Shader "Custom/VFX/OverheatBurstRing"
             static const float RingTailLength = 2.2;
             // 앞머리가 울퉁불퉁하게 일그러지는 폭(바닥 평면 거리)
             static const float RingWobble = 0.55;
-            // 과열 지진(흑요 부적)의 푸른 불꽃 색: 흰빛 도는 하늘색 앞머리 -> 파랑 불띠 -> 남색 잔불(과열 3단계 아우라와 같은 결).
-            static const half3 RingFrontColor = half3(1.5, 2.5, 3.2);
-            static const half3 RingFlameColor = half3(0.25, 0.9, 2.6);
-            static const half3 RingTailColor = half3(0.07, 0.12, 1.1);
+            // 일반 모드 지진의 불 색: 흰빛 도는 노랑 앞머리 -> 주황 불띠 -> 붉은 잔불.
+            static const half3 RingFrontColorLava = half3(3.0, 2.2, 0.9);
+            static const half3 RingFlameColorLava = half3(2.4, 1.0, 0.22);
+            static const half3 RingTailColorLava = half3(1.0, 0.24, 0.04);
+            // 새 게임+ 과열 지진의 푸른 불꽃 색: 흰빛 도는 하늘색 앞머리 -> 파랑 불띠 -> 남색 잔불(과열 3단계 아우라와 같은 결).
+            static const half3 RingFrontColorBlue = half3(1.5, 2.5, 3.2);
+            static const half3 RingFlameColorBlue = half3(0.25, 0.9, 2.6);
+            static const half3 RingTailColorBlue = half3(0.07, 0.12, 1.1);
 
             struct Attributes
             {
@@ -116,6 +120,12 @@ Shader "Custom/VFX/OverheatBurstRing"
                 // 밝기도 두 단계로만 줄인다(픽셀 그림이라 부드럽게 옅어지는 것보다 단계로 떨어지는 편이 어울린다).
                 bool bCooling = strength < 0.5;
                 half brightness = bCooling ? 0.75h : 1.0h;
+
+                // 물결 색(_OverheatBurstFlame): 일반 모드 지진은 주황, 새 게임+ 과열 지진은 푸른 불꽃.
+                bool bBlue = _OverheatBurstFlame > 0.5;
+                half3 RingFrontColor = bBlue ? RingFrontColorBlue : RingFrontColorLava;
+                half3 RingFlameColor = bBlue ? RingFlameColorBlue : RingFlameColorLava;
+                half3 RingTailColor = bBlue ? RingTailColorBlue : RingTailColorLava;
 
                 if (behind < RingFrontWidth)
                 {

@@ -66,8 +66,9 @@ public sealed class QuakeImpactFeedback
     }
 
     /// <summary>물결이 퍼지기 시작하는 프레임에 부른다. _strikeRadius는 피해 범위(바닥 평면 거리, 0이면 물결이 닿는 거리).
-    /// _bHitStop이 false면 히트스톱만 건너뛴다. _flashScale은 섬광 세기 배율(1이면 설정값 그대로, 노출과 주황빛을 함께 줄인다).</summary>
-    public void Play(Vector3 _center, float _strikeRadius, bool _bHitStop = true, float _flashScale = 1f)
+    /// _bHitStop이 false면 히트스톱만 건너뛴다. _flashScale은 섬광 세기 배율(1이면 설정값 그대로, 노출과 섬광 색을 함께 줄인다).
+    /// _bOverheat면 새 게임+ 과열 지진 섬광 색(overheatFlashTint, 푸른빛), 아니면 일반 모드 지진 섬광 색(flashTint, 주황빛)이다.</summary>
+    public void Play(Vector3 _center, float _strikeRadius, bool _bHitStop = true, float _flashScale = 1f, bool _bOverheat = false)
     {
         if (null == settings) return;
 
@@ -79,7 +80,8 @@ public sealed class QuakeImpactFeedback
 
         if (_bHitStop) BeginHitStop();
         float flashScale = Mathf.Max(0f, _flashScale);
-        Color flashTint = 1f == flashScale ? settings.flashTint : Color.LerpUnclamped(Color.white, settings.flashTint, flashScale);
+        Color tint = _bOverheat ? settings.overheatFlashTint : settings.flashTint;
+        Color flashTint = 1f == flashScale ? tint : Color.LerpUnclamped(Color.white, tint, flashScale);
         PostProcessSettingsApplier.Instance?.PlayQuakeFlash(settings.flashExposure * flashScale, flashTint, settings.flashInSeconds, settings.flashOutSeconds);
     }
 
