@@ -1159,7 +1159,8 @@ public class AbilityHUD : MonoBehaviour
     private void RefreshFlowerStack()
     {
         if (null != fontMakerForFlowerStack)
-            fontMakerForFlowerStack.SetNumber(flowerStack);
+            // 내부 프레스티지 레벨은 0부터지만 화면 숫자는 1부터 보여준다(꽃 개수는 내부 값 그대로).
+            fontMakerForFlowerStack.SetNumber(flowerStack + 1);
 
         if (Application.isPlaying)
             SyncFlowerObjects();
