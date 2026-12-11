@@ -178,8 +178,8 @@ public class HUD_PopupNav_Main : MonoBehaviour
     private UnityEngine.Events.UnityAction onBackgroundDimClickedAction;
     private float demoNoticeClosedGraceTime = 0f;
     public bool IsInputBlocked => IsInputBlockedExceptTransition || IsTransitioning;
-    // 소지역 등장 연출(IsTransitioning)만 뺀 차단 판정. 연출 중 대지역 이동을 허용하는 패드 입력 경로에서만 쓴다.
-    private bool IsInputBlockedExceptTransition => isInputBlocked || isUnlockingProductionActive || isClosing || (null != demoNotice && demoNotice.IsDemoNoticeActive) || (Time.unscaledTime < demoNoticeClosedGraceTime);
+    // 소지역 등장 연출(IsTransitioning)만 뺀 차단 판정. 연출 중 대지역 이동을 허용하는 대지역 입력 경로(패드·마우스)에서 쓴다.
+    public bool IsInputBlockedExceptTransition => isInputBlocked || isUnlockingProductionActive || isClosing || (null != demoNotice && demoNotice.IsDemoNoticeActive) || (Time.unscaledTime < demoNoticeClosedGraceTime);
     public bool IsClosing => isClosing;
     public bool IsUnlockingProductionActive => isUnlockingProductionActive;
     public bool IsDemoNoticeShowing => null != demoNotice && demoNotice.IsDemoNoticeActive;
@@ -1410,7 +1410,7 @@ public class HUD_PopupNav_Main : MonoBehaviour
             return;
         }
 
-        if (false == _force && true == IsInputBlocked && false == isUnlockingProductionActive)
+        if (false == _force && true == IsInputBlockedExceptTransition && false == isUnlockingProductionActive)
         {
             return;
         }
@@ -1628,7 +1628,7 @@ public class HUD_PopupNav_Main : MonoBehaviour
 
     public void HandleRegionHovered(MapType _mapType)
     {
-        if (true == IsInputBlocked)
+        if (true == IsInputBlockedExceptTransition)
         {
             return;
         }
