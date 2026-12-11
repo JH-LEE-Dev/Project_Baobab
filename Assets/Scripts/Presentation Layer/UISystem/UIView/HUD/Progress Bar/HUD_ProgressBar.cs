@@ -12,6 +12,8 @@ public class HUD_ProgressBar : MonoBehaviour
     // //내부 의존성
     protected float currentValue = 0.0f;
 
+    public Slider Slider => progressSlider;
+
     // //퍼블릭 초기화 및 제어 메서드
 
     public virtual void Initialize()

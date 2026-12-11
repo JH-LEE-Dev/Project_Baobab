@@ -375,6 +375,16 @@ public class HUD_Stemina : MonoBehaviour
     private float prismPaintGainTimer = -1f;
     private int prismPaintedFilledPx = -1;
     private Image ghostFillImage;   // 잔상 슬라이더의 채움 이미지(그려지는 fillAmount만 픽셀 격자에 맞춘다)
+
+    // 그려지는 채움(격자 값)이 그대로인 프레임에는 슬라이더에 값을 넣지 않는다(끄면 예전처럼 매번 넣는다).
+    // 슬라이더에 값을 넣으면 슬라이더가 채움 이미지에 연속 값을 쓰고, 바로 뒤에 격자 값으로 덮어써서
+    // 그림이 같은 프레임에도 채움 메쉬를 다시 만들었다(던전에서는 피로도가 매 프레임 줄어 매 프레임).
+    public static bool bSkipUnchangedFillWrite = true;
+    // 슬라이더가 값으로 바꾸는 것이 채움 이미지의 fillAmount뿐인지(Filled 이미지, 손잡이 없음, 값 변경 구독 없음). 아니면 늘 예전 방식.
+    private bool bMainFillSkippable = false;
+    private bool bGhostFillSkippable = false;
+    // 잔상 값(상태). 예전에는 ghostSlider.value에서 읽었다. 슬라이더와 같은 범위(0~1)로 잘라 두므로 값이 같다.
+    private float ghostValue = 1f;
     private float prismGainLowPx = 0f;
     private float prismGainHighPx = 0f;
     private PrismFace[] prismFaces;
@@ -448,8 +458,12 @@ public class HUD_Stemina : MonoBehaviour
             ghostSlider.minValue = 0.0f;
             ghostSlider.maxValue = 1.0f;
             ghostSlider.value = 1.0f;
+            ghostValue = 1.0f;
             ghostFillImage = null != ghostSlider.fillRect ? ghostSlider.fillRect.GetComponent<Image>() : null;
         }
+
+        bMainFillSkippable = IsFillOnlySlider(null != progressBar ? progressBar.Slider : null, barFillImage);
+        bGhostFillSkippable = IsFillOnlySlider(ghostSlider, ghostFillImage);
 
         pluses = new PlusState[GetPlusTotal()];
         BuildBarSilhouette();
@@ -488,8 +502,7 @@ public class HUD_Stemina : MonoBehaviour
             BeginFillUp(_ratio);
 
         UpdateShownRatio(_ratio);
-        progressBar?.UpdateValue(shownRatio);
-        ApplyMainFillQuantized();
+        ApplyMainFill();
 
         // 채움 앞쪽이 움직이면 앞쪽 끝부분 연출을 깨운다(움직임이 멈추고 입자가 사라지면 스스로 잠든다).
         if (0f < frontEdgeStrength && EdgeMoveEpsilon < Mathf.Abs(shownRatio - _prevShown))
@@ -1394,6 +1407,36 @@ public class HUD_Stemina : MonoBehaviour
         return _px / (float)barW;
     }
 
+    // 슬라이더가 값으로 바꾸는 것이 _fillImage의 fillAmount 하나뿐인지.
+    private static bool IsFillOnlySlider(Slider _slider, Image _fillImage)
+    {
+        if (null == _slider || null == _fillImage || null == _slider.fillRect || null != _slider.handleRect)
+            return false;
+
+        if (_slider.fillRect.GetComponent<Image>() != _fillImage || Image.Type.Filled != _fillImage.type)
+            return false;
+
+        return 0 == _slider.onValueChanged.GetPersistentEventCount();
+    }
+
+    // 채움 이미지가 이미 이 값의 격자 값을 갖고 있어, 슬라이더에 값을 넣어도 그려지는 것이 같은지.
+    // 슬라이더가 켜지거나 크기가 바뀌며 연속 값을 다시 써 두었으면 값이 달라 false가 되고, 예전 경로로 다시 맞춘다.
+    private bool IsFillAlreadyShown(bool _bSkippable, Image _fillImage, float _value)
+    {
+        return true == bSkipUnchangedFillWrite && true == _bSkippable && true == bSilhouetteReady && 0 < barW
+            && _fillImage.fillAmount == QuantizeToBar(_value);
+    }
+
+    // 기본 바에 보이는 값을 넣는다.
+    private void ApplyMainFill()
+    {
+        if (true == IsFillAlreadyShown(bMainFillSkippable, barFillImage, shownRatio))
+            return;
+
+        progressBar?.UpdateValue(shownRatio);
+        ApplyMainFillQuantized();
+    }
+
     // 기본 바의 그려지는 채움을 픽셀 격자에 맞춘다. 슬라이더 값은 그대로 두고 fillAmount만 덮어쓴다.
     private void ApplyMainFillQuantized()
     {
@@ -1406,6 +1449,11 @@ public class HUD_Stemina : MonoBehaviour
     // 잔상 슬라이더 값을 정하고, 그려지는 채움은 픽셀 격자에 맞춘다. 값(상태)은 연속으로 두어 따라가는 속도가 변하지 않는다.
     private void SetGhostValue(float _value)
     {
+        ghostValue = Mathf.Clamp(_value, 0f, 1f);
+
+        if (true == IsFillAlreadyShown(bGhostFillSkippable, ghostFillImage, ghostValue))
+            return;
+
         ghostSlider.value = _value;
 
         if (null != ghostFillImage)
@@ -1430,7 +1478,7 @@ public class HUD_Stemina : MonoBehaviour
     private float GetEdgeFrontRatio()
     {
         if (true == bGhostTrailing && null != ghostSlider)
-            return Mathf.Max(Mathf.Clamp01(shownRatio), Mathf.Clamp01(ghostSlider.value));
+            return Mathf.Max(Mathf.Clamp01(shownRatio), Mathf.Clamp01(ghostValue));
 
         return Mathf.Clamp01(shownRatio);
     }
@@ -1441,7 +1489,7 @@ public class HUD_Stemina : MonoBehaviour
         if (false == bGhostTrailing || null == ghostSlider || null == ghostFillImage)
             return 0f;
 
-        return Mathf.Clamp01((ghostSlider.value - shownRatio) / EdgeGhostBlendGap);
+        return Mathf.Clamp01((ghostValue - shownRatio) / EdgeGhostBlendGap);
     }
 
     // 채움 앞쪽 정수 픽셀이 마지막으로 그린 머리와 다르면 지금 값으로 다시 그린다(그릴 수 있는 상태일 때만).
@@ -1827,6 +1875,12 @@ public class HUD_Stemina : MonoBehaviour
             return;
         }
 
+        // 슬라이더는 켜지거나 크기가 바뀔 때 자기 값을 채움 이미지에 다시 쓴다. 쓰기를 건너뛰는 동안에는 그 값이 묵어 있을 수 있다.
+        // 예전에는 그때 슬라이더 값이 늘 잔상 값이었으므로, 묵은 값이 쓰였으면 잔상 값을 다시 쓰게 해 예전과 같은 상태로 만든다
+        // (잔상이 멈춰 기다리는 동안에는 SetGhostValue가 불리지 않아 여기서 맞춘다).
+        if (true == bGhostFillSkippable && ghostSlider.value != ghostValue && ghostFillImage.fillAmount != QuantizeToBar(ghostValue))
+            ghostSlider.value = ghostValue;
+
         if (0f < pendingLossRatio)
         {
             // 줄어들기 전 값에서 잔상을 시작한다. 차오르는 중이었다면 그때 "보이던 값"이 기준이라, 아직 안 채워진 곳이 붉게 보이지 않는다.
@@ -1835,7 +1889,7 @@ public class HUD_Stemina : MonoBehaviour
                 _start = Mathf.Min(_start, _prevShown);
 
             if (_start > shownRatio)
-                SetGhostValue(Mathf.Max(ghostSlider.value, _start));
+                SetGhostValue(Mathf.Max(ghostValue, _start));
 
             pendingLossRatio = 0f;
             ghostHoldRemain = ghostDelay;
@@ -1849,7 +1903,7 @@ public class HUD_Stemina : MonoBehaviour
         }
 
         // 보이는 값이 잔상 이상이면(회복, 또는 따라잡음) 잔상을 맞추고 끝낸다.
-        float _gap = ghostSlider.value - shownRatio;
+        float _gap = ghostValue - shownRatio;
         if (SnapGap >= _gap)
         {
             SetGhostValue(shownRatio);
@@ -1868,7 +1922,7 @@ public class HUD_Stemina : MonoBehaviour
         // 지수 감쇠: 격차가 클 때 빠르고 끝에서 느려지는 OutQuad와 비슷한 움직임. 끝이 너무 길게 늘어지지 않도록 최소 속도를 둔다.
         float _follow = 1f - Mathf.Exp(-_dt * FollowSharpness / Mathf.Max(0.01f, ghostFollowDuration));
         float _step = Mathf.Max(_gap * _follow, GhostMinFollowSpeed * _dt);
-        SetGhostValue(Mathf.Max(shownRatio, ghostSlider.value - _step));
+        SetGhostValue(Mathf.Max(shownRatio, ghostValue - _step));
     }
 
     // 회복 플래시: 피격 플래시와 같은 경로(길이, 횟수, 알파 규칙)를 쓰고 색만 바 색을 밝힌 라임-흰색으로 바꾼다.
