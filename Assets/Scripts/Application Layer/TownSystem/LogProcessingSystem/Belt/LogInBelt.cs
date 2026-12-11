@@ -230,6 +230,9 @@ public class LogInBelt : MonoBehaviour
         currentSpeed = 0f;
         heldByCutter = false;
         supplyProgress = 0f;
+        bSleepAnimators = bSleepStoppedBeltAnimators;
+        // 아래 BeltObj.Initialize가 애니메이터를 다시 켠다.
+        bBeltAnimatorsAsleep = false;
 
         // speedMultiplier는 여기서 리셋하지 않는다. 컨베이어 특성은 아직 비활성인 라인에도 미리
         // 뿌려지므로(LogProcessingManager가 allLines 전체에 브로드캐스트) 이 Initialize()보다
@@ -416,6 +419,12 @@ public class LogInBelt : MonoBehaviour
         if (Mathf.Approximately(finalSpeed, appliedAnimationSpeed)) return;
         appliedAnimationSpeed = finalSpeed;
 
+        // 다시 도는 속도를 넣기 전에 먼저 켠다. 0을 넣은 프레임은 적어 두고, 끄는 것은 Update에서 뒤에 한다.
+        if (0f != finalSpeed)
+            WakeBeltAnimators();
+        else
+            beltAnimatorZeroFrame = Time.frameCount;
+
         for (int i = 0; i < belts.Count; i++)
         {
             if (belts[i].animator != null)
@@ -423,6 +432,56 @@ public class LogInBelt : MonoBehaviour
                 belts[i].animator.speed = finalSpeed;
             }
         }
+    }
+
+    // 멈춘 벨트의 애니메이터 끄기. 속도 0인 애니메이터도 도는 것과 같은 비용으로 매 프레임 계산되므로
+    // (벨트 22개 약 0.07~0.18ms) 멈춰 있는 동안에는 컴포넌트를 꺼 둔다. 컴포넌트만 끄면 상태·재생 위치·그림이
+    // 그대로 남아, 다시 켜고 속도를 넣으면 늘 켜 둔 것과 같은 프레임에 같은 그림이 나온다.
+    // 조건: 속도 0을 넣은(또는 초기화한) 뒤 한 번은 계산돼야 한다 - 초기화 직후의 방향 전환이 그 계산에서
+    // 반영되기 때문이다(같은 프레임에 바로 끄면 기본 그림에 머문다). 프레임 어느 시점에 0이 들어왔든
+    // 한 번은 계산되도록 두 프레임 뒤에 끈다.
+    // 대조용 스위치. Initialize 때 읽는다(끄면 예전처럼 늘 켜 둔다).
+    public static bool bSleepStoppedBeltAnimators = true;
+    private const int BeltAnimatorSleepDelayFrames = 2;
+    private bool bSleepAnimators;
+    private bool bBeltAnimatorsAsleep;
+    private int beltAnimatorZeroFrame;
+
+    private void SleepBeltAnimatorsIfStopped()
+    {
+        if (false == bSleepAnimators || true == bBeltAnimatorsAsleep || 0f != appliedAnimationSpeed)
+            return;
+
+        if (Time.frameCount - beltAnimatorZeroFrame < BeltAnimatorSleepDelayFrames)
+            return;
+
+        bBeltAnimatorsAsleep = true;
+
+        for (int i = 0; i < belts.Count; i++)
+        {
+            if (belts[i].animator != null)
+                belts[i].animator.enabled = false;
+        }
+    }
+
+    private void WakeBeltAnimators()
+    {
+        if (false == bBeltAnimatorsAsleep)
+            return;
+
+        bBeltAnimatorsAsleep = false;
+
+        for (int i = 0; i < belts.Count; i++)
+        {
+            if (belts[i].animator != null)
+                belts[i].animator.enabled = true;
+        }
+    }
+
+    // 꺼졌다 켜진 오브젝트의 애니메이터는 처음 상태로 돌아가 있으므로, 켜진 뒤에도 한 번은 계산되게 기다린다.
+    private void OnEnable()
+    {
+        beltAnimatorZeroFrame = Time.frameCount;
     }
 
     public void IncreaseSpeed(float _percentage)
@@ -520,6 +579,7 @@ public class LogInBelt : MonoBehaviour
         // 이 호출이 한 번도 일어나지 않아 원목만 흘러가고 벨트는 멈춰 보였다. 값이 실제로 바뀔 때만
         // 애니메이터를 건드리므로 비용은 이전과 같다.
         SetBeltsAnimationSpeed(currentSpeed);
+        SleepBeltAnimatorsIfStopped();
 
         UpdateLoopSound();
     }
@@ -659,6 +719,9 @@ public class LogInBelt : MonoBehaviour
     // 볼륨 갱신도 끊기므로, 마지막 볼륨 그대로 영영 남는다. 여기서 확실히 끊는다.
     private void OnDisable()
     {
+        // 꺼 둔 애니메이터는 켠 상태로 되돌려 둔다. 오브젝트가 꺼졌다 켜질 때 늘 켜 둔 것과 같게 처음부터 시작한다.
+        WakeBeltAnimators();
+
         Sound.StopTracked(loopSoundHandle);
         loopSoundHandle = AudioHandle.Invalid;
     }
