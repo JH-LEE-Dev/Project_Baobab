@@ -17,6 +17,10 @@ public class BeltObj : MonoBehaviour
         animator = GetComponent<Animator>();
         spriteRenderer = GetComponent<SpriteRenderer>();
 
+        // 멈춘 동안 LogInBelt가 애니메이터를 꺼 뒀을 수 있다(SleepBeltAnimatorsIfStopped). 켜진 상태에서 값을 넣는다.
+        if (false == animator.enabled)
+            animator.enabled = true;
+
         animator.SetFloat(dirHash, dir);
         animator.SetBool(bRevHash, bRev);
 

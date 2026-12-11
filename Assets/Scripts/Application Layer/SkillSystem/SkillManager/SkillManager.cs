@@ -459,37 +459,46 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
 
         if (_data.skillSaveDatas == null) return;
 
-        foreach (var data in _data.skillSaveDatas)
+        // 불러오는 동안은 특성마다 레벨 1부터 다시 보내므로(다 찍은 세이브면 800번 넘게) 명령별 확인 로그를 찍지 않는다.
+        SkillCommand.bSuppressDebugLog = true;
+        try
         {
-            SkillType type = data.skillType;
-            if (NewGamePlusMode.IsActive && !skillNodeMap.ContainsKey(type))
-                type = NewGamePlusSkillTypes.UpgradeLegacyNode(type);
-
-            if (skillNodeMap.TryGetValue(type, out SkillNode node))
+            foreach (var data in _data.skillSaveDatas)
             {
-                node.currentLevel = data.currentLevel;
-                if (restoreLegacyCosts)
-                {
-                    int acquiredLevels = Mathf.Min(node.currentLevel, node.maxLevel);
-                    for (int level = 1; level <= acquiredLevels; level++)
-                        RecordDiscoveredCoinCost(node.GetLevelCoinCost(level));
-                }
+                SkillType type = data.skillType;
+                if (NewGamePlusMode.IsActive && !skillNodeMap.ContainsKey(type))
+                    type = NewGamePlusSkillTypes.UpgradeLegacyNode(type);
 
-                // 스킬 효과 재적용 (각 레벨에 대해 이벤트를 발송해야 할 수도 있으나, 
-                // 현재 구조상 마지막 레벨의 효과만 발송해도 누적되는지 확인 필요.
-                // 대부분의 시스템이 레벨별 절대값을 사용한다면 마지막 레벨만 발송)
-                if (node.commands != null)
+                if (skillNodeMap.TryGetValue(type, out SkillNode node))
                 {
-                    for (int lvl = 1; lvl <= node.currentLevel; lvl++)
+                    node.currentLevel = data.currentLevel;
+                    if (restoreLegacyCosts)
                     {
-                        for (int i = 0; i < node.commands.Count; i++)
+                        int acquiredLevels = Mathf.Min(node.currentLevel, node.maxLevel);
+                        for (int level = 1; level <= acquiredLevels; level++)
+                            RecordDiscoveredCoinCost(node.GetLevelCoinCost(level));
+                    }
+
+                    // 스킬 효과 재적용 (각 레벨에 대해 이벤트를 발송해야 할 수도 있으나,
+                    // 현재 구조상 마지막 레벨의 효과만 발송해도 누적되는지 확인 필요.
+                    // 대부분의 시스템이 레벨별 절대값을 사용한다면 마지막 레벨만 발송)
+                    if (node.commands != null)
+                    {
+                        for (int lvl = 1; lvl <= node.currentLevel; lvl++)
                         {
-                            var info = new SkillDispatchInfo(lvl, node.commands[i]);
-                            DispatchSkillsEvent?.Invoke(info);
+                            for (int i = 0; i < node.commands.Count; i++)
+                            {
+                                var info = new SkillDispatchInfo(lvl, node.commands[i]);
+                                DispatchSkillsEvent?.Invoke(info);
+                            }
                         }
                     }
                 }
             }
+        }
+        finally
+        {
+            SkillCommand.bSuppressDebugLog = false;
         }
         Debug.Log("[SkillManager] Skill Save Data Loaded and Applied.");
     }
