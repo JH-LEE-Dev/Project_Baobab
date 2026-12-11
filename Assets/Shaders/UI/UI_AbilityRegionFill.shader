@@ -1,8 +1,5 @@
 // 텐트 UI 대지역 경험치 바(AdditionalBar_Fill)의 채움 셰이더.
-// 원본 Fill의 회색 음영(6단계)을 밝기 순서 그대로 대지역 색 램프에 옮기고, 그 위에 대지역별 움직임을 얹는다.
-//   _Theme 0 : 2스테이지 - 녹색 포자(숨 쉬듯 번지는 띠 + 떠오르는 포자 알갱이)
-//   _Theme 1 : 3스테이지 - 유성우 푸른 하늘(HUD 유성우 바의 밤하늘 색, 반짝이는 별 + 가끔 지나가는 유성)
-//   _Theme 2 : 4스테이지 - 용암(HUD 지진 바의 암석→마그마→불씨 색, 흐르는 용암 결)
+// 대지역별 움직임과 색을 만든 뒤 원본 Fill의 회색 음영을 곱해 픽셀 명암을 보존한다.
 // 시간(_FillTime)은 스크립트가 1/30초 단위로 끊어 넣어 픽셀 움직임이 한 칸씩 걷게 한다.
 // 스크립트는 FILL_LOOP_SECONDS마다 시간을 0으로 되감고, 모든 움직임은 그 주기에 정확히 맞물려 되감는 순간에도 끊기지 않는다.
 Shader "UI/AbilityRegionFill"
@@ -14,6 +11,7 @@ Shader "UI/AbilityRegionFill"
         _SpritePixelSize ("Sprite Pixel Size", Vector) = (128,30,0,0)
         _Theme ("Theme (0 Spore, 1 Star, 2 Lava)", Float) = 0
         _FillTime ("Fill Time", Float) = 0
+        _SporeTint ("Spore Tint", Color) = (0.79, 0.95, 0.54, 1)
         [HideInInspector] _StencilComp ("Stencil Comparison", Float) = 8
         [HideInInspector] _Stencil ("Stencil ID", Float) = 0
         [HideInInspector] _StencilOp ("Stencil Operation", Float) = 0
@@ -64,6 +62,7 @@ Shader "UI/AbilityRegionFill"
             sampler2D _MainTex;
             float4 _SpriteUVRect, _SpritePixelSize, _ClipRect;
             float _Theme, _FillTime;
+            half4 _SporeTint;
 
             Varyings vert(appdata_full v)
             {
@@ -110,7 +109,7 @@ Shader "UI/AbilityRegionFill"
                 return lerp(bottom, top, blend.y);
             }
 
-            // 4색 램프. shade 0~1(원본 회색 음영)을 어두운색→밝은색으로 옮긴다.
+            // 움직임으로 계산한 명암을 각 테마의 어두운색부터 밝은색까지 배치한다.
             half3 Ramp4(half shade, half3 c0, half3 c1, half3 c2, half3 c3)
             {
                 shade = saturate(shade) * 3.0h;
@@ -121,33 +120,32 @@ Shader "UI/AbilityRegionFill"
                 return lerp(c2, c3, shade - 2.0h);
             }
 
-            half3 SporeColor(float2 p, half shade, float time)
+            half SporeLight(float2 p, float time)
             {
-                // 띠가 천천히 지나가며 한 단계씩 밝힌다(음영 순서는 그대로).
-                float breath = sin(p.x * 0.33 + p.y * 0.55 - LoopAngle(2.1, time));
-                shade = saturate(shade + (breath > 0.55 ? 0.17h : 0.0h));
-                half3 color = Ramp4(floor(shade * 6.0h + 0.5h) / 6.0h,
-                    half3(0.09, 0.28, 0.13), half3(0.18, 0.52, 0.20), half3(0.36, 0.76, 0.24), half3(0.66, 0.93, 0.36));
+                float2 drift = float2(time * 0.13, -time * 0.14);
+                float sway = sin(p.x * 0.18 + LoopAngle(0.9, time));
+                float cloud = ValueNoise(p * float2(0.18, 0.24) + drift + float2(0.0, sway * 0.32));
+                float detail = ValueNoise(p * 0.38 - drift + float2(13.2, 4.6));
+                half mist = smoothstep(0.25, 0.77, cloud * 0.78 + detail * 0.22);
 
-                // 떠오르는 포자 알갱이: 열마다 정해진 속도로 위로 올라간다.
-                float column = HashCell(float2(p.x, 3.0));
-                if (column < 0.22)
-                {
-                    float rise = frac(column * 7.3 + frac(time * LoopRate(0.28 + column * 1.4)));
-                    float sporeY = floor(rise * _SpritePixelSize.y);
-                    if (p.y == sporeY)
-                        color = half3(0.93, 1.0, 0.70);
-                }
+                // 작은 포자 알갱이는 칸마다 다른 시점에 떠오르고 가장자리에서 흐려진다.
+                float column = floor(p.x / 5.0);
+                float seed = HashCell(float2(column, 3.0));
+                float phase = frac(seed + time * LoopRate(0.28 + seed * 0.19));
+                float2 mote = float2(column * 5.0 + floor(seed * 5.0), 8.0 + floor(phase * 15.0));
+                half moteLight = step(dot(p - mote, p - mote), 0.5)
+                    * smoothstep(0.0, 0.25, phase) * (1.0 - smoothstep(0.67, 1.0, phase));
 
-                return color;
+                return saturate(0.55h + mist * 0.39h + moteLight * 0.25h);
             }
 
-            half3 StarColor(float2 p, half shade, float time)
+            half3 StarColor(float2 p, float time)
             {
                 float cloud = sin(p.x * 0.36 + p.y * 0.53 - LoopAngle(0.74, time)) * 0.5 + 0.5;
-                shade = saturate(shade * 0.85h + floor(cloud * 3.0) * 0.07h);
+                half depth = saturate((p.y / _SpritePixelSize.y - 0.25) * 1.7);
+                half shade = saturate(0.24h + depth * 0.42h + cloud * 0.34h);
                 half3 color = Ramp4(floor(shade * 6.0h + 0.5h) / 6.0h,
-                    half3(0.05, 0.08, 0.27), half3(0.14, 0.38, 0.67), half3(0.39, 0.68, 0.94), half3(0.63, 0.86, 1.0));
+                    half3(0.022, 0.032, 0.125), half3(0.14, 0.38, 0.67), half3(0.27, 0.55, 0.80), half3(0.63, 0.86, 1.0));
 
                 // 반짝이는 별: 드문 칸이 각자 박자로 켜졌다 꺼진다.
                 half3 starlight = half3(0.79, 0.94, 1.0);
@@ -159,28 +157,30 @@ Shader "UI/AbilityRegionFill"
                     color = lerp(color, starlight, bright);
                 }
 
-                // 유성: 3초마다 한 번, 왼쪽에서 오른쪽으로 조금씩 내려가며 지나간다(머리 1칸 + 위쪽으로 남는 꼬리).
+                // 좁은 게이지를 따라 대각선으로 내려가는 머리와 짧은 꼬리.
                 float cycle = time * LoopRate(1.0 / 3.0);
-                float headX = floor(frac(cycle) * 1.6 * _SpritePixelSize.x - 0.3 * _SpritePixelSize.x);
-                float headY = floor(_SpritePixelSize.y * 0.62 - (headX / _SpritePixelSize.x) * 4.0
-                    + HashCell(float2(floor(cycle), 1.0)) * 3.0);
+                float travel = saturate((frac(cycle) - 0.24) / 0.40);
+                float headX = floor(lerp(-8.0, _SpritePixelSize.x + 8.0, travel));
+                float headY = floor(lerp(25.0, 5.0, travel) + HashCell(float2(floor(cycle), 1.0)) * 3.0);
                 float along = headX - p.x;
-                if (along >= 0.0 && along <= 4.0 && p.y == headY + floor(along * 0.5))
-                    color = lerp(color, starlight, along < 1.0 ? 1.0h : (along < 3.0 ? 0.6h : 0.3h));
+                if (along >= 0.0 && along <= 6.0 && p.y == headY + floor(along * 0.34))
+                    color = lerp(color, starlight, 1.0h - along / 7.0h);
 
                 return color;
             }
 
-            half3 LavaColor(float2 p, half shade, float time)
+            half3 LavaColor(float2 p, float time)
             {
                 float2 samplePoint = float2(p.x * 0.20, p.y * 0.26);
                 float eddy = ValueNoise(samplePoint * 0.72 + float2(9.3, time * 0.25)) - 0.5;
                 float2 current = samplePoint + float2(-time * 0.6 + eddy * 1.45, eddy * 0.5);
-                float flow = (ValueNoise(current) - 0.5) * 2.0 + (ValueNoise(current * 1.85 + float2(6.1, 3.4)) - 0.5) * 0.65;
-                float heat = saturate(shade * 0.78 + 0.12 + 0.16 * flow);
+                float body = ValueNoise(current);
+                float veins = ValueNoise(current * 1.85 + float2(6.1, 3.4));
+                float fracture = 1.0 - smoothstep(0.035, 0.18, abs(body - 0.53 + (veins - 0.5) * 0.19));
+                float heat = saturate(0.08 + body * 0.48 + fracture * 0.40 + veins * 0.12);
                 heat = floor(heat * 6.0 + 0.5) / 6.0;
                 return Ramp4(heat,
-                    half3(0.20, 0.03, 0.03), half3(0.72, 0.064, 0.012), half3(1.0, 0.47, 0.07), half3(1.0, 0.80, 0.34));
+                    half3(0.072, 0.009, 0.019), half3(0.72, 0.064, 0.012), half3(1.0, 0.47, 0.07), half3(1.0, 0.76, 0.25));
             }
 
             half4 frag(Varyings i) : SV_Target
@@ -192,17 +192,15 @@ Shader "UI/AbilityRegionFill"
                 float2 localUV = (i.uv - _SpriteUVRect.xy) / max(_SpriteUVRect.zw - _SpriteUVRect.xy, 1e-5);
                 float2 p = clamp(floor(localUV * _SpritePixelSize.xy), 0, _SpritePixelSize.xy - 1);
 
-                // 원본 회색 음영(115~255)을 0~1로 편다. 원본 밝기 순서가 곧 램프 순서다.
-                half shade = saturate((tex.r - 0.45h) / 0.55h);
                 float time = _FillTime;
 
-                half3 color;
+                half3 themeColor;
                 if (_Theme < 0.5)
-                    color = SporeColor(p, shade, time);
+                    themeColor = SporeLight(p, time) * _SporeTint.rgb;
                 else if (_Theme < 1.5)
-                    color = StarColor(p, shade, time);
+                    themeColor = StarColor(p, time);
                 else
-                    color = LavaColor(p, shade, time);
+                    themeColor = LavaColor(p, time);
 
                 #ifdef UNITY_UI_CLIP_RECT
                 alpha *= UnityGet2DClipping(i.localPosition, _ClipRect);
@@ -210,7 +208,7 @@ Shader "UI/AbilityRegionFill"
                 #ifdef UNITY_UI_ALPHACLIP
                 clip(alpha - 0.001h);
                 #endif
-                return half4(color * i.color.rgb, alpha * i.color.a);
+                return half4(tex.r * themeColor * i.color.rgb, alpha * i.color.a);
             }
             ENDCG
         }
