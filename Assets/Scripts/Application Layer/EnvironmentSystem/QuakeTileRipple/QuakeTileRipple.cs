@@ -332,6 +332,9 @@ public sealed class QuakeTileRipple
     // 틈 빛 타일(띠 높이 1~MaxGlowRows별, 0번은 비움). 왼쪽 위·오른쪽 위 모서리용.
     private static Tile[] glowLeftTiles;
     private static Tile[] glowRightTiles;
+    // [새 게임+] 과열 지진 틈 빛 타일(위쪽에 불길 자리 GlowFlameRows줄을 더 붙인 그림). 일반 모드 지진은 위의 원래 타일만 쓴다.
+    private static Tile[] overheatGlowLeftTiles;
+    private static Tile[] overheatGlowRightTiles;
     // 원래 타일 → 피벗을 옮긴 사본(가로·세로 픽셀 오프셋별). 타일 에셋은 씬이 바뀌어도 그대로라 한 번 만든 사본을 계속 쓴다.
     private static readonly Dictionary<TileBase, Dictionary<int, TileBase>> offsetTiles = new Dictionary<TileBase, Dictionary<int, TileBase>>(16);
     // SetTiles에 넘기는 배열(길이 2의 거듭제곱별로 재사용). SetTiles는 배열 전체를 쓰므로 남는 자리는 마지막 항목을 되풀이해 채운다
@@ -1357,8 +1360,8 @@ public sealed class QuakeTileRipple
             }
 
             if (false == bGlow) continue;
-            if (lastGlowLeft[i] > 0) glowLeftChanges.Add(new TileChangeData(cell, OffsetTile(GlowTile(lastGlowLeft[i], true), new Vector2Int(0, glowPixels[i])), Color.white, Matrix4x4.identity));
-            if (lastGlowRight[i] > 0) glowRightChanges.Add(new TileChangeData(cell, OffsetTile(GlowTile(lastGlowRight[i], false), new Vector2Int(0, glowPixels[i])), Color.white, Matrix4x4.identity));
+            if (lastGlowLeft[i] > 0) glowLeftChanges.Add(new TileChangeData(cell, OffsetTile(ModeGlowTile(lastGlowLeft[i], true), new Vector2Int(0, glowPixels[i])), Color.white, Matrix4x4.identity));
+            if (lastGlowRight[i] > 0) glowRightChanges.Add(new TileChangeData(cell, OffsetTile(ModeGlowTile(lastGlowRight[i], false), new Vector2Int(0, glowPixels[i])), Color.white, Matrix4x4.identity));
         }
 
         WriteLiftChanges();
@@ -2286,14 +2289,14 @@ public sealed class QuakeTileRipple
         if (left != lastGlowLeft[_order] || (left > 0 && bMoved))
         {
             lastGlowLeft[_order] = (sbyte)left;
-            TileBase tile = left > 0 ? OffsetTile(GlowTile(left, true), new Vector2Int(0, pixels)) : null;
+            TileBase tile = left > 0 ? OffsetTile(ModeGlowTile(left, true), new Vector2Int(0, pixels)) : null;
             glowLeftChanges.Add(new TileChangeData(cell.cell, tile, Color.white, Matrix4x4.identity));
         }
 
         if (right != lastGlowRight[_order] || (right > 0 && bMoved))
         {
             lastGlowRight[_order] = (sbyte)right;
-            TileBase tile = right > 0 ? OffsetTile(GlowTile(right, false), new Vector2Int(0, pixels)) : null;
+            TileBase tile = right > 0 ? OffsetTile(ModeGlowTile(right, false), new Vector2Int(0, pixels)) : null;
             glowRightChanges.Add(new TileChangeData(cell.cell, tile, Color.white, Matrix4x4.identity));
         }
     }
@@ -2310,8 +2313,15 @@ public sealed class QuakeTileRipple
     }
 
     /// <summary>
-    /// 틈 빛 타일(띠 _rows줄). 칸 그림과 같은 32픽셀 폭에, 칸 윗면 마름모 위쪽 16줄 + 불길 자리 GlowFlameRows줄을 더 덮는 그림이다(피벗이 칸 중심).
-    /// 불길 자리는 알파 0인 표시만 담고, 과열 지진 틈 빛 셰이더가 그 자리에 틈에서 솟는 불길을 그린다(QuakeOverheatGlow.hlsl QuakeCrackFlame).
+    /// 이번 물결 모드에 맞는 틈 빛 타일(띠 _rows줄). 일반 모드 지진은 원래 타일(GlowTile), 새 게임+ 과열 지진은 불길 자리를 더 붙인 타일(OverheatGlowTile).
+    /// </summary>
+    private Tile ModeGlowTile(int _rows, bool _bLeft)
+    {
+        return bOverheat ? OverheatGlowTile(_rows, _bLeft) : GlowTile(_rows, _bLeft);
+    }
+
+    /// <summary>
+    /// 틈 빛 타일(띠 _rows줄). 칸 그림과 같은 32픽셀 폭에, 칸 윗면 마름모 위쪽 16줄을 더 덮는 그림이다(피벗이 칸 중심).
     /// 모서리 바로 위가 틈 바닥이라 가장 밝고, 위로 갈수록 주황 → 붉은 빛이 옅어진다. 색은 용암 타일 그림의 색 그대로이고
     /// 재질의 HDR 세기가 곱해져 깊은 틈에서 블룸이 난다. 틈이 좁으면 은은하다.
     /// </summary>
@@ -2319,6 +2329,17 @@ public sealed class QuakeTileRipple
     {
         if (null == glowLeftTiles) BuildGlowTiles(glowPalette, "QuakeRippleCrackGlow", out glowLeftTiles, out glowRightTiles);
         return (_bLeft ? glowLeftTiles : glowRightTiles)[_rows];
+    }
+
+    /// <summary>
+    /// [새 게임+] 과열 지진 틈 빛 타일(띠 _rows줄). GlowTile과 같은 그림 위에 불길 자리 GlowFlameRows줄을 더 붙였다(피벗이 칸 중심 - 아래쪽은 같은 자리).
+    /// 불길 자리는 알파 0인 표시만 담고, 과열 지진 틈 빛 셰이더가 그 자리에 틈에서 솟는 불길을 그린다(QuakeOverheatGlow.hlsl QuakeCrackFlame).
+    /// 일반 모드 지진은 이 타일을 쓰지 않는다 - 보이지 않는 불길 자리까지 물(용암) 셰이더로 칠하게 되기 때문이다.
+    /// </summary>
+    internal static Tile OverheatGlowTile(int _rows, bool _bLeft)
+    {
+        if (null == overheatGlowLeftTiles) BuildOverheatGlowTiles(glowPalette, "QuakeRippleCrackGlowOverheat", out overheatGlowLeftTiles, out overheatGlowRightTiles);
+        return (_bLeft ? overheatGlowLeftTiles : overheatGlowRightTiles)[_rows];
     }
 
     // 용암 타일 그림(Stage04_WaterTile)의 색: 가장자리 노랑 → 호박 → 주황 → 붉은 주황.
@@ -2339,6 +2360,74 @@ public sealed class QuakeTileRipple
     private const int GlowFlameDepthStep = 15;
 
     private static void BuildGlowTiles(Color32[] _palette, string _name, out Tile[] _leftTiles, out Tile[] _rightTiles)
+    {
+        const int size = 32;
+        // 띠 높이별 32x32 칸을 가로로, 왼쪽(아래 줄)·오른쪽(위 줄)을 세로로 늘어놓은 한 장.
+        Texture2D texture = new Texture2D(size * MaxGlowRows, size * 2, TextureFormat.RGBA32, false);
+        texture.name = _name;
+        texture.filterMode = FilterMode.Point;
+        texture.wrapMode = TextureWrapMode.Clamp;
+
+        Color32[] pixels = new Color32[texture.width * texture.height];
+        for (int side = 0; side < 2; side++)
+        {
+            for (int rows = 1; rows <= MaxGlowRows; rows++)
+            {
+                // 틈이 깊을수록 밝다. 좁은 틈은 은은한 주황만 비치고(블룸 임계값 아래), 깊어지면 호박색 선이 블룸을 내며,
+                // 아주 깊으면(GlowCoreRows줄 이상) 용암 가장자리처럼 노란 심이 보인다.
+                float strength = Mathf.Lerp(GlowMinStrength, GlowMaxStrength, Mathf.Clamp01((rows - GlowMinRows) / (float)(GlowFullRows - GlowMinRows)));
+                int firstColor = rows >= GlowCoreRows ? 0 : 1;
+                int originX = (rows - 1) * size;
+                int originY = side * size;
+
+                for (int column = 0; column < size / 2; column++)
+                {
+                    // 칸 그림 기준 열. 그 열에서 칸 윗면 마름모가 시작하는 줄(위에서부터): 꼭짓점 쪽 0 ~ 옆 꼭짓점 쪽 7.
+                    int x = 0 == side ? column : size / 2 + column;
+                    int faceTop = 0 == side ? (size / 2 - 1 - x) / 2 : (x - size / 2) / 2;
+
+                    for (int d = 0; d < rows; d++)
+                    {
+                        // 틈 그림은 칸 그림보다 16줄 위에서 시작한다(그림 줄 = 칸 줄 + 16). 텍스처는 아래가 0번 줄이다.
+                        int tileRow = faceTop - 1 - d;
+                        int glowRow = tileRow + size / 2;
+                        if (glowRow < 0) break;
+
+                        // 틈 바닥에서 멀어질수록 붉어지며 옅어진다.
+                        Color32 color = _palette[Mathf.Min(firstColor + d, _palette.Length - 1)];
+                        float alpha = strength * Mathf.Clamp01(1f - d / (float)GlowFadeRows);
+                        color.a = (byte)Mathf.RoundToInt(255f * alpha);
+                        pixels[(originX + x) + (originY + size - 1 - glowRow) * texture.width] = color;
+                    }
+                }
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+
+        _leftTiles = new Tile[MaxGlowRows + 1];
+        _rightTiles = new Tile[MaxGlowRows + 1];
+        for (int side = 0; side < 2; side++)
+        {
+            Tile[] tiles = 0 == side ? _leftTiles : _rightTiles;
+            for (int rows = 1; rows <= MaxGlowRows; rows++)
+            {
+                Rect rect = new Rect((rows - 1) * size, side * size, size, size);
+                Tile tile = ScriptableObject.CreateInstance<Tile>();
+                tile.name = _name + "_" + (0 == side ? "L" : "R") + rows;
+                // 피벗은 그림 아래 가운데 = 칸 그림의 중심(칸 그림 위에서 16줄).
+                tile.sprite = Sprite.Create(texture, rect, new Vector2(0.5f, 0f), PixelsPerUnit, 0, SpriteMeshType.FullRect);
+                tile.sprite.name = tile.name;
+                tile.colliderType = Tile.ColliderType.None;
+                tile.flags = TileFlags.None;
+                tiles[rows] = tile;
+            }
+        }
+    }
+
+    // [새 게임+] 과열 지진 틈 빛 타일. BuildGlowTiles와 같은 그림 위에 불길 자리 GlowFlameRows줄(알파 0인 표시)을 더 붙인다.
+    private static void BuildOverheatGlowTiles(Color32[] _palette, string _name, out Tile[] _leftTiles, out Tile[] _rightTiles)
     {
         const int size = 32;
         const int height = size + GlowFlameRows;
