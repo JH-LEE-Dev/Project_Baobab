@@ -212,21 +212,14 @@ public class TownSystem : MonoBehaviour
         if (puppyManager == null)
             return;
 
+        // 집·상점·원목 상자는 영역 바깥 여유 띠까지 강아지 상호작용을 막는다(다가가는 동안 E가 강아지에 먹히지 않게).
         puppyManager.ClearPriorityZones();
-        puppyManager.AddPriorityZone(tentManager.Tent != null ? tentManager.Tent.InteractionCollider : null);
+        puppyManager.AddPriorityZone(tentManager.Tent != null ? tentManager.Tent.InteractionCollider : null, true);
 
         RefreshShopPuppyPriorityZone();
 
         if (logProcessingManager.logContainer != null)
-            puppyManager.AddPriorityZone(logProcessingManager.logContainer.GetComponent<Collider2D>());
-
-        // 강아지가 웬만하면 들어가 머물지 않을 영역: 집·상점·원목 상자. 상점은 자동 입금으로 잠겨도 그 앞은 피한다.
-        puppyManager.ClearAvoidZones();
-        puppyManager.AddAvoidZone(tentManager.Tent != null ? tentManager.Tent.InteractionCollider : null);
-        if (logProcessingManager.shopNPC != null)
-            puppyManager.AddAvoidZone(logProcessingManager.shopNPC.GetComponent<Collider2D>());
-        if (logProcessingManager.logContainer != null)
-            puppyManager.AddAvoidZone(logProcessingManager.logContainer.GetComponent<Collider2D>());
+            puppyManager.AddPriorityZone(logProcessingManager.logContainer.GetComponent<Collider2D>(), true);
 
         if (offroadContainer != null)
             puppyManager.AddPriorityZone(offroadContainer.col);
@@ -646,7 +639,7 @@ public class TownSystem : MonoBehaviour
         if (logProcessingManager.IsShopRemoteDepositLocked)
             puppyManager.RemovePriorityZone(shopZone);
         else
-            puppyManager.AddPriorityZone(shopZone);
+            puppyManager.AddPriorityZone(shopZone, true);
     }
 
     private void TentInteract(bool _bInteract)
