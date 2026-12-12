@@ -1729,12 +1729,6 @@
             "gridY": 13,
             "parents": [
                 {
-                    "skillType": "WhirlWind",
-                    "usePivot": false,
-                    "pivotX": 0,
-                    "pivotY": 0
-                },
-                {
                     "skillType": "AxeAttackSpeed2",
                     "usePivot": false,
                     "pivotX": 0,
