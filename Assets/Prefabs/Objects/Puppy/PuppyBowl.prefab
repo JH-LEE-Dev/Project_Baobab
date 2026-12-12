@@ -137,13 +137,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f57f4cf0583bcac4c98c5cdd3a798c94, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PuppyPopEffect
-  flashHold: 0.05
+  flashHold: 0.1
   flashDuration: 0.3
-  popDuration: 0.45
+  popDuration: 0.265
   popAmplitude: 0.25
   popWidthRatio: 0.6
-  popFrequency: 4
-  popDamping: 6
+  popFrequency: 6.8
+  popDamping: 10.2
+  maxScaleNudge: 0.02
 --- !u!1 &3696533191753178570
 GameObject:
   m_ObjectHideFlags: 0
