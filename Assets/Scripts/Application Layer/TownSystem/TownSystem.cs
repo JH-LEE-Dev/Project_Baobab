@@ -515,15 +515,37 @@ public class TownSystem : MonoBehaviour
         if (bTownDepartureWarningPending == true)
             return;
 
-        // 운반 상자에 원목이 남아 있으면 숲 귀환 때와 같은 경고창을 먼저 띄우고, "예"를 고른 뒤에 출발한다.
+        // 운반 상자나 가방에 원목이 남아 있으면 숲 귀환 때와 같은 경고창을 먼저 띄우고, "예"를 고른 뒤에 출발한다.
+        // 둘 사이를 날아가는 중인 원목도 남은 것으로 본다 - 착지 전에는 어느 쪽 개수에도 안 잡히는데,
+        // 출발해도 그대로 착지해 들어간다(BeginVehicleDeparture의 CancelPlayerTransfer는 남은 발사만 끊는다).
         // 소풍 바구니 엔딩 출발은 숲으로 떠나는 게 아니라 경고하지 않는다.
-        if (false == CanStartEnding() && offroadContainer != null && offroadContainer.currentItemCount > 0)
+        if (false == CanStartEnding() &&
+            ((offroadContainer != null &&
+              (offroadContainer.currentItemCount > 0 || offroadContainer.HasLogFlyingToCharacterOrContainer())) ||
+             HasLogInCharacterInventory()))
         {
             ShowTownDepartureWarning();
             return;
         }
 
         BeginVehicleDeparture();
+    }
+
+    private bool HasLogInCharacterInventory()
+    {
+        if (characterInventory == null || characterInventory.inventorySlots == null)
+            return false;
+
+        var slots = characterInventory.inventorySlots;
+        int slotCount = characterInventory.currentSlotCnt;
+        for (int i = 0; i < slotCount; i++)
+        {
+            var slot = slots[i];
+            if (slot != null && slot.count > 0 && slot.itemData is LogItemData)
+                return true;
+        }
+
+        return false;
     }
 
     private void ShowTownDepartureWarning()
