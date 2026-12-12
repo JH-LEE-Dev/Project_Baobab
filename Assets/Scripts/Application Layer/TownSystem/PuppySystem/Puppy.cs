@@ -260,13 +260,6 @@ public class Puppy : MonoBehaviour
     private float eatStuckTimer = 0f;
     private float eatHeartTimer = 0f;
 
-    // 집·상점·원목 상자 영역 안에서 쉬는 행동(바라보기·멍·앉기·냄새·잠)을 고르면 먼저 옆으로 몇 걸음 비켜난 뒤 시작한다.
-    private const float StepAsideMaxDuration = 4f;
-    private bool bSteppingAside = false;
-    private float stepAsideTimer = 0f;
-    private float stepAsideBlockedTimer = 0f;
-    private Vector2 stepAsidePoint;
-
     private float dustTimer = 0f;
 
     // 애니메이션
@@ -344,7 +337,6 @@ public class Puppy : MonoBehaviour
         behavior = PuppyBehavior.None;
         pendingBehavior = PuppyBehavior.None;
         bExiting = false;
-        bSteppingAside = false;
         path.Clear();
         pathIndex = 0;
         popEffect.Stop();
@@ -366,7 +358,6 @@ public class Puppy : MonoBehaviour
 
         behavior = PuppyBehavior.None;
         pendingBehavior = PuppyBehavior.None;
-        bSteppingAside = false;
         path.Clear();
         pathIndex = 0;
 
@@ -471,13 +462,6 @@ public class Puppy : MonoBehaviour
     // 지금 행동을 끝낼 때 재생해야 할 끝 애니메이션.
     private bool TryGetEndAnim(out EAnim _endAnim)
     {
-        // 비켜나느라 달리는 중이면 아직 앉거나 엎드리지 않았다.
-        if (true == bSteppingAside)
-        {
-            _endAnim = EAnim.StandIdle;
-            return false;
-        }
-
         switch (behavior)
         {
             case PuppyBehavior.SitLookAtOwner:
@@ -515,67 +499,7 @@ public class Puppy : MonoBehaviour
         pathIndex = 0;
         repathTimer = 0f;
         chaseBlockedTimer = 0f;
-        bSteppingAside = false;
 
-        // 집·상점·원목 상자 앞에서 쉬려 하면 먼저 영역 밖으로 비켜난다. 도착 연출(_bSkipIntro)은 자리가 이미 정해져 있다.
-        if (false == _bSkipIntro && true == IsRestingBehavior(_behavior) && true == TryBeginStepAside())
-            return;
-
-        BeginBehavior(_behavior, _bSkipIntro);
-    }
-
-    private static bool IsRestingBehavior(PuppyBehavior _behavior)
-    {
-        switch (_behavior)
-        {
-            case PuppyBehavior.LookAtOwner:
-            case PuppyBehavior.Daydream:
-            case PuppyBehavior.SitLookAtOwner:
-            case PuppyBehavior.Sniff:
-            case PuppyBehavior.Sleep:
-                return true;
-        }
-
-        return false;
-    }
-
-    private bool TryBeginStepAside()
-    {
-        if (false == manager.IsInAvoidZone(Position)) return false;
-        if (false == manager.TryGetStepAsidePoint(Position, out stepAsidePoint)) return false;
-
-        // 길이 없으면 곧장 다가간다(SteerTowards가 막힌 칸을 피해 미끄러진다).
-        BuildPath(stepAsidePoint, false);
-
-        bSteppingAside = true;
-        stepAsideTimer = 0f;
-        stepAsideBlockedTimer = 0f;
-        PlayAnim(EAnim.Run, runFps, true);
-        return true;
-    }
-
-    // 비켜설 자리까지 달려간 뒤(막히거나 오래 걸려도) 원래 고른 쉬는 행동을 시작한다.
-    private void UpdateStepAside(float _dt)
-    {
-        stepAsideTimer += _dt;
-        PlayAnim(EAnim.Run, runFps);
-
-        Vector2 _before = Position;
-        bool _bArrived = false;
-        if (pathIndex < path.Count) StepPath(runSpeed, _dt);
-        else _bArrived = SteerTowards(stepAsidePoint, runSpeed, _dt);
-
-        stepAsideBlockedTimer = (Position - _before).sqrMagnitude < 0.000001f ? stepAsideBlockedTimer + _dt : 0f;
-        if (false == _bArrived && stepAsideBlockedTimer < 0.3f && stepAsideTimer < StepAsideMaxDuration) return;
-
-        bSteppingAside = false;
-        path.Clear();
-        pathIndex = 0;
-        BeginBehavior(behavior, false);
-    }
-
-    private void BeginBehavior(PuppyBehavior _behavior, bool _bSkipIntro)
-    {
         switch (_behavior)
         {
             case PuppyBehavior.LookAtOwner:
@@ -644,12 +568,6 @@ public class Puppy : MonoBehaviour
         {
             if (true == bAnimFinished)
                 EnterBehavior(pendingBehavior, false);
-            return;
-        }
-
-        if (true == bSteppingAside)
-        {
-            UpdateStepAside(_dt);
             return;
         }
 
@@ -804,7 +722,7 @@ public class Puppy : MonoBehaviour
         {
             float _angle = i * Mathf.PI * 2f / Samples;
             Vector2 _point = _owner + new Vector2(Mathf.Cos(_angle), Mathf.Sin(_angle) * 0.5f) * circleRadius;
-            if (true == IsCircleSpot(_point)) _walkable++;
+            if (true == manager.IsWalkablePoint(_point)) _walkable++;
         }
 
         return (float)_walkable / Samples;
@@ -820,7 +738,7 @@ public class Puppy : MonoBehaviour
         {
             float _angle = circleAngle + circleDirection * i * SearchStepAngle;
             _point = _owner + new Vector2(Mathf.Cos(_angle), Mathf.Sin(_angle) * 0.5f) * circleRadius;
-            if (true == IsCircleSpot(_point))
+            if (true == manager.IsWalkablePoint(_point))
             {
                 circleAngle = _angle;
                 return true;
@@ -829,12 +747,6 @@ public class Puppy : MonoBehaviour
 
         _point = Position;
         return false;
-    }
-
-    // 주인 둘레를 돌 때 밟을 수 있는 자리: 걸을 수 있고 집·상점·원목 상자 영역 밖.
-    private bool IsCircleSpot(Vector2 _point)
-    {
-        return true == manager.IsWalkablePoint(_point) && false == manager.IsInAvoidZone(_point);
     }
 
     // 4. 섬 한 바퀴
@@ -1002,17 +914,11 @@ public class Puppy : MonoBehaviour
 
         if (true == bFollowMoving)
         {
-            // 멈추는 프레임엔 곧바로 선 자세로 바꾼다. 주인이 영역 안에서 조금씩 움직일 때 가장자리에서
-            // 다시 뛰려다 바로 멈추는 일이 잦아, 달리기 그림이 한 프레임씩 깜빡이지 않게 한다.
+            PlayAnim(EAnim.Run, runFps);
             if (true == ChaseOwner(_dt, followStopDistance))
             {
                 bFollowMoving = false;
                 followStopOwnerPosition = manager.OwnerPosition;
-                PlayAnim(EAnim.StandIdle, GetWagFps());
-            }
-            else
-            {
-                PlayAnim(EAnim.Run, runFps);
             }
         }
         else
@@ -1309,28 +1215,11 @@ public class Puppy : MonoBehaviour
             BuildPath(_goal, true);
         }
 
-        // 주인이 집·상점·원목 상자 앞에 있으면 그 영역 안까지 따라 들어가지 않고 가장자리에서 기다린다.
-        // 가는 길에 지나는 다른 영역에서는 멈추지 않는다. 이미 그 영역 안에 있던 경우엔(주인이 들어와 버림 등)
-        // 막지 않는다 - 멈춰 쉬게 되면 그때 비켜난다.
-        int _ownerZone = manager.GetOwnerAvoidZoneIndex();
-        bool _bHoldAtZoneEdge = 0 <= _ownerZone && false == manager.IsInAvoidZone(_ownerZone, Position);
-
         Vector2 _before = Position;
-        int _pathIndexBefore = pathIndex;
         if (pathIndex < path.Count)
             StepPath(_speed, _dt);
         else
             SteerTowards(_goal, _speed, _dt);
-
-        if (true == _bHoldAtZoneEdge && true == manager.IsInAvoidZone(_ownerZone, Position))
-        {
-            // 걸음을 무르면서 길 진행도 되돌린다(다음에 다시 걸을 때 길의 점 하나를 건너뛰지 않게).
-            MoveTo(_before);
-            pathIndex = _pathIndexBefore;
-            chaseBlockedTimer = 0f;
-            FaceOwner();
-            return true;
-        }
 
         // 주인에게 닿는 길이 없어(물 건너편 등) 한 걸음도 못 나가는 채로 잠깐 지나면, 제자리에서 달리기만 하지 않도록
         // 갈 수 있는 데까지 온 것으로 보고 그 자리에서 기다린다.

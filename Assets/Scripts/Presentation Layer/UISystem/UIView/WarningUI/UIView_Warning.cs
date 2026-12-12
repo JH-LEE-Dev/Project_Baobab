@@ -13,7 +13,7 @@ public class UIView_Warning : UIView
     private const int WarningLocalizationJsonId = 4;
     private const int MainTextEntryId = 1;
     private const int SubTextEntryId = 2;
-    // 마을 차량 출발 경고(운반 상자에 원목이 남아 있음). LocKeys.WarningUI.townMainText / townSubText.
+    // 마을 차량 출발 경고(운반 상자나 인벤토리에 원목이 남아 있음). LocKeys.WarningUI.townMainText / townSubText.
     private const int TownMainTextEntryId = 3;
     private const int TownSubTextEntryId = 4;
     private const float HiddenBGWidth = 0f;

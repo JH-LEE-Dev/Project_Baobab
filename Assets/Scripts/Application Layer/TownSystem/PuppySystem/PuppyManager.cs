@@ -65,12 +65,9 @@ public class PuppyManager : MonoBehaviour
     [SerializeField, Tooltip("이미 상호작용 대상이 된 쪽은 이 배율만큼 넓은 범위까지 유지한다(경계에서 깜빡임 방지).")]
     private float interactExitRadiusMultiplier = 1.25f;
     [SerializeField] private float interactCooldown = 1f;
-
-    [Header("Avoid Zones (집·상점·원목 상자)")]
-    [SerializeField, Tooltip("피할 영역 둘레에 이만큼 여유를 더 둔다(강아지 몸이 영역 가장자리에 걸치지 않게).")]
-    private float avoidZoneMargin = 0.15f;
-    [SerializeField, Tooltip("피할 영역 안에서 쉬게 됐을 때 비켜날 자리를 찾는 범위(칸).")]
-    private int avoidStepAsideRing = 5;
+    [SerializeField, Tooltip("집·상점·원목 상자 상호작용 영역 바깥으로 이만큼(플레이어 콜라이더와의 거리) 안에서는 강아지 상호작용이 뜨지 않는다. " +
+        "그 기물로 다가가는 동안 강아지 키가 먼저 떠서 E가 강아지에 먹히지 않게 한다. 밥그릇에는 적용하지 않는다.")]
+    private float puppyPriorityBuffer = 0.5f;
 
     //외부 의존성
     private InputManager inputManager;
@@ -87,10 +84,8 @@ public class PuppyManager : MonoBehaviour
     // 코어루프 기물의 상호작용 영역. 플레이어가 이 안에 있으면 강아지/밥그릇보다 그 기물이 우선한다.
     private readonly List<Collider2D> priorityZones = new List<Collider2D>(8);
 
-    // 강아지가 웬만하면 들어가 머물지 않을 상호작용 영역(집·상점·원목 상자). 섬 일주 중에 지나가는 건 막지 않는다.
-    private readonly List<Collider2D> avoidZones = new List<Collider2D>(4);
-    // 피할 영역 경계 상자 사전 확인에 더하는 여유(월드 단위). 결과가 바뀌지 않게 넉넉히 둔다.
-    private const float AvoidZoneBoundsSlack = 0.05f;
+    // 우선 영역 중 바깥 여유 띠(puppyPriorityBuffer)까지 강아지 상호작용을 막는 영역(집·상점·원목 상자).
+    private readonly HashSet<Collider2D> puppyBufferZones = new HashSet<Collider2D>();
 
     private bool bInTown = false;
 
@@ -149,37 +144,32 @@ public class PuppyManager : MonoBehaviour
     /// <summary>
     /// 코어루프 기물의 상호작용 영역을 등록한다. 플레이어가 이 영역 안에 있는 동안에는 강아지/밥그릇이
     /// 반응하지 않는다(코어루프 기물 우선). 강아지의 이동에는 영향을 주지 않는다.
+    /// _bPuppyBuffer면 영역 바깥 여유 띠(puppyPriorityBuffer) 안에서도 강아지 상호작용이 뜨지 않는다(밥그릇은 영역 안에서만 막힌다).
     /// </summary>
     public void ClearPriorityZones()
     {
         priorityZones.Clear();
+        puppyBufferZones.Clear();
     }
 
-    public void AddPriorityZone(Collider2D _zone)
+    public void AddPriorityZone(Collider2D _zone, bool _bPuppyBuffer = false)
     {
-        if (null != _zone && false == priorityZones.Contains(_zone))
+        if (null == _zone) return;
+
+        if (false == priorityZones.Contains(_zone))
             priorityZones.Add(_zone);
+
+        if (true == _bPuppyBuffer)
+            puppyBufferZones.Add(_zone);
     }
 
     /// <summary>등록한 우선 영역을 뺀다(기물이 상호작용을 잃었을 때, 예: 자동 입금으로 잠긴 상점).</summary>
     public void RemovePriorityZone(Collider2D _zone)
     {
-        if (null != _zone) priorityZones.Remove(_zone);
-    }
+        if (null == _zone) return;
 
-    /// <summary>
-    /// 강아지가 웬만하면 들어가 머물지 않을 영역(집·상점·원목 상자의 상호작용 영역). 무작위 자리·주인 둘레 자리를
-    /// 고를 때 빼고, 주인이 그 안에 있으면 가장자리에서 기다리며, 그 안에서 멈춰 쉬게 되면 먼저 옆으로 비켜난다.
-    /// </summary>
-    public void ClearAvoidZones()
-    {
-        avoidZones.Clear();
-    }
-
-    public void AddAvoidZone(Collider2D _zone)
-    {
-        if (null != _zone && false == avoidZones.Contains(_zone))
-            avoidZones.Add(_zone);
+        priorityZones.Remove(_zone);
+        puppyBufferZones.Remove(_zone);
     }
 
     public void SetTutorialSleep(bool _bSleep)
@@ -293,11 +283,15 @@ public class PuppyManager : MonoBehaviour
 
         // 대상은 지난 프레임 Update에서 정한 것이라, 플레이어가 바로 이번 프레임에 코어루프 기물 영역에 들어섰다면
         // 그 기물과 함께 반응해 버린다(기물은 트리거로 먼저 알아챈다). 누른 순간 한 번 더 확인한다.
-        if (EInteractTarget.None == currentTarget || false == HasOwner || true == IsOwnerInPriorityZone()) return;
+        if (EInteractTarget.None == currentTarget || false == HasOwner) return;
+
+        GetOwnerPriorityState(out bool _bInZone, out bool _bInPuppyBuffer);
+        if (true == _bInZone) return;
 
         switch (currentTarget)
         {
             case EInteractTarget.Puppy:
+                if (true == _bInPuppyBuffer) return;
                 if (true == bTutorialSleep) return;
                 if (Time.time - lastPuppyInteractTime < interactCooldown) return;
 
@@ -323,12 +317,18 @@ public class PuppyManager : MonoBehaviour
     {
         EInteractTarget _target = EInteractTarget.None;
 
-        if (true == HasOwner && false == IsOwnerInPriorityZone())
+        bool _bInZone = false;
+        bool _bInPuppyBuffer = false;
+        if (true == HasOwner)
+            GetOwnerPriorityState(out _bInZone, out _bInPuppyBuffer);
+
+        if (true == HasOwner && false == _bInZone)
         {
             Vector2 _owner = OwnerPosition;
             float _bestDistance = float.MaxValue;
 
-            if (false == bTutorialSleep && PuppyBehavior.None != puppy.CurrentBehavior)
+            // 집·상점·원목 상자 바로 바깥 여유 띠에서는 강아지만 빠진다(밥그릇은 그대로 고를 수 있다).
+            if (false == _bInPuppyBuffer && false == bTutorialSleep && PuppyBehavior.None != puppy.CurrentBehavior)
             {
                 float _radius = puppyInteractRadius * (EInteractTarget.Puppy == currentTarget ? interactExitRadiusMultiplier : 1f);
                 float _distance = ((Vector2)puppy.transform.position - _owner).magnitude;
@@ -367,22 +367,33 @@ public class PuppyManager : MonoBehaviour
         InteractStateChangedEvent?.Invoke(_bCanInteract);
     }
 
-    // 코어루프 기물 우선: 플레이어 콜라이더가 그 상호작용 영역에 걸쳐 있으면 강아지/밥그릇은 반응하지 않는다.
-    private bool IsOwnerInPriorityZone()
+    // 코어루프 기물 우선: 플레이어 콜라이더가 그 상호작용 영역에 걸쳐 있으면(_bInZone) 강아지/밥그릇은 반응하지 않는다.
+    // 집·상점·원목 상자는 영역 바깥 여유 띠(puppyPriorityBuffer) 안이어도(_bInPuppyBuffer) 강아지만 반응하지 않는다.
+    // 영역 안이면 띠 안이기도 하다.
+    private void GetOwnerPriorityState(out bool _bInZone, out bool _bInPuppyBuffer)
     {
+        _bInZone = false;
+        _bInPuppyBuffer = false;
+
         Collider2D _ownerCollider = character.col;
-        if (null == _ownerCollider) return false;
+        if (null == _ownerCollider) return;
 
         for (int i = 0; i < priorityZones.Count; i++)
         {
             Collider2D _zone = priorityZones[i];
             if (false == IsZoneActive(_zone)) continue;
 
-            if (true == _zone.Distance(_ownerCollider).isOverlapped)
-                return true;
-        }
+            ColliderDistance2D _distance = _zone.Distance(_ownerCollider);
+            if (true == _distance.isOverlapped)
+            {
+                _bInZone = true;
+                _bInPuppyBuffer = true;
+                return;
+            }
 
-        return false;
+            if (false == _bInPuppyBuffer && true == _distance.isValid && _distance.distance <= puppyPriorityBuffer && true == puppyBufferZones.Contains(_zone))
+                _bInPuppyBuffer = true;
+        }
     }
 
     // ───────────────────────────── 강아지가 쓰는 위치 질의 ─────────────────────────────
@@ -454,10 +465,7 @@ public class PuppyManager : MonoBehaviour
             Vector2 _candidate = _origin + new Vector2(Mathf.Cos(_angle), Mathf.Sin(_angle) * 0.5f) * _distance;
             if (false == IsInRegion(_candidate)) continue;
 
-            Vector2 _cellCenter = tilemapDataProvider.CellToWorld(tilemapDataProvider.WorldToCell(_candidate));
-            if (true == IsInAvoidZone(_cellCenter)) continue;
-
-            _point = _cellCenter;
+            _point = tilemapDataProvider.CellToWorld(tilemapDataProvider.WorldToCell(_candidate));
             return true;
         }
 
@@ -489,105 +497,6 @@ public class PuppyManager : MonoBehaviour
         }
 
         return _best;
-    }
-
-    /// <summary>_point가 집·상점·원목 상자의 상호작용 영역(+여유) 안인지.</summary>
-    public bool IsInAvoidZone(Vector2 _point)
-    {
-        for (int i = 0; i < avoidZones.Count; i++)
-        {
-            if (true == IsInAvoidZone(i, _point))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// 주인이 들어 있는 피할 영역의 번호(없으면 -1). 강아지는 이 영역 앞에서만 가장자리 대기를 한다 - 주인에게 가는 길에
-    /// 다른 영역(예: 원목 상자로 가는 길의 상점 앞)을 지나는 건 막지 않는다.
-    /// </summary>
-    public int GetOwnerAvoidZoneIndex()
-    {
-        if (false == HasOwner) return -1;
-
-        Vector2 _owner = OwnerPosition;
-        for (int i = 0; i < avoidZones.Count; i++)
-        {
-            if (true == IsInAvoidZone(i, _owner))
-                return i;
-        }
-
-        return -1;
-    }
-
-    public bool IsInAvoidZone(int _zoneIndex, Vector2 _point)
-    {
-        if (_zoneIndex < 0 || _zoneIndex >= avoidZones.Count) return false;
-
-        Collider2D _zone = avoidZones[_zoneIndex];
-        if (false == IsZoneActive(_zone)) return false;
-
-        // 영역 모양이 경계 상자 안에 들어 있으면, 점이 경계 상자에서 여유보다 멀 때 모양에서도 여유보다 멀다(결과 false).
-        // 그때는 물리 질의(ClosestPoint)를 건너뛴다. 경계 근처의 부동소수 오차를 피하려고 상자 쪽 여유를 조금 더 둔다.
-        // 모서리를 둥글린(edgeRadius) 박스 등은 경계 상자가 둥근 테두리를 다 담지 못해(대조에서 불일치) 늘 질의한다.
-        if (true == IsBoundsContainingShape(_zone))
-        {
-            Bounds _bounds = _zone.bounds;
-            float _reach = avoidZoneMargin + AvoidZoneBoundsSlack;
-            Vector3 _min = _bounds.min;
-            Vector3 _max = _bounds.max;
-            if (_point.x < _min.x - _reach || _point.x > _max.x + _reach || _point.y < _min.y - _reach || _point.y > _max.y + _reach)
-                return false;
-        }
-
-        // 안쪽이면 ClosestPoint가 _point 자신을 돌려준다.
-        return (_zone.ClosestPoint(_point) - _point).sqrMagnitude <= avoidZoneMargin * avoidZoneMargin;
-    }
-
-    /// <summary>
-    /// 피할 영역 안에 있는 강아지가 비켜설 자리. _from 둘레 칸을 안쪽부터 넓혀 가며, 섬 영역에 속하고 피할 영역 밖인
-    /// 가장 가까운 칸을 찾는다.
-    /// </summary>
-    public bool TryGetStepAsidePoint(Vector2 _from, out Vector2 _result)
-    {
-        _result = _from;
-        if (null == tilemapDataProvider) return false;
-
-        Vector3Int _center = tilemapDataProvider.WorldToCell(_from);
-        float _bestSqr = float.MaxValue;
-        bool _bFound = false;
-
-        for (int _ring = 1; _ring <= avoidStepAsideRing && false == _bFound; _ring++)
-        {
-            for (int _x = -_ring; _x <= _ring; _x++)
-            {
-                for (int _y = -_ring; _y <= _ring; _y++)
-                {
-                    if (Mathf.Abs(_x) != _ring && Mathf.Abs(_y) != _ring) continue;
-
-                    Vector2 _world = tilemapDataProvider.CellToWorld(_center + new Vector3Int(_x, _y, 0));
-                    if (false == IsInRegion(_world) || true == IsInAvoidZone(_world)) continue;
-
-                    float _sqr = (_world - _from).sqrMagnitude;
-                    if (_sqr < _bestSqr)
-                    {
-                        _bestSqr = _sqr;
-                        _result = _world;
-                        _bFound = true;
-                    }
-                }
-            }
-        }
-
-        return _bFound;
-    }
-
-    // Collider2D.bounds가 모양 전체를 담는 종류(대조로 확인: 둥글리지 않은 박스·원·캡슐·다각형).
-    private static bool IsBoundsContainingShape(Collider2D _zone)
-    {
-        if (_zone is BoxCollider2D _box) return 0f == _box.edgeRadius;
-        return _zone is CircleCollider2D || _zone is CapsuleCollider2D || _zone is PolygonCollider2D;
     }
 
     private static bool IsZoneActive(Collider2D _zone)

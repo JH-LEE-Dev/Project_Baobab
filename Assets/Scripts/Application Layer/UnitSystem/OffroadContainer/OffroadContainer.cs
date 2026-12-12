@@ -420,6 +420,24 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
     }
 
     /// <summary>
+    /// 아직 착지하지 않아 개수에 잡히지 않은 원목 중, 캐릭터 인벤토리나 이 상자로 들어갈 것이 있는지.
+    /// 꺼내기는 상자 개수가 발사 때 줄고 인벤토리 개수는 착지 때 늘며, 넣기는 그 반대라서
+    /// 마지막 원목이 날아가는 동안에는 양쪽 개수가 모두 0으로 읽힌다(마을 차량 출발 경고 판정용).
+    /// 운반 NPC(toCarrier)로 가는 원목은 세지 않는다.
+    /// </summary>
+    public bool HasLogFlyingToCharacterOrContainer()
+    {
+        for (int i = 0; i < flyingItems.Count; i++)
+        {
+            FlyingTransferItem flyingData = flyingItems[i];
+            if (flyingData.item == null || flyingData.item.itemType != ItemType.Log) continue;
+            if (flyingData.toCharacter == false || flyingData.toCarrier == null) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// 아직 착지하지 않은 비행 아이템의 데이터를 지금 전부 목적지에 커밋한다. 비행 연출은 멈추지 않고
     /// 그대로 이어지며(committedFlyingItems), 착지하는 순간 피드백만 재생된다.
     ///

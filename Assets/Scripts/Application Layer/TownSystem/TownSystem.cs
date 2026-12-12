@@ -212,21 +212,14 @@ public class TownSystem : MonoBehaviour
         if (puppyManager == null)
             return;
 
+        // 집·상점·원목 상자는 영역 바깥 여유 띠까지 강아지 상호작용을 막는다(다가가는 동안 E가 강아지에 먹히지 않게).
         puppyManager.ClearPriorityZones();
-        puppyManager.AddPriorityZone(tentManager.Tent != null ? tentManager.Tent.InteractionCollider : null);
+        puppyManager.AddPriorityZone(tentManager.Tent != null ? tentManager.Tent.InteractionCollider : null, true);
 
         RefreshShopPuppyPriorityZone();
 
         if (logProcessingManager.logContainer != null)
-            puppyManager.AddPriorityZone(logProcessingManager.logContainer.GetComponent<Collider2D>());
-
-        // 강아지가 웬만하면 들어가 머물지 않을 영역: 집·상점·원목 상자. 상점은 자동 입금으로 잠겨도 그 앞은 피한다.
-        puppyManager.ClearAvoidZones();
-        puppyManager.AddAvoidZone(tentManager.Tent != null ? tentManager.Tent.InteractionCollider : null);
-        if (logProcessingManager.shopNPC != null)
-            puppyManager.AddAvoidZone(logProcessingManager.shopNPC.GetComponent<Collider2D>());
-        if (logProcessingManager.logContainer != null)
-            puppyManager.AddAvoidZone(logProcessingManager.logContainer.GetComponent<Collider2D>());
+            puppyManager.AddPriorityZone(logProcessingManager.logContainer.GetComponent<Collider2D>(), true);
 
         if (offroadContainer != null)
             puppyManager.AddPriorityZone(offroadContainer.col);
@@ -515,15 +508,37 @@ public class TownSystem : MonoBehaviour
         if (bTownDepartureWarningPending == true)
             return;
 
-        // 운반 상자에 원목이 남아 있으면 숲 귀환 때와 같은 경고창을 먼저 띄우고, "예"를 고른 뒤에 출발한다.
+        // 운반 상자나 가방에 원목이 남아 있으면 숲 귀환 때와 같은 경고창을 먼저 띄우고, "예"를 고른 뒤에 출발한다.
+        // 둘 사이를 날아가는 중인 원목도 남은 것으로 본다 - 착지 전에는 어느 쪽 개수에도 안 잡히는데,
+        // 출발해도 그대로 착지해 들어간다(BeginVehicleDeparture의 CancelPlayerTransfer는 남은 발사만 끊는다).
         // 소풍 바구니 엔딩 출발은 숲으로 떠나는 게 아니라 경고하지 않는다.
-        if (false == CanStartEnding() && offroadContainer != null && offroadContainer.currentItemCount > 0)
+        if (false == CanStartEnding() &&
+            ((offroadContainer != null &&
+              (offroadContainer.currentItemCount > 0 || offroadContainer.HasLogFlyingToCharacterOrContainer())) ||
+             HasLogInCharacterInventory()))
         {
             ShowTownDepartureWarning();
             return;
         }
 
         BeginVehicleDeparture();
+    }
+
+    private bool HasLogInCharacterInventory()
+    {
+        if (characterInventory == null || characterInventory.inventorySlots == null)
+            return false;
+
+        var slots = characterInventory.inventorySlots;
+        int slotCount = characterInventory.currentSlotCnt;
+        for (int i = 0; i < slotCount; i++)
+        {
+            var slot = slots[i];
+            if (slot != null && slot.count > 0 && slot.itemData is LogItemData)
+                return true;
+        }
+
+        return false;
     }
 
     private void ShowTownDepartureWarning()
@@ -624,7 +639,7 @@ public class TownSystem : MonoBehaviour
         if (logProcessingManager.IsShopRemoteDepositLocked)
             puppyManager.RemovePriorityZone(shopZone);
         else
-            puppyManager.AddPriorityZone(shopZone);
+            puppyManager.AddPriorityZone(shopZone, true);
     }
 
     private void TentInteract(bool _bInteract)

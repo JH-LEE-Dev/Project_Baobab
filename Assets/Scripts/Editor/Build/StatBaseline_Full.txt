@@ -1,7 +1,7 @@
 # 정식 배포 빌드의 스탯 승인 기준값입니다. GameStatBuildGuard 가 이 값과 대조합니다.
 # 직접 고치지 말고 Tools > 빌드 > 스탯 기준값 승인 (정식) 로 갱신한 뒤, 바뀐 에셋과 함께 커밋하십시오.
 # 형식: 출처|오브젝트|필드 경로 = 값
-# 승인: 2026-12-12 12:16
+# 승인: 2026-12-12 13:43
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm1]|parents = AxeCriticalDamage1,MultiAttack
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm1]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm2]|parents = AxeRange2
@@ -1137,14 +1137,13 @@ Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/ProductionMan
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/ProductionManager:TownProductionManager|endingAscendHoverSeconds = 0.5
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/ProductionManager:TownProductionManager|endingSkyProductionDelay = 3.75
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/ProductionManager:TownProductionManager|skyProductionDelayAfterLanding = 0.5
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|avoidStepAsideRing = 5
-Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|avoidZoneMargin = 0.15
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|bowlInteractRadius = 0.7
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|houseSleepOffset = (0.5, -0.25)
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|initialBowlLevel = 1
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|interactCooldown = 1
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|interactExitRadiusMultiplier = 1.25
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|puppyInteractRadius = 1
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|puppyPriorityBuffer = 0.5
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|spawnDistance = (1.5, 4)
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/TownTileManager:TownTileManager|cloudShadows.bands = 2
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/TownTileManager:TownTileManager|cloudShadows.coverage = 0.04
