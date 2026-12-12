@@ -117,6 +117,10 @@ public class AbilityHUD : MonoBehaviour
     public int CurrentExperience => currentExperience;
     public int MaxExperience => maxExperience;
     internal bool IsPrestigeResetPlaying => IsResetExperienceEffectPlaying();
+    internal int DisplayedPrestigeLevel => prestigeLevel;
+    internal RectTransform PrestigeExperienceTarget => fillImage != null ? fillImage.rectTransform : null;
+    internal RectTransform RegionExperienceTarget => regionBar != null && regionBar.FillImage != null
+        ? regionBar.FillImage.rectTransform : null;
 
 
     private Sequence resetEffectSequence;

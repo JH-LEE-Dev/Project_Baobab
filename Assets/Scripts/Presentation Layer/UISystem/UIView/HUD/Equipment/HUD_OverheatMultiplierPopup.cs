@@ -12,7 +12,7 @@ namespace PresentationLayer.UISystem.UIView.HUD.Equipment
     /// [연출] scaled 시간이라 ESC 일시정지 동안 멈춘다. 위치는 1px 단위로만 움직인다.
     ///   등장   아래에서 살짝 떠오르며 나타난다(투명 → 불투명).
     ///   유지   holdDuration 동안 캐릭터를 따라다닌다. 그 사이 또 주우면 유지 시간을 처음부터 다시 센다.
-    ///   퇴장   조금 더 떠오르며 흐려져 사라진다. 사라지는 도중 또 주우면 지금 모습에서 다시 나타난다.
+    ///   퇴장   등장 경로를 거꾸로 내려가며 흐려진다. 사라지는 도중 또 주우면 지금 모습에서 다시 나타난다.
     ///   배율이 바뀐 줄은 게이지와 같은 뽀잉(커졌다 탄성 있게 제자리)을 한다.
     ///   기절 별이 같은 자리(머리 위)에 뜨므로, 기절하면 빠르게 흐려져 사라지고 기절 중에 주운 불씨로는 나타나지 않는다.
     /// 배율 숫자는 한 프레임에 여러 개를 주워도 LateUpdate에서 한 번만 다시 그린다(처음 나타날 때만 그 자리에서 그린다).
@@ -41,18 +41,16 @@ namespace PresentationLayer.UISystem.UIView.HUD.Equipment
         [SerializeField] private Vector2 followOffset = new Vector2(0f, 0.9375f);
 
         [Header("Appear")]
-        [SerializeField] private float appearDuration = 0.2f;
+        [SerializeField] private float appearDuration = 0.15f;
         [Tooltip("등장할 때 이만큼(px) 아래에서 떠오른다")]
         [SerializeField] private float appearRisePixels = 5f;
 
         [Header("Hold")]
-        [SerializeField] private float holdDuration = 1.0f;
+        [SerializeField] private float holdDuration = 0.6f;
 
         [Header("Exit")]
-        [SerializeField] private float exitDuration = 0.45f;
-        [Tooltip("사라지는 동안 이만큼(px) 더 떠오른다")]
-        [SerializeField] private float exitRisePixels = 6f;
-        [Tooltip("기절해서 사라질 때 걸리는 시간(초). 떠오름은 퇴장과 같다")]
+        [SerializeField] private float exitDuration = 0.15f;
+        [Tooltip("기절해서 사라질 때 걸리는 시간(초)")]
         [SerializeField] private float stunHideDuration = 0.15f;
 
         [Header("Row Pop (과열 게이지와 같은 값)")]
@@ -236,7 +234,7 @@ namespace PresentationLayer.UISystem.UIView.HUD.Equipment
                 float _duration = true == bStunExit ? stunHideDuration : exitDuration;
                 float _t = 0f < _duration ? Mathf.Clamp01(phaseAge / _duration) : 1f;
                 alpha = DOVirtual.EasedValue(fromAlpha, 0f, _t, Ease.InQuad);
-                riseY = DOVirtual.EasedValue(fromRiseY, exitRisePixels, _t, Ease.OutQuad);
+                riseY = DOVirtual.EasedValue(fromRiseY, -appearRisePixels, _t, Ease.InCubic);
 
                 if (1f <= _t)
                     HideImmediately();
