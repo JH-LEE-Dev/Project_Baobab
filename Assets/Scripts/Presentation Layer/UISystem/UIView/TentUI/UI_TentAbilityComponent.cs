@@ -848,6 +848,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
         BuildLines();
         if (areaIconOverlay != null)
             areaIconOverlay.SetAsLastSibling();
+        if (toolTipInstance != null)
+            toolTipInstance.transform.SetAsLastSibling();
         hasBuiltNodes = true;
     }
 
@@ -2385,16 +2387,22 @@ public class UI_TentAbilityComponent : MonoBehaviour
     {
         Transform parent = padCursorRect.parent;
         Transform selection = selectionCursorInstance != null ? selectionCursorInstance.transform : null;
+        Transform toolTip = toolTipInstance != null && toolTipInstance.transform.parent == parent
+            ? toolTipInstance.transform
+            : null;
         int lastIndex = parent.childCount - 1;
-        int padIndex = areaIconOverlay != null ? lastIndex - 1 : lastIndex;
+        int iconIndex = toolTip != null ? lastIndex - 1 : lastIndex;
+        int padIndex = areaIconOverlay != null ? iconIndex - 1 : iconIndex;
         if (padCursorRect.GetSiblingIndex() == padIndex &&
             (selection == null || selection.GetSiblingIndex() == padIndex - 1) &&
-            (areaIconOverlay == null || areaIconOverlay.GetSiblingIndex() == lastIndex))
+            (areaIconOverlay == null || areaIconOverlay.GetSiblingIndex() == iconIndex) &&
+            (toolTip == null || toolTip.GetSiblingIndex() == lastIndex))
             return;
 
         selection?.SetAsLastSibling();
         padCursorRect.SetAsLastSibling();
         areaIconOverlay?.SetAsLastSibling();
+        toolTip?.SetAsLastSibling();
     }
 
     private void MovePadCursorOnGrid(Vector2 _screenDelta)
