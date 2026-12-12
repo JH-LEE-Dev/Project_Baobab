@@ -1,7 +1,7 @@
 # 정식 배포 빌드의 스탯 승인 기준값입니다. GameStatBuildGuard 가 이 값과 대조합니다.
 # 직접 고치지 말고 Tools > 빌드 > 스탯 기준값 승인 (정식) 로 갱신한 뒤, 바뀐 에셋과 함께 커밋하십시오.
 # 형식: 출처|오브젝트|필드 경로 = 값
-# 승인: 2026-12-10 14:41
+# 승인: 2026-12-12 12:16
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm1]|parents = AxeCriticalDamage1,MultiAttack
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm1]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm2]|parents = AxeRange2
@@ -180,11 +180,11 @@ Data/Ability/AbilityNodeDatabase_Full|node[GoldTreeChance]|parents = LogValue2
 Data/Ability/AbilityNodeDatabase_Full|node[GoldTreeChance]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[Hello]|parents = AttackRythm1,WeakPointHit1
 Data/Ability/AbilityNodeDatabase_Full|node[Hello]|requiredPrestigeLevel = 0
-Data/Ability/AbilityNodeDatabase_Full|node[IncreaseJackPotAmount]|parents = BountifulTree5
+Data/Ability/AbilityNodeDatabase_Full|node[IncreaseJackPotAmount]|parents = IncreaseJackPotChance1
 Data/Ability/AbilityNodeDatabase_Full|node[IncreaseJackPotAmount]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[IncreaseJackPotChance1]|parents = BountifulTree4
 Data/Ability/AbilityNodeDatabase_Full|node[IncreaseJackPotChance1]|requiredPrestigeLevel = 0
-Data/Ability/AbilityNodeDatabase_Full|node[IncreaseJackPotChance2]|parents = IncreaseJackPotAmount,IncreaseJackPotChance1
+Data/Ability/AbilityNodeDatabase_Full|node[IncreaseJackPotChance2]|parents = IncreaseJackPotChance1
 Data/Ability/AbilityNodeDatabase_Full|node[IncreaseJackPotChance2]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[IncreaseRepairEfficiency1]|parents = Repair1
 Data/Ability/AbilityNodeDatabase_Full|node[IncreaseRepairEfficiency1]|requiredPrestigeLevel = 0
@@ -1009,6 +1009,14 @@ Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectMa
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|ngPlusMeteorWaveLook.treeStarBrightness = 9
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|ngPlusMeteorWaveLook.waterSparkleCoverage = 1
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|ngPlusMeteorWaveLook.waterSparkleLength = 1
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|ngPlusMyceliumGrowSpeed = 6
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|ngPlusMyceliumHopMax = 3
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|ngPlusMyceliumTier1Links = 6
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|ngPlusMyceliumTier1Reach = 6
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|ngPlusMyceliumTier2Links = 9
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|ngPlusMyceliumTier2Reach = 7
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|ngPlusMyceliumTier3Links = 12
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|ngPlusMyceliumTier3Reach = 8
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|obsidianCharmDropChance = 0.05
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|obsidianCharmDropChanceIncreasePerKill = 0.005
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/InDungeonSystem/ObjectManager:InDungeonObjectManager|obsidianCharmPityMaxKills = 5
@@ -1129,6 +1137,8 @@ Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/ProductionMan
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/ProductionManager:TownProductionManager|endingAscendHoverSeconds = 0.5
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/ProductionManager:TownProductionManager|endingSkyProductionDelay = 3.75
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/ProductionManager:TownProductionManager|skyProductionDelayAfterLanding = 0.5
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|avoidStepAsideRing = 5
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|avoidZoneMargin = 0.15
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|bowlInteractRadius = 0.7
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|houseSleepOffset = (0.5, -0.25)
 Prefabs/Installer/Installer/GameInstaller|GameInstaller/TownSystem/PuppyManager:PuppyManager|initialBowlLevel = 1
@@ -1912,7 +1922,11 @@ Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|characterBounceDamping = 6
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|characterBounceDuration = 0.45
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|characterBounceFrequency = 22
+Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|gaugeLeftLocalAnchor = (-0.90625, 0)
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|gaugeLocalAnchor = (0, 0.875)
+Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|gaugeOcclusionInsetPx = 2
+Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|gaugeRightLocalAnchor = (0.75, 0)
+Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|gaugeSlideDuration = 0.3
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|hammerInterval = 0.5
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|heldAxeBounceAmplitude = 0.3
 Prefabs/Objects/OffRoadVehicle/OffRoadVehicle|OffRoadVehicle/RepairBox:RepairBox|repairBounceAmplitude = 0.18
@@ -5082,7 +5096,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Incre
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotAmount].cost.moneyCurve.baseValue = 5E+10
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotAmount].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotAmount].maxLevel = 1
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotAmount].prerequisiteSkills[0] = BountifulTree5
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotAmount].prerequisiteSkills[0] = IncreaseJackPotChance1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotAmount].skillType = IncreaseJackPotAmount
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotAmount].skillTypes[skillCommandType=IncreaseJackPotAmount].amountCurve.baseValue = 3
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotAmount].skillTypes[skillCommandType=IncreaseJackPotAmount].amountCurve.type = Constant
@@ -5103,7 +5117,6 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Incre
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotChance2].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotChance2].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotChance2].prerequisiteSkills[0] = IncreaseJackPotChance1
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotChance2].prerequisiteSkills[1] = IncreaseJackPotAmount
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotChance2].skillType = IncreaseJackPotChance2
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotChance2].skillTypes[skillCommandType=IncreaseJackPotChance].amountCurve.baseValue = 40
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseJackPotChance2].skillTypes[skillCommandType=IncreaseJackPotChance].amountCurve.type = Constant
@@ -5120,7 +5133,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Incre
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].prerequisiteSkills[0] = Repair1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].skillType = IncreaseRepairEfficiency1
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].skillTypes[skillCommandType=IncreaseRepairEfficiency].amountCurve.baseValue = 30
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].skillTypes[skillCommandType=IncreaseRepairEfficiency].amountCurve.baseValue = 45
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].skillTypes[skillCommandType=IncreaseRepairEfficiency].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].skillTypes[skillCommandType=IncreaseRepairEfficiency].skillCommandType = IncreaseRepairEfficiency
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=InventoryExpansion1].cost.carrotCurve.baseValue = 0
@@ -7243,7 +7256,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Inc
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotAmount].cost.moneyCurve.baseValue = 5E+10
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotAmount].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotAmount].maxLevel = 1
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotAmount].prerequisiteSkills[0] = BountifulTree5
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotAmount].prerequisiteSkills[0] = IncreaseJackPotChance1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotAmount].skillType = IncreaseJackPotAmount
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotAmount].skillTypes[skillCommandType=IncreaseJackPotAmount].amountCurve.baseValue = 3
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotAmount].skillTypes[skillCommandType=IncreaseJackPotAmount].amountCurve.type = Constant
@@ -7264,7 +7277,6 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Inc
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotChance2].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotChance2].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotChance2].prerequisiteSkills[0] = IncreaseJackPotChance1
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotChance2].prerequisiteSkills[1] = IncreaseJackPotAmount
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotChance2].skillType = IncreaseJackPotChance2
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotChance2].skillTypes[skillCommandType=IncreaseJackPotChance].amountCurve.baseValue = 40
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseJackPotChance2].skillTypes[skillCommandType=IncreaseJackPotChance].amountCurve.type = Constant
@@ -7281,7 +7293,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Inc
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].prerequisiteSkills[0] = Repair1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].skillType = IncreaseRepairEfficiency1
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].skillTypes[skillCommandType=IncreaseRepairEfficiency].amountCurve.baseValue = 30
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].skillTypes[skillCommandType=IncreaseRepairEfficiency].amountCurve.baseValue = 45
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].skillTypes[skillCommandType=IncreaseRepairEfficiency].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=IncreaseRepairEfficiency1].skillTypes[skillCommandType=IncreaseRepairEfficiency].skillCommandType = IncreaseRepairEfficiency
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=InventoryExpansion1].cost.carrotCurve.baseValue = 0
