@@ -184,11 +184,10 @@ MonoBehaviour:
   damageNumber: {fileID: 4247381658252345719}
   speedNumber: {fileID: 1612734192623661691}
   followOffset: {x: 0, y: 0.9375}
-  appearDuration: 0.2
+  appearDuration: 0.15
   appearRisePixels: 5
-  holdDuration: 1
-  exitDuration: 0.45
-  exitRisePixels: 6
+  holdDuration: 0.6
+  exitDuration: 0.15
   stunHideDuration: 0.15
   rowPopScale: 1.2
   popDuration: 0.32

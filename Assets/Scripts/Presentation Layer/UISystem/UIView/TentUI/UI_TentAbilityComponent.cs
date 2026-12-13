@@ -224,6 +224,10 @@ public class UI_TentAbilityComponent : MonoBehaviour
         }
     }
 
+    private readonly Queue<(double Arrival, PrestigeHUDState Before, PrestigeHUDState After)> experienceArrivals
+        = new Queue<(double, PrestigeHUDState, PrestigeHUDState)>();
+    private AbilityExperienceProjectile experienceProjectiles;
+
     private struct PrestigeHUDState
     {
         public static PrestigeHUDState Invalid => new PrestigeHUDState(false, 0, 0, 1, false, default);
@@ -916,7 +920,9 @@ public class UI_TentAbilityComponent : MonoBehaviour
         if (animate && abilityHUD != null && abilityHUD.IsPrestigeResetPlaying)
             return;
 
-        int level = skillSystemProvider?.GetCurrentPrestigeLevel() ?? 0;
+        int level = animate && abilityHUD != null
+            ? abilityHUD.DisplayedPrestigeLevel
+            : skillSystemProvider?.GetCurrentPrestigeLevel() ?? 0;
         if (animate && areaIconPrestigeLevel == level)
             return;
 
@@ -1518,6 +1524,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
         hasOpenedView = false;
         costFilter?.SetGamepadShoulderHeld(false);
+        ClearExperiencePresentation();
 
         BindAbilityHUDIfNeeded();
         abilityHUD?.CancelPresentation();
@@ -2201,6 +2208,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
             return;
         }
 
+        UpdateExperiencePresentation(Time.unscaledTimeAsDouble);
         RefreshNodeAreaIconProgress(true);
         bool boundsAdjusted = EnsureViewWithinBounds();
 
@@ -4185,10 +4193,104 @@ public class UI_TentAbilityComponent : MonoBehaviour
         }
 
         PlayViewShake();
-        if (prestigeIncreased)
-            PlayLevelUpWavePresentation();
 
-        PlayAbilityHUDEffect(_previousHUDState, _currentHUDState);
+        PresentExperienceFromNode(node, reachedMaxLevel ? CompletedColor : CanApplyNodeColor, _previousHUDState, _currentHUDState);
+    }
+
+    private void PresentExperienceFromNode(AbilityNode node, Color startColor, PrestigeHUDState before, PrestigeHUDState after)
+    {
+        BindAbilityHUDIfNeeded();
+        double now = Time.unscaledTimeAsDouble;
+        bool launched = false;
+        if (hasOpenedView && abilityHUD != null && before.IsValid && after.IsValid)
+        {
+            RectTransform source = node.RectTransform;
+            if (source != null)
+            {
+                Vector3 origin = source.TransformPoint(source.rect.center);
+                bool prestigeGained = before.PrestigeLevel < AbilityHUD.MaxPrestigeLevel &&
+                    (after.RawExperience > before.RawExperience || after.PrestigeLevel > before.PrestigeLevel);
+                float side = 0f;
+                if (prestigeGained)
+                    side = LaunchExperienceProjectile(origin, abilityHUD.PrestigeExperienceTarget, startColor,
+                        new Color32(180, 235, 161, 255), now, 0f);
+
+                int region = before.Region.Region;
+                bool regionGained = before.Region.IsVisible && node.AreaIconRegion == region &&
+                    before.Region.Experience < before.Region.Limit &&
+                    (after.Region.Region != region || after.Region.Experience > before.Region.Experience);
+                float regionSide = regionGained
+                    ? LaunchExperienceProjectile(origin, abilityHUD.RegionExperienceTarget, startColor,
+                        RegionExperienceImpactColor(region), now, -side)
+                    : 0f;
+                launched = side != 0f || regionSide != 0f;
+            }
+        }
+
+        if (launched || experienceArrivals.Count != 0)
+            experienceArrivals.Enqueue((now + (launched ? AbilityExperienceProjectile.FlightDuration : 0f), before, after));
+        else
+            ApplyExperienceArrival(before, after);
+    }
+
+    private float LaunchExperienceProjectile(Vector3 origin, RectTransform target, Color start, Color end, double now, float side)
+    {
+        if (target == null || abilityBackground == null)
+            return 0f;
+
+        if (experienceProjectiles == null)
+        {
+            var layer = new GameObject("Experience Projectiles", typeof(RectTransform), typeof(CanvasRenderer), typeof(AbilityExperienceProjectile));
+            layer.layer = abilityBackground.gameObject.layer;
+            var rect = (RectTransform)layer.transform;
+            rect.SetParent(abilityBackground, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            experienceProjectiles = layer.GetComponent<AbilityExperienceProjectile>();
+            experienceProjectiles.raycastTarget = false;
+            layer.AddComponent<TentUICircleRevealStencil>().ConfigureAsMaskReader();
+            if (toolTipInstance != null && toolTipInstance.transform.parent == abilityBackground)
+                rect.SetSiblingIndex(toolTipInstance.transform.GetSiblingIndex());
+        }
+
+        return experienceProjectiles.Launch(origin, target, start, end, now, side);
+    }
+
+    private static Color RegionExperienceImpactColor(int region)
+    {
+        if (region == 3)
+            return new Color32(122, 184, 255, 255);
+        if (region == 4)
+            return new Color32(255, 127, 36, 255);
+        return new Color32(182, 228, 126, 255);
+    }
+
+    private void UpdateExperiencePresentation(double now)
+    {
+        if (experienceProjectiles != null)
+            experienceProjectiles.Advance(now);
+
+        // Preserve purchase order even when several shots are in flight at once.
+        while (experienceArrivals.Count != 0 && experienceArrivals.Peek().Arrival <= now)
+        {
+            var arrival = experienceArrivals.Dequeue();
+            ApplyExperienceArrival(arrival.Before, arrival.After);
+        }
+    }
+
+    private void ApplyExperienceArrival(PrestigeHUDState before, PrestigeHUDState after)
+    {
+        if (before.IsValid && after.IsValid && after.PrestigeLevel > before.PrestigeLevel)
+            PlayLevelUpWavePresentation();
+        PlayAbilityHUDEffect(before, after);
+    }
+
+    private void ClearExperiencePresentation()
+    {
+        experienceArrivals.Clear();
+        if (experienceProjectiles != null)
+            experienceProjectiles.Clear();
     }
 
     private void PlayLevelUpWavePresentation()
@@ -4376,6 +4478,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
     private void RefreshAbilityHUDImmediately()
     {
         BindAbilityHUDIfNeeded();
+        ClearExperiencePresentation();
         RefreshNodeAreaIconProgress(false);
 
         if (abilityHUD == null || skillSystemProvider == null)
@@ -4388,6 +4491,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
     private void OnDisable()
     {
+        ClearExperiencePresentation();
         StopWorldCoverTracking();
     }
 

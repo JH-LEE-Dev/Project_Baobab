@@ -1719,7 +1719,7 @@ MonoBehaviour:
         type: 3
         baseValue: 1
         manualValues: []
-    prerequisiteSkills: 7900000064000000
+    prerequisiteSkills: 64000000
   - skillType: 125
     maxLevel: 5
     cost:
