@@ -387,7 +387,7 @@ public class Stage3TreeGenerationStrategySO : TreeGenerationStrategySO
 
         if (remaining <= 0 && groupStarPositions.TryGetValue(groupId, out List<Vector3> positions))
         {
-            // 별자리 발현: 그룹의 모든 별 표식 나무가 벌목됨. 군집 나무 목록을 함께 넘겨 발현 때 군집 전체의 배리어를 깬다.
+            // 별자리 발현: 그룹의 모든 별 표식 나무가 벌목됨. 군집 나무 목록을 함께 넘겨 발현 때 군집 전체의 배리어를 깨고 피해·낙인을 준다.
             groupClusterTrees.TryGetValue(groupId, out List<TreeObj> clusterTrees);
             groupClusterRootPositions.TryGetValue(groupId, out List<Vector3> clusterRootPositions);
             _manager.TriggerConstellationManifestation(groupId, positions, clusterTrees, clusterRootPositions);

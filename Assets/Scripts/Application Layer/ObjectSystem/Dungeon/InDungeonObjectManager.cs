@@ -713,7 +713,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         public TreeObj tree;
         public Vector3 rootPos;   // 계산 시점의 위치 - 그 사이 풀로 반환/재사용된 나무를 걸러내는 데 쓴다.
         public float hitTime;     // 폭발 후 파동 선두가 닿는 시각(초)
-        public bool bBarrierOnly; // 발현 범위 밖의 같은 군집 나무 - 배리어만 깨고 피해·낙인은 주지 않는다.
     }
 
     // 발현한 별자리의 군집 나무 전체와 각 나무의 스폰 밑동 좌표(같은 순서) - Stage3TreeGenerationStrategySO가 넘긴 목록을 그대로 쓴다.
@@ -4486,7 +4485,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     // 별자리 발현 - 그룹의 모든 별 표식 나무가 벌목되면 Stage3TreeGenerationStrategySO가 호출.
     // _clusterTrees/_clusterRootPositions는 이 별자리 군집의 나무 전체와 스폰 밑동 좌표(같은 순서, 없으면 null)로,
-    // 발현 폭발 때 범위 밖의 군집 나무도 배리어만 깬다(피해는 범위 안 나무에만 들어간다).
+    // 발현 폭발은 이 군집의 나무 전체와 폭발 범위 안의 나무에 배리어 깨기·피해·낙인을 준다.
     public void TriggerConstellationManifestation(int _groupId, List<Vector3> _starPositions, List<TreeObj> _clusterTrees, List<Vector3> _clusterRootPositions)
     {
         // 특성 없이 그룹을 전부 벤 경우 등 - 발현(레이저)은 없으므로 점선 기록을 거둔다.
@@ -4584,8 +4583,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
     // 별자리 잔상(hitCount)만큼 인터벌을 두고 레이저 연출, 노바 마법진, 폭발을 함께 반복한다. 데미지는 레이저 선이 아니라
     // 별자리 중심의 바닥 타원 폭발(ConstellationBlastRoutine)이 준다. 레이저는 외곽선을 그리는 연출만 한다.
-    // 잔상의 모든 폭발과 노바는 발현 시점의 반지름(_blastRadius)을 써서 보이는 범위와 피격 범위를 맞춘다.
-    // 범위 밖 군집 나무의 배리어 깨기(_cluster)는 첫 폭발에서 한 번만 한다(깨진 배리어는 다시 생기지 않는다).
+    // 잔상의 모든 폭발과 노바는 발현 시점의 반지름(_blastRadius)을 쓴다. 피격 대상은 군집 나무 전체(_cluster)와
+    // 그 반지름 범위 안의 나무이며, 잔상마다 다시 맞는다.
     private IEnumerator ConstellationManifestRoutine(List<Vector3> _groupKey, List<Vector3> _path, Vector3 _center, float _blastRadius, float _damagePerHit, int _hitCount, ConstellationCluster _cluster)
     {
         int version = constellationManifestVersion;
@@ -4600,7 +4599,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
                 // 노바를 레이저보다 먼저 꺼내 첫 발현의 재생 순서(같은 소팅 순서끼리의 앞뒤)를 예전과 같게 둔다.
                 inDungeonVFXManager.PlayConstellationNovaVFX(_center, _blastRadius);
                 FireConstellationLaser(_path);
-                StartCoroutine(ConstellationBlastRoutine(_center, _blastRadius, _damagePerHit, 0 == hit ? _cluster : default));
+                StartCoroutine(ConstellationBlastRoutine(_center, _blastRadius, _damagePerHit, _cluster));
 
                 if (hit < _hitCount - 1)
                 {
@@ -4646,9 +4645,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         _laser.ReturnToPoolEvent -= OnConstellationLaserReturned;
     }
 
-    // 별자리 폭발 판정 - 노바 충격파가 퍼지는 대로 타원 범위 안의 나무를 중심에서 바깥 순서로 때린다.
-    // 폭발 시점에 범위 안 나무마다 파동 선두가 닿는 시각을 계산해 두고, 시간이 흐르는 대로 순서대로 적용한다.
-    // _cluster가 있으면 범위 밖의 같은 군집 나무를 배리어만 깨는 타격으로 목록 끝(파동이 끝나는 시각)에 붙인다.
+    // 별자리 폭발 판정 - 노바 충격파가 퍼지는 대로 군집 나무 전체(_cluster)와 타원 범위 안의 나무를 중심에서 바깥 순서로 때린다.
+    // 폭발 시점에 나무마다 파동 선두가 닿는 시각을 계산해 두고, 시간이 흐르는 대로 순서대로 적용한다.
     private IEnumerator ConstellationBlastRoutine(Vector3 _center, float _radius, float _damage, ConstellationCluster _cluster)
     {
         int version = constellationManifestVersion;
@@ -4658,8 +4656,10 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
         try
         {
+            // 군집 나무 전체 + 타원 범위 안의 나머지 나무(군집에 이미 든 나무는 한 번만). 둘을 모은 뒤 맞는 시각 순으로 정렬한다.
+            CollectConstellationClusterHits(_center, _radius, _cluster, hits);
             CollectConstellationBlastHits(_center, _radius, hits);
-            AppendConstellationClusterBarrierHits(_cluster, hits);
+            hits.Sort(ConstellationHitTimeComparer);
 
             float elapsed = 0f;
             int next = 0;
@@ -4696,11 +4696,14 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     }
 
     // 별자리 중심의 바닥 타원(가로 반지름 _radius, 세로는 GroundSquashY배) 안에 드는 나무를 모아, 노바 충격파
-    // 선두가 그 나무에 닿는 시각 순으로 정렬해 _hits에 채운다. 거리는 노바 마법진과 같은 비율의 바닥 거리
+    // 선두가 그 나무에 닿는 시각과 함께 _hits 뒤에 붙인다. 거리는 노바 마법진과 같은 비율의 바닥 거리
     // (VFX_ConstellationNova.GetGroundDistance)로 잰다. 나무는 밑동과 윗부분 중 중심에 더 가까운 쪽 기준이다(레이저 판정과 같은 정책).
+    // _hits에 이미 든 나무(군집 타격)는 다시 넣지 않는다. 정렬은 호출부가 한다.
     private void CollectConstellationBlastHits(Vector3 _center, float _radius, List<ConstellationHit> _hits)
     {
         if (CollisionSystem.Instance == null || _radius <= 0f) return;
+
+        int existingCount = _hits.Count;
 
         // 광역 조회는 원이므로, 타원(가로 반지름 R, 세로는 그보다 작음)을 감싸는 반경 R에 윗부분 여유를 더해 후보만 모은다.
         constellationScanBuffer.Clear();
@@ -4721,6 +4724,17 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
             if (normalizedDistance > 1f) continue;
 
+            bool bAlreadyListed = false;
+            for (int h = 0; h < existingCount; h++)
+            {
+                if (_hits[h].tree == tree)
+                {
+                    bAlreadyListed = true;
+                    break;
+                }
+            }
+            if (bAlreadyListed) continue;
+
             _hits.Add(new ConstellationHit
             {
                 tree = tree,
@@ -4728,45 +4742,41 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
                 hitTime = PresentationLayer.VFX.VFX_ConstellationNova.EvaluateShockArrivalTime(normalizedDistance)
             });
         }
-
-        _hits.Sort(ConstellationHitTimeComparer);
     }
 
-    // 발현 범위 밖(또는 범위 판정에 안 잡힌)의 같은 군집 나무를 배리어만 깨는 타격으로 _hits 끝에 붙인다. 시각은 파동이 범위 끝에
-    // 닿는 시각(정규화 거리 1)이라 이미 정렬된 범위 안 타격들보다 늦거나 같아, 붙인 뒤에도 시각 순서가 유지된다.
-    // 범위 안 타격 목록(피해를 받는 나무)에 이미 든 나무와, 배리어가 없거나 사라졌거나 다른 자리로 재사용된 나무는 넣지 않는다.
-    private void AppendConstellationClusterBarrierHits(ConstellationCluster _cluster, List<ConstellationHit> _hits)
+    // 발현한 별자리의 군집 나무 전체를 타격 목록으로 채운다(배리어 깨기·피해·낙인 모두). 범위 판정은 하지 않는다.
+    // 맞는 시각은 범위 판정과 같은 바닥 거리로 잰 파동 도착 시각이며, 타원 밖의 나무는 파동이 끝에 닿는 시각(정규화 거리 1)에 맞는다.
+    // 사라졌거나 다른 자리로 재사용된 나무는 넣지 않는다. 군집 목록이 없으면 아무것도 넣지 않는다. 정렬은 호출부가 한다.
+    private void CollectConstellationClusterHits(Vector3 _center, float _radius, ConstellationCluster _cluster, List<ConstellationHit> _hits)
     {
         List<TreeObj> trees = _cluster.trees;
         List<Vector3> rootPositions = _cluster.rootPositions;
         if (trees == null || rootPositions == null || trees.Count != rootPositions.Count) return;
 
-        float hitTime = PresentationLayer.VFX.VFX_ConstellationNova.EvaluateShockArrivalTime(1f);
-        int damageHitCount = _hits.Count;
+        float invRadius = _radius > 0f ? 1f / _radius : 0f;
 
         for (int i = 0; i < trees.Count; i++)
         {
             TreeObj tree = trees[i];
-            if (tree == null || tree.IsPooled || !tree.bBarrierActive || !tree.bCanApplyDamage) continue;
-            if ((tree.transform.position - rootPositions[i]).sqrMagnitude > 0.0001f) continue;
+            if (tree == null || tree.IsPooled || !tree.bCanApplyDamage) continue;
 
-            bool bAlreadyHit = false;
-            for (int h = 0; h < damageHitCount; h++)
+            Vector3 rootPos = rootPositions[i];
+            if ((tree.transform.position - rootPos).sqrMagnitude > 0.0001f) continue;
+
+            float normalizedDistance = 1f;
+            if (invRadius > 0f)
             {
-                if (_hits[h].tree == tree)
-                {
-                    bAlreadyHit = true;
-                    break;
-                }
+                Vector3 topPos = tree.treeVisualComponent != null ? tree.treeVisualComponent.GetTopRootPosition() : rootPos;
+                normalizedDistance = Mathf.Min(1f, Mathf.Min(
+                    PresentationLayer.VFX.VFX_ConstellationNova.GetGroundDistance(rootPos, _center),
+                    PresentationLayer.VFX.VFX_ConstellationNova.GetGroundDistance(topPos, _center)) * invRadius);
             }
-            if (bAlreadyHit) continue;
 
             _hits.Add(new ConstellationHit
             {
                 tree = tree,
-                rootPos = rootPositions[i],
-                hitTime = hitTime,
-                bBarrierOnly = true
+                rootPos = rootPos,
+                hitTime = PresentationLayer.VFX.VFX_ConstellationNova.EvaluateShockArrivalTime(normalizedDistance)
             });
         }
     }
@@ -4785,13 +4795,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // 한 그루의 타격이 연쇄(사망 처리, 다른 그룹 발현 등) 중 예외로 실패해도 폭발의 나머지 나무는 계속 맞힌다.
         try
         {
-            // 범위 밖 같은 군집 나무 - 배리어만 깬다. 타격음을 내지 않았으니 false로 그 칸의 타격음을 다음 나무에 넘긴다.
-            if (_hit.bBarrierOnly)
-            {
-                tree.BreakBarrier(_center);
-                return false;
-            }
-
             // 3스테이지 배리어 - 발현 폭발은 배리어를 먼저 깨고, 같은 타격의 피해와 낙인도 그대로 들어간다.
             // 배리어를 먼저 꺼 두어야 아래 TakeDamage가 배리어 감소율에 막히지 않는다.
             tree.BreakBarrier(_center);
