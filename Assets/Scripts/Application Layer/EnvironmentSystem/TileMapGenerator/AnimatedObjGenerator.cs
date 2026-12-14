@@ -392,6 +392,72 @@ public class AnimatedObjGenerator : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// [엔딩] 띄운 장식 하나(Spawn* 가 돌려준 것, 갈대는 그 Transform)를 풀에 돌려준다. 컬링 목록에서도 떼어 다시 켜지지 않게 한다.
+    /// 엔딩 오솔길이 바이옴 전환 물결로 칸을 다른 스테이지로 바꿀 때만 쓴다. 본편 던전에서는 부르지 않는다.
+    /// </summary>
+    public void Despawn(Component _obj)
+    {
+        if (ReferenceEquals(null, _obj) || null == cullableObjects)
+        {
+            return;
+        }
+
+        // 최근에 띄운 것일수록 뒤에 있으므로 뒤에서부터 찾는다(참조만 비교).
+        for (int i = cullableObjects.Count - 1; i >= 0; i--)
+        {
+            if (ReferenceEquals(cullableObjects[i], _obj))
+            {
+                cullableObjects[i] = null;
+                break;
+            }
+        }
+
+        if (_obj is AnimatedObj animated)
+        {
+            ReleaseFrom(activeObjectsDict, poolDict, animated);
+        }
+        else if (_obj is DecoSpritePatternAnimator water)
+        {
+            ReleaseFrom(activeWaterObjectsDict, waterPoolDict, water);
+        }
+        else if (_obj is StaticObj staticObj)
+        {
+            ReleaseFrom(activeStaticObjectsDict, staticPoolDict, staticObj);
+        }
+        else if (null != _obj)
+        {
+            ReleaseFrom(activeReedObjectsDict, reedPoolDict, _obj.gameObject);
+        }
+    }
+
+    private static void ReleaseFrom<TKey, TObj>(Dictionary<TKey, List<TObj>> _active, Dictionary<TKey, IObjectPool<TObj>> _pools, TObj _obj) where TObj : class
+    {
+        if (null == _active || null == _pools)
+        {
+            return;
+        }
+
+        foreach (var kvp in _active)
+        {
+            List<TObj> list = kvp.Value;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                if (false == ReferenceEquals(list[i], _obj))
+                {
+                    continue;
+                }
+
+                list.RemoveAt(i);
+                if (_pools.TryGetValue(kvp.Key, out var pool))
+                {
+                    pool.Release(_obj);
+                }
+                return;
+            }
+        }
+    }
+
     public void ReleaseAllActive()
     {
         if (activeObjectsDict != null && poolDict != null)

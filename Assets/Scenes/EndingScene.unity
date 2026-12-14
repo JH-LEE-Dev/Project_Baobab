@@ -2006,11 +2006,73 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EndingForest
   grid: {fileID: 1098663298}
   groundTilemap: {fileID: 1098663297}
-  decoTilemap: {fileID: 1098663296}
-  bloomDecoTilemap: {fileID: 1098663295}
   tileData: {fileID: 11400000, guid: 7f7e6fd6cc9cc7f45acefb152231cf44, type: 2}
   treeVisualDataBase: {fileID: 11400000, guid: e604acc135e058a4ba2931ab54f2d0ec, type: 2}
   treePrefab: {fileID: 2950277259561733017, guid: 3224048e2842e2c48bc93158251200d2, type: 3}
+  laterStageTileDatas:
+  - {fileID: 11400000, guid: 35b7d7d6af5f44145bb981d76aedb7af, type: 2}
+  - {fileID: 11400000, guid: 3a05eaff175f44f478e08144fc71f366, type: 2}
+  - {fileID: 11400000, guid: 3453cf5f6052f954787f92944c21b9cc, type: 2}
+  gridPrefab: {fileID: 672702204642318889, guid: 8a3483086f2d1264a966af0fa32945c5, type: 3}
+  transitionWaveSpeed: 7
+  transitionWaveGroundMaterial: {fileID: 2100000, guid: 0a16a76b06ac4b638aa582fde3ccddf7, type: 2}
+  screenParticleMappings:
+  - mapType: 2
+    particlePrefab: {fileID: 7006864300503741061, guid: eecf1bf9970f49747936facdc1cea4d5, type: 3}
+    autoGenerateLayerCount: 3
+    autoWrapPadding: 2
+    minParallaxFactor: {x: -0.2, y: -0.2}
+    maxParallaxFactor: {x: -2, y: -2}
+    minParticleSizeMultiplier: 0.1
+    maxParticleSizeMultiplier: 0.3
+    minHDRIntensity: 1
+    maxHDRIntensity: 1
+    customEmissionRates:
+    - 8
+    - 4
+    - 1
+  - mapType: 3
+    particlePrefab: {fileID: 7006864300503741061, guid: 47782234d185ae948a3eeaaf67585105, type: 3}
+    autoGenerateLayerCount: 3
+    autoWrapPadding: 2
+    minParallaxFactor: {x: -0.2, y: -0.2}
+    maxParallaxFactor: {x: -2, y: -2}
+    minParticleSizeMultiplier: 0.5
+    maxParticleSizeMultiplier: 1
+    minHDRIntensity: 1.345
+    maxHDRIntensity: 2
+    customEmissionRates:
+    - 4
+    - 1
+    - 0.25
+  - mapType: 4
+    particlePrefab: {fileID: 7006864300503741061, guid: 128618a97f11d7447a3645261684e008, type: 3}
+    autoGenerateLayerCount: 3
+    autoWrapPadding: 2
+    minParallaxFactor: {x: -0.2, y: -0.2}
+    maxParallaxFactor: {x: -2, y: -2}
+    minParticleSizeMultiplier: 0.5
+    maxParticleSizeMultiplier: 1
+    minHDRIntensity: 1
+    maxHDRIntensity: 3
+    customEmissionRates:
+    - 15
+    - 2
+    - 1
+  - mapType: 5
+    particlePrefab: {fileID: 7006864300503741061, guid: bb5deaa6bcd3bfe45a5d80a03c364edd, type: 3}
+    autoGenerateLayerCount: 3
+    autoWrapPadding: 2
+    minParallaxFactor: {x: -0.2, y: -0.2}
+    maxParallaxFactor: {x: -2, y: -2}
+    minParticleSizeMultiplier: 0.5
+    maxParticleSizeMultiplier: 1
+    minHDRIntensity: 1.345
+    maxHDRIntensity: 4
+    customEmissionRates:
+    - 20
+    - 3
+    - 2
   roadMinX: -38
   roadMaxX: 54
   rowsAhead: 44

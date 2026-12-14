@@ -156,6 +156,21 @@ public class StageForestBreath : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// [엔딩] 기다리지 않고 지금 숨결 물결 하나를 낸다(대기 시간만 건너뛰고 물결 자리·빠르기·끝내기는 평소와 같다).
+    /// 엔딩 오솔길은 한 스테이지를 짧게 지나가므로 그 구간에서 물결이 꼭 보이게 할 때 쓴다. 본편 던전에서는 부르지 않는다.
+    /// 숨결이 꺼진 스테이지이거나, 이미 물결이 돌고 있거나, 유성우가 물결을 넘겨받은 동안에는 아무것도 하지 않는다.
+    /// </summary>
+    public static void StartWaveNow()
+    {
+        if (null == current || bOverride || current.bWaveActive || false == current.enabled)
+        {
+            return;
+        }
+
+        current.TryStartWave();
+    }
+
     /// <summary>지금 스테이지의 땅(바닥·풀 장식)이 숨결 물결을 직접 그리는지(숨결 땅 머티리얼이 끼워진 스테이지).</summary>
     public static bool HasGroundBreath => null != current && null != current.settings && null != current.settings.groundMaterial;
 

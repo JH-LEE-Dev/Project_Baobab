@@ -40,6 +40,15 @@ public class EndingCreditRoll : MonoBehaviour
     public float PanelWidthRatio => panelWidthRatio;
     public float SlideDuration => slideDuration;
 
+    /// <summary>크레딧이 흐르는 중인지(PlayScroll ~ 마지막 줄이 빠질 때까지).</summary>
+    public bool IsScrolling => bScrolling;
+    /// <summary>크레딧 진행 비율(0 = 시작, 1 = 끝). 흐르기 전에는 0.</summary>
+    public float ScrollProgress => scrollEndY > 0f ? Mathf.Clamp01(scrollY / scrollEndY) : 0f;
+    /// <summary>빨리 감기 없이 처음부터 끝까지 흐르는 데 걸리는 시간(초). PlayScroll 뒤에만 의미가 있다.</summary>
+    public float ScrollSecondsAtNormalSpeed => scrollSpeed > 0f ? scrollEndY / scrollSpeed : 0f;
+    /// <summary>지금 크레딧이 흐르는 배속(빨리 감기 중이면 speedMultiplier, 흐르지 않으면 1).</summary>
+    public float CurrentSpeedMultiplier => bScrolling && IsSpeedUpHeld() ? speedMultiplier : 1f;
+
     private InputManager inputManager;
     private Tween panelTween;
     private bool bScrolling;
@@ -101,6 +110,23 @@ public class EndingCreditRoll : MonoBehaviour
     {
         // 입력 관리자는 BootStrap과 함께 씬을 넘어 살아 있다(에디터에서 엔딩 씬을 바로 켜면 없을 수 있다).
         inputManager = FindAnyObjectByType<InputManager>();
+    }
+
+    /// <summary>
+    /// 크레딧이 보통 속도로 흐르는 데 걸릴 초를 미리 잰다(엔딩 시작 때 스테이지 경계를 정하려고). 패널을 같은 프레임 안에서만 잠깐 켜고 끄므로 그려지지 않는다.
+    /// SlideIn과 같은 순서로 제목 문구를 넣고 배치한다.
+    /// </summary>
+    public float MeasureScrollSeconds()
+    {
+        if (null == panel || null == contentRoot || null == viewport || scrollSpeed <= 0f) return 0f;
+
+        bool bWasActive = panel.gameObject.activeSelf;
+        panel.gameObject.SetActive(true);
+        CreditHeadings.Apply(contentRoot, FindAnyObjectByType<LocalizationManager>());
+        LayoutRebuilder.ForceRebuildLayoutImmediate(contentRoot);
+        float seconds = (viewport.rect.height + contentRoot.rect.height) / scrollSpeed;
+        panel.gameObject.SetActive(bWasActive);
+        return seconds;
     }
 
     /// <summary>패널이 오른쪽 밖에서 들어온다.</summary>
