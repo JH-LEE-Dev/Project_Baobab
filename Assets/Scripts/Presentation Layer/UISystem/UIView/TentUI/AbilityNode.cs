@@ -5,14 +5,11 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using PresentationLayer.DOTweenAnimationSystem;
 using DG.Tweening;
-using Coffee.UIEffects;
+using PresentationLayer.VFX;
 
 public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler
 {
     private const float AbilityBarMaxHeight = 26f;
-    private static readonly Color32 CanApplyHighlightColor = new Color32(0, 255, 0, 255);
-    private static readonly Color32 CannotApplyShinyColor = new Color32(255, 106, 98, 255);
-    private static readonly Color32 CompletedShinyColor = new Color32(136, 145, 255, 255);
 
     [Header("Node Data")]
     [SerializeField] private SkillType skillType = SkillType.None;
@@ -32,21 +29,16 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     [SerializeField] private Image abilityPlusImage;
     [SerializeField] private Image abilityLevelImage;
     [SerializeField] private Image abilityBarImage;
-    [SerializeField] private UIEffect abilityBaseEffect;
 
-    [Header("Important Node Loop Effect")]
-    [SerializeField] private Image importantNodeLoopEffectFirstImage;
-    [SerializeField] private Image importantNodeLoopEffectSecondImage;
-    [SerializeField] private Sprite[] importantNodeLoopEffectFrames;
-    [SerializeField, Min(1f)] private float importantNodeLoopEffectFrameRate = 16f;
+    [Header("Trait Apply FX")]
+    [SerializeField] private UI_TraitNodeImpactFx traitImpactFx;
+    [SerializeField] private UI_TraitRareNodeFx traitRareFx;
 
     [Header("Default Visual")]
     [SerializeField] private Sprite defaultPictureSprite;
 
     [Header("VFX Settings")]
     [SerializeField] private VFXComponent vfxComponent;
-    [SerializeField] private string effectLayerTag = "HUD";
-    [SerializeField] private string levelUpImpactTag = "LevelUpEffect";
 
     [Header("Max Level Sprite Effect")]
     [SerializeField] private Image maxLevelUpEffectImage;
@@ -83,11 +75,9 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     private bool progressionVisible = true;
     private bool viewportVisible = true;
     private bool isImportantNode;
-    private bool importantNodeLoopEffectInitialized;
-    private bool importantNodeLoopEffectPlaying;
-    private int importantNodeLoopEffectFirstFrameIndex;
-    private int importantNodeLoopEffectSecondFrameIndex;
-    private float importantNodeLoopEffectElapsed;
+    // 최대 레벨 도달 승인(PlayMaxLevelUpEffect)과 같은 프레임에 이어지는 찍기 임팩트를 금색으로 재생하기 위한 표시
+    private bool pendingMaxLevelImpact;
+    private int pendingMaxLevelImpactFrame = -1;
     private Tween maxLevelUpEffectTween;
     private float maxLevelUpEffectActiveFrameRate;
     private int maxLevelUpEffectLastFrameIndex;
@@ -139,15 +129,11 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     public bool IsProgressionVisible => progressionVisible;
     public bool IsViewportVisible => viewportVisible;
     public bool IsVisualVisible => visualHidden == false;
-    public VFXComponent VfxTemplate => vfxComponent;
 
     private void Awake()
     {
         CacheInteractionReferences();
         EnsureLevelUpWaveRoot();
-        CacheAbilityBaseEffectReference();
-        CacheImportantNodeLoopEffectReferences();
-        SortImportantNodeLoopEffectFrames();
         RefreshImportantNodeClassification();
 
         if (null != motionPlayer)
@@ -162,8 +148,6 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     {
         CacheInteractionReferences();
         EnsureLevelUpWaveRoot();
-        CacheAbilityBaseEffectReference();
-        CacheImportantNodeLoopEffectReferences();
         RefreshImportantNodeEffect();
         CacheMaxLevelUpEffectReference();
         HideMaxLevelUpEffect();
@@ -173,7 +157,6 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     private void OnDisable()
     {
         StopLevelUpWave();
-        StopImportantNodeLoopEffect();
         StopMaxLevelUpEffect();
         CancelHoverState();
         consumedRapidClick = false;
@@ -185,7 +168,6 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
 
     private void Update()
     {
-        UpdateImportantNodeLoopEffect();
         UpdateLevelUpWave();
         UpdateAreaIconShine(owner?.AreaIconShineElapsed ?? Time.unscaledTimeAsDouble);
     }
@@ -654,7 +636,6 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         skillType = _skillType;
         DescriptionLocId = _definition.descriptionLocId;
         displayName = _displayName;
-        importantNodeLoopEffectInitialized = false;
         RefreshImportantNodeClassification();
         levelBadge = ParseLevelBadge(_definition.levelBadge);
         requiredPrestigeLevel = Mathf.Max(_definition.requiredPrestigeLevel, 0);
@@ -746,6 +727,10 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
 
     public void ApplyLevelProgressBar(int _currentLevel, int _maxLevel)
     {
+        // 희귀 노드 프레임 색 흐름의 차오름(진행 바와 같은 높이). 진행 바가 없는 노드(0레벨·최대 레벨)도 값을 받는다.
+        if (null != traitRareFx)
+            traitRareFx.SetProgress(_currentLevel, _maxLevel);
+
         if (abilityBarImage == null)
             return;
 
@@ -801,169 +786,28 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         RefreshImportantNodeEffect();
     }
 
-    private void CacheAbilityBaseEffectReference()
-    {
-        if (abilityBaseEffect == null && abilityBaseImage != null)
-            abilityBaseEffect = abilityBaseImage.GetComponent<UIEffect>();
-    }
-
     private void RefreshImportantNodeClassification()
     {
         isImportantNode = HasMarkupTag(displayName);
         RefreshImportantNodeEffect();
     }
 
+    // 희귀 노드 장식(UI_TraitRareNodeFx)을 켜고 끈다. 보이는 희귀 노드만 켠다. 장식 색은 청록 고정이고, 프레임 색 흐름은 1레벨 이상(찍은 노드)일 때만 켠다(0레벨은 상태색 프레임).
     private void RefreshImportantNodeEffect()
     {
-        CacheAbilityBaseEffectReference();
-        bool shouldEnable = isImportantNode && visualHidden == false;
-        if (abilityBaseEffect != null)
-        {
-            if (shouldEnable == false)
-            {
-                abilityBaseEffect.enabled = false;
-            }
-            else
-            {
-                abilityBaseEffect.edgeMode = EdgeMode.Shiny;
-                abilityBaseEffect.edgeWidth = 0.5f;
-                abilityBaseEffect.edgeColorFilter = ColorFilter.Replace;
-                abilityBaseEffect.edgeShinyRate = 0.5f;
-                abilityBaseEffect.edgeShinyWidth = 0.4f;
-                abilityBaseEffect.edgeShinyAutoPlaySpeed = 0.75f;
-                abilityBaseEffect.edgeColor = GetImportantNodeShinyColor();
-                abilityBaseEffect.enabled = true;
-            }
-        }
-
-        RefreshImportantNodeLoopEffect();
-    }
-
-    private Color GetImportantNodeShinyColor()
-    {
-        return completedVisual
-            ? CompletedShinyColor
-            : canApplyVisual
-                ? CanApplyHighlightColor
-                : CannotApplyShinyColor;
-    }
-
-    private void CacheImportantNodeLoopEffectReferences()
-    {
-        if (importantNodeLoopEffectFirstImage == null)
-        {
-            Transform firstTransform = FindChildRecursive(transform, "LoopEffect_First");
-            if (firstTransform != null)
-                importantNodeLoopEffectFirstImage = firstTransform.GetComponent<Image>();
-        }
-
-        if (importantNodeLoopEffectSecondImage == null)
-        {
-            Transform secondTransform = FindChildRecursive(transform, "LoopEffect_Second");
-            if (secondTransform != null)
-                importantNodeLoopEffectSecondImage = secondTransform.GetComponent<Image>();
-        }
-
-        if (importantNodeLoopEffectFirstImage != null)
-            importantNodeLoopEffectFirstImage.raycastTarget = false;
-
-        if (importantNodeLoopEffectSecondImage != null)
-            importantNodeLoopEffectSecondImage.raycastTarget = false;
-    }
-
-    private void RefreshImportantNodeLoopEffect()
-    {
-        CacheImportantNodeLoopEffectReferences();
-        bool shouldPlay = isImportantNode
-            && visualHidden == false
-            && isActiveAndEnabled
-            && importantNodeLoopEffectFrames != null
-            && importantNodeLoopEffectFrames.Length > 0;
-
-        if (shouldPlay == false)
-        {
-            StopImportantNodeLoopEffect();
-            return;
-        }
-
-        if (importantNodeLoopEffectInitialized == false)
-        {
-            importantNodeLoopEffectFirstFrameIndex = UnityEngine.Random.Range(0, importantNodeLoopEffectFrames.Length);
-            importantNodeLoopEffectSecondFrameIndex = UnityEngine.Random.Range(0, importantNodeLoopEffectFrames.Length);
-            importantNodeLoopEffectElapsed = 0f;
-            importantNodeLoopEffectInitialized = true;
-        }
-
-        importantNodeLoopEffectPlaying = true;
-        SetImportantNodeLoopEffectVisible(true);
-        ApplyImportantNodeLoopEffectColors();
-        ApplyImportantNodeLoopEffectFrames();
-    }
-
-    private void UpdateImportantNodeLoopEffect()
-    {
-        if (importantNodeLoopEffectPlaying == false
-            || importantNodeLoopEffectFrames == null
-            || importantNodeLoopEffectFrames.Length == 0)
-        {
-            return;
-        }
-
-        float frameDuration = 1f / Mathf.Max(1f, importantNodeLoopEffectFrameRate);
-        importantNodeLoopEffectElapsed += Time.unscaledDeltaTime;
-        int advancedFrameCount = Mathf.FloorToInt(importantNodeLoopEffectElapsed / frameDuration);
-        if (advancedFrameCount <= 0)
+        if (null == traitRareFx)
             return;
 
-        importantNodeLoopEffectElapsed -= advancedFrameCount * frameDuration;
-        importantNodeLoopEffectFirstFrameIndex =
-            (importantNodeLoopEffectFirstFrameIndex + advancedFrameCount) % importantNodeLoopEffectFrames.Length;
-        importantNodeLoopEffectSecondFrameIndex =
-            (importantNodeLoopEffectSecondFrameIndex + advancedFrameCount) % importantNodeLoopEffectFrames.Length;
-        ApplyImportantNodeLoopEffectFrames();
+        if (true == isImportantNode && false == visualHidden)
+            traitRareFx.Show(GetRareIndex(), 0 < currentLevel);
+        else
+            traitRareFx.Hide();
     }
 
-    private void StopImportantNodeLoopEffect()
+    // 노드 데이터 ID(SkillType) 해시. 같은 노드는 항상 같은 값이라 위상·난수 시드가 매번 같다.
+    private int GetRareIndex()
     {
-        importantNodeLoopEffectPlaying = false;
-        importantNodeLoopEffectElapsed = 0f;
-        SetImportantNodeLoopEffectVisible(false);
-    }
-
-    private void SetImportantNodeLoopEffectVisible(bool _visible)
-    {
-        if (importantNodeLoopEffectFirstImage != null)
-            importantNodeLoopEffectFirstImage.gameObject.SetActive(_visible);
-
-        if (importantNodeLoopEffectSecondImage != null)
-            importantNodeLoopEffectSecondImage.gameObject.SetActive(_visible);
-    }
-
-    private void ApplyImportantNodeLoopEffectColors()
-    {
-        if (importantNodeLoopEffectFirstImage != null)
-            importantNodeLoopEffectFirstImage.color = currentNodeFrameColor;
-
-        if (importantNodeLoopEffectSecondImage != null)
-            importantNodeLoopEffectSecondImage.color = GetImportantNodeShinyColor();
-    }
-
-    private void ApplyImportantNodeLoopEffectFrames()
-    {
-        if (importantNodeLoopEffectFrames == null || importantNodeLoopEffectFrames.Length == 0)
-            return;
-
-        if (importantNodeLoopEffectFirstImage != null)
-            importantNodeLoopEffectFirstImage.sprite = importantNodeLoopEffectFrames[importantNodeLoopEffectFirstFrameIndex];
-
-        if (importantNodeLoopEffectSecondImage != null)
-            importantNodeLoopEffectSecondImage.sprite = importantNodeLoopEffectFrames[importantNodeLoopEffectSecondFrameIndex];
-    }
-
-    private void SortImportantNodeLoopEffectFrames()
-    {
-        if (importantNodeLoopEffectFrames != null && importantNodeLoopEffectFrames.Length > 1)
-            SortSpriteFramesByName(importantNodeLoopEffectFrames);
+        return (int)(((uint)(int)skillType * 2654435761u) >> 20);
     }
 
     private static bool HasMarkupTag(string _text)
@@ -982,6 +826,8 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
 
     public void PlayMaxLevelUpEffect()
     {
+        pendingMaxLevelImpact = true;
+        pendingMaxLevelImpactFrame = Time.frameCount;
         StopMaxLevelUpEffect();
         CacheMaxLevelUpEffectReference();
         if (maxLevelUpEffectImage == null || maxLevelUpEffectFrames == null || maxLevelUpEffectFrames.Length == 0)
@@ -1323,15 +1169,14 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         PlayApprovedNodeEffect();
     }
 
-    // 특성 찍기에 성공했을 때 노드 이펙트를 재생하는 자리.
+    // 특성 찍기에 성공했을 때 노드 이펙트를 재생하는 자리. 최대 레벨에 도달한 찍기는 승인 처리에서 PlayMaxLevelUpEffect가 같은 프레임에 먼저 불린다.
     private void PlayApprovedNodeEffect()
     {
-        owner?.PlaySharedNodeEffect(
-            levelUpImpactTag,
-            transform,
-            CanApplyHighlightColor,
-            effectLayerTag,
-            2);
+        bool isMaxLevelImpact = true == pendingMaxLevelImpact && Time.frameCount == pendingMaxLevelImpactFrame;
+        pendingMaxLevelImpact = false;
+
+        if (null != traitImpactFx)
+            traitImpactFx.Play(currentNodeFrameColor, isMaxLevelImpact);
     }
 
     public void PlayRejectedRequestMotion()

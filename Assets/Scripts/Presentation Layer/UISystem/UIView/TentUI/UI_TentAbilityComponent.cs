@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NaughtyAttributes;
+using PresentationLayer.VFX;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -42,7 +43,6 @@ public class UI_TentAbilityComponent : MonoBehaviour
     private const float AutoLevelUpInterval = 0.1f;
 #endif
     private const float AbilityUpgradeMaxSemitones = 6f;
-    private const string SharedNodeVfxPoolName = "SharedAbilityNodeVFXPool";
     private const string ToolTipCostAvailableColor = "54D86A";
     private const string ToolTipCostUnavailableColor = "B94A42";
     private const string ToolTipCostMaxLevelColor = "58D7F2";
@@ -175,7 +175,6 @@ public class UI_TentAbilityComponent : MonoBehaviour
     private int padZoomHoldDirection;
     private float padZoomMinimumRemaining;
     private bool wasInputAllowedLastTick;
-    private VFXComponent sharedNodeVfxPool;
     private Material circleRevealDimMaterialInstance;
     private ButtonControl moveUpControl;
     private ButtonControl moveDownControl;
@@ -262,6 +261,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
     [SerializeField] private RectTransform abilityBackground;
     [SerializeField] private RectTransform moveTarget;
     [SerializeField] private AbilityHUD abilityHUD;
+    [SerializeField] private UI_PrestigeArrivalFx prestigeArrivalFx;
+    [SerializeField] private UI_TraitRareLayers traitRareLayers;
 
     [Header("Key Guide Localization")]
     [SerializeField] private TMP_Text keyGuideUpgradeText;
@@ -407,7 +408,6 @@ public class UI_TentAbilityComponent : MonoBehaviour
         CachePictureBindings();
         CacheLevelBadgeBindings();
         LoadNodeDefinitions();
-        EnsureSharedNodeVfxPool();
         PrewarmNodePool();
         EnsureToolTipInstance();
         EnsureSelectionCursorInstance();
@@ -850,6 +850,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
             CreateNode(nodeBuildOrder[i]);
         }
         BuildLines();
+        if (null != traitRareLayers)
+            traitRareLayers.Arrange(moveTarget, spawnedNodes);
         if (areaIconOverlay != null)
             areaIconOverlay.SetAsLastSibling();
         if (toolTipInstance != null)
@@ -1044,54 +1046,6 @@ public class UI_TentAbilityComponent : MonoBehaviour
         }
 
         hasPrewarmedNodePool = true;
-    }
-
-    private void EnsureSharedNodeVfxPool()
-    {
-        if (sharedNodeVfxPool != null || abilityNodePrefab == null || abilityNodePrefab.VfxTemplate == null)
-            return;
-
-        Transform existingPoolTransform = transform.Find(SharedNodeVfxPoolName);
-        GameObject poolObject;
-        if (existingPoolTransform != null)
-        {
-            poolObject = existingPoolTransform.gameObject;
-        }
-        else
-        {
-            poolObject = new GameObject(SharedNodeVfxPoolName);
-            poolObject.transform.SetParent(transform, false);
-        }
-
-        sharedNodeVfxPool = poolObject.GetComponent<VFXComponent>();
-        if (sharedNodeVfxPool == null)
-            sharedNodeVfxPool = poolObject.AddComponent<VFXComponent>();
-
-        sharedNodeVfxPool.InitializeFrom(abilityNodePrefab.VfxTemplate);
-    }
-
-    public void PlaySharedNodeEffect(
-        string _effectTag,
-        Transform _target,
-        Color _color,
-        string _sortingLayer,
-        int _sortingOrder)
-    {
-        if (_target == null || string.IsNullOrEmpty(_effectTag))
-            return;
-
-        EnsureSharedNodeVfxPool();
-        if (sharedNodeVfxPool == null)
-            return;
-
-        ParticleSystem effect = sharedNodeVfxPool.Get(_effectTag);
-        if (effect == null)
-            return;
-
-        sharedNodeVfxPool.SetStartColor(effect, _color);
-        sharedNodeVfxPool.SetSortingSettings(effect, _sortingLayer, _sortingOrder);
-        Transform effectParent = moveTarget != null ? moveTarget : _target;
-        sharedNodeVfxPool.Play(effect, _target.position, Quaternion.identity, effectParent);
     }
 
     // 풀에 준비된 노드를 꺼내고, 부족하면 새로 만들어 반환한다.
@@ -1537,7 +1491,6 @@ public class UI_TentAbilityComponent : MonoBehaviour
 #if UNITY_EDITOR
         StopAllAutoLevelUps();
 #endif
-        StopAllNodeEffects();
         StopLevelUpWavePresentation();
         EndCircleRevealImmediately();
         StopViewShake();
@@ -4080,13 +4033,6 @@ public class UI_TentAbilityComponent : MonoBehaviour
     }
 #endif
 
-    private void StopAllNodeEffects()
-    {
-        if (sharedNodeVfxPool != null)
-            sharedNodeVfxPool.StopAll();
-    }
-
-
     // 상위 로직에 어떤 스킬을 찍으려는지 전달하는 자리다.
     private bool OnAbilityLevelUpRequested(SkillType _skillType)
     {
@@ -4212,7 +4158,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
                     (after.RawExperience > before.RawExperience || after.PrestigeLevel > before.PrestigeLevel);
                 float side = 0f;
                 if (prestigeGained)
-                    side = LaunchExperienceProjectile(origin, abilityHUD.PrestigeExperienceTarget, startColor,
+                    side = LaunchExperienceProjectile(origin, GetPrestigeArrivalTarget(before, after), startColor,
                         new Color32(180, 235, 161, 255), now, 0f);
 
                 int region = before.Region.Region;
@@ -4220,7 +4166,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
                     before.Region.Experience < before.Region.Limit &&
                     (after.Region.Region != region || after.Region.Experience > before.Region.Experience);
                 float regionSide = regionGained
-                    ? LaunchExperienceProjectile(origin, abilityHUD.RegionExperienceTarget, startColor,
+                    ? LaunchExperienceProjectile(origin, GetRegionArrivalTarget(before, after, region), startColor,
                         RegionExperienceImpactColor(region), now, -side)
                     : 0f;
                 launched = side != 0f || regionSide != 0f;
@@ -4231,6 +4177,48 @@ public class UI_TentAbilityComponent : MonoBehaviour
             experienceArrivals.Enqueue((now + (launched ? AbilityExperienceProjectile.FlightDuration : 0f), before, after));
         else
             ApplyExperienceArrival(before, after);
+    }
+
+    // 경험치 비행의 도착점. 채움 끝에 놓은 앵커를 쓰고(UI_PrestigeArrivalFx), 없으면 예전처럼 채움 이미지 가운데로 보낸다.
+    // 레벨업으로 넘기는 도착은 꽉 찬 위치다.
+    private RectTransform GetPrestigeArrivalTarget(PrestigeHUDState before, PrestigeHUDState after)
+    {
+        if (null == prestigeArrivalFx)
+            return abilityHUD.PrestigeExperienceTarget;
+
+        bool wrapped = before.PrestigeLevel < after.PrestigeLevel;
+        return prestigeArrivalFx.GetMainArrivalAnchor(true == wrapped ? before.ExperienceLimit : after.Experience, before.ExperienceLimit);
+    }
+
+    // 지역이 바뀌는 도착은 이전 지역 바가 꽉 찬 위치다.
+    private RectTransform GetRegionArrivalTarget(PrestigeHUDState before, PrestigeHUDState after, int region)
+    {
+        if (null == prestigeArrivalFx)
+            return abilityHUD.RegionExperienceTarget;
+
+        int limit = before.Region.Limit;
+        return prestigeArrivalFx.GetRegionArrivalAnchor(region != after.Region.Region ? limit : after.Region.Experience, limit);
+    }
+
+    // 도착 반응(채움 끝 반짝·+N 떠오름·바 눌림). 경험치가 실제로 늘어난 바에만 재생한다.
+    private void PlayPrestigeArrivalFx(PrestigeHUDState before, PrestigeHUDState after)
+    {
+        if (null == prestigeArrivalFx || false == hasOpenedView || false == before.IsValid || false == after.IsValid)
+            return;
+
+        bool wrapped = before.PrestigeLevel < after.PrestigeLevel;
+        int mainGain = true == wrapped ? before.ExperienceLimit - before.Experience + after.Experience : after.Experience - before.Experience;
+        if (AbilityHUD.MaxPrestigeLevel > before.PrestigeLevel && 0 < mainGain)
+            prestigeArrivalFx.PlayMainArrival(before.Experience, true == wrapped ? before.ExperienceLimit : after.Experience, before.ExperienceLimit, mainGain);
+
+        int region = before.Region.Region;
+        if (false == before.Region.IsVisible || before.Region.Limit <= before.Region.Experience)
+            return;
+
+        if (region != after.Region.Region)
+            prestigeArrivalFx.PlayRegionArrival(region, before.Region.Limit, before.Region.Limit);
+        else if (before.Region.Experience < after.Region.Experience)
+            prestigeArrivalFx.PlayRegionArrival(region, after.Region.Experience, before.Region.Limit);
     }
 
     private float LaunchExperienceProjectile(Vector3 origin, RectTransform target, Color start, Color end, double now, float side)
@@ -4284,6 +4272,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
         if (before.IsValid && after.IsValid && after.PrestigeLevel > before.PrestigeLevel)
             PlayLevelUpWavePresentation();
         PlayAbilityHUDEffect(before, after);
+        PlayPrestigeArrivalFx(before, after);
     }
 
     private void ClearExperiencePresentation()

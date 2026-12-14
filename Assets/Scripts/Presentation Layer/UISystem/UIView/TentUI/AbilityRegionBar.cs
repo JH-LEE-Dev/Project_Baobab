@@ -104,15 +104,34 @@ public class AbilityRegionBar : MonoBehaviour
     // 채움 비율을 칠해진 열 범위 안의 정수 픽셀로 옮긴다. 조금이라도 찼으면 1칸 이상, 가득 차기 전에는 마지막 칸을 비운다.
     private float GetPixelFillAmount()
     {
+        return GetPixelFillAmount(experience, experienceLimit);
+    }
+
+    private float GetPixelFillAmount(int _experience, int _limit)
+    {
         CacheFillColumns();
-        if (experience <= 0 || fillColumnWidth <= 0)
+        if (0 >= _experience || fillColumnWidth <= 0)
             return 0f;
 
-        int _pixels = experience >= experienceLimit
+        int _pixels = _limit <= _experience
             ? fillColumnWidth
-            : Mathf.Clamp(Mathf.FloorToInt((float)experience / experienceLimit * fillColumnWidth), 1, fillColumnWidth - 1);
+            : Mathf.Clamp(Mathf.FloorToInt((float)_experience / _limit * fillColumnWidth), 1, fillColumnWidth - 1);
 
         return Mathf.Clamp01((fillColumnStart + _pixels) / (float)fillSpriteWidth);
+    }
+
+    /// <summary>
+    /// 지정한 경험치·한계로 채웠을 때 채움 끝의 x(채움 이미지 사각형 가운데 기준, 로컬 px). 아직 바에 반영되기 전의 값도 구할 수 있다.
+    /// 경험치 비행의 도착점과 도착 반응(UI_PrestigeArrivalFx)이 쓴다.
+    /// </summary>
+    public float GetFillEndLocalX(int _experience, int _limit)
+    {
+        if (null == fillImage)
+            return 0f;
+
+        int _safeLimit = Mathf.Max(1, _limit);
+        float _width = fillImage.rectTransform.rect.width;
+        return GetPixelFillAmount(Mathf.Clamp(_experience, 0, _safeLimit), _safeLimit) * _width - _width * 0.5f;
     }
 
     private void CacheFillColumns()
