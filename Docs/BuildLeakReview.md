@@ -103,6 +103,8 @@ python -m venv <폴더>/upy
 | 미공개 나무 원목 그림 (Wood04~12, Timber_*, 4스테이지 보석 원목) | `DemoContentStripper.StripLogItemIcons` + 결과 화면·인벤토리 칸·오라 설정 프리팹 | 빌드 직후 `[DemoStrip] 미공개 원목 그림…` 오류 없음, 추출 검사 `미공개 그림 없음` |
 | 데모·정식 **공통 에셋**에 섞인 미공개 그림 | (공통 에셋은 `full_only_assets.txt` 대조로 안 잡힘) | **추출 검사로 직전 배포 빌드와 비교** — 늘어난 그림이 공개 범위 안인지 사람이 확인 |
 | 데모에서 꺼진 기능(별자리·부메랑·드론·회전 베기·과열·포자·나무 열기)과 미공개 지역·나무의 **새로 추가된** 이펙트·그림 | `DemoContentStripper` 제외 목록(사람이 새 참조를 추가해야 함) | 빌드 직후 `[DemoStrip] 데모에서 꺼진 기능·미공개 지역의 에셋이…` 오류 없음. **새 커밋에 VFX·프리팹이 추가됐으면 게임 설치기·캐릭터 프리팹의 이펙트 목록에 등록됐는지 빌드 전에 확인** |
+| 엔딩 씬·엔딩 그림·엔딩 문구 | `BuildRunner` 가 데모 빌드에서 `EndingScene` 을 빼고, `DemoContentStripper` 가 엔딩 구름 참조를 끊고 `EndingUI.json` 을 빌드 동안 Resources 밖으로 옮김 | 빌드 로그 `엔딩 문구 제외: 적용`, 빌드 직후 `[DemoStrip] 데모에서 꺼진 기능…` 오류 없음(`/Ending/`·`EndingScene`·`EndingUI` 이름 검사) |
+| 공통 데이터에 걸린 2~4스테이지 전리품·이동 연출·전리품 게이지 그림 | `DemoContentStripper.StripLootVisuals`·`StripSkyProductionThemes`·`StripRelicGauges`·`StripBuffIcons` | 빌드 로그 요약의 `전리품 그림`·`이동 연출 하늘`·`전리품 게이지`·`버프 아이콘` 수치가 0이 아님 |
 | 영상·테스트용 수치(예: 충격파 50000) | `GameStatBuildGuard` (데모·정식 기준값 대조) | 빌드 전 `GameStatBuildGuard.Validate(release)` 0건 |
 
 ### 2-6. 디버그·치트·테스트 기능
@@ -160,6 +162,7 @@ git diff <직전 배포 커밋> -- ProjectSettings Packages
 | 2026-10-13 | 별자리 노바 이펙트(`VFX_ConstellationNova`)가 게임 설치기 이펙트 목록(`ConstellationNovaEffect`)에 새로 등록됐는데 데모 제외 태그에 없어, 정식판 전용 이펙트가 STOVE 데모 빌드에 실릴 뻔함(빌드 전 커밋 검토로 발견) | 제외 태그 추가. 빌드 후 데모에서 꺼진 기능·미공개 지역·나무 이름이 경로에 든 에셋(스크립트 제외)이 실리면 오류를 남기는 검사 추가(`ReportLockedFeatureAssetsInBuild`) |
 | 2026-11-10 | 3스테이지 배리어 나무 HP 바 테두리(`BarrierCover.png`)를 모든 던전 공용 나무 HP 바 프리팹(`HPBar_Shield`)에 연결해 데모에 실릴 뻔함. 경로에 잠긴 이름(Starroot 등)이 없어 빌드 후 자동 검사로는 안 잡힘(커밋 전 검토로 발견) | `DemoContentStripper.StripTreeHpBarFullOnly` 가 별뿌리 숲이 막힌 데모에서 테두리 그림을 끊음(그림이 없으면 테두리를 켜지 않음) |
 | 2026-11-20 | Steam 업적 5개를 넣어(`SteamAchievementService`), 공개된 세이브 키로 세이브를 고쳐 업적을 딸 수 있게 됨 | 재검토 후 계속 수용. 업적은 외부 도구로 세이브 없이도 풀 수 있어 세이브 강화로는 못 막고, 서버 판정은 싱글 게임에 과함. 2-2 에 근거 기록 |
+| 2026-12-14 | 데모를 본편 브랜치에서 빌드하려고 1.0.4 이후 새 에셋의 참조를 훑다가, 데모 제외에 없는 경로를 찾음: 빌드 씬 목록에 추가된 엔딩 씬, 공통 데이터(전리품 성장·기둥 발광·획득 발광·희귀 전리품·전리품 아이템 DB·결과 행)에 걸린 2~4스테이지 전리품 그림, 이동 연출의 2~4스테이지 하늘, 유성우·지진 게이지, 포자·용암 나무 쓰러짐 이펙트, 과열 배율 팝업·단계별 오라·버프 아이콘, 지진 재질 | 위 항목을 데모 제외에 추가. 보석 나무 이펙트가 같이 쓰는 `M_TreeDead_Spore_Bottom*` 재질은 이름 검사 예외(`LOCKED_KEYWORD_EXCEPTIONS`) |
 
 ---
 

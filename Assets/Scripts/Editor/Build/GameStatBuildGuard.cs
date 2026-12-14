@@ -236,7 +236,7 @@ public class GameStatBuildGuard : IPreprocessBuildWithReport
         }
     }
 
-    private static bool SameValue(string _a, string _b)
+    internal static bool SameValue(string _a, string _b)
     {
         if (_a == _b) return true;
 
@@ -353,6 +353,10 @@ public class GameStatBuildGuard : IPreprocessBuildWithReport
         // 배포별 데이터
         ReadDataAsset(AssetDatabase.GetAssetPath(_skillDb), _values);
         ReadNodeDatabase(_nodeDb, _values, _errors);
+
+        // 데모는 공용 데이터 일부를 빌드 때 1.0.4 값으로 바꿔 넣는다(DemoBalanceOverrides, 실제 쓰기는 DemoContentStripper).
+        // 검사·승인은 "데모에 실릴 값"을 봐야 하므로 같은 값을 여기서 덮어 읽는다.
+        if (false == _full) DemoBalanceOverrides.OverlayForGuard(_values, _errors);
 
         return _values;
     }
@@ -495,7 +499,7 @@ public class GameStatBuildGuard : IPreprocessBuildWithReport
     /// 숫자·불·열거형·벡터는 값으로 남기고, 배열과 구조체는 안으로 들어갑니다.
     /// 오브젝트 참조, 문자열, 색, 커브는 밸런스 수치가 아니라 뺍니다.
     /// </summary>
-    private static void ReadProperty(SerializedProperty _p, string _key, Dictionary<string, string> _values)
+    internal static void ReadProperty(SerializedProperty _p, string _key, Dictionary<string, string> _values)
     {
         switch (_p.propertyType)
         {
@@ -566,7 +570,7 @@ public class GameStatBuildGuard : IPreprocessBuildWithReport
     /// <summary>
     /// 배열 원소 이름입니다. 원소가 xxxType / xxxState 필드를 가지면 "treeType=Tree4" 처럼 그 값을 쓰고, 없으면 순번을 씁니다.
     /// </summary>
-    private static string ElementLabel(SerializedProperty _element, int _index)
+    internal static string ElementLabel(SerializedProperty _element, int _index)
     {
         if (SerializedPropertyType.Generic != _element.propertyType || true == _element.isArray)
         {
@@ -619,19 +623,19 @@ public class GameStatBuildGuard : IPreprocessBuildWithReport
         return "(" + string.Join(", ", _parts) + ")";
     }
 
-    private static bool IsGameScript(MonoBehaviour _component)
+    internal static bool IsGameScript(MonoBehaviour _component)
     {
         MonoScript _script = MonoScript.FromMonoBehaviour(_component);
         return null != _script && true == AssetDatabase.GetAssetPath(_script).StartsWith(GAME_SCRIPT_ROOT, StringComparison.Ordinal);
     }
 
-    private static bool IsGameScript(ScriptableObject _asset)
+    internal static bool IsGameScript(ScriptableObject _asset)
     {
         MonoScript _script = MonoScript.FromScriptableObject(_asset);
         return null != _script && true == AssetDatabase.GetAssetPath(_script).StartsWith(GAME_SCRIPT_ROOT, StringComparison.Ordinal);
     }
 
-    private static string HierarchyPath(Transform _t, Transform _root)
+    internal static string HierarchyPath(Transform _t, Transform _root)
     {
         string _path = _t.name;
 
@@ -645,7 +649,7 @@ public class GameStatBuildGuard : IPreprocessBuildWithReport
     }
 
     /// <summary>"Assets/Prefabs/Objects/Trees/Tree.prefab" → "Prefabs/Objects/Trees/Tree"</summary>
-    private static string Label(string _assetPath)
+    internal static string Label(string _assetPath)
     {
         string _label = _assetPath.StartsWith("Assets/", StringComparison.Ordinal) ? _assetPath.Substring(7) : _assetPath;
         string _extension = Path.GetExtension(_label);

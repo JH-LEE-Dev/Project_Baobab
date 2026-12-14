@@ -84,6 +84,35 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
     private const string AURA_SETTING_PREFAB_PATH = "Assets/Prefabs/VFX/Item/AuraEffectSetting.prefab";
     private const string TREE_HP_BAR_PREFAB_PATH = "Assets/Prefabs/UI/Unit/OtherHPBar/HPBar_Shield.prefab";
 
+    // 데모 밸런스(DemoBalanceOverrides)가 1.0.4 값으로 바꿔 넣는 에셋 중 위에 없는 것
+    private const string LOG_VALUE_DB_PATH = "Assets/Scriptable Obj/ItemData/LogItemData/LogItemValueDataBase.asset";
+    private const string CUTTER_PREFAB_PATH = "Assets/Prefabs/Objects/Shop/Cutter.prefab";
+    private const string SHOP_PREFAB_PATH = "Assets/Prefabs/Objects/Shop/Shop.prefab";
+
+    // 1.0.4 데모(2026-10-27) 이후 추가된 2~4스테이지·엔딩 그림을 데모·정식 공통 에셋에서 끊는다(2026-12-14 점검으로 발견).
+    private const string LOOT_GROWTH_VISUAL_PATH = "Assets/Scriptable Obj/LootData/LootGrowthVisualData.asset";
+    private const string LOOT_PILLAR_GLOW_PATH = "Assets/Scriptable Obj/LootData/LootPillarGlowData.asset";
+    private const string LOOT_REVEAL_GLOW_PATH = "Assets/Scriptable Obj/LootData/LootRevealGlowData.asset";
+    private const string RARE_LOOT_VFX_PATH = "Assets/Scriptable Obj/LootData/RareLootVfxData.asset";
+    private const string LOOT_ITEM_DB_PATH = "Assets/Scriptable Obj/LootData/LootItemTypeDataBase.asset";
+    private const string SKY_PRODUCTION_PREFAB_PATH = "Assets/Prefabs/UI/SkyProduction/SkyProduction.prefab";
+    private const string STAMINA_GROUP_PREFAB_PATH = "Assets/Prefabs/UI/HUD/Buff/HUD_StaminaGroup.prefab";
+    private const string BUFF_ICON_TABLE_PATH = "Assets/Prefabs/UI/HUD/Buff/HUD_BuffIconTable.asset";
+
+    /// <summary>엔딩 문구. Resources 라 참조가 없어도 실리므로 빌드 동안 Resources 밖으로 옮겨 둔다(엔딩 씬은 BuildRunner 가 뺀다).</summary>
+    private const string ENDING_LOCALIZATION_PATH = "Assets/Resources/Localization/EndingUI.json";
+    private const string ENDING_LOCALIZATION_HOLD_PATH = "Assets/Scripts/Editor/Build/_DemoBuildHold_EndingUI.json";
+
+    /// <summary>
+    /// 빌드 후 검사(lockedPathKeywords)의 이름에 걸리지만 데모에 정상으로 실리는 에셋입니다.
+    /// 보석 나무 쓰러짐 이펙트(VFX_TreeDead_Gem*_Bottom)가 포자 나무용으로 만든 조각·고리 재질을 같이 씁니다(그림 없는 재질).
+    /// </summary>
+    private static readonly string[] LOCKED_KEYWORD_EXCEPTIONS =
+    {
+        "Assets/Graphics/VFX/Materials/TreeDead/M_TreeDead_Spore_BottomChip.mat",
+        "Assets/Graphics/VFX/Materials/TreeDead/M_TreeDead_Spore_BottomRing.mat",
+    };
+
     /// <summary>데모 빌드 동안 이름을 바꿔 두는 폴더입니다. 바꾼 이름은 Resources가 아니면 무엇이든 됩니다.</summary>
     private const string VFX_RESOURCES_FOLDER = "Assets/Graphics/VFX/Resources";
     private const string VFX_RESOURCES_HOLD_NAME = "_DemoBuildHold_VFX";
@@ -130,6 +159,17 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         INVENTORY_SLOT_PREFAB_PATH,
         AURA_SETTING_PREFAB_PATH,
         TREE_HP_BAR_PREFAB_PATH,
+        LOG_VALUE_DB_PATH,
+        CUTTER_PREFAB_PATH,
+        SHOP_PREFAB_PATH,
+        LOOT_GROWTH_VISUAL_PATH,
+        LOOT_PILLAR_GLOW_PATH,
+        LOOT_REVEAL_GLOW_PATH,
+        RARE_LOOT_VFX_PATH,
+        LOOT_ITEM_DB_PATH,
+        SKY_PRODUCTION_PREFAB_PATH,
+        STAMINA_GROUP_PREFAB_PATH,
+        BUFF_ICON_TABLE_PATH,
     };
 
     public void OnPreprocessBuild(BuildReport _report)
@@ -159,6 +199,9 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
 
         Directory.CreateDirectory(BackupDirectory);
 
+        // 공용 밸런스 값 일부를 1.0.4 데모 값으로 넣는다. 백업은 이 클래스의 것을 써서 빌드 뒤 함께 되돌린다.
+        int _demoBalance = DemoBalanceOverrides.Apply(BackupIfTracked, ReportFailure);
+
         int _removedBgm = StripAudio(_maxPlayableMap);
         int _removedTree = StripTreeVisuals(_maxPlayableMap);
         int _removedGemOre = StripGemOreSprites(_maxPlayableMap, out int _removedFurnaceRecipe, out HashSet<GemOreType> _keepGemOre);
@@ -176,13 +219,19 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         AssetDatabase.SaveAssets();
         VerifyModifiedAssetsSaved();
 
+        List<string> _balanceMismatches = DemoBalanceOverrides.FindMismatches();
+        for (int i = 0; i < _balanceMismatches.Count; i++) ReportFailure(_balanceMismatches[i]);
+
         // 저장이 끝난 뒤에 옮긴다. 폴더 이동이 저장되지 않은 수정분과 섞이지 않게 하기 위해서다.
         bool _heldVfx = HoldVfxResourcesFolder();
+        bool _heldEnding = HoldAssetOutsideResources(ENDING_LOCALIZATION_PATH, ENDING_LOCALIZATION_HOLD_PATH);
 
         Debug.Log($"[DemoStrip] 데모 빌드 - 미공개 콘텐츠 제외 (최대 플레이 맵: {_maxPlayableMap})\n" +
                   $"  BGM {_removedBgm}곡, 나무 비주얼 {_removedTree}종, 원석 그림 {_removedGemOre}종, 용광로 레시피 {_removedFurnaceRecipe}종, 재화 아이콘 {_removedIcon}개\n" +
                   $"  정식판 기능: {_fullOnly}\n" +
+                  $"  데모 밸런스(1.0.4 값): {_demoBalance}개 바꿈 ({DemoBalanceOverrides.FILE_PATH})\n" +
                   $"  VFX Resources 폴더 제외: {(true == _heldVfx ? "적용" : "건너뜀")}\n" +
+                  $"  엔딩 문구 제외: {(true == _heldEnding ? "적용" : "건너뜀")}\n" +
                   "  빌드가 끝나면 원본으로 자동 복구됩니다.");
 
         FailIfIncomplete(_isDevelopmentBuild);
@@ -291,6 +340,7 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
                 string _path = _contents[j].sourceAssetPath;
                 if (true == string.IsNullOrEmpty(_path) || true == _path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) continue;
                 if (false == _seen.Add(_path)) continue;
+                if (0 <= Array.IndexOf(LOCKED_KEYWORD_EXCEPTIONS, _path)) continue;
 
                 for (int k = 0; k < lockedPathKeywords.Count; k++)
                 {
@@ -823,11 +873,16 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         _logIcons += StripLockedLogSpriteRefs(INVENTORY_SLOT_PREFAB_PATH, _lockedLogSprites, _demoLogSprite);
         _logIcons += StripLockedLogSpriteRefs(AURA_SETTING_PREFAB_PATH, _lockedLogSprites, _demoLogSprite);
         int _regen = StripTreeRegenStrategies(_scope);
+        int _loot = StripLootVisuals(_scope);
+        int _sky = StripSkyProductionThemes(_scope);
+        int _gauge = StripRelicGauges(_scope);
+        int _buff = StripBuffIcons(_scope);
 
         CollectLockedPathKeywords(_scope);
 
         return $"효과음 {_sfx}개, 설치 프리팹 {_installer}곳, 캐릭터 {_character}곳, 나무 {_tree}곳, 차량 {_offroad}곳, 나무 HP 바 {_hpBar}곳, " +
-               $"스킬트리 아이콘 {_icons}개, 원목 아이콘 {_logIcons}개, 실드 회복 {_regen}개";
+               $"스킬트리 아이콘 {_icons}개, 원목 아이콘 {_logIcons}개, 실드 회복 {_regen}개, " +
+               $"전리품 그림 {_loot}곳, 이동 연출 하늘 {_sky}곳, 전리품 게이지 {_gauge}곳, 버프 아이콘 {_buff}개";
     }
 
     /// <summary>
@@ -846,6 +901,10 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         if (false == _s.spore) lockedPathKeywords.Add("Spore");
         if (false == _s.heat) lockedPathKeywords.Add("TreeHeat");
         lockedPathKeywords.Add("NGPlus"); // 새 게임+ 전용 에셋(재질·셰이더·연출 묶음·나무 스펙) - 체험판에는 늘 없다
+        // 엔딩(씬·그림·문구) - 체험판에는 늘 없다. "Ending" 만으로는 Pending·Blending 같은 이름에 걸리므로 폴더·파일 이름으로 본다.
+        lockedPathKeywords.Add("/Ending/");
+        lockedPathKeywords.Add("EndingScene");
+        lockedPathKeywords.Add("EndingUI");
 
         // 미공개 지역: 맵 이름과 스테이지 번호(WideGreenForest = Stage01)
         foreach (MapType _map in Enum.GetValues(typeof(MapType)))
@@ -981,7 +1040,18 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         if (false == _s.boomerang) _n += EditComponents(_root, "BoomerangCreator", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "boomerangPrefab"));
         // 4스테이지 불씨(OverheatEmber, 2026-10-28 추가). 프리팹이 비면 EmberItemController가 불씨를 만들지 않는다.
         // "산불 조심" 특성이 데모에 있으면 4스테이지 없이도 불씨가 나오므로 남긴다.
-        if (false == _s.ember) _n += EditComponents(_root, "EmberItemController", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "emberItemPrefab"));
+        // 과열 배율 팝업(HUD_OverheatMultiplierPopup)도 불씨를 주울 때만 만든다(EmberItemController, null 이면 만들지 않음).
+        if (false == _s.ember) _n += EditComponents(_root, "EmberItemController", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "emberItemPrefab") + ClearRef(_so, "multiplierPopupPrefab"));
+
+        // 엔딩 출발 때 하늘을 덮는 구름(EndingSkyCover). 데모에는 엔딩이 없다(소풍 바구니 특성·4스테이지가 없음).
+        _n += EditComponents(_root, "TownProductionManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "endingSkyCoverPrefab"));
+
+        // 지진(4스테이지 기믹·흑요석 부적)의 충격파·파편 재질과 과열 균열 셰이더. 셋 다 null 이면 그 연출을 건너뛴다(QuakeImpactFeedback·QuakeDebrisEffect·QuakeTileRipple).
+        if (false == _s.heat)
+        {
+            _n += EditComponents(_root, "EnvironmentSystem", INSTALLER_PREFAB_PATH, _so =>
+                ClearRef(_so, "quakeRippleSettings.shockwaveMaterial") + ClearRef(_so, "quakeRippleSettings.debrisMaterial") + ClearRef(_so, "quakeRippleSettings.overheatCrackGlowShader"));
+        }
 
         HashSet<string> _dropTags = new HashSet<string>();
         // SporeBigExplosionEffect: 포자 포션 효과인 포자 대폭발 이펙트(VFX_SporeBigExplosion, 2026-10-15 추가)
@@ -993,6 +1063,15 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         if (false == _s.MapReachable((int)MapType.StarrootForest)) _dropTags.Add("StarRainEffect");
         // TreeBarrierSparkEffect / TreeBarrierShatterEffect: 3스테이지 배리어 피격 스파크·파괴 파편(VFX_BarrierSpark/Shatter, 2026-11-09 추가)
         if (false == _s.MapReachable((int)MapType.StarrootForest)) { _dropTags.Add("TreeBarrierSparkEffect"); _dropTags.Add("TreeBarrierShatterEffect"); }
+        // 포자·용암 나무 쓰러짐 이펙트(VFX_TreeDead_Spore/Magma/MagmaBlast, 1.0.4 이후 추가). 그 나무가 데모에 없다.
+        if (false == _s.spore) { _dropTags.Add("TreeDeadEffect_SporeTop"); _dropTags.Add("TreeDeadEffect_SporeBottom"); }
+        if (false == _s.heat)
+        {
+            _dropTags.Add("TreeDeadEffect_MagmaTop"); _dropTags.Add("TreeDeadEffect_MagmaBottom");
+            _dropTags.Add("TreeDeadEffect_MagmaBlastTop"); _dropTags.Add("TreeDeadEffect_MagmaBlastBottom");
+        }
+        // 불씨 획득·소멸 이펙트(EmberItemController 의 VFXComponent). 불씨가 없으면 쓰지 않는다.
+        if (false == _s.ember) { _dropTags.Add("OverheatEmberAcquire"); _dropTags.Add("OverheatEmberExpire"); }
         _n += EditComponents(_root, "VFXComponent", INSTALLER_PREFAB_PATH, _so => ClearVfxPoolEntries(_so, _dropTags));
 
         _n += EditComponents(_root, "TileMapGenerator", INSTALLER_PREFAB_PATH, _so => ClearUnreachableMapEntries(_so, "mapTypeTileDatas", "tileData", _s));
@@ -1059,7 +1138,8 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         // 캐릭터 과열 오라는 불씨로 과열 수치가 오를 때만 나온다(4스테이지 또는 "산불 조심" 특성).
         if (false == _s.ember)
         {
-            _n += EditComponents(_root, "VFXComponent", CHARACTER_PREFAB_PATH, _so => ClearVfxPoolEntries(_so, new HashSet<string> { "OverheatLoopEffect" }));
+            // _Stage1/_Stage2: 과열 단계별 오라(1.0.4 이후 추가)
+            _n += EditComponents(_root, "VFXComponent", CHARACTER_PREFAB_PATH, _so => ClearVfxPoolEntries(_so, new HashSet<string> { "OverheatLoopEffect", "OverheatLoopEffect_Stage1", "OverheatLoopEffect_Stage2" }));
         }
 
         return _n;
@@ -1152,6 +1232,253 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         if (0 == _found) MissingComponent(TREE_HP_BAR_PREFAB_PATH, "HUD_ShieldHPBar");
 
         return _n;
+    }
+
+    /// <summary>전리품이 나오는 숲. 데모에서 갈 수 없는 숲의 전리품은 얻을 수 없고, 전리품 그림은 얻은 것만 그립니다(LootPillarManager.IsAcquired).</summary>
+    private static bool TryGetLootMap(LootType _loot, out MapType _map)
+    {
+        switch (_loot)
+        {
+            case LootType.LostAndFoundBox: _map = MapType.WideGreenForest; return true;
+            case LootType.SporePotion: _map = MapType.FluffySporeForest; return true;
+            case LootType.StarCompass: _map = MapType.StarrootForest; return true;
+            case LootType.ObsidianCharm: _map = MapType.MagmaForest; return true;
+            default: _map = MapType.None; return false;
+        }
+    }
+
+    /// <summary>데모에서 얻을 수 없는 전리품이면 true. 숲을 모르는 새 전리품은 실패로 올립니다(그림이 조용히 실리지 않게).</summary>
+    private static bool IsLockedLoot(int _lootValue, DemoFeatureScope _s)
+    {
+        LootType _loot = (LootType)_lootValue;
+        if (LootType.None == _loot || LootType.Max == _loot || LootType.WelcomeNoob == _loot) return false;
+
+        if (false == TryGetLootMap(_loot, out MapType _map))
+        {
+            ReportFailure($"[DemoStrip] 전리품 {_loot} 이 어느 숲에서 나오는지 DemoContentStripper.TryGetLootMap 에 없습니다. 추가하십시오.");
+            return false;
+        }
+
+        return false == _s.MapReachable((int)_map);
+    }
+
+    /// <summary>원소 안의 오브젝트 참조를 모두 _collect 에 모으고(_clear 면 끊고) 끊은 개수를 돌려줍니다.</summary>
+    private static int CollectElementRefs(SerializedProperty _element, HashSet<UnityEngine.Object> _collect, bool _clear)
+    {
+        int _c = 0;
+        SerializedProperty _it = _element.Copy();
+        SerializedProperty _end = _element.GetEndProperty();
+
+        while (_it.Next(true) && false == SerializedProperty.EqualContents(_it, _end))
+        {
+            if (SerializedPropertyType.ObjectReference != _it.propertyType || null == _it.objectReferenceValue) continue;
+
+            _collect.Add(_it.objectReferenceValue);
+            if (false == _clear) continue;
+
+            _it.objectReferenceValue = null;
+            _c++;
+        }
+
+        return _c;
+    }
+
+    /// <summary>
+    /// 2~4스테이지 전리품(씨앗·꽃·나무) 그림입니다. 1.0.4 데모 이후 전리품 성장·기둥 발광·획득 연출 데이터가 생기면서
+    /// 모든 전리품 그림이 데모·정식 공통 에셋에 걸렸습니다. 전리품 종류가 적힌 목록에서 잠긴 전리품의 그림을 모아 끊고,
+    /// 종류 없이 그림으로 찾는 목록(기둥 발광·획득 발광·희귀 전리품 테두리)에서는 그 그림의 항목을 끊습니다.
+    /// 데모 전리품과 같이 쓰는 그림은 남깁니다.
+    /// </summary>
+    private static int StripLootVisuals(DemoFeatureScope _s)
+    {
+        HashSet<UnityEngine.Object> _locked = new HashSet<UnityEngine.Object>();
+        HashSet<UnityEngine.Object> _keep = new HashSet<UnityEngine.Object>();
+        int _n = 0;
+
+        // 1) 전리품 종류가 적힌 목록. 먼저 데모 전리품 그림을 모두 모은 뒤 잠긴 것을 끊는다(공용 그림 보호).
+        _n += EditLootTypedList(LOOT_ITEM_DB_PATH, "datas", _s, _locked, _keep);
+        _n += EditLootTypedList(LOOT_GROWTH_VISUAL_PATH, "tierSprites", _s, _locked, _keep);
+
+        GameObject _row = AssetDatabase.LoadAssetAtPath<GameObject>(RESULT_LOG_ROW_PREFAB_PATH);
+        if (null == _row) _n += MissingAsset(RESULT_LOG_ROW_PREFAB_PATH);
+        else _n += EditComponents(_row, "UI_ResultLogRow", RESULT_LOG_ROW_PREFAB_PATH, _so => ClearLootTypedElements(_so.FindProperty("lootSpriteMappings"), _s, _locked, _keep));
+
+        _locked.ExceptWith(_keep);
+
+        // 2) 그림으로 찾는 목록
+        _n += EditSpriteKeyedList(LOOT_PILLAR_GLOW_PATH, _locked);
+        _n += EditSpriteKeyedList(LOOT_REVEAL_GLOW_PATH, _locked);
+        _n += EditSpriteKeyedList(RARE_LOOT_VFX_PATH, _locked);
+
+        return _n;
+    }
+
+    private static int EditLootTypedList(string _assetPath, string _listField, DemoFeatureScope _s, HashSet<UnityEngine.Object> _locked, HashSet<UnityEngine.Object> _keep)
+    {
+        ScriptableObject _db = AssetDatabase.LoadAssetAtPath<ScriptableObject>(_assetPath);
+        if (null == _db) return MissingAsset(_assetPath);
+
+        SerializedObject _so = new SerializedObject(_db);
+        SerializedProperty _list = _so.FindProperty(_listField);
+
+        if (null == _list || false == _list.isArray)
+        {
+            ReportFailure($"[DemoStrip] {_assetPath} 에서 {_listField} 목록을 찾지 못했습니다. 이름이 바뀌었다면 DemoContentStripper 도 고치십시오.");
+            return 0;
+        }
+
+        return ApplyIfChanged(_so, _db, _assetPath, ClearLootTypedElements(_list, _s, _locked, _keep));
+    }
+
+    private static int ClearLootTypedElements(SerializedProperty _list, DemoFeatureScope _s, HashSet<UnityEngine.Object> _locked, HashSet<UnityEngine.Object> _keep)
+    {
+        if (null == _list || false == _list.isArray) return 0;
+
+        // 데모 전리품 그림을 먼저 모두 모은다(뒤의 잠긴 항목이 같은 그림을 써도 남기기 위해).
+        for (int i = 0; i < _list.arraySize; i++)
+        {
+            SerializedProperty _e = _list.GetArrayElementAtIndex(i);
+            SerializedProperty _type = _e.FindPropertyRelative("lootType");
+            if (null != _type && false == IsLockedLoot(_type.intValue, _s)) CollectElementRefs(_e, _keep, false);
+        }
+
+        int _c = 0;
+        for (int i = 0; i < _list.arraySize; i++)
+        {
+            SerializedProperty _e = _list.GetArrayElementAtIndex(i);
+            SerializedProperty _type = _e.FindPropertyRelative("lootType");
+            if (null == _type || false == IsLockedLoot(_type.intValue, _s)) continue;
+
+            _c += CollectElementRefs(_e, _locked, true);
+        }
+
+        return _c;
+    }
+
+    /// <summary>entries[].sprite 로 찾는 목록에서 잠긴 그림의 항목 참조(그림·후광·테두리)와 실루엣을 끊습니다.</summary>
+    private static int EditSpriteKeyedList(string _assetPath, HashSet<UnityEngine.Object> _locked)
+    {
+        ScriptableObject _db = AssetDatabase.LoadAssetAtPath<ScriptableObject>(_assetPath);
+        if (null == _db) return MissingAsset(_assetPath);
+
+        SerializedObject _so = new SerializedObject(_db);
+        SerializedProperty _list = _so.FindProperty("entries");
+
+        if (null == _list || false == _list.isArray)
+        {
+            ReportFailure($"[DemoStrip] {_assetPath} 에서 entries 목록을 찾지 못했습니다. 이름이 바뀌었다면 DemoContentStripper 도 고치십시오.");
+            return 0;
+        }
+
+        int _c = 0;
+        HashSet<UnityEngine.Object> _unused = new HashSet<UnityEngine.Object>();
+
+        for (int i = 0; i < _list.arraySize; i++)
+        {
+            SerializedProperty _e = _list.GetArrayElementAtIndex(i);
+            SerializedProperty _sprite = _e.FindPropertyRelative("sprite");
+            if (null == _sprite || null == _sprite.objectReferenceValue || false == _locked.Contains(_sprite.objectReferenceValue)) continue;
+
+            _c += CollectElementRefs(_e, _unused, true);
+
+            // 희귀 전리품 테두리의 실루엣 좌표(그림 모양 그 자체)
+            SerializedProperty _silhouette = _e.FindPropertyRelative("silhouette");
+            if (null != _silhouette && true == _silhouette.isArray) _silhouette.arraySize = 0;
+        }
+
+        return ApplyIfChanged(_so, _db, _assetPath, _c);
+    }
+
+    /// <summary>
+    /// 마을↔숲 이동 연출(하늘·구름)의 2~4스테이지 그림입니다. 테마 그림이 비면 기본 그림을 씁니다(UIView_SkyProduction.GetThemeSprites).
+    /// </summary>
+    private static int StripSkyProductionThemes(DemoFeatureScope _s)
+    {
+        GameObject _root = AssetDatabase.LoadAssetAtPath<GameObject>(SKY_PRODUCTION_PREFAB_PATH);
+        if (null == _root) return MissingAsset(SKY_PRODUCTION_PREFAB_PATH);
+
+        return EditComponents(_root, "UIView_SkyProduction", SKY_PRODUCTION_PREFAB_PATH, _so =>
+            ClearUnreachableMapEntries(_so, "mapThemes", "sky", _s) +
+            ClearUnreachableMapEntries(_so, "mapThemes", "skyCloud", _s) +
+            ClearUnreachableMapEntries(_so, "mapThemes", "cloud", _s));
+    }
+
+    /// <summary>
+    /// 3·4스테이지 전리품 게이지(유성우·지진, HUD_RelicSkillGauge)의 그림과 채움 재질입니다.
+    /// 게이지는 그 전리품을 얻었을 때만 보이고(SetUnlocked), 재질이 비면 채움 연출 없이 돕니다.
+    /// 어느 게이지인지는 채움 재질 필드로 가립니다(유성우 = 별뿌리 숲, 지진 = 용암 숲).
+    /// </summary>
+    private static int StripRelicGauges(DemoFeatureScope _s)
+    {
+        GameObject _root = AssetDatabase.LoadAssetAtPath<GameObject>(STAMINA_GROUP_PREFAB_PATH);
+        if (null == _root) return MissingAsset(STAMINA_GROUP_PREFAB_PATH);
+
+        int _n = 0;
+        int _found = 0;
+        Component[] _all = _root.GetComponentsInChildren<Component>(true);
+
+        for (int i = 0; i < _all.Length; i++)
+        {
+            if (null == _all[i] || "HUD_RelicSkillGauge" != _all[i].GetType().Name) continue;
+
+            _found++;
+            SerializedObject _so = new SerializedObject(_all[i]);
+            bool _meteor = null != _so.FindProperty("meteorFillMaterial")?.objectReferenceValue;
+            bool _quake = null != _so.FindProperty("earthquakeFillMaterial")?.objectReferenceValue;
+
+            bool _strip = (true == _meteor && false == _s.MapReachable((int)MapType.StarrootForest)) ||
+                          (true == _quake && false == _s.MapReachable((int)MapType.MagmaForest));
+            if (false == _strip) continue;
+
+            Backup(STAMINA_GROUP_PREFAB_PATH);
+
+            int _c = ClearRef(_so, "meteorFillMaterial") + ClearRef(_so, "earthquakeFillMaterial");
+            _so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(_all[i]);
+            _n += _c;
+
+            UnityEngine.UI.Image[] _images = _all[i].GetComponentsInChildren<UnityEngine.UI.Image>(true);
+            for (int j = 0; j < _images.Length; j++)
+            {
+                SerializedObject _img = new SerializedObject(_images[j]);
+                if (0 == ClearRef(_img, "m_Sprite")) continue;
+
+                _img.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(_images[j]);
+                _n++;
+            }
+        }
+
+        if (0 == _found) MissingComponent(STAMINA_GROUP_PREFAB_PATH, "HUD_RelicSkillGauge");
+
+        return _n;
+    }
+
+    /// <summary>버프 아이콘 표의 과열(불씨)·별길 걸음(별자리 특성) 아이콘입니다. 없는 아이콘은 표가 null 로 돌려주고 버프 HUD 는 그리지 않습니다.</summary>
+    private static int StripBuffIcons(DemoFeatureScope _s)
+    {
+        ScriptableObject _table = AssetDatabase.LoadAssetAtPath<ScriptableObject>(BUFF_ICON_TABLE_PATH);
+        if (null == _table) return MissingAsset(BUFF_ICON_TABLE_PATH);
+
+        HashSet<int> _drop = new HashSet<int>();
+        if (false == _s.ember) _drop.Add((int)EBuffHudId.OverHeat);
+        if (false == _s.constellation) _drop.Add((int)EBuffHudId.StarPathSpeedBoost);
+        if (0 == _drop.Count) return 0;
+
+        SerializedObject _so = new SerializedObject(_table);
+        SerializedProperty _list = _so.FindProperty("entries");
+        int _c = 0;
+
+        for (int i = 0; null != _list && i < _list.arraySize; i++)
+        {
+            SerializedProperty _e = _list.GetArrayElementAtIndex(i);
+            SerializedProperty _id = _e.FindPropertyRelative("id");
+            if (null == _id || false == _drop.Contains(_id.intValue)) continue;
+
+            _c += ClearRelativeRef(_e, "icon");
+        }
+
+        return ApplyIfChanged(_so, _table, BUFF_ICON_TABLE_PATH, _c);
     }
 
     /// <summary>
@@ -1489,6 +1816,37 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         return true;
     }
 
+    /// <summary>
+    /// Resources 안의 파일 하나를 빌드 동안 Resources 밖(_holdPath)으로 옮깁니다. Resources 는 참조가 없어도 통째로 실리기 때문입니다.
+    /// 폴더와 같은 기록 파일에 먼저 적고 옮기므로, 옮긴 직후 에디터가 죽어도 다음 실행 때 RestoreHeldFolders 가 되돌립니다.
+    /// </summary>
+    private static bool HoldAssetOutsideResources(string _assetPath, string _holdPath)
+    {
+        if (null == AssetDatabase.GetMainAssetTypeAtPath(_assetPath))
+        {
+            ReportFailure($"[DemoStrip] {_assetPath} 를 찾지 못해 빌드에서 빼지 못했습니다. 옮겼거나 이름을 바꿨다면 DemoContentStripper 도 고치십시오.");
+            return false;
+        }
+
+        if (null != AssetDatabase.GetMainAssetTypeAtPath(_holdPath))
+        {
+            ReportFailure($"[DemoStrip] {_holdPath} 가 이미 있어 {_assetPath} 를 빼지 못했습니다. 이전 빌드의 잔재인지 확인하십시오.");
+            return false;
+        }
+
+        File.AppendAllText(Path.Combine(BackupDirectory, FOLDER_MOVE_MANIFEST), _holdPath + "\t" + _assetPath + "\n");
+
+        string _error = AssetDatabase.MoveAsset(_assetPath, _holdPath);
+        if (false == string.IsNullOrEmpty(_error))
+        {
+            ReportFailure($"[DemoStrip] {_assetPath} 를 옮기지 못했습니다: {_error}");
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>빌드 동안 옮겨 둔 폴더(이름 바꿈)와 파일(Resources 밖으로 옮김)을 기록 파일대로 되돌립니다.</summary>
     private static List<string> RestoreHeldFolders(string _backupDir)
     {
         List<string> _restored = new List<string>();
@@ -1505,17 +1863,30 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
 
             string _held = _pair[0];
             string _original = _pair[1];
+            string _error;
 
-            if (false == AssetDatabase.IsValidFolder(_held) || true == AssetDatabase.IsValidFolder(_original)) continue;
+            if (true == AssetDatabase.IsValidFolder(_held))
+            {
+                if (true == AssetDatabase.IsValidFolder(_original)) continue;
+                _error = AssetDatabase.RenameAsset(_held, Path.GetFileName(_original));
+            }
+            else if (null != AssetDatabase.GetMainAssetTypeAtPath(_held))
+            {
+                if (null != AssetDatabase.GetMainAssetTypeAtPath(_original)) continue;
+                _error = AssetDatabase.MoveAsset(_held, _original);
+            }
+            else
+            {
+                continue;
+            }
 
-            string _error = AssetDatabase.RenameAsset(_held, Path.GetFileName(_original));
             if (true == string.IsNullOrEmpty(_error))
             {
                 _restored.Add(_original);
             }
             else
             {
-                Debug.LogError($"[DemoStrip] {_held} 를 {_original} 로 되돌리지 못했습니다: {_error}\n직접 이름을 Resources 로 바꾸십시오.");
+                Debug.LogError($"[DemoStrip] {_held} 를 {_original} 로 되돌리지 못했습니다: {_error}\n직접 원래 자리로 옮기십시오.");
             }
         }
 
@@ -1556,6 +1927,15 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         if (true == File.Exists(_dest)) return;
 
         File.Copy(ToAbsolute(_assetPath), _dest, true);
+    }
+
+    /// <summary>복원 추적 대상(TRACKED_ASSET_PATHS)일 때만 백업하고 true 를 돌려줍니다. 아니면 고치면 안 되므로 false 입니다.</summary>
+    private static bool BackupIfTracked(string _assetPath)
+    {
+        if (_assetPath != FindAssetPathByFileName(Path.GetFileName(_assetPath))) return false;
+
+        Backup(_assetPath);
+        return true;
     }
 
     private static string FindAssetPathByFileName(string _fileName)
