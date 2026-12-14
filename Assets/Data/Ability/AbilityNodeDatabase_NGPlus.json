@@ -564,7 +564,7 @@
             "descriptionLocId": 0,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
-            "gridX": -12,
+            "gridX": -10,
             "gridY": 13,
             "parents": [
                 {
@@ -581,7 +581,7 @@
             "descriptionLocId": 9214,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
-            "gridX": -12,
+            "gridX": -10,
             "gridY": 15,
             "parents": [
                 {
@@ -598,7 +598,7 @@
             "descriptionLocId": 9213,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
-            "gridX": -12,
+            "gridX": -10,
             "gridY": 17,
             "parents": [
                 {
@@ -1109,7 +1109,7 @@
             "descriptionLocId": 9211,
             "levelBadge": "III",
             "requiredPrestigeLevel": 0,
-            "gridX": -10,
+            "gridX": -8,
             "gridY": 15,
             "parents": [
                 {
@@ -1126,7 +1126,7 @@
             "descriptionLocId": 9212,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
-            "gridX": -10,
+            "gridX": -8,
             "gridY": 13,
             "parents": [
                 {
@@ -1702,7 +1702,7 @@
             "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
-            "gridX": -8,
+            "gridX": -6,
             "gridY": 13,
             "parents": [
                 {
@@ -1808,7 +1808,7 @@
             "gridY": 17,
             "parents": [
                 {
-                    "skillType": "BoomerangPlusAttackSpeed1",
+                    "skillType": "BoomerangPlusDamage2",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -2887,11 +2887,11 @@
             "descriptionLocId": 9212,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
-            "gridX": -6,
+            "gridX": -2,
             "gridY": 13,
             "parents": [
                 {
-                    "skillType": "BoomerangPlusDamage1",
+                    "skillType": "BoomerangPlus1",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -3410,8 +3410,8 @@
             "descriptionLocId": 0,
             "levelBadge": "III",
             "requiredPrestigeLevel": 0,
-            "gridX": -2,
-            "gridY": 13,
+            "gridX": 2,
+            "gridY": 15,
             "parents": [
                 {
                     "skillType": "AxeDamage5",
@@ -3431,7 +3431,7 @@
             "gridY": 15,
             "parents": [
                 {
-                    "skillType": "AxeDurability3",
+                    "skillType": "AxeDamage5",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
