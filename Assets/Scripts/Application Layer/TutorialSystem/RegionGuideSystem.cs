@@ -99,6 +99,12 @@ public class RegionGuideSystem
         if (true == bGuideActive)
             return;
 
+        // 새 게임+는 본편을 끝낸 회차라 대지역 기믹 안내를 띄우지 않는다. 안내가 시작되지 않으면 Quest UI·불씨/별 표식
+        // 화살표도 모두 켜지지 않는다(전부 RegionGuideStartedSignal에서만 켜진다). 1대지역 튜토리얼(TutorialSystem)은
+        // 새 게임+가 마을에서 시작해(GoToNewGamePlusFromMainMenu) 애초에 발동하지 않는다.
+        if (true == NewGamePlusMode.IsActive)
+            return;
+
         if (false == TryGetGuideIndex(currentMapType, out int _index, out TutorialStep _step))
             return;
 
