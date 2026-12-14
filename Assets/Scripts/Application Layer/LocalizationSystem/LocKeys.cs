@@ -627,6 +627,7 @@ public static class LocKeys
         public const int characterHighlight = 18874586;
         public const int highlightColor = 18874587;
         public const int confineCursorInWindow = 18874588;
+        public const int bloom = 18874589;
         public const int tabGameplay = 18874669;
         public const int tabSound = 18874670;
         public const int tabGraphic = 18874671;

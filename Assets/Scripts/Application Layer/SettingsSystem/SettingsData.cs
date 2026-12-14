@@ -222,6 +222,15 @@ public struct SettingsData
     /// </summary>
     public EOnOff confineCursorInWindow;
 
+    /// <summary>
+    /// 블룸(빛 번짐) 세기입니다. (0~100, 기본 100 = 원래 아트 설정 그대로, 0 = 원래 세기의 70%. 배율은 PostProcessSettingsApplier.minBloomScale)
+    /// 화면 전체 블룸 하나의 세기에 배율로 곱해지므로 모든 이펙트의 빛 번짐이 함께 조절됩니다.
+    /// 실제 반영은 PostProcessSettingsApplier가 합니다.
+    /// hapticStrength와 같은 이유로 SettingsRepository 버전을 올리지 않았고, 같은 이유로
+    /// "키 없음"과 "0(유저가 끔)"을 구분하는 보정이 필요합니다. (MIGRATION_KEY_BLOOM 참고)
+    /// </summary>
+    public float bloom;
+
     public const float SLIDER_MIN = 0f;
     public const float SLIDER_MAX = 100f;
 
@@ -289,7 +298,8 @@ public struct SettingsData
             virtualCursorSensitivity = SLIDER_CENTER_DEFAULT,
             characterHighlight = ECharacterHighlight.Off,
             characterHighlightColor = ECharacterHighlightColor.White,
-            confineCursorInWindow = EOnOff.Off
+            confineCursorInWindow = EOnOff.Off,
+            bloom = SLIDER_MAX
         };
     }
 
@@ -612,6 +622,7 @@ public struct SettingsData
         _corrected |= ClampSlider(ref chromaticAberration);
         _corrected |= ClampSlider(ref brightness);
         _corrected |= ClampSlider(ref saturation);
+        _corrected |= ClampSlider(ref bloom);
 
         _corrected |= ClampSlider(ref masterVolume);
         _corrected |= ClampSlider(ref bgmVolume);

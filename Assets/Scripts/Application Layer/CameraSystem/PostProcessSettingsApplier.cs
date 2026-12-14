@@ -4,7 +4,7 @@ using UnityEngine.Rendering.Universal;
 using DG.Tweening;
 
 /// <summary>
-/// 같은 GameObject의 Volume에 옵션 슬라이더(색수차·명도·채도) 값을 반영합니다.
+/// 같은 GameObject의 Volume에 옵션 슬라이더(색수차·명도·채도·블룸) 값을 반영합니다.
 ///
 /// 카메라는 씬마다 파괴·재생성되므로, 프로필 원본(sharedProfile)을 직접 고치면 에디터에서
 /// 값이 영구히 남을 위험이 있다. 그래서 Volume.profile(최초 접근 시 컴포넌트 단위로 복제본을
@@ -32,6 +32,10 @@ using DG.Tweening;
 ///   3) PlayQuakeChromaticAberrationPulse() - 지진이 시작되는 순간 짧게 튀는 연출. 1)의 세기 위에 더해지고
 ///      (1)은 자기 몫만 따로 따라간다), 사망 펄스가 시작되면 바로 끝난다.
 /// 슬라이더 값은 두 경우 모두 "세기"만 조절한다(0%면 아무것도 보이지 않는다).
+///
+/// 블룸 슬라이더는 명도·채도처럼 상시 적용된다. 프로필에 설정된 블룸 세기를 Awake에서 읽어 100%로 삼고,
+/// 0%는 그 세기의 minBloomScale배(기본 0.7 = 30% 감소)이고 그 사이는 직선으로 잇는다. 0%여도 블룸이 꺼지지는 않는다.
+/// 이펙트들은 각자 HDR 색으로 빛나고 이 블룸 하나가 그 빛을 번지게 하므로, 이 세기 하나로 모든 이펙트의 빛 번짐이 함께 조절된다.
 /// </summary>
 [RequireComponent(typeof(Volume))]
 public class PostProcessSettingsApplier : MonoBehaviour
@@ -76,12 +80,18 @@ public class PostProcessSettingsApplier : MonoBehaviour
     [Tooltip("채도 슬라이더 0%일 때의 saturation 값. 100%는 프로필에 설정된 원래 채도값을 그대로 쓴다")]
     [SerializeField] private float minSaturation = -100f;
 
+    [Tooltip("블룸 슬라이더 0%일 때 프로필 블룸 세기에 곱하는 배율(0.7 = 30% 감소). 100%는 프로필에 설정된 원래 세기를 그대로 쓰고, 그 사이는 직선으로 이어진다")]
+    [SerializeField, Range(0f, 1f)] private float minBloomScale = 0.7f;
+
     private Volume volume;
     private ChromaticAberration chromaticAberration;
     private ColorAdjustments colorAdjustments;
+    private Bloom bloom;
 
     private float baseExposure;
     private float baseSaturation;
+    // 프로필에 설정된 블룸 세기(블룸 슬라이더 100% 지점).
+    private float baseBloomIntensity;
 
     // 색수차 옵션 슬라이더 값(0~1). 최고조 세기를 스케일하는 용도로만 쓰인다.
     private float chromaticAberrationStrength;
@@ -142,6 +152,13 @@ public class PostProcessSettingsApplier : MonoBehaviour
             baseColorFilter = colorAdjustments.colorFilter.value;
             bBaseColorFilterOverride = colorAdjustments.colorFilter.overrideState;
         }
+
+        // 블룸은 프로필에 있을 때만 조절한다. 없거나 세기를 덮어쓰지 않는 프로필이면 원래 블룸이 없는 것이므로 새로 켜지 않는다.
+        if (_runtimeProfile.TryGet(out bloom) && false == bloom.intensity.overrideState)
+        {
+            bloom = null;
+        }
+        baseBloomIntensity = (null != bloom) ? bloom.intensity.value : 0f;
     }
 
     private void OnEnable()
@@ -364,6 +381,13 @@ public class PostProcessSettingsApplier : MonoBehaviour
 
             colorAdjustments.saturation.overrideState = true;
             colorAdjustments.saturation.value = Mathf.Lerp(minSaturation, baseSaturation, _saturationT);
+        }
+
+        if (null != bloom)
+        {
+            // 100%는 프로필 값을 그대로 넣는다(곱셈을 거치지 않아 원래 값과 비트까지 같다).
+            float _bloomT = Mathf.Clamp01(_data.bloom / SettingsData.SLIDER_MAX);
+            bloom.intensity.value = (_bloomT >= 1f) ? baseBloomIntensity : baseBloomIntensity * Mathf.Lerp(minBloomScale, 1f, _bloomT);
         }
     }
 }

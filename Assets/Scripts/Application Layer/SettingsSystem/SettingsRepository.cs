@@ -47,6 +47,12 @@ public static class SettingsRepository
     /// </summary>
     private const string MIGRATION_KEY_CURSOR_SENSITIVITY = "\"virtualCursorSensitivity\"";
 
+    /// <summary>
+    /// bloom 필드가 파일에 들어 있는지 확인할 때 찾는 JSON 키입니다.
+    /// 필드 이름을 바꾸면 이 상수도 함께 바꿔야 합니다. (TryLoad의 보정 참고)
+    /// </summary>
+    private const string MIGRATION_KEY_BLOOM = "\"bloom\"";
+
     [Serializable]
     private class SettingsFileModel
     {
@@ -114,6 +120,12 @@ public static class SettingsRepository
             if (false == _json.Contains(MIGRATION_KEY_CURSOR_SENSITIVITY))
             {
                 _result.virtualCursorSensitivity = SettingsData.SLIDER_CENTER_DEFAULT;
+            }
+
+            // 블룸 세기도 같다. 기본값이 100인데 키가 없는 파일을 그대로 쓰면 0으로 읽혀 블룸이 가장 약한 상태로 시작한다.
+            if (false == _json.Contains(MIGRATION_KEY_BLOOM))
+            {
+                _result.bloom = SettingsData.SLIDER_MAX;
             }
 
             return ESettingsLoadResult.Loaded;

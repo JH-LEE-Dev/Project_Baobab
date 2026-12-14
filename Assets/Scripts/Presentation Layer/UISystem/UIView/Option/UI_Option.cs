@@ -59,6 +59,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     [SerializeField] private UI_OptionSlider brightnessSlider;
     [SerializeField] private UI_OptionSlider saturationSlider;
 
+    [Tooltip("블룸(빛 번짐) 세기 항목입니다. 화면 전체 블룸 세기에 배율로 곱해져 모든 이펙트의 빛 번짐이 함께 조절됩니다(0%는 원래 세기의 70%).")]
+    [SerializeField] private UI_OptionSlider bloomSlider;
+
     [Header("Sound Options")]
     [SerializeField] private UI_OptionSlider masterVolumeSlider;
     [SerializeField] private UI_OptionSlider bgmVolumeSlider;
@@ -210,6 +213,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private Action<float> onChromaticAberrationChanged;
     private Action<float> onBrightnessChanged;
     private Action<float> onSaturationChanged;
+    private Action<float> onBloomChanged;
     private Action<float> onMasterVolumeChanged;
     private Action<float> onBgmVolumeChanged;
     private Action<float> onSfxVolumeChanged;
@@ -1288,6 +1292,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         onChromaticAberrationChanged = OnChromaticAberrationChanged;
         onBrightnessChanged = OnBrightnessChanged;
         onSaturationChanged = OnSaturationChanged;
+        onBloomChanged = OnBloomChanged;
 
         onMasterVolumeChanged = OnMasterVolumeChanged;
         onBgmVolumeChanged = OnBgmVolumeChanged;
@@ -1436,6 +1441,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null != chromaticAberrationSlider && true == chromaticAberrationSlider.IsMouseOver()) return chromaticAberrationSlider;
         if (null != brightnessSlider && true == brightnessSlider.IsMouseOver()) return brightnessSlider;
         if (null != saturationSlider && true == saturationSlider.IsMouseOver()) return saturationSlider;
+        if (null != bloomSlider && true == bloomSlider.IsMouseOver()) return bloomSlider;
 
         if (null != masterVolumeSlider && true == masterVolumeSlider.IsMouseOver()) return masterVolumeSlider;
         if (null != bgmVolumeSlider && true == bgmVolumeSlider.IsMouseOver()) return bgmVolumeSlider;
@@ -1549,6 +1555,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null != chromaticAberrationSlider) chromaticAberrationSlider.ApplyFocusVisual(false);
         if (null != brightnessSlider) brightnessSlider.ApplyFocusVisual(false);
         if (null != saturationSlider) saturationSlider.ApplyFocusVisual(false);
+        if (null != bloomSlider) bloomSlider.ApplyFocusVisual(false);
 
         if (null != masterVolumeSlider) masterVolumeSlider.ApplyFocusVisual(false);
         if (null != bgmVolumeSlider) bgmVolumeSlider.ApplyFocusVisual(false);
@@ -1704,6 +1711,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null != chromaticAberrationSlider) chromaticAberrationSlider.UpdateValue(_data.chromaticAberration);
         if (null != brightnessSlider) brightnessSlider.UpdateValue(_data.brightness);
         if (null != saturationSlider) saturationSlider.UpdateValue(_data.saturation);
+        if (null != bloomSlider) bloomSlider.UpdateValue(_data.bloom);
 
         if (null != masterVolumeSlider) masterVolumeSlider.UpdateValue(_data.masterVolume);
         if (null != bgmVolumeSlider) bgmVolumeSlider.UpdateValue(_data.bgmVolume);
@@ -1810,6 +1818,11 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         {
             saturationSlider.Initialize(GetText(LocKeys.OptionUI.screenSaturation, "화면 채도"), _data.saturation, 0f, 100f, onSaturationChanged);
             saturationSlider.SetCursorBoxUI(cursorBoxUI, inputManager);
+        }
+        if (null != bloomSlider)
+        {
+            bloomSlider.Initialize(GetText(LocKeys.OptionUI.bloom, "블룸 효과"), _data.bloom, 0f, 100f, onBloomChanged);
+            bloomSlider.SetCursorBoxUI(cursorBoxUI, inputManager);
         }
 
         if (null != masterVolumeSlider)
@@ -2880,6 +2893,13 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         settings.SaveDeferred();
     }
 
+    private void OnBloomChanged(float _val)
+    {
+        settings.SetBloom(_val);
+        settings.ApplyGraphicsSettingsLive();
+        settings.SaveDeferred();
+    }
+
     private void OnMasterVolumeChanged(float _val)
     {
         settings.SetMasterVolume(_val);
@@ -3564,6 +3584,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         onChromaticAberrationChanged = null;
         onBrightnessChanged = null;
         onSaturationChanged = null;
+        onBloomChanged = null;
         onMasterVolumeChanged = null;
         onBgmVolumeChanged = null;
         onSfxVolumeChanged = null;

@@ -5933,6 +5933,17 @@
             "slotGuid": "a04d60f53f5cf234180a7e1bf8d4045d",
             "slotPath": "Visuals/TMP_Title",
             "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
+            "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_Graphic/ViewRect/Contents/OPT_Bloom/Visuals/TMP_Title",
+            "contextDepth": 2,
+            "entryId": "OptionUI/Bloom",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "a04d60f53f5cf234180a7e1bf8d4045d",
+            "slotPath": "Visuals/TMP_Title",
+            "contextGuid": "0bd5670bcae6da44e879475ac190ee2c",
             "contextPath": "UI_Option/InteractionRoot/Root_OptionPanel/OPT_GamePlay/ViewRect/GP_Contents/OPT_VirtualCursorSensitivity/Visuals/TMP_Title",
             "contextDepth": 2,
             "entryId": "OptionUI/VirtualCursorSensitivity",

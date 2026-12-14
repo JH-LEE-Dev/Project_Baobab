@@ -601,6 +601,7 @@ public class SettingsManager : MonoBehaviour
     public void SetChromaticAberration(float _val) { EnsureLoaded(); current.chromaticAberration = _val; MarkDirty(); }
     public void SetBrightness(float _val) { EnsureLoaded(); current.brightness = _val; MarkDirty(); }
     public void SetSaturation(float _val) { EnsureLoaded(); current.saturation = _val; MarkDirty(); }
+    public void SetBloom(float _val) { EnsureLoaded(); current.bloom = _val; MarkDirty(); }
 
     public void SetMasterVolume(float _val) { EnsureLoaded(); current.masterVolume = _val; MarkDirty(); }
     public void SetBgmVolume(float _val) { EnsureLoaded(); current.bgmVolume = _val; MarkDirty(); }
