@@ -1,5 +1,88 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1650250784078118653
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4965965572900499284}
+  - component: {fileID: 1421364399044675903}
+  - component: {fileID: 8408681569754563995}
+  - component: {fileID: 8423078205458992786}
+  m_Layer: 18
+  m_Name: TraitRareLayerFront
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &4965965572900499284
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1650250784078118653}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2446041748342605229}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &1421364399044675903
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1650250784078118653}
+  m_CullTransparentMesh: 1
+--- !u!114 &8408681569754563995
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1650250784078118653}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 319483aeb9db7d24ea173269429da7f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PresentationLayer.VFX.UI_TraitRareLayer
+  m_Material: {fileID: 2100000, guid: 42249ed0ff8681d44a75ae2ab9dbd3cb, type: 2}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  atlasTexture: {fileID: 2800000, guid: 2850413ec36526e42b4d91042153ed1d, type: 3}
+  softUv: {x: 0.5147059, y: 0.029411765, z: 0.9852941, w: 0.9705882}
+  haloUv: {x: 0.014705882, y: 0.029411765, z: 0.4852941, w: 0.9705882}
+  haloSize: {x: 64, y: 64}
+--- !u!114 &8423078205458992786
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1650250784078118653}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9976482e9afa4963838352f15c23a605, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TentUICircleRevealStencil
+  role: 1
 --- !u!1 &1710293978315638803
 GameObject:
   m_ObjectHideFlags: 0
@@ -160,6 +243,8 @@ MonoBehaviour:
   abilityBackground: {fileID: 7063596525735268374}
   moveTarget: {fileID: 2446041748342605229}
   abilityHUD: {fileID: 4123691864559926061}
+  prestigeArrivalFx: {fileID: 7442992336290869123}
+  traitRareLayers: {fileID: 8546258602581151587}
   keyGuideUpgradeText: {fileID: 8091168562407313357}
   keyGuideMoveText: {fileID: 9103982227596542163}
   keyGuideMagnificationText: {fileID: 3910435389249304132}
@@ -801,6 +886,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2446041748342605229}
+  - component: {fileID: 8546258602581151587}
   m_Layer: 18
   m_Name: AbilityContent
   m_TagString: Untagged
@@ -819,7 +905,9 @@ RectTransform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 3882211201063170444}
+  - {fileID: 4965965572900499284}
   m_Father: {fileID: 7063596525735268374}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -827,6 +915,103 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 1, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &8546258602581151587
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1970689072727835323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b85e77b0585b9cc489bcc76f29d7fd75, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PresentationLayer.VFX.UI_TraitRareLayers
+  back: {fileID: 7994071437107694621}
+  front: {fileID: 8408681569754563995}
+--- !u!1 &2122857145469279564
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3882211201063170444}
+  - component: {fileID: 870486026512107614}
+  - component: {fileID: 7994071437107694621}
+  - component: {fileID: 3848842868903991353}
+  m_Layer: 18
+  m_Name: TraitRareLayerBack
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &3882211201063170444
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2122857145469279564}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2446041748342605229}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &870486026512107614
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2122857145469279564}
+  m_CullTransparentMesh: 1
+--- !u!114 &7994071437107694621
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2122857145469279564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 319483aeb9db7d24ea173269429da7f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PresentationLayer.VFX.UI_TraitRareLayer
+  m_Material: {fileID: 2100000, guid: 42249ed0ff8681d44a75ae2ab9dbd3cb, type: 2}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  atlasTexture: {fileID: 2800000, guid: 2850413ec36526e42b4d91042153ed1d, type: 3}
+  softUv: {x: 0.5147059, y: 0.029411765, z: 0.9852941, w: 0.9705882}
+  haloUv: {x: 0.014705882, y: 0.029411765, z: 0.4852941, w: 0.9705882}
+  haloSize: {x: 64, y: 64}
+--- !u!114 &3848842868903991353
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2122857145469279564}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9976482e9afa4963838352f15c23a605, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TentUICircleRevealStencil
+  role: 1
 --- !u!1 &2629883122292785716
 GameObject:
   m_ObjectHideFlags: 0
@@ -2601,3 +2786,14 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 6519470873578380521, guid: a3715294014f52c469e6e708be23badc, type: 3}
   m_PrefabInstance: {fileID: 7483706471368221620}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &7442992336290869123 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 40995819249437751, guid: a3715294014f52c469e6e708be23badc, type: 3}
+  m_PrefabInstance: {fileID: 7483706471368221620}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1573a6d568b39540adeb826b02ee456, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PresentationLayer.VFX.UI_PrestigeArrivalFx
