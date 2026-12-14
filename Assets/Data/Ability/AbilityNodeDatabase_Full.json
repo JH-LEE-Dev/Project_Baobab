@@ -2580,11 +2580,11 @@
             "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
-            "gridX": -2,
+            "gridX": -4,
             "gridY": 5,
             "parents": [
                 {
-                    "skillType": "Shockwave1",
+                    "skillType": "ShockwaveDamage1",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -2652,7 +2652,7 @@
             "gridY": 5,
             "parents": [
                 {
-                    "skillType": "ShockwaveRange1",
+                    "skillType": "Shockwave2",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -2700,7 +2700,7 @@
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -2,
-            "gridY": 3,
+            "gridY": 5,
             "parents": [
                 {
                     "skillType": "AxeDurability1",
