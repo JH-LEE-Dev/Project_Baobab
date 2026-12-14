@@ -2016,6 +2016,7 @@ MonoBehaviour:
   gridPrefab: {fileID: 672702204642318889, guid: 8a3483086f2d1264a966af0fa32945c5, type: 3}
   transitionWaveSpeed: 7
   transitionWaveGroundMaterial: {fileID: 2100000, guid: 0a16a76b06ac4b638aa582fde3ccddf7, type: 2}
+  constellationLinePrefab: {fileID: 114000001, guid: 1a15ca6257e64fcbb114dca83a896054, type: 3}
   screenParticleMappings:
   - mapType: 2
     particlePrefab: {fileID: 7006864300503741061, guid: eecf1bf9970f49747936facdc1cea4d5, type: 3}

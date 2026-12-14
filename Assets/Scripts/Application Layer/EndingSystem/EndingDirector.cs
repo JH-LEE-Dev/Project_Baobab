@@ -156,7 +156,11 @@ public class EndingDirector : MonoBehaviour
             PlanStageBoundaries(forest.RowStep.magnitude);
             forest.BeginRoad(carRow);
         }
-        if (null != car) car.SetCarrying(true);
+        if (null != car)
+        {
+            car.SetCarrying(true);
+            car.SetStageLook(0);
+        }
         UpdateCarAndCamera(0f, true);
 
         StartCoroutine(Run());
@@ -301,6 +305,8 @@ public class EndingDirector : MonoBehaviour
             {
                 car.SetPose(ground + carPivotOffset, carSpeed);
                 forest.UpdateOcclusion(car.BodyBounds);
+                // 본편처럼 그 스테이지 차 모습으로: 전환 물결이 차 자리 칸을 바꾸는 때에 맞춰 새 나무처럼 은은히 빛나며 바뀐다.
+                car.BeginStageLook(forest.GetWaveStageAt(ground), forest.WaveGlowColor);
             }
 
             if (bCameraFollow)
@@ -433,6 +439,8 @@ public class EndingDirector : MonoBehaviour
         if (null != car)
         {
             car.SetCarrying(false);
+            // 소풍 빈터는 1스테이지(풀빛너른숲)로 돌아가므로 차도 원래 모습으로.
+            car.SetStageLook(0);
             car.Park(center + picnicCarOffset + carPivotOffset);
         }
 
