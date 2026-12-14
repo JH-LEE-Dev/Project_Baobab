@@ -454,6 +454,12 @@ public class InputReader
     /// <summary>게임플레이 입력을 지금 전달해도 되는지입니다.</summary>
     private bool CanDispatchGameplay => EInputMode.Gameplay == currentInputMode;
 
+    /// <summary>
+    /// 지금 인벤토리 키가 눌리면 가방 여닫기로 전달되는지입니다(소유자 잠금 없음 + 게임플레이 입력 모드).
+    /// 키 입력 없이 가방을 다시 여는 쪽(맵 이동 뒤 복원)이 키와 같은 조건으로 막히도록 쓴다.
+    /// </summary>
+    public bool CanDispatchInventoryKey => 0 == inventoryLockOwners.Count && CanDispatchGameplay;
+
     private void OnUICancel(InputAction.CallbackContext context)
     {
         if (false == context.performed) return;

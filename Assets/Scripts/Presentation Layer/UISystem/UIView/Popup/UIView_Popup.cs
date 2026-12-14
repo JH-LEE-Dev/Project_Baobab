@@ -148,6 +148,15 @@ public class UIView_Popup : UIView
         }
     }
 
+    /// <summary>
+    /// 이미 열린 가방을 사용자가 연 것으로 바꾼다. 상자 사정권 등으로 저절로 열린 가방이 상자에서 멀어질 때
+    /// 같이 닫히지 않게 한다(맵 이동 전에 키로 열어 둔 가방을 복원할 때, 그 사이 자동으로 이미 열려 있던 경우).
+    /// </summary>
+    public void MarkOpenedByUser()
+    {
+        isAutoOpenedByInteraction = false;
+    }
+
     // //프라이빗 메서드
 
     private void InitInventory()
