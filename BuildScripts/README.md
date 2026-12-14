@@ -76,8 +76,13 @@ Unity 에디터에서 `Tools > 빌드 > 스토어 - Steam` 과 `Tools > 빌드 >
 (또는 `- 데모`)을 각각 고릅니다. 축이 둘(스토어 × 배포)이라 두 번 고르며, 한쪽만 바꿔도
 나머지는 그대로 유지됩니다.
 
-디파인·`steam_appid.txt`·Sentry environment·GameAnalytics build 문자열이 한꺼번에
+디파인·`steam_appid.txt`·Sentry environment·GameAnalytics build 문자열·**게임 버전**이 한꺼번에
 맞춰집니다. **손으로 하나씩 바꾸지 마세요.**
+
+게임 버전은 데모와 정식이 따로 매깁니다. `Assets/Scripts/Editor/Build/ReleaseVersions.cs` 의
+`DEMO`·`FULL` 이 각 배포의 버전이고, 배포 메뉴를 고를 때 `bundleVersion` 에 써집니다.
+버전을 올릴 때는 이 파일만 고친 뒤 배포 메뉴를 다시 고르십시오. `bundleVersion` 이 이 값과
+다르면 `PlatformConsistencyGuard` 가 배포 빌드를 멈춥니다.
 
 메뉴를 누른 뒤 **스크립트 재컴파일이 끝날 때까지 기다렸다가** 빌드하세요. 바로 빌드하면
 설정과 실제 코드가 다른 물건이 나오는데, `PlatformConsistencyGuard` 가 그 상태를 잡아
@@ -297,6 +302,7 @@ butler login
 이 값입니다. Steam 쪽에서 `desc` 에 커밋 해시를 박는 습관과 같습니다.
 
 버전은 스크립트에 적지 않고 **`ProjectSettings.asset` 의 `bundleVersion` 을 직접 읽습니다.**
+(`bundleVersion` 은 배포 메뉴가 `ReleaseVersions.cs` 값으로 맞춥니다.)
 한 번 하드코딩해 뒀다가 `1.0.0` → `1.0.1` 로 올린 뒤 1.0.1 빌드를 1.0.0 으로 올릴 뻔했습니다.
 읽지 못하면 업로드하지 않고 멈춥니다 - 틀린 값으로 올리느니 안 올리는 편이 낫습니다.
 

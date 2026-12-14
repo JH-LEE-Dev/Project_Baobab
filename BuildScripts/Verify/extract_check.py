@@ -39,6 +39,14 @@ DEMO_LOCKED_IMAGE_PREFIXES = (
                                "GalaxygrainTree", "CinderTree", "LavasapTree", "ObsidianTree")]
     + ["Wood_%s_Stage%02d" % (g, s) for s in (2, 3, 4) for g in ("Gold", "Diamond", "Rainbow")]
     + ["Stage04_" + g for g in ("Gold", "Diamond", "Rainbow")]
+    # 데모 특성 트리에 없는 특성 전용 그림(DemoContentStripper, 2026-12-14 1.0.5 데모 추출 검사로 추가).
+    # 데모 공개 특성이 늘면 여기서도 빼십시오.
+    + ["HeatBar_Base", "HeatBar_AttackSpeedIcon", "HeatBar_DamageIcon"]          # 과열 게이지
+    + ["Bonfire_Back", "Bonfire_Front", "Bonfire_Shadow"]                         # 차량 휴식 구역 모닥불
+    + ["Anvil", "Axe_Throw", "ToolKit"]                                            # 차량 모루(Anvil_Repair·Anvil_Shadow 포함)
+    + ["Car_BasketCarry", "Car_BasketUnCarry", "Car_BasketUnCarryCenterPivot"]     # 소풍 바구니
+    + ["Area%02d_Icon_OutLine" % i for i in (2, 3, 4)]                            # 특성 노드 지역 아이콘
+    + ["Buff_SourceOfSpeed", "Buff_AttackRythm", "Buff_StaminaRecover"]           # 버프 아이콘
 )
 
 # 데모 빌드에 있으면 안 되는 데이터 이름 (정식판 DB)

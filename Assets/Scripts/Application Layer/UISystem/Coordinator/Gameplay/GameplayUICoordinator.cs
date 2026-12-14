@@ -26,6 +26,14 @@ public class GameplayUICoordinator
 
     private bool bInventoryOpened = false;
 
+    // 지금 열린 가방이 인벤토리 키(Tab)로 직접 연 것인지. 상자 근처·가방 꽉 참 등으로 저절로 열린 가방은 false다.
+    // 가방이 닫히면(SetInventoryOpened(false)) 함께 내려간다.
+    private bool bInventoryOpenedByKey = false;
+
+    // 맵 이동으로 HUD가 내려가던 순간 키로 연 가방이 열려 있었는지. HUD가 다 올라오면(HUDGoUpCompleted) 다시 연다.
+    // HUD가 내려가는 연출(PopupGoDown)은 그대로 가방을 닫으며 내려가고, 복원은 다 올라온 뒤에만 한다.
+    private bool bRestoreInventoryAfterHUDUp = false;
+
     /// <summary>
     /// 마지막으로 받은 교체 가용성. 가방이 닫혀 있는 동안은 교체 키가 동작하지 않으므로(OnLogSwapKeyPressed) 그 동안엔
     /// 양쪽 UI에 "대상 없음"으로 내려 보내고, 가방이 다시 열리면 같은 내용을 원래 대상으로 다시 보낸다. 안 그러면 상자
@@ -405,6 +413,7 @@ public class GameplayUICoordinator
         if (bInventoryOpened == false)
         {
             SetInventoryOpened(true);
+            bInventoryOpenedByKey = true;
             popUpUI.Show();
         }
         else
@@ -463,6 +472,9 @@ public class GameplayUICoordinator
     /// <summary>가방 열림 플래그는 반드시 여기로 바꾼다. 바뀌면 교체 안내의 대상도 함께 갱신된다.</summary>
     private void SetInventoryOpened(bool _bOpened)
     {
+        if (false == _bOpened)
+            bInventoryOpenedByKey = false;
+
         if (bInventoryOpened == _bOpened) return;
 
         bInventoryOpened = _bOpened;
@@ -666,6 +678,11 @@ public class GameplayUICoordinator
             escUI.HideImmediately();
         }
         inputManager.PauseMove(false);
+
+        // 메인 메뉴로 나가는 하강(PopupUIDown)은 맵 이동이 아니므로 가방을 기억하지 않는다. 그 하강 신호는 이 뒤에 오므로
+        // 키로 열었다는 표시를 먼저 지워 둔다(이탈 중엔 인벤토리 키가 막혀 다시 켜지지 않는다).
+        bInventoryOpenedByKey = false;
+        bRestoreInventoryAfterHUDUp = false;
 
         if (null != overUIPopupUI)
         {
@@ -1134,6 +1151,11 @@ public class GameplayUICoordinator
 
     private void PopupUIDown(PopupUIDownSignal _popupUIDownSignal)
     {
+        // 키로 연 가방이 열린 채 HUD가 내려가기 시작하면 기억해 둔다(아래 PopupGoDown이 곧 가방을 닫는다).
+        // 이미 내려가 있는 동안 한 번 더 오는 신호(사망 결과창 뒤 재도전 등)는 가방이 이미 닫혀 있어 기억을 지우므로 건너뛴다.
+        if (false == bHUDDown)
+            bRestoreInventoryAfterHUDUp = bInventoryOpened && bInventoryOpenedByKey;
+
         bHUDDown = true;
 
         DiscardPendingRegionGuide();
@@ -1182,6 +1204,8 @@ public class GameplayUICoordinator
     {
         bHUDDown = false;
 
+        RestoreInventoryAfterHUDUp();
+
         if (bWaitingIntroProductionEnd == false)
             return;
 
@@ -1190,6 +1214,40 @@ public class GameplayUICoordinator
 
         // 튜토리얼 로직(TutorialSystem)이 첫 스텝을 시작할 수 있도록 같은 시점에 알린다.
         signalHub.Publish(new TutorialIntroEndedSignal());
+    }
+
+    /// <summary>
+    /// 맵 이동 전에 키로 열어 두었던 가방을 HUD가 다 올라온 뒤 다시 연다. 인벤토리 키를 눌렀을 때와 같은 조건
+    /// (잠금 없음·게임플레이 입력 모드·로딩 아님)에서만 연다 - 그 사이 다른 창이 떠 있으면 그 위로 겹쳐 열리지 않게 접는다.
+    /// 다시 연 가방도 키로 연 것으로 친다(다음 맵 이동에서도 이어진다).
+    /// </summary>
+    private void RestoreInventoryAfterHUDUp()
+    {
+        if (false == bRestoreInventoryAfterHUDUp)
+            return;
+
+        bRestoreInventoryAfterHUDUp = false;
+
+        if (null == popUpUI)
+            return;
+
+        // 그 사이 상자 사정권 등으로 이미 저절로 열렸다면, 다시 열지 않고 키로 연 가방으로만 바꾼다.
+        if (true == bInventoryOpened && true == popUpUI.IsVisible)
+        {
+            bInventoryOpenedByKey = true;
+            popUpUI.MarkOpenedByUser();
+            return;
+        }
+
+        if (false == inputManager.CanDispatchInventoryKey)
+            return;
+
+        if (LoadingManager.Instance != null && LoadingManager.Instance.IsLoading)
+            return;
+
+        SetInventoryOpened(true);
+        bInventoryOpenedByKey = true;
+        popUpUI.Show();
     }
 
     private void TutorialStepStarted(TutorialStepStartedSignal _signal)

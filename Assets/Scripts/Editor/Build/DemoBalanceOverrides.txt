@@ -1,0 +1,60 @@
+# 데모 빌드에만 넣는 밸런스 값입니다. 정식 빌드와 에디터 플레이에는 영향이 없습니다(DemoBalanceOverrides.cs 참고).
+# 형식은 StatBaseline_Demo.txt 와 같습니다: 출처|오브젝트|필드 경로 = 값
+# 값은 1.0.4 Steam 데모(52eec329, 기준값 승인 2026-10-27)의 값입니다. 데모에서 쓰이는 공용 값 중 그 뒤 정식 밸런싱으로 바뀐 것만 적었습니다.
+# 키가 가리키는 필드를 못 찾으면 스탯 검사와 데모 빌드가 멈춥니다.
+
+# 원목 등급 가치 배율 (황금 = Fascinating 은 데모 "황금 나무 확률" 특성으로 나옴. 다이아·무지개는 함께 맞춰 둠)
+Scriptable Obj/ItemData/LogItemData/LogItemValueDataBase|LogItemValueDataBase|stateValueDatas[logState=Fascinating].valueMultiplier = 5
+Scriptable Obj/ItemData/LogItemData/LogItemValueDataBase|LogItemValueDataBase|stateValueDatas[logState=Advanced].valueMultiplier = 10
+Scriptable Obj/ItemData/LogItemData/LogItemValueDataBase|LogItemValueDataBase|stateValueDatas[logState=Perfect].valueMultiplier = 20
+
+# 원목 등급 가공량 배율 (커터 원본 + 상점 안 커터 세 줄)
+Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|logItemDurabilityDatas[logState=Fascinating].durabilityMultiplier = 3
+Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|logItemDurabilityDatas[logState=Advanced].durabilityMultiplier = 5
+Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|logItemDurabilityDatas[logState=Perfect].durabilityMultiplier = 10
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|logItemDurabilityDatas[logState=Fascinating].durabilityMultiplier = 3
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|logItemDurabilityDatas[logState=Advanced].durabilityMultiplier = 5
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|logItemDurabilityDatas[logState=Perfect].durabilityMultiplier = 10
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|logItemDurabilityDatas[logState=Fascinating].durabilityMultiplier = 3
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|logItemDurabilityDatas[logState=Advanced].durabilityMultiplier = 5
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|logItemDurabilityDatas[logState=Perfect].durabilityMultiplier = 10
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|logItemDurabilityDatas[logState=Fascinating].durabilityMultiplier = 3
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|logItemDurabilityDatas[logState=Advanced].durabilityMultiplier = 5
+Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|logItemDurabilityDatas[logState=Perfect].durabilityMultiplier = 10
+
+# 보석 나무 단계별 체력 배율 ([0] 황금)
+Prefabs/Objects/Trees/Tree|Tree:TreeObj|gemStageHealthMultipliers[0] = 2
+Prefabs/Objects/Trees/Tree|Tree:TreeObj|gemStageHealthMultipliers[1] = 3
+Prefabs/Objects/Trees/Tree|Tree:TreeObj|gemStageHealthMultipliers[2] = 3.5
+
+# 자작나무 원목 가공량 (풀빛너른숲 나무. 참나무·소나무는 바뀌지 않음, 자작나무 체력은 데모 전용 값 40 이 따로 있음)
+Scriptable Obj/ItemData/LogItemData/LogItemTypeDataBase|LogItemTypeDataBase|datas[itemType=Log,treeType=BirchTree].durability = 20
+
+# 프레스티지 레벨별 대지역 경험치
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[0] = 40
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[1] = 50
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[2] = 70
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[3] = 70
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[4] = 70
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[5] = 80
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[6] = 50
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[7] = 50
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[8] = 50
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[9] = 50
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[10] = 50
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/SkillSystem:SkillManager|experienceToLevelUp[11] = 50
+
+# 숲 시작 지점의 나무 없는 안전지대 (정식은 휴식 특성 모닥불에 맞춰 반경 6·중심 (-1, -1) 로 옮김. 데모에는 휴식 특성이 없음)
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/EnvironmentSystem/TileMapGenerator:TileMapGenerator|centerSafeZoneRadius = 5
+Prefabs/Installer/Installer/GameInstaller|GameInstaller/EnvironmentSystem/TileMapGenerator:TileMapGenerator|centerSafeZoneOffset = (0, 0)
+
+# ---- 데모에도 지금 값 그대로 넣기로 한 것(2026-12-14 결정). 일부러 되돌리지 않습니다.
+# 다시 1.0.4 동작으로 돌리려면 앞의 #을 지우십시오(곱하기 1, 더하기 0, 0이면 하한 없음).
+# 평타 판정 반경 ×1.1·반각 +8° (9d2ec935b)
+#Prefabs/Objects/Character/Character|Character/AttackComponent:AttackComponent|hitRadiusLeniency = 1
+#Prefabs/Objects/Character/Character|Character/AttackComponent:AttackComponent|hitAngleLeniency = 0
+# 커터 최소 가공 시간 0.25초 (8bd92ad2b)
+#Prefabs/Objects/Shop/Cutter|Cutter:LogCutter|minProcessingTime = 0
+#Prefabs/Objects/Shop/Shop|Shop/ProcessLine_0/Cutter:LogCutter|minProcessingTime = 0
+#Prefabs/Objects/Shop/Shop|Shop/ProcessLine_1/Cutter:LogCutter|minProcessingTime = 0
+#Prefabs/Objects/Shop/Shop|Shop/ProcessLine_2/Cutter:LogCutter|minProcessingTime = 0

@@ -24,6 +24,7 @@ public static class BuildRunner
 {
     private const string MENU_BUILD = "Tools/빌드/배포용 빌드 실행";
     private const string MENU_BUILD_TRAILER = "Tools/빌드/촬영용 빌드 실행 (트레일러)";
+    private const string ENDING_SCENE_PATH = "Assets/Scenes/EndingScene.unity";
 
     /// <summary>
     /// 촬영용 빌드에만 붙는 디파인입니다. 프로젝트 설정(ProjectSettings)에는 넣지 않고 BuildPlayerOptions.extraScriptingDefines 로
@@ -285,6 +286,9 @@ public static class BuildRunner
         for (int i = 0; i < _all.Length; i++)
         {
             if (false == _all[i].enabled) continue;
+            // 데모에는 엔딩이 없다(소풍 바구니 특성·4스테이지가 없음). 엔딩 씬을 실으면 엔딩 그림·연출이 통째로 나간다.
+            // 빌드 후 DemoContentStripper 가 엔딩 에셋이 실렸는지 다시 본다.
+            if (true == BuildInfo.IsDemo && ENDING_SCENE_PATH == _all[i].path) continue;
 
             _scenes.Add(_all[i].path);
         }

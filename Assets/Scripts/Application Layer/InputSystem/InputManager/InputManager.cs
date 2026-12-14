@@ -431,6 +431,9 @@ public class InputManager : MonoBehaviour
     /// <summary>IsInventoryKeyHeld를 Func&lt;bool&gt; 델리게이트로 넘기기 위한 메서드 그룹용 래퍼입니다.</summary>
     public bool GetInventoryKeyHeld() => IsInventoryKeyHeld;
 
+    /// <summary>지금 인벤토리 키가 가방 여닫기로 전달되는지입니다(잠금·입력 모드 반영).</summary>
+    public bool CanDispatchInventoryKey => null != inputReader && inputReader.CanDispatchInventoryKey;
+
     public void PauseInventoryKey(bool _boolean)
     {
         inputReader.PauseInventoryKey(_boolean);
