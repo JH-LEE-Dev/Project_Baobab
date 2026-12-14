@@ -105,6 +105,7 @@ python -m venv <폴더>/upy
 | 데모에서 꺼진 기능(별자리·부메랑·드론·회전 베기·과열·포자·나무 열기)과 미공개 지역·나무의 **새로 추가된** 이펙트·그림 | `DemoContentStripper` 제외 목록(사람이 새 참조를 추가해야 함) | 빌드 직후 `[DemoStrip] 데모에서 꺼진 기능·미공개 지역의 에셋이…` 오류 없음. **새 커밋에 VFX·프리팹이 추가됐으면 게임 설치기·캐릭터 프리팹의 이펙트 목록에 등록됐는지 빌드 전에 확인** |
 | 엔딩 씬·엔딩 그림·엔딩 문구 | `BuildRunner` 가 데모 빌드에서 `EndingScene` 을 빼고, `DemoContentStripper` 가 엔딩 구름 참조를 끊고 `EndingUI.json` 을 빌드 동안 Resources 밖으로 옮김 | 빌드 로그 `엔딩 문구 제외: 적용`, 빌드 직후 `[DemoStrip] 데모에서 꺼진 기능…` 오류 없음(`/Ending/`·`EndingScene`·`EndingUI` 이름 검사) |
 | 공통 데이터에 걸린 2~4스테이지 전리품·이동 연출·전리품 게이지 그림 | `DemoContentStripper.StripLootVisuals`·`StripSkyProductionThemes`·`StripRelicGauges`·`StripBuffIcons` | 빌드 로그 요약의 `전리품 그림`·`이동 연출 하늘`·`전리품 게이지`·`버프 아이콘` 수치가 0이 아님 |
+| 데모에서 꺼진 **특성 전용** 부분(차량 휴식 구역·모루·소풍 바구니, 과열 게이지, 헤이스트, 버프 아이콘, 2~4지역 아이콘, 배리어 막)과 "항상 포함 셰이더"에 등록된 꺼진 기능 셰이더 | `DemoContentStripper.StripOffroadTraitParts`·`StripHeatGauge`·`StripTentAreaIcons`·`StripBuffIcons`·`HoldAlwaysIncludedShaders` (데모 특성 DB 의 특성 명령으로 판정) | 빌드 로그 요약의 `차량 특성 부분`·`과열 게이지`·`지역 아이콘`·`항상 포함 셰이더` 수치, 추출 검사로 직전 데모와 비교 |
 | 영상·테스트용 수치(예: 충격파 50000) | `GameStatBuildGuard` (데모·정식 기준값 대조) | 빌드 전 `GameStatBuildGuard.Validate(release)` 0건 |
 
 ### 2-6. 디버그·치트·테스트 기능
@@ -163,6 +164,7 @@ git diff <직전 배포 커밋> -- ProjectSettings Packages
 | 2026-11-10 | 3스테이지 배리어 나무 HP 바 테두리(`BarrierCover.png`)를 모든 던전 공용 나무 HP 바 프리팹(`HPBar_Shield`)에 연결해 데모에 실릴 뻔함. 경로에 잠긴 이름(Starroot 등)이 없어 빌드 후 자동 검사로는 안 잡힘(커밋 전 검토로 발견) | `DemoContentStripper.StripTreeHpBarFullOnly` 가 별뿌리 숲이 막힌 데모에서 테두리 그림을 끊음(그림이 없으면 테두리를 켜지 않음) |
 | 2026-11-20 | Steam 업적 5개를 넣어(`SteamAchievementService`), 공개된 세이브 키로 세이브를 고쳐 업적을 딸 수 있게 됨 | 재검토 후 계속 수용. 업적은 외부 도구로 세이브 없이도 풀 수 있어 세이브 강화로는 못 막고, 서버 판정은 싱글 게임에 과함. 2-2 에 근거 기록 |
 | 2026-12-14 | 데모를 본편 브랜치에서 빌드하려고 1.0.4 이후 새 에셋의 참조를 훑다가, 데모 제외에 없는 경로를 찾음: 빌드 씬 목록에 추가된 엔딩 씬, 공통 데이터(전리품 성장·기둥 발광·획득 발광·희귀 전리품·전리품 아이템 DB·결과 행)에 걸린 2~4스테이지 전리품 그림, 이동 연출의 2~4스테이지 하늘, 유성우·지진 게이지, 포자·용암 나무 쓰러짐 이펙트, 과열 배율 팝업·단계별 오라·버프 아이콘, 지진 재질 | 위 항목을 데모 제외에 추가. 보석 나무 이펙트가 같이 쓰는 `M_TreeDead_Spore_Bottom*` 재질은 이름 검사 예외(`LOCKED_KEYWORD_EXCEPTIONS`) |
+| 2026-12-14 | 1.0.5 Steam 데모 빌드(427c5bfac) 직후 `[DemoStrip] 데모에서 꺼진 기능…` 오류: 회전 베기 칼날 셰이더가 "항상 포함 셰이더"(GraphicsSettings)에 등록돼 참조 없이 실림. 추출 검사로 1.0.4 데모와 비교해 이름 검사에 안 걸리는 것도 찾음: 별 계열 나무 쓰러짐 이펙트, 과열 게이지 그림, 차량 휴식 구역·모루·소풍 바구니 그림, 헤이스트 연출(별자리 낙인 재질), 버프 아이콘 3개, 2~4지역 아이콘, 배리어 막 재질. 이 빌드는 올리지 않음 | 위 항목을 데모 제외에 추가(특성 명령·지역으로 판정). 항상 포함 셰이더는 빌드 동안 목록에서 빼고 기록을 남겨 복구 때 원래 순번에 다시 넣음 |
 
 ---
 

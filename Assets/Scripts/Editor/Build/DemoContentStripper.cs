@@ -99,6 +99,13 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
     private const string STAMINA_GROUP_PREFAB_PATH = "Assets/Prefabs/UI/HUD/Buff/HUD_StaminaGroup.prefab";
     private const string BUFF_ICON_TABLE_PATH = "Assets/Prefabs/UI/HUD/Buff/HUD_BuffIconTable.asset";
 
+    // 1.0.5 데모 빌드 추출 검사(2026-12-14)에서 1.0.4 데모에 없던, 데모에서 켜지지 않는 기능의 그림·재질·셰이더가 실린 것을 찾아 끊는다.
+    private const string HUD_EQUIPMENT_PREFAB_PATH = "Assets/Prefabs/UI/HUD/Equipment/HUD_Equipment.prefab";
+    /// <summary>회전 베기 칼날 셰이더. WhirlwindVFX 가 Shader.Find 로 찾아서 "항상 포함 셰이더"에 등록돼 있다(참조가 없어도 실린다).</summary>
+    private const string WHIRLWIND_BLADE_SHADER_PATH = "Assets/Shaders/VFX/WhirlwindBlade.shader";
+    /// <summary>빌드 동안 "항상 포함 셰이더"에서 뺀 셰이더 기록(줄마다 "원래 순번\t경로"). 백업 폴더 안에 두어 복구 때 다시 넣는다.</summary>
+    private const string ALWAYS_INCLUDED_HOLD_MANIFEST = "_always_included_shaders.txt";
+
     /// <summary>엔딩 문구. Resources 라 참조가 없어도 실리므로 빌드 동안 Resources 밖으로 옮겨 둔다(엔딩 씬은 BuildRunner 가 뺀다).</summary>
     private const string ENDING_LOCALIZATION_PATH = "Assets/Resources/Localization/EndingUI.json";
     private const string ENDING_LOCALIZATION_HOLD_PATH = "Assets/Scripts/Editor/Build/_DemoBuildHold_EndingUI.json";
@@ -170,6 +177,7 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         SKY_PRODUCTION_PREFAB_PATH,
         STAMINA_GROUP_PREFAB_PATH,
         BUFF_ICON_TABLE_PATH,
+        HUD_EQUIPMENT_PREFAB_PATH,
     };
 
     public void OnPreprocessBuild(BuildReport _report)
@@ -842,6 +850,21 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         /// <summary>나무 화상은 과열 충격파·부메랑·드론 특성에서만 생깁니다. 4스테이지는 안전하게 함께 남깁니다.</summary>
         public bool burn;
 
+        /// <summary>과열 게이지(HUD_HeatGauge)는 4스테이지이거나 "산불 조심"·"예열" 특성이 있을 때만 뜬다(UIView_HUD.IsHeatGaugeRequired, InDungeonSystem).</summary>
+        public bool heatGauge;
+        /// <summary>속도의 원천(이동속도 버프·헤이스트 연출).</summary>
+        public bool sourceOfSpeed;
+        /// <summary>벌목 리듬(attackRythmSpeedMul 이 특성으로만 0보다 커진다).</summary>
+        public bool attackRythm;
+        /// <summary>차량 휴식 구역(모닥불·회복 타원·+ 연출). staminaRecoverAmount 가 특성으로만 0보다 커진다(StaminaRecoverCircle).</summary>
+        public bool restArea;
+        /// <summary>차량 모루(수리). bRepairBoxUnlocked 가 특성으로만 켜진다(OffroadVehicleObj.ResetRepairBox).</summary>
+        public bool repair;
+        /// <summary>소풍 바구니(엔딩 특성). 없으면 원래 짐칸 그림을 쓴다(OffroadContainerVComponent).</summary>
+        public bool picnicBasket;
+        /// <summary>헤이스트 연출(캐릭터 VFX "Haste")은 속도의 원천·별길 걸음 버프 동안만 나온다(Character.HasteStarted).</summary>
+        public bool haste;
+
         public bool MapReachable(int _mapType) => _mapType <= (int)maxMap;
     }
 
@@ -877,12 +900,17 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         int _sky = StripSkyProductionThemes(_scope);
         int _gauge = StripRelicGauges(_scope);
         int _buff = StripBuffIcons(_scope);
+        int _offroadTrait = StripOffroadTraitParts(_scope);
+        int _heatGauge = StripHeatGauge(_scope);
+        int _areaIcons = StripTentAreaIcons(_scope);
+        int _alwaysShaders = HoldAlwaysIncludedShaders(_scope);
 
         CollectLockedPathKeywords(_scope);
 
         return $"효과음 {_sfx}개, 설치 프리팹 {_installer}곳, 캐릭터 {_character}곳, 나무 {_tree}곳, 차량 {_offroad}곳, 나무 HP 바 {_hpBar}곳, " +
                $"스킬트리 아이콘 {_icons}개, 원목 아이콘 {_logIcons}개, 실드 회복 {_regen}개, " +
-               $"전리품 그림 {_loot}곳, 이동 연출 하늘 {_sky}곳, 전리품 게이지 {_gauge}곳, 버프 아이콘 {_buff}개";
+               $"전리품 그림 {_loot}곳, 이동 연출 하늘 {_sky}곳, 전리품 게이지 {_gauge}곳, 버프 아이콘 {_buff}개, " +
+               $"차량 특성 부분 {_offroadTrait}곳, 과열 게이지 {_heatGauge}곳, 지역 아이콘 {_areaIcons}개, 항상 포함 셰이더 {_alwaysShaders}개";
     }
 
     /// <summary>
@@ -967,6 +995,13 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         _scope.ember = _scope.heat || _c.Contains(SkillCommandType.EmberEverywhere);
         _scope.overheat = _overheatTraits || _scope.ember;
         _scope.burn = _overheatTraits || _scope.heat;
+        _scope.heatGauge = _scope.heat || _c.Contains(SkillCommandType.EmberEverywhere) || _c.Contains(SkillCommandType.Preheat);
+        _scope.sourceOfSpeed = _c.Contains(SkillCommandType.SourceOfSpeed);
+        _scope.attackRythm = _c.Contains(SkillCommandType.AttackRythm);
+        _scope.restArea = _c.Contains(SkillCommandType.StaminaRecover);
+        _scope.repair = _c.Contains(SkillCommandType.Repair);
+        _scope.picnicBasket = _c.Contains(SkillCommandType.PicnicBasket);
+        _scope.haste = _scope.sourceOfSpeed || _scope.constellation || _c.Contains(SkillCommandType.StarPathSpeedBoost);
 
         return _scope;
     }
@@ -1065,6 +1100,8 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         if (false == _s.MapReachable((int)MapType.StarrootForest)) { _dropTags.Add("TreeBarrierSparkEffect"); _dropTags.Add("TreeBarrierShatterEffect"); }
         // 포자·용암 나무 쓰러짐 이펙트(VFX_TreeDead_Spore/Magma/MagmaBlast, 1.0.4 이후 추가). 그 나무가 데모에 없다.
         if (false == _s.spore) { _dropTags.Add("TreeDeadEffect_SporeTop"); _dropTags.Add("TreeDeadEffect_SporeBottom"); }
+        // 별 계열(별뿌리·달무리·은하알 나무) 쓰러짐 이펙트(VFX_TreeDead_Star, 2026-11-11 추가). 1.0.5 데모 빌드 추출 검사에서 빠진 것을 찾음.
+        if (false == _s.MapReachable((int)MapType.StarrootForest)) { _dropTags.Add("TreeDeadEffect_StarTop"); _dropTags.Add("TreeDeadEffect_StarBottom"); }
         if (false == _s.heat)
         {
             _dropTags.Add("TreeDeadEffect_MagmaTop"); _dropTags.Add("TreeDeadEffect_MagmaBottom");
@@ -1142,6 +1179,12 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
             _n += EditComponents(_root, "VFXComponent", CHARACTER_PREFAB_PATH, _so => ClearVfxPoolEntries(_so, new HashSet<string> { "OverheatLoopEffect", "OverheatLoopEffect_Stage1", "OverheatLoopEffect_Stage2" }));
         }
 
+        // 헤이스트 연출(VFX_Haste, 별자리 낙인 재질을 같이 씀). 이동속도 버프 특성이 없으면 나오지 않는다.
+        if (false == _s.haste)
+        {
+            _n += EditComponents(_root, "VFXComponent", CHARACTER_PREFAB_PATH, _so => ClearVfxPoolEntries(_so, new HashSet<string> { "Haste" }));
+        }
+
         return _n;
     }
 
@@ -1179,6 +1222,12 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
 
         if (false == _s.burn) _n += EditComponents(_root, "VFX_TreeBurn", TREE_PREFAB_PATH, _so => ClearRef(_so, "burnMaterial"));
 
+        // 3스테이지 배리어 막(VFX_TreeBarrier, 꺼진 채로 있다가 배리어 나무에서만 켜짐)의 재질.
+        if (false == _s.MapReachable((int)MapType.StarrootForest))
+        {
+            _n += ClearAssetRefsUnder(_root, "VFX_TreeBarrier", TREE_PREFAB_PATH);
+        }
+
         return _n;
     }
 
@@ -1193,6 +1242,88 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
             int _c = 0;
             if (false == _s.MapReachable((int)MapType.StarrootForest)) { _c += ClearRef(_so, "darkBaseSprite"); _c += ClearRef(_so, "darkWheelSprite"); }
             if (false == _s.MapReachable((int)MapType.MagmaForest)) { _c += ClearRef(_so, "cinderBaseSprite"); _c += ClearRef(_so, "cinderWheelSprite"); }
+            return _c;
+        });
+    }
+
+    /// <summary>
+    /// 원정 차량의 특성 전용 부분입니다. 모두 특성이 없으면 켜지지 않습니다.
+    /// - 휴식 구역(RestAreaVisual: 모닥불·회복 타원·+ 연출). Awake 에서 닫힌 상태(렌더러 끔·모닥불 꺼짐)로 시작합니다.
+    /// - 모루(RepairBox: 모루·도끼 던지기·수리 게이지·불꽃·수리 키트 HUD). 잠겨 있으면 오브젝트째 꺼집니다.
+    /// - 소풍 바구니 그림(OffroadContainerVComponent). 그림이 없으면 원래 짐칸 그림을 씁니다.
+    /// </summary>
+    private static int StripOffroadTraitParts(DemoFeatureScope _s)
+    {
+        GameObject _root = AssetDatabase.LoadAssetAtPath<GameObject>(OFFROAD_PREFAB_PATH);
+        if (null == _root) return MissingAsset(OFFROAD_PREFAB_PATH);
+
+        int _n = 0;
+        if (false == _s.restArea) _n += ClearAssetRefsUnder(_root, "RestAreaVisual", OFFROAD_PREFAB_PATH);
+        if (false == _s.repair) _n += ClearAssetRefsUnder(_root, "RepairBox", OFFROAD_PREFAB_PATH);
+        if (false == _s.picnicBasket)
+        {
+            _n += EditComponents(_root, "OffroadContainerVComponent", OFFROAD_PREFAB_PATH, _so =>
+                ClearRef(_so, "picnicBasketJumpSprite") + ClearRef(_so, "picnicBasketOpenSprite") + ClearRef(_so, "picnicBasketCarriedSprite"));
+        }
+
+        return _n;
+    }
+
+    /// <summary>
+    /// 장비 HUD 의 과열 게이지 그림입니다. 데모에서는 뜨지 않으므로(DemoFeatureScope.heatGauge) 그림·재질을 끊고,
+    /// 첫 초기화 전에 빈 이미지가 한 번이라도 그려지지 않게 표시 루트를 꺼 둡니다(SetVisible 이 다시 켤 일은 없음).
+    /// </summary>
+    private static int StripHeatGauge(DemoFeatureScope _s)
+    {
+        if (true == _s.heatGauge) return 0;
+
+        GameObject _root = AssetDatabase.LoadAssetAtPath<GameObject>(HUD_EQUIPMENT_PREFAB_PATH);
+        if (null == _root) return MissingAsset(HUD_EQUIPMENT_PREFAB_PATH);
+
+        int _n = ClearAssetRefsUnder(_root, "HUD_HeatGauge", HUD_EQUIPMENT_PREFAB_PATH);
+
+        Component[] _all = _root.GetComponentsInChildren<Component>(true);
+        for (int i = 0; i < _all.Length; i++)
+        {
+            if (null == _all[i] || "HUD_HeatGauge" != _all[i].GetType().Name) continue;
+
+            GameObject _visual = new SerializedObject(_all[i]).FindProperty("visualRoot")?.objectReferenceValue as GameObject;
+            if (null == _visual || false == _visual.activeSelf) continue;
+
+            Backup(HUD_EQUIPMENT_PREFAB_PATH);
+            _visual.SetActive(false);
+            EditorUtility.SetDirty(_visual);
+            _n++;
+        }
+
+        return _n;
+    }
+
+    /// <summary>
+    /// 특성 화면 노드의 2~4지역 아이콘입니다. 그 지역 기믹 특성 노드에만 붙고(SkillManager.GetGimmickRegion), 데모 특성 트리에는 그 노드가 없습니다.
+    /// 칸 수는 그대로 두고(순번이 지역 번호) 그림만 끊습니다.
+    /// </summary>
+    private static int StripTentAreaIcons(DemoFeatureScope _s)
+    {
+        GameObject _root = AssetDatabase.LoadAssetAtPath<GameObject>(TENT_UI_PREFAB_PATH);
+        if (null == _root) return MissingAsset(TENT_UI_PREFAB_PATH);
+
+        MapType[] _regionMaps = { MapType.FluffySporeForest, MapType.StarrootForest, MapType.MagmaForest };
+
+        return EditComponents(_root, "UI_TentAbilityComponent", TENT_UI_PREFAB_PATH, _so =>
+        {
+            SerializedProperty _list = _so.FindProperty("outlineAreaIcons");
+            int _c = 0;
+            for (int i = 0; null != _list && i < _list.arraySize && i < _regionMaps.Length; i++)
+            {
+                if (true == _s.MapReachable((int)_regionMaps[i])) continue;
+
+                SerializedProperty _e = _list.GetArrayElementAtIndex(i);
+                if (null == _e.objectReferenceValue) continue;
+
+                _e.objectReferenceValue = null;
+                _c++;
+            }
             return _c;
         });
     }
@@ -1463,6 +1594,9 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         HashSet<int> _drop = new HashSet<int>();
         if (false == _s.ember) _drop.Add((int)EBuffHudId.OverHeat);
         if (false == _s.constellation) _drop.Add((int)EBuffHudId.StarPathSpeedBoost);
+        if (false == _s.sourceOfSpeed) _drop.Add((int)EBuffHudId.SourceOfSpeed);
+        if (false == _s.attackRythm) _drop.Add((int)EBuffHudId.AttackRythm);
+        if (false == _s.restArea) _drop.Add((int)EBuffHudId.StaminaRecover);
         if (0 == _drop.Count) return 0;
 
         SerializedObject _so = new SerializedObject(_table);
@@ -1750,6 +1884,143 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         return 1;
     }
 
+    /// <summary>
+    /// 이름이 _typeName 인 컴포넌트가 붙은 오브젝트 아래(자신 포함)의 모든 컴포넌트에서, 다른 에셋의 그림·텍스처·재질·셰이더·소리·프리팹 참조를 끊습니다.
+    /// 같은 프리팹 안의 오브젝트 참조(중첩 프리팹 내부 포함)와 스크립트·메시는 건드리지 않습니다.
+    /// 데모에서 켜지지 않는 부분에만 쓰십시오. 켜지는 부분에 쓰면 빈 그림·분홍 재질이 보입니다.
+    /// </summary>
+    private static int ClearAssetRefsUnder(GameObject _root, string _typeName, string _assetPath)
+    {
+        Component[] _owners = _root.GetComponentsInChildren<Component>(true);
+        int _found = 0;
+        int _total = 0;
+
+        for (int i = 0; i < _owners.Length; i++)
+        {
+            if (null == _owners[i] || _typeName != _owners[i].GetType().Name) continue;
+
+            _found++;
+            Component[] _parts = _owners[i].GetComponentsInChildren<Component>(true);
+
+            for (int j = 0; j < _parts.Length; j++)
+            {
+                if (null == _parts[j] || _parts[j] is Transform) continue;
+                // 타일맵은 타일 에셋과 그 그림을 짝으로 들고 있고, 발자국 충돌(TilemapFootprintCollider)도 이것으로 만든다. 그림만 끊으면 짝이 어긋난다.
+                if ("Tilemap" == _parts[j].GetType().Name || "TilemapRenderer" == _parts[j].GetType().Name) continue;
+
+                SerializedObject _so = new SerializedObject(_parts[j]);
+                SerializedProperty _it = _so.GetIterator();
+                int _changed = 0;
+
+                while (true == _it.Next(true))
+                {
+                    if (SerializedPropertyType.ObjectReference != _it.propertyType) continue;
+
+                    UnityEngine.Object _ref = _it.objectReferenceValue;
+                    if (null == _ref) continue;
+                    if (false == (_ref is Sprite || _ref is Texture || _ref is Material || _ref is Shader || _ref is AudioClip || _ref is GameObject)) continue;
+
+                    string _refPath = AssetDatabase.GetAssetPath(_ref);
+                    if (true == string.IsNullOrEmpty(_refPath) || _refPath == _assetPath) continue;
+
+                    _it.objectReferenceValue = null;
+                    _changed++;
+                }
+
+                if (0 == _changed) continue;
+
+                Backup(_assetPath);
+                _so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(_parts[j]);
+                _total += _changed;
+            }
+        }
+
+        if (0 == _found) MissingComponent(_assetPath, _typeName);
+
+        return _total;
+    }
+
+    /// <summary>
+    /// "항상 포함 셰이더"(GraphicsSettings)에서 데모에서 꺼진 기능의 셰이더를 빌드 동안 뺍니다.
+    /// 기록을 먼저 남기고 빼므로, 빌드가 중간에 죽어도 RestoreAlwaysIncludedShaders 가 원래 순번에 다시 넣습니다.
+    /// 지금은 회전 베기 칼날 셰이더 하나입니다(WhirlwindVFX 는 셰이더가 없으면 연출을 건너뜀).
+    /// </summary>
+    private static int HoldAlwaysIncludedShaders(DemoFeatureScope _s)
+    {
+        if (true == _s.whirlwind) return 0;
+
+        Shader _shader = AssetDatabase.LoadAssetAtPath<Shader>(WHIRLWIND_BLADE_SHADER_PATH);
+        if (null == _shader) return MissingAsset(WHIRLWIND_BLADE_SHADER_PATH);
+
+        SerializedObject _gs = new SerializedObject(UnityEngine.Rendering.GraphicsSettings.GetGraphicsSettings());
+        SerializedProperty _list = _gs.FindProperty("m_AlwaysIncludedShaders");
+        if (null == _list || false == _list.isArray)
+        {
+            ReportFailure("[DemoStrip] GraphicsSettings 의 항상 포함 셰이더 목록을 읽지 못했습니다.");
+            return 0;
+        }
+
+        int _held = 0;
+        for (int i = _list.arraySize - 1; i >= 0; i--)
+        {
+            if (_list.GetArrayElementAtIndex(i).objectReferenceValue != _shader) continue;
+
+            File.AppendAllText(Path.Combine(BackupDirectory, ALWAYS_INCLUDED_HOLD_MANIFEST), $"{i}\t{WHIRLWIND_BLADE_SHADER_PATH}\n");
+
+            int _before = _list.arraySize;
+            _list.GetArrayElementAtIndex(i).objectReferenceValue = null;
+            _list.DeleteArrayElementAtIndex(i);
+            if (_list.arraySize == _before) _list.DeleteArrayElementAtIndex(i);
+            _held++;
+        }
+
+        if (0 == _held) return 0;
+
+        _gs.ApplyModifiedPropertiesWithoutUndo();
+        return _held;
+    }
+
+    /// <summary>HoldAlwaysIncludedShaders 가 뺀 셰이더를 원래 순번에 다시 넣고 GraphicsSettings 를 저장합니다.</summary>
+    private static List<string> RestoreAlwaysIncludedShaders(string _backupDir)
+    {
+        List<string> _restored = new List<string>();
+        string _manifest = Path.Combine(_backupDir, ALWAYS_INCLUDED_HOLD_MANIFEST);
+        if (false == File.Exists(_manifest)) return _restored;
+
+        UnityEngine.Object _settings = UnityEngine.Rendering.GraphicsSettings.GetGraphicsSettings();
+        SerializedObject _gs = new SerializedObject(_settings);
+        SerializedProperty _list = _gs.FindProperty("m_AlwaysIncludedShaders");
+
+        // 기록은 뒤 순번부터 남겼으므로, 거꾸로 읽어 앞 순번부터 넣어야 원래 자리가 맞는다.
+        string[] _lines = File.ReadAllLines(_manifest);
+        for (int i = _lines.Length - 1; i >= 0; i--)
+        {
+            string[] _cols = _lines[i].Split('\t');
+            if (2 != _cols.Length || false == int.TryParse(_cols[0], out int _index)) continue;
+
+            Shader _shader = AssetDatabase.LoadAssetAtPath<Shader>(_cols[1]);
+            if (null == _shader || null == _list) continue;
+
+            bool _present = false;
+            for (int j = 0; j < _list.arraySize; j++) _present |= _list.GetArrayElementAtIndex(j).objectReferenceValue == _shader;
+            if (true == _present) continue;
+
+            _index = Mathf.Clamp(_index, 0, _list.arraySize);
+            _list.InsertArrayElementAtIndex(_index);
+            _list.GetArrayElementAtIndex(_index).objectReferenceValue = _shader;
+            _restored.Add("GraphicsSettings 항상 포함 셰이더: " + _cols[1]);
+        }
+
+        if (0 < _restored.Count)
+        {
+            _gs.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssetIfDirty(_settings);
+        }
+
+        return _restored;
+    }
+
     /// <summary>VFXComponent.vfxPoolDataList 에서 태그가 맞는 항목의 프리팹만 끊습니다(항목 자체는 남김).</summary>
     private static int ClearVfxPoolEntries(SerializedObject _so, HashSet<string> _tags)
     {
@@ -1981,6 +2252,7 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         // 이름을 바꿔 둔 폴더부터 되돌린다. 아래 파일 복구와 무관하지만, 기록 파일이 백업 폴더 안에 있어
         // 폴더를 지우기 전에 읽어야 한다.
         List<string> _restored = RestoreHeldFolders(_dir);
+        _restored.AddRange(RestoreAlwaysIncludedShaders(_dir));
 
         // .asset 뿐 아니라 .prefab도 백업되므로 전부 훑는다.
         // 이름이 복구 대상 표에 없는 파일은 아래에서 건너뛴다.
