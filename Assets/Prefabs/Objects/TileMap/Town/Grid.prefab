@@ -7393,6 +7393,93 @@ TilemapRenderer:
   m_SortOrder: 3
   m_Mode: 0
   m_DetectChunkCullingBounds: 0
+--- !u!1 &1255277186855983226
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6350945309066896140}
+  - component: {fileID: 5973443400117656881}
+  m_Layer: 9
+  m_Name: BridgeWidenCollider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6350945309066896140
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1255277186855983226}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1367479754488256494}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!60 &5973443400117656881
+PolygonCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1255277186855983226}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_CompositeOperation: 3
+  m_CompositeOrder: 1
+  m_Offset: {x: 0, y: 0}
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0, y: 0}
+    oldSize: {x: 0, y: 0}
+    newSize: {x: 0, y: 0}
+    adaptiveTilingThreshold: 0
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  m_Points:
+    m_Paths:
+    - - {x: -0.925, y: -0.31875}
+      - {x: 1.075, y: 0.68125}
+      - {x: 0.975, y: 0.73125}
+      - {x: -1.025, y: -0.26875}
+    - - {x: -0.475, y: 0.45625}
+      - {x: 0.525, y: 0.95625}
+      - {x: 0.425, y: 1.00625}
+      - {x: -0.575, y: 0.50625}
+  m_UseDelaunayMesh: 1
 --- !u!1 &1409278445608697547
 GameObject:
   m_ObjectHideFlags: 0
@@ -156289,7 +156376,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 6350945309066896140}
   m_Father: {fileID: 3516376302253934732}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1839735485 &1134993418777910903
@@ -217680,6 +217768,24 @@ CompositeCollider2D:
         Y: -70312496
       - X: 15000000
         Y: -80312496
+  - m_Collider: {fileID: 5973443400117656881}
+    m_ColliderPaths:
+    - - X: 5250000
+        Y: 9562500
+      - X: 4250000
+        Y: 10062500
+      - X: -5750000
+        Y: 5062500
+      - X: -4750000
+        Y: 4562500
+    - - X: 10750000
+        Y: 6812500
+      - X: 9750000
+        Y: 7312500
+      - X: -10250000
+        Y: -2687500
+      - X: -9250000
+        Y: -3187500
   m_CompositePaths:
     m_Paths:
     - - {x: -21.500011, y: -17.531244}
@@ -218147,8 +218253,8 @@ CompositeCollider2D:
       - {x: -3.4999385, y: 1.4687191}
       - {x: -1.9999882, y: 0.7187559}
       - {x: -1.4999882, y: 0.9687441}
-      - {x: -0.4999882, y: 0.4687559}
-      - {x: 0.4999383, y: 0.96878093}
+      - {x: -0.5749882, y: 0.5062559}
+      - {x: 0.4249383, y: 1.0062809}
       - {x: -0.5000118, y: 1.4687442}
       - {x: -1.0000118, y: 1.218756}
       - {x: -2.9999382, y: 2.2187808}
@@ -218180,8 +218286,8 @@ CompositeCollider2D:
       - {x: 18.499937, y: -8.0312805}
     - - {x: -0.0000118, y: -0.7812442}
       - {x: 1.9999384, y: 0.2187809}
-      - {x: 0.9999882, y: 0.7187442}
-      - {x: -0.9999383, y: -0.2812809}
+      - {x: 1.0749882, y: 0.6812442}
+      - {x: -0.9249383, y: -0.3187809}
     - - {x: -11.499989, y: -12.531244}
       - {x: -11.999939, y: -12.281219}
       - {x: -11.000062, y: -11.781219}
