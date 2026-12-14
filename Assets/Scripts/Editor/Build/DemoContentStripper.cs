@@ -105,6 +105,9 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
     private const string WHIRLWIND_BLADE_SHADER_PATH = "Assets/Shaders/VFX/WhirlwindBlade.shader";
     /// <summary>빌드 동안 "항상 포함 셰이더"에서 뺀 셰이더 기록(줄마다 "원래 순번\t경로"). 백업 폴더 안에 두어 복구 때 다시 넣는다.</summary>
     private const string ALWAYS_INCLUDED_HOLD_MANIFEST = "_always_included_shaders.txt";
+    private const string GRAPHICS_SETTINGS_PATH = "ProjectSettings/GraphicsSettings.asset";
+    /// <summary>복구 대상 표(TRACKED_ASSET_PATHS)에 없는 이름이라 일반 파일 복구 루프는 건너뛰고, RestoreAlwaysIncludedShaders 만 씁니다.</summary>
+    private const string GRAPHICS_SETTINGS_BACKUP_NAME = "_GraphicsSettings.asset.bak";
 
     /// <summary>엔딩 문구. Resources 라 참조가 없어도 실리므로 빌드 동안 Resources 밖으로 옮겨 둔다(엔딩 씬은 BuildRunner 가 뺀다).</summary>
     private const string ENDING_LOCALIZATION_PATH = "Assets/Resources/Localization/EndingUI.json";
@@ -1263,7 +1266,8 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         if (false == _s.picnicBasket)
         {
             _n += EditComponents(_root, "OffroadContainerVComponent", OFFROAD_PREFAB_PATH, _so =>
-                ClearRef(_so, "picnicBasketJumpSprite") + ClearRef(_so, "picnicBasketOpenSprite") + ClearRef(_so, "picnicBasketCarriedSprite"));
+                ClearRef(_so, "picnicBasketJumpSprite") + ClearRef(_so, "picnicBasketOpenSprite") + ClearRef(_so, "picnicBasketCarriedSprite") +
+                ClearRef(_so, "picnicBasketAnimator")); // 열고 닫는 애니메이션도 바구니 그림을 쓴다. 없으면 원래 상자 애니메이터를 쓴다.
         }
 
         return _n;
@@ -1966,6 +1970,10 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         {
             if (_list.GetArrayElementAtIndex(i).objectReferenceValue != _shader) continue;
 
+            // 설정 파일 원본도 떠 둔다. 아래 저장(SaveAssets)이 뺀 목록을 디스크에 쓰므로, 복구 때 메모리와 파일을 둘 다 되돌린다.
+            string _fileBackup = Path.Combine(BackupDirectory, GRAPHICS_SETTINGS_BACKUP_NAME);
+            if (false == File.Exists(_fileBackup)) File.Copy(ToAbsolute(GRAPHICS_SETTINGS_PATH), _fileBackup, true);
+
             File.AppendAllText(Path.Combine(BackupDirectory, ALWAYS_INCLUDED_HOLD_MANIFEST), $"{i}\t{WHIRLWIND_BLADE_SHADER_PATH}\n");
 
             int _before = _list.arraySize;
@@ -2012,11 +2020,11 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
             _restored.Add("GraphicsSettings 항상 포함 셰이더: " + _cols[1]);
         }
 
-        if (0 < _restored.Count)
-        {
-            _gs.ApplyModifiedPropertiesWithoutUndo();
-            AssetDatabase.SaveAssetIfDirty(_settings);
-        }
+        if (0 < _restored.Count) _gs.ApplyModifiedPropertiesWithoutUndo();
+
+        // 메모리를 되돌린 뒤 파일도 원본으로 덮는다(SaveAssetIfDirty 는 프로젝트 설정을 쓰지 않는다).
+        string _fileBackup = Path.Combine(_backupDir, GRAPHICS_SETTINGS_BACKUP_NAME);
+        if (true == File.Exists(_fileBackup)) File.Copy(_fileBackup, ToAbsolute(GRAPHICS_SETTINGS_PATH), true);
 
         return _restored;
     }
