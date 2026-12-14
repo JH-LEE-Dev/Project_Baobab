@@ -16,6 +16,7 @@ using UnityEngine.UI;
 //    비교 기준은 직전 프레임이 아니라 메시를 만든 순간이라 오차가 쌓이지 않는다.
 //    색·스프라이트 등 다른 변경은 SetVerticesDirty를 직접 부르므로 원래대로 다시 만든다.
 //    줌처럼 전부 다시 만들어야 하는 프레임에서는 판정이 연달아 "다시 만들기"로 나오므로, 그 프레임의 나머지는 판정하지 않는다.
+//    가로·세로 채움(Filled) Image도 메시가 보정 사각형과 채움 설정으로만 정해지므로 같은 판정을 쓴다(채움 끝이 화면 반 픽셀 근처면 제외, TryPopulateLinearFilledSprite).
 //
 // 2) 보정 사각형을 같은 자리에 겹친 그림끼리 나눠 쓴다.
 //    보정 사각형을 구하는 호출은 깊은 계층에서 비싸다(원래 재생성 비용의 절반쯤). 보정 사각형은 자기 로컬 사각형과
@@ -387,10 +388,114 @@ public class PixelStableImage : Image
 
     protected override void OnPopulateMesh(VertexHelper _toFill)
     {
-        if (isUpdatingGeometry && TryPopulateSimpleSprite(_toFill))
+        if (isUpdatingGeometry && (TryPopulateSimpleSprite(_toFill) || TryPopulateLinearFilledSprite(_toFill)))
             return;
 
         base.OnPopulateMesh(_toFill);
+    }
+
+    // 가로·세로 채움(Filled) Image(2026-12-14, 특성 노드 진행 바·희귀 프레임). Image.GenerateFilledSprite의 가로·세로 경로(GetDrawingDimensions + 잘라 끝내기 + AddQuad)와 같은 식·같은 순서로 만든다.
+    // 다른 점은 단순 스프라이트와 같이 픽셀 보정 사각형을 나눠 쓰는 것 하나다(원래 경로도 보정 사각형을 한 번 구하므로 재생성 비용은 늘지 않는다).
+    // 메시는 보정 사각형과 채움 설정·스프라이트 UV로만 정해지고, 채움 설정·스프라이트가 바뀌면 Image가 SetVerticesDirty를 직접 불러 원래대로 다시 만든다.
+    // 단순 스프라이트와 달리 채움 끝(잘린 쪽 변)은 보정 사각형 꼭짓점이 아니다. 화면에서 그 변이 반 픽셀(픽셀 중심) 근처면
+    // 부동소수 오차로 칠해지는 줄이 갈릴 수 있으므로, 그때는 메시만 만들고 다음에 그대로 둘 근거(보정 사각형)는 적지 않는다(늘 다시 만든다).
+    // 비율 유지·원형 채움·여백 있는 스프라이트·스프라이트 없음은 원래 Image가 만든다.
+    private bool TryPopulateLinearFilledSprite(VertexHelper _toFill)
+    {
+        if (Type.Filled != type || preserveAspect)
+            return false;
+
+        FillMethod method = fillMethod;
+        if (FillMethod.Horizontal != method && FillMethod.Vertical != method)
+            return false;
+
+        Sprite activeSprite = overrideSprite;
+        if (null == activeSprite)
+            return false;
+
+        Vector4 padding = DataUtility.GetPadding(activeSprite);
+        if (0f != padding.x || 0f != padding.y || 0f != padding.z || 0f != padding.w)
+            return false;
+
+        _toFill.Clear();
+
+        float amount = fillAmount;
+        if (amount < 0.001f)
+            return true;
+
+        Vector2 size = new Vector2(activeSprite.rect.width, activeSprite.rect.height);
+        Rect r = GetSharedPixelAdjustedRect();
+
+        int spriteW = Mathf.RoundToInt(size.x);
+        int spriteH = Mathf.RoundToInt(size.y);
+
+        Vector4 v = new Vector4(
+            padding.x / spriteW,
+            padding.y / spriteH,
+            (spriteW - padding.z) / spriteW,
+            (spriteH - padding.w) / spriteH);
+
+        v = new Vector4(
+            r.x + r.width * v.x,
+            r.y + r.height * v.y,
+            r.x + r.width * v.z,
+            r.y + r.height * v.w);
+
+        Vector4 outer = DataUtility.GetOuterUV(activeSprite);
+        float tx0 = outer.x;
+        float ty0 = outer.y;
+        float tx1 = outer.z;
+        float ty1 = outer.w;
+        int origin = fillOrigin;
+
+        if (FillMethod.Horizontal == method)
+        {
+            float fill = (tx1 - tx0) * amount;
+            if (1 == origin)
+            {
+                v.x = v.z - (v.z - v.x) * amount;
+                tx0 = tx1 - fill;
+            }
+            else
+            {
+                v.z = v.x + (v.z - v.x) * amount;
+                tx1 = tx0 + fill;
+            }
+        }
+        else
+        {
+            float fill = (ty1 - ty0) * amount;
+            if (1 == origin)
+            {
+                v.y = v.w - (v.w - v.y) * amount;
+                ty0 = ty1 - fill;
+            }
+            else
+            {
+                v.w = v.y + (v.w - v.y) * amount;
+                ty1 = ty0 + fill;
+            }
+        }
+
+        Color32 color32 = color;
+        _toFill.AddVert(new Vector3(v.x, v.y), color32, new Vector3(tx0, ty0));
+        _toFill.AddVert(new Vector3(v.x, v.w), color32, new Vector3(tx0, ty1));
+        _toFill.AddVert(new Vector3(v.z, v.w), color32, new Vector3(tx1, ty1));
+        _toFill.AddVert(new Vector3(v.z, v.y), color32, new Vector3(tx1, ty0));
+
+        _toFill.AddTriangle(0, 1, 2);
+        _toFill.AddTriangle(2, 3, 0);
+
+        // 채움 끝의 화면 위치는 보정 사각형 꼭짓점(화면 픽셀 경계)에서 (길이 x 채움) 화면 픽셀만큼 떨어진 곳이다. NaN · 무한대면 IsNearHalfPixel이 참이라 적지 않는다.
+        float extent = FillMethod.Vertical == method ? r.height : r.width;
+        if (false == IsNearHalfPixel(extent * amount * GetSharedPixelsPerUnit()))
+        {
+            capturedMin = new Vector2(r.xMin, r.yMin);
+            capturedMax = new Vector2(r.xMax, r.yMax);
+            hasCapturedBounds = true;
+        }
+
+        return true;
     }
 
     protected override void OnDisable()
