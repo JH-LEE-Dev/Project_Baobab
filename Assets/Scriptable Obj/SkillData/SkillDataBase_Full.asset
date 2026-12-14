@@ -1537,7 +1537,7 @@ MonoBehaviour:
     - skillCommandType: 103
       amountCurve:
         type: 3
-        baseValue: 0.3
+        baseValue: 0.45
         manualValues: []
     prerequisiteSkills: 72000000
   - skillType: 141
@@ -3106,7 +3106,7 @@ MonoBehaviour:
     - skillCommandType: 102
       amountCurve:
         type: 3
-        baseValue: 0.5
+        baseValue: 0.75
         manualValues: []
     prerequisiteSkills: 71000000
   - skillType: 63
