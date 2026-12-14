@@ -2643,7 +2643,7 @@ MonoBehaviour:
         type: 3
         baseValue: 20
         manualValues: []
-    prerequisiteSkills: 15000000
+    prerequisiteSkills: 16000000
   - skillType: 26
     maxLevel: 4
     cost:
@@ -2715,7 +2715,7 @@ MonoBehaviour:
         type: 3
         baseValue: 30
         manualValues: []
-    prerequisiteSkills: 17000000
+    prerequisiteSkills: 28000000
   - skillType: 27
     maxLevel: 1
     cost:
