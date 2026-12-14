@@ -214,6 +214,14 @@ public struct SettingsData
     /// </summary>
     public ECharacterHighlightColor characterHighlightColor;
 
+    /// <summary>
+    /// 창 모드에서 마우스 커서를 게임 창 안에 가둘지입니다. (기본 Off)
+    /// 전체 화면에서는 이 값과 상관없이 가두지 않습니다. 실제 적용은 SettingsManager.ApplyConfineCursorSetting·UpdateCursorConfine가 합니다.
+    /// gamepadIconPreference와 같은 이유로 SettingsRepository 버전을 올리지 않았습니다.
+    /// 기본값이 0(Off)이라 키가 없는 구버전 파일도 그대로 "끔"으로 읽히므로 키 존재 확인 보정이 필요 없습니다.
+    /// </summary>
+    public EOnOff confineCursorInWindow;
+
     public const float SLIDER_MIN = 0f;
     public const float SLIDER_MAX = 100f;
 
@@ -280,7 +288,8 @@ public struct SettingsData
             hapticStrength = SLIDER_MAX,
             virtualCursorSensitivity = SLIDER_CENTER_DEFAULT,
             characterHighlight = ECharacterHighlight.Off,
-            characterHighlightColor = ECharacterHighlightColor.White
+            characterHighlightColor = ECharacterHighlightColor.White,
+            confineCursorInWindow = EOnOff.Off
         };
     }
 
@@ -589,6 +598,7 @@ public struct SettingsData
         if ((int)resolution < 0 || (int)resolution >= ResolutionCount) { resolution = EResolution.Res1920x1080; _corrected = true; }
         if ((int)windowMode < 0 || (int)windowMode >= WINDOW_MODE_COUNT) { windowMode = EWindowMode.Fullscreen; _corrected = true; }
         if ((int)pauseOnUnfocus < 0 || (int)pauseOnUnfocus >= ON_OFF_COUNT) { pauseOnUnfocus = EOnOff.Off; _corrected = true; }
+        if ((int)confineCursorInWindow < 0 || (int)confineCursorInWindow >= ON_OFF_COUNT) { confineCursorInWindow = EOnOff.Off; _corrected = true; }
         if ((int)gamepadIconPreference < 0 || (int)gamepadIconPreference >= GAMEPAD_ICON_PREFERENCE_COUNT) { gamepadIconPreference = EGamepadIconPreference.Auto; _corrected = true; }
         if ((int)characterHighlight < 0 || (int)characterHighlight >= CHARACTER_HIGHLIGHT_COUNT) { characterHighlight = ECharacterHighlight.Off; _corrected = true; }
         if ((int)characterHighlightColor < 0 || (int)characterHighlightColor >= CHARACTER_HIGHLIGHT_COLOR_COUNT) { characterHighlightColor = ECharacterHighlightColor.White; _corrected = true; }

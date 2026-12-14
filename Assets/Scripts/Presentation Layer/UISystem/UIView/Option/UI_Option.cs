@@ -35,6 +35,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     [SerializeField] private UI_OptionSelector resolutionSelector;
     [SerializeField] private UI_OptionSelector windowModeSelector;
     [SerializeField] private UI_OptionSelector pauseOnUnfocusSelector;
+
+    [Tooltip("창 모드에서 마우스 커서를 게임 창 안에 가두는 항목입니다. 전체 화면이면 조작할 수 없게 흐려집니다.")]
+    [SerializeField] private UI_OptionSelector confineCursorSelector;
     [SerializeField] private UI_OptionSelector gamepadIconPreferenceSelector;
 
     [Tooltip("데이터 수집(크래시 리포트·플레이 통계) 동의 항목입니다. 게임플레이 탭 맨 아래 " +
@@ -187,6 +190,8 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private Action onWindowModeRight;
     private Action onPauseLeft;
     private Action onPauseRight;
+    private Action onConfineCursorLeft;
+    private Action onConfineCursorRight;
     private Action onGamepadIconPreferenceLeft;
     private Action onGamepadIconPreferenceRight;
     private Action onDataConsentLeft;
@@ -249,6 +254,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         public readonly EWindowMode windowMode;
         public readonly EResolution resolution;
         public readonly EOnOff pauseOnUnfocus;
+        public readonly EOnOff confineCursorInWindow;
         public readonly float cameraShake;
         public readonly float crosshairBrightness;
         public readonly float hapticStrength;
@@ -263,6 +269,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             windowMode = _data.windowMode;
             resolution = _data.resolution;
             pauseOnUnfocus = _data.pauseOnUnfocus;
+            confineCursorInWindow = _data.confineCursorInWindow;
             cameraShake = _data.cameraShake;
             crosshairBrightness = _data.crosshairBrightness;
             hapticStrength = _data.hapticStrength;
@@ -278,6 +285,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             windowMode = _windowMode;
             resolution = _source.resolution;
             pauseOnUnfocus = _source.pauseOnUnfocus;
+            confineCursorInWindow = _source.confineCursorInWindow;
             cameraShake = _source.cameraShake;
             crosshairBrightness = _source.crosshairBrightness;
             hapticStrength = _source.hapticStrength;
@@ -302,6 +310,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             return true == _windowModeMatches
                 && true == _resolutionMatches
                 && pauseOnUnfocus == _current.pauseOnUnfocus
+                && confineCursorInWindow == _current.confineCursorInWindow
                 && Mathf.Approximately(cameraShake, _current.cameraShake)
                 && Mathf.Approximately(crosshairBrightness, _current.crosshairBrightness)
                 && Mathf.Approximately(hapticStrength, _current.hapticStrength)
@@ -1258,6 +1267,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         onPauseLeft = OnPauseLeft;
         onPauseRight = OnPauseRight;
 
+        onConfineCursorLeft = OnConfineCursorLeft;
+        onConfineCursorRight = OnConfineCursorRight;
+
         onGamepadIconPreferenceLeft = OnGamepadIconPreferenceLeft;
         onGamepadIconPreferenceRight = OnGamepadIconPreferenceRight;
 
@@ -1411,6 +1423,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null != resolutionSelector && true == resolutionSelector.IsMouseOver()) return resolutionSelector;
         if (null != windowModeSelector && true == windowModeSelector.IsMouseOver()) return windowModeSelector;
         if (null != pauseOnUnfocusSelector && true == pauseOnUnfocusSelector.IsMouseOver()) return pauseOnUnfocusSelector;
+        if (null != confineCursorSelector && true == confineCursorSelector.IsMouseOver()) return confineCursorSelector;
         if (null != gamepadIconPreferenceSelector && true == gamepadIconPreferenceSelector.IsMouseOver()) return gamepadIconPreferenceSelector;
         if (null != dataConsentSelector && true == dataConsentSelector.IsMouseOver()) return dataConsentSelector;
         if (null != characterHighlightSelector && true == characterHighlightSelector.IsMouseOver()) return characterHighlightSelector;
@@ -1523,6 +1536,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null != resolutionSelector) resolutionSelector.ApplyFocusVisual(false);
         if (null != windowModeSelector) windowModeSelector.ApplyFocusVisual(false);
         if (null != pauseOnUnfocusSelector) pauseOnUnfocusSelector.ApplyFocusVisual(false);
+        if (null != confineCursorSelector) confineCursorSelector.ApplyFocusVisual(false);
         if (null != gamepadIconPreferenceSelector) gamepadIconPreferenceSelector.ApplyFocusVisual(false);
         if (null != dataConsentSelector) dataConsentSelector.ApplyFocusVisual(false);
         if (null != characterHighlightSelector) characterHighlightSelector.ApplyFocusVisual(false);
@@ -1675,6 +1689,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
         // 1) 셀렉터 동기화
         if (null != languageSelector) languageSelector.UpdateValue(GetLanguageText(_data.language));
+        RefreshConfineCursorSelector();
         RefreshResolutionSelector();
         if (null != windowModeSelector) windowModeSelector.UpdateValue(GetWindowModeText(_data.windowMode));
         if (null != pauseOnUnfocusSelector) pauseOnUnfocusSelector.UpdateValue(GetOnOffText(_data.pauseOnUnfocus));
@@ -1728,6 +1743,12 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         {
             pauseOnUnfocusSelector.Initialize(GetText(LocKeys.OptionUI.pauseOnUnfocus, "비활성화 중 게임 일시정지"), GetOnOffText(_data.pauseOnUnfocus), onPauseLeft, onPauseRight);
             pauseOnUnfocusSelector.SetCursorBoxUI(cursorBoxUI, inputManager);
+        }
+        if (null != confineCursorSelector)
+        {
+            confineCursorSelector.Initialize(GetText(LocKeys.OptionUI.confineCursorInWindow, "창 모드 커서 가두기"), GetOnOffText(_data.confineCursorInWindow), onConfineCursorLeft, onConfineCursorRight);
+            confineCursorSelector.SetCursorBoxUI(cursorBoxUI, inputManager);
+            RefreshConfineCursorSelector();
         }
         if (null != gamepadIconPreferenceSelector)
         {
@@ -2568,7 +2589,21 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private void HandleWindowModeChanged(EWindowMode _mode)
     {
         if (null != windowModeSelector) windowModeSelector.UpdateValue(GetWindowModeText(_mode));
+        RefreshConfineCursorSelector();
         RefreshResolutionSelector();
+    }
+
+    /// <summary>
+    /// 커서 가두기 셀렉터의 표기와 조작 가능 여부를 갱신합니다. 전체 화면에서는 효과가 없으므로 해상도 셀렉터처럼 흐리게 막습니다.
+    /// 행 이동 목록이 조작 가능 여부를 보므로 SetupOptionNavigation(RefreshResolutionSelector 안)보다 먼저 불러야 합니다.
+    /// </summary>
+    private void RefreshConfineCursorSelector()
+    {
+        if (null == confineCursorSelector) return;
+
+        SettingsData _data = settings.Current;
+        confineCursorSelector.SetInteractable(EWindowMode.Fullscreen != _data.windowMode);
+        confineCursorSelector.UpdateValue(GetOnOffText(_data.confineCursorInWindow));
     }
 
     // Alt+Enter로 화면의 창 모드가 이미 바뀌었다(SettingsManager가 설정값을 맞춤). 되돌리기 기준(마지막 적용 값)도
@@ -2641,6 +2676,20 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     {
         settings.CyclePauseOnUnfocus(1);
         if (null != pauseOnUnfocusSelector) pauseOnUnfocusSelector.UpdateValue(GetOnOffText(settings.Current.pauseOnUnfocus));
+        UpdateApplyButtonState();
+    }
+
+    private void OnConfineCursorLeft()
+    {
+        settings.CycleConfineCursorInWindow(-1);
+        if (null != confineCursorSelector) confineCursorSelector.UpdateValue(GetOnOffText(settings.Current.confineCursorInWindow));
+        UpdateApplyButtonState();
+    }
+
+    private void OnConfineCursorRight()
+    {
+        settings.CycleConfineCursorInWindow(1);
+        if (null != confineCursorSelector) confineCursorSelector.UpdateValue(GetOnOffText(settings.Current.confineCursorInWindow));
         UpdateApplyButtonState();
     }
 
@@ -3411,6 +3460,8 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         settings.SetWindowMode(_snapshot.windowMode);
         settings.SetResolution(_snapshot.resolution);
         settings.SetPauseOnUnfocus(_snapshot.pauseOnUnfocus);
+        settings.SetConfineCursorInWindow(_snapshot.confineCursorInWindow);
+        if (null != confineCursorSelector) confineCursorSelector.UpdateValue(GetOnOffText(_snapshot.confineCursorInWindow));
 
         // 옵션 창의 해상도·창모드 셀렉터는 실시간 적용이 아니라 값만 바꾼다. 즉 화면은 애초에
         // 바뀐 적이 없으므로, 화면 항목을 건드리지 않았다면 되돌릴 것도 없다. 그런데도
@@ -3441,6 +3492,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         settings.SetWindowMode(savedSnapshot.windowMode);
         settings.SetResolution(savedSnapshot.resolution);
         settings.SetPauseOnUnfocus(savedSnapshot.pauseOnUnfocus);
+        settings.SetConfineCursorInWindow(savedSnapshot.confineCursorInWindow);
         settings.SetCameraShake(savedSnapshot.cameraShake);
         settings.SetCrosshairBrightness(savedSnapshot.crosshairBrightness);
         settings.SetHapticStrength(savedSnapshot.hapticStrength);
@@ -3499,6 +3551,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         onResolutionLeft = null; onResolutionRight = null;
         onWindowModeLeft = null; onWindowModeRight = null;
         onPauseLeft = null; onPauseRight = null;
+        onConfineCursorLeft = null; onConfineCursorRight = null;
         onCharacterHighlightLeft = null; onCharacterHighlightRight = null;
         onCharacterHighlightColorLeft = null; onCharacterHighlightColorRight = null;
         onGamepadIconPreferenceLeft = null; onGamepadIconPreferenceRight = null;

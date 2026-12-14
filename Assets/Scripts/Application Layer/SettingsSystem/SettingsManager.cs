@@ -419,6 +419,19 @@ public class SettingsManager : MonoBehaviour
         MarkDisplayDirty();
     }
 
+    /// <summary>
+    /// 창 모드 커서 가두기를 순환시킵니다. '적용'을 눌러야 반영됩니다. (CommitChanges)
+    /// 화면 항목이 아니므로 MarkDisplayDirty가 아니라 MarkDirty만 부릅니다. 화면 dirty를 세우면 이것만 바꿔도
+    /// '적용' 때 해상도가 다시 걸려 창이 튈 수 있습니다.
+    /// </summary>
+    public void CycleConfineCursorInWindow(int _delta)
+    {
+        EnsureLoaded();
+
+        current.confineCursorInWindow = (EOnOff)IterateEnum((int)current.confineCursorInWindow, SettingsData.ON_OFF_COUNT, _delta);
+        MarkDirty();
+    }
+
     // 화면 항목 직접 지정 (되돌리기처럼 "이 값으로 만들어라"가 필요한 경로용)
     //
     // Cycle 계열을 목표값에 닿을 때까지 반복 호출하는 방식으로 대신하면 안 된다.
@@ -456,6 +469,15 @@ public class SettingsManager : MonoBehaviour
 
         current.pauseOnUnfocus = _val;
         MarkDisplayDirty();
+    }
+
+    public void SetConfineCursorInWindow(EOnOff _val)
+    {
+        EnsureLoaded();
+        if (current.confineCursorInWindow == _val) return;
+
+        current.confineCursorInWindow = _val;
+        MarkDirty();
     }
 
     /// <summary>
@@ -666,6 +688,7 @@ public class SettingsManager : MonoBehaviour
     {
         EnsureLoaded();
 
+        ApplyConfineCursorSetting();
         OnAudioSettingsAppliedEvent?.Invoke(current);
         OnGraphicsSettingsAppliedEvent?.Invoke(current);
         OnInputSettingsAppliedEvent?.Invoke(current);
@@ -694,6 +717,9 @@ public class SettingsManager : MonoBehaviour
             isDisplayDirty = false;
         }
 
+        // 화면 항목이 아니라 위에서 빠질 수 있으므로 따로 반영한다. (값이 같으면 아무것도 하지 않는다)
+        ApplyConfineCursorSetting();
+
         // 세 계열을 모두 알린다. ApplySettings/ApplyNonDisplaySettings와 통지 범위가 달라지면
         // "적용을 눌렀는데 이 항목만 반영이 안 된다"는 경로가 생긴다.
         OnAudioSettingsAppliedEvent?.Invoke(current);
@@ -716,6 +742,46 @@ public class SettingsManager : MonoBehaviour
 
         // 백그라운드 일시정지 옵션. Off일 경우 백그라운드에서도 게임이 계속 실행됨
         Application.runInBackground = (EOnOff.Off == current.pauseOnUnfocus);
+
+        ApplyConfineCursorSetting();
+    }
+
+    // 창 모드 커서 가두기
+
+    // '적용'으로 반영된 값. current는 옵션 창에서 고르기만 한 값일 수 있어 따로 둔다.
+    private EOnOff appliedConfineCursorInWindow = EOnOff.Off;
+    private bool bCursorLockApplied = false;
+    private CursorLockMode appliedCursorLockMode = CursorLockMode.None;
+
+    /// <summary>
+    /// 지금 설정값의 창 모드 커서 가두기를 반영합니다. 화면 항목이 아니라서 적용 경로 세 곳이 모두 부릅니다.
+    /// (ApplyDisplaySettings - 부팅·ApplySettings, CommitChanges - '적용', ApplyNonDisplaySettings - 옵션 창 되돌리기)
+    /// </summary>
+    private void ApplyConfineCursorSetting()
+    {
+        EnsureLoaded();
+
+        appliedConfineCursorInWindow = current.confineCursorInWindow;
+        UpdateCursorConfine();
+    }
+
+    /// <summary>
+    /// 창 모드이고 옵션이 켜져 있고 게임 창이 활성일 때만 커서를 창 안에 가둡니다. 그 밖에는 풉니다.
+    /// 창 모드 여부는 설정값이 아니라 실제 화면(Screen.fullScreen)으로 본다. Alt+Enter로 바뀐 직후에도 맞게 따라가도록.
+    /// 매 프레임 불리지만 바뀔 때만 엔진에 넣는다.
+    /// </summary>
+    private void UpdateCursorConfine()
+    {
+        bool _confine = EOnOff.On == appliedConfineCursorInWindow
+            && false == Screen.fullScreen
+            && true == Application.isFocused;
+
+        CursorLockMode _mode = true == _confine ? CursorLockMode.Confined : CursorLockMode.None;
+        if (true == bCursorLockApplied && _mode == appliedCursorLockMode) return;
+
+        bCursorLockApplied = true;
+        appliedCursorLockMode = _mode;
+        Cursor.lockState = _mode;
     }
 
     /// <summary>
@@ -1097,6 +1163,7 @@ public class SettingsManager : MonoBehaviour
     {
         CheckRefreshRateChanged();
         CheckFullscreenToggledOutside();
+        UpdateCursorConfine();
 
         if (NO_PENDING_SAVE == pendingSaveTime) return;
         if (Time.unscaledTime < pendingSaveTime) return;
@@ -1209,6 +1276,9 @@ public class SettingsManager : MonoBehaviour
         revert?.Invoke();
 
         Save();
+
+        // 에디터는 플레이 모드를 나가도 커서 가두기가 남을 수 있다. 빌드에서는 프로세스가 끝나며 풀린다.
+        Cursor.lockState = CursorLockMode.None;
     }
 
     /// <summary>
