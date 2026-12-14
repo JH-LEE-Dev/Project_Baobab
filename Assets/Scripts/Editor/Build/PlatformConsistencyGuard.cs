@@ -25,6 +25,7 @@ using UnityEngine;
 ///   2. 스크립트 재컴파일 여부 (메뉴를 누르고 바로 빌드를 누른 경우)
 ///   3. Sentry environment (Resources 아래라 빌드에 무조건 실림)
 ///   4. steam_appid.txt (경고만 — 배포물에 실리지 않아 빌드를 막을 이유가 없음)
+///   5. 버전 (bundleVersion 이 배포별 버전 ReleaseVersions 와 같은지)
 ///
 /// [개발 빌드는 통과시킵니다]
 /// Development Build는 어차피 배포할 수 없고, 반복 작업 중에 일부러 어긋난 조합을 시험하는 일도
@@ -83,6 +84,7 @@ public class PlatformConsistencyGuard : IPreprocessBuildWithReport
         CheckRecompiled(_store, _release, _errors);
         CheckAnalytics(_store, _release, _errors);
         CheckStoveDemoBranding(_store, _release, _errors);
+        CheckVersion(_release, _errors);
         CheckSteamAppId(_store, _release, _warnings);
 
         for (int i = 0; i < _warnings.Count; i++)
@@ -118,6 +120,21 @@ public class PlatformConsistencyGuard : IPreprocessBuildWithReport
     }
 
 #region 검사
+
+    /// <summary>
+    /// bundleVersion 이 이 배포의 버전(ReleaseVersions)과 같아야 합니다.
+    /// 데모와 정식은 버전을 따로 매기는데 bundleVersion 은 하나라, 손으로 고쳤거나 전환 메뉴를
+    /// 거치지 않으면 다른 배포의 번호가 그대로 실립니다(2026-12-14 STOVE 정식이 데모 번호로 나갈 뻔함).
+    /// </summary>
+    private static void CheckVersion(BuildRelease _release, List<string> _errors)
+    {
+        string _expected = ReleaseVersions.For(_release);
+
+        if (PlayerSettings.bundleVersion == _expected) return;
+
+        _errors.Add($"버전이 {PlayerSettings.bundleVersion} 입니다. {(BuildRelease.Full == _release ? "정식" : "데모")} 버전은 {_expected} 입니다(ReleaseVersions). " +
+                    "버전을 올리려면 ReleaseVersions 를 고치고 배포 메뉴를 다시 고르십시오.");
+    }
 
     /// <summary>
     /// 스토어 디파인과 DISABLESTEAMWORKS 는 반드시 함께 켜지고 함께 꺼져야 합니다.

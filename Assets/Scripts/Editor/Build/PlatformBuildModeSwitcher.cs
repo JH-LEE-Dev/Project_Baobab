@@ -368,6 +368,9 @@ public static class PlatformBuildModeSwitcher
         string _expectedEnv = ExpectedSentryEnvironment(_store, _release);
         if (ReadSentryEnvironment() != _expectedEnv) _problems.Add($"Sentry environment가 어긋납니다. (기대: {_expectedEnv})");
 
+        string _expectedVersion = ReleaseVersions.For(_release);
+        if (PlayerSettings.bundleVersion != _expectedVersion) _problems.Add($"버전이 어긋납니다. (기대: {_expectedVersion}, ReleaseVersions)");
+
         // 사람이 Build Settings 창에서 폴더를 직접 골라버리면 스위처가 맞춰둔 자리를 벗어납니다.
         // 산출물 자체는 멀쩡하지만, 다른 스토어의 폴더에 덮어써 놓고 그걸 업로드하면 사고입니다.
         string _expectedLocation = ExpectedBuildLocation(_store, _release);
@@ -400,6 +403,7 @@ public static class PlatformBuildModeSwitcher
             $"스토어         : {_store}\n" +
             $"배포           : {(BuildRelease.Full == _release ? "정식" : "데모")}\n" +
             $"디파인         : {DescribeDefines(_store, _release)}\n" +
+            $"버전           : {PlayerSettings.bundleVersion}\n" +
             $"세이브 변형     : {BuildInfo.Variant}\n" +
             $"세이브 폴더     : {SaveFolderName(_store)}\n" +
             $"빌드 폴더       : {BuildFolderName(_store, _release)}\n" +
@@ -460,6 +464,10 @@ public static class PlatformBuildModeSwitcher
         // 모아 둬야, 새 스토어를 더할 때 여기를 빠뜨릴 수 없다.
         if (true == RequiresDisableSteamworks(_store)) _list.Add(DISABLE_STEAMWORKS_DEFINE);
 
+        // 버전은 데모·정식이 따로 매긴다(ReleaseVersions). 디파인을 쓰기 전에 넣어야
+        // 디파인 저장과 함께 ProjectSettings.asset 에 기록된다.
+        PlayerSettings.bundleVersion = ReleaseVersions.For(_release);
+
         PlayerSettings.SetScriptingDefineSymbols(_target, _list.ToArray());
 
         string _appId = ExpectedSteamAppId(_store, _release);
@@ -470,6 +478,7 @@ public static class PlatformBuildModeSwitcher
 
         Debug.Log($"[BuildMode] {_store} / {(BuildRelease.Full == _release ? "정식" : "데모")} 으로 전환했습니다.\n" +
                   $"  디파인      : {DescribeDefines(_store, _release)}\n" +
+                  $"  버전        : {PlayerSettings.bundleVersion}\n" +
                   $"  세이브 폴더  : {SaveFolderName(_store)}\n" +
                   $"  빌드 위치    : {NonEmptyOr(EditorUserBuildSettings.GetBuildLocation(BuildTarget.StandaloneWindows64), "(정해지지 않음)")}\n" +
                   $"  Sentry env  : {ExpectedSentryEnvironment(_store, _release)}\n" +
