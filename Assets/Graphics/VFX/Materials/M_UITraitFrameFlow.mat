@@ -38,7 +38,6 @@ Material:
     - _StencilWriteMask: 255
     - _UseUIAlphaClip: 0
     m_Colors:
-    - _ColMint: {r: 0.15592647, g: 1, b: 0.45641106, a: 0}
     - _ColViolet: {r: 0.30498737, g: 0.21586053, b: 1, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

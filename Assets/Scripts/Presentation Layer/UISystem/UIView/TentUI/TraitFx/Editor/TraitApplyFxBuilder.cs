@@ -431,11 +431,10 @@ public static class TraitApplyFxBuilder
             material.shader = shader;
         }
 
-        Color mint = TraitFxShared.Lin(110, 255, 180);
+        // F4 색 흐름 팔레트는 [청록, 보라, 청록]. 민트는 찍기 가능 초록과 붙어 뺐다(2026-12-14)
         Color violet = TraitFxShared.Lin(150, 128, 255);
         Color frameCol = TraitFxShared.RareFrame;
         material.SetVector("_ColFrame", new Vector4(frameCol.r, frameCol.g, frameCol.b, 0.0f));
-        material.SetVector("_ColMint", new Vector4(mint.r, mint.g, mint.b, 0.0f));
         material.SetVector("_ColViolet", new Vector4(violet.r, violet.g, violet.b, 0.0f));
         material.SetFloat("_FixedTime", -1.0f);
         EditorUtility.SetDirty(material);

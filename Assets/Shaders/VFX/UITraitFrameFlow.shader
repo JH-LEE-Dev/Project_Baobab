@@ -6,13 +6,13 @@ Shader "Custom/UI/UITraitFrameFlow"
     //   텍스처 A = 프레임 모양(Ability_Base와 같다), 텍스처 R = 노드마다 다른 위상(0~1 -> 0~2pi, 스프라이트 12종)
     //   uv * 32 = 프레임 픽셀 좌표(lx, ly). 위쪽 줄이 ly = 0이 되도록 v를 뒤집는다(시안 좌표).
     // 식(시안 frameColorAt / drawFrameFx)
-    //   u = frac((lx + ly) / 64 + Tq / 6), k = u x 3, 팔레트 [청록, 민트, 보라, 청록]을 smoothstep으로 섞는다(선형 공간)
+    //   u = frac((lx + ly) / 64 + Tq / 6), k = u x 2, 팔레트 [청록, 보라, 청록]을 smoothstep으로 섞는다(선형 공간)
+    //   민트는 뺐다(2026-12-14): 찍기 가능 초록(0,255,0)과 색이 붙어 초록 노드에서 찍은 부분 경계와 마스터 여부가 안 보였다.
     //   bq = 0.5 + 0.5 sin(2pi Tq / 2.6 + 위상), 밝기 = 0.75 + 0.25 bq
     //   최종 = 색 / max채널 x 밝기. 흰색을 섞지 않고 1.0을 넘기지 않는다(넘기면 색이 사라진다).
     Properties
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
-        _ColMint ("F4 민트 (선형)", Vector) = (0.156, 1.0, 0.456, 0)
         _ColViolet ("F4 보라 (선형)", Vector) = (0.305, 0.216, 1.0, 0)
         _FixedTime ("검수용 고정 시간(초, 음수면 _Time.y)", Float) = -1
 
@@ -86,7 +86,6 @@ Shader "Custom/UI/UITraitFrameFlow"
             sampler2D _MainTex;
             float4 _MainTex_ST;
             float4 _ClipRect;
-            float4 _ColMint;
             float4 _ColViolet;
             float _FixedTime;
             float _UIVertexColorAlwaysGammaSpace;
@@ -135,14 +134,14 @@ Shader "Custom/UI/UITraitFrameFlow"
                 float ly = 31.0 - px.y;
 
                 float u = frac((lx + ly) / 64.0 + tq / 6.0);
-                float k = u * 3.0;
+                float k = u * 2.0;
                 float seg = floor(k);
                 float f = k - seg;
                 float sm = f * f * (3.0 - 2.0 * f);
 
                 float3 fc = IN.color.rgb;
-                float3 a = seg < 0.5 ? fc : (seg < 1.5 ? _ColMint.rgb : _ColViolet.rgb);
-                float3 b = seg < 0.5 ? _ColMint.rgb : (seg < 1.5 ? _ColViolet.rgb : fc);
+                float3 a = seg < 0.5 ? fc : _ColViolet.rgb;
+                float3 b = seg < 0.5 ? _ColViolet.rgb : fc;
                 float3 c = lerp(a, b, sm);
 
                 float bq = 0.5 + 0.5 * sin(TWO_PI * tq / 2.6 + ph);

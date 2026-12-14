@@ -9,7 +9,9 @@ using PresentationLayer.VFX;
 
 public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler
 {
-    private const float AbilityBarMaxHeight = 26f;
+    private const float AbilityBarMaxHeight = 26f;   // 진행 바가 레벨에 따라 칠하는 최대 줄 수(아래 테두리 위 ~ 위 테두리 아래)
+    private const float AbilityFrameHeight = 32f;    // 프레임(Ability_Base) 높이(px)
+    private const float AbilityFrameBottomBorder = 3f; // 프레임 아래 테두리 줄 수. 1레벨부터 항상 칠한다
 
     [Header("Node Data")]
     [SerializeField] private SkillType skillType = SkillType.None;
@@ -739,14 +741,23 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         if (shouldShow == false)
             return;
 
-        RectTransform barRectTransform = abilityBarImage.rectTransform;
-        if (barRectTransform == null)
-            return;
+        // 진행 바는 프레임 모양(Ability_Base) 청록을 아래 끝부터 채운다(희귀 노드 프레임 색 흐름과 같은 높이·같은 방식, 2026-12-14)
+        float fill = GetFrameProgressFill(_currentLevel, _maxLevel);
+        if (abilityBarImage.fillAmount != fill)
+            abilityBarImage.fillAmount = fill;
+    }
 
-        float levelRatio = Mathf.Clamp01((float)_currentLevel / _maxLevel);
-        Vector2 sizeDelta = barRectTransform.sizeDelta;
-        sizeDelta.y = Mathf.Round(AbilityBarMaxHeight * levelRatio);
-        barRectTransform.sizeDelta = sizeDelta;
+    /// <summary>
+    /// 프레임 진행도 채움 비율(아래쪽부터). 최대 레벨이면 1, 아니면 (아래 테두리 3줄 + round(26 x 레벨/최대)) / 32.
+    /// 일반 노드 진행 바(AbilityBar)와 희귀 노드 프레임 색 흐름(UI_TraitRareNodeFx)이 같이 쓴다.
+    /// </summary>
+    public static float GetFrameProgressFill(int _currentLevel, int _maxLevel)
+    {
+        if (0 < _maxLevel && _currentLevel >= _maxLevel)
+            return 1.0f;
+
+        float ratio = 0 < _maxLevel ? Mathf.Clamp01((float)_currentLevel / _maxLevel) : 0.0f;
+        return (AbilityFrameBottomBorder + Mathf.Round(AbilityBarMaxHeight * ratio)) / AbilityFrameHeight;
     }
 
     // 현재 노드의 테두리/배경 표시 상태를 갱신한다.

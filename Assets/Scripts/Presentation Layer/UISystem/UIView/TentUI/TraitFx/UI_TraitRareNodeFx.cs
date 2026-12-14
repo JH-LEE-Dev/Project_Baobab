@@ -28,9 +28,6 @@ namespace PresentationLayer.VFX
         private const int DustCount = 4;
         private const int StarSlotCount = 6;
         private const float PlacementEpsilon = 0.001f;
-        private const float FrameHeight = 32.0f;        // 프레임 이미지 높이(px)
-        private const float FrameBottomBorder = 3.0f;   // 프레임 아래 테두리 줄 수. AbilityBar(NodeBar.png)가 이 위에서부터 칠한다(AbilityBar 아래 끝 y = -13, 노드 아래 끝 y = -16)
-        private const float BarMaxHeight = 26.0f;       // AbilityNode.AbilityBarMaxHeight와 같은 값(진행 바 최대 높이)
 
         private static readonly float orbitCos = Mathf.Cos(OrbitTilt);
         private static readonly float orbitSin = Mathf.Sin(OrbitTilt);
@@ -91,20 +88,14 @@ namespace PresentationLayer.VFX
         }
 
         /// <summary>
-        /// 프레임 색 흐름의 차오름(v1.4). 노드의 진행 바(AbilityBar)와 같은 높이까지 아래쪽부터 채운다: 최대 레벨이면 전체, 아니면 (아래 테두리 3줄 + round(26 x 레벨/최대)) / 32.
+        /// 프레임 색 흐름의 차오름(v1.4). 노드의 진행 바(AbilityBar)와 같은 식(AbilityNode.GetFrameProgressFill)으로 아래쪽부터 채운다: 최대 레벨이면 전체, 아니면 (아래 테두리 3줄 + round(26 x 레벨/최대)) / 32.
         /// 레벨이 오르는 순간 임팩트 백열과 같은 프레임에 바뀌므로 따로 애니메이션하지 않는다. 값이 바뀔 때만 쓴다.
         /// </summary>
         public void SetProgress(int _currentLevel, int _maxLevel)
         {
             if (null == frameImage) return;
 
-            float fill = 1.0f;
-            if (false == (0 < _maxLevel && _currentLevel >= _maxLevel))
-            {
-                float ratio = 0 < _maxLevel ? Mathf.Clamp01((float)_currentLevel / _maxLevel) : 0.0f;
-                fill = (FrameBottomBorder + Mathf.Round(BarMaxHeight * ratio)) / FrameHeight;
-            }
-
+            float fill = AbilityNode.GetFrameProgressFill(_currentLevel, _maxLevel);
             if (fill == frameFill) return;
 
             frameFill = fill;
