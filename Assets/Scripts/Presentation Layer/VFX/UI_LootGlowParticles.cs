@@ -37,6 +37,12 @@ namespace PresentationLayer.VFX
 
         // 퍼블릭 초기화 및 제어 메서드
 
+        /// <summary>사각형 배열을 미리 _capacity개까지 키워 둔다(재생 중 배열을 늘리며 생기는 할당을 피한다). 이미 크면 아무것도 하지 않는다.</summary>
+        public void EnsureCapacity(int _capacity)
+        {
+            if (quads.Length < _capacity) System.Array.Resize(ref quads, _capacity);
+        }
+
         public void BeginQuads()
         {
             quadCount = 0;

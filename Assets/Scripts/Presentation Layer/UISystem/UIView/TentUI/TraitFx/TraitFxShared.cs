@@ -41,9 +41,8 @@ namespace PresentationLayer.VFX
         public static readonly Color RegionDefault = Lin(182, 228, 126);
         public static readonly Color RegionBlue = Lin(122, 184, 255);
         public static readonly Color RegionOrange = Lin(255, 127, 36);
-        public static readonly Color Violet = Lin(136, 145, 255);
 
-        // 희귀 노드 프레임 기준색(사용자 결정 2026-12-14: 상태와 무관하게 청록 고정). UI 색(감마 바이트)과 시안용 선형 색
+        // 희귀 노드 프레임 색 흐름 기준색(청록). 장식 빛은 2026-12-15부터 노드 상태색을 따르고, 이 값은 기본값 · 마스터 색으로 쓴다. UI 색(감마 바이트)과 선형 색
         public static readonly Color32 RareFrameUi = new Color32(88, 215, 242, 255);
         public static readonly Color RareFrame = Lin(88, 215, 242);
 

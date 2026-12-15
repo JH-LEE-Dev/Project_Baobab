@@ -436,6 +436,11 @@ public static class TraitApplyFxBuilder
         Color frameCol = TraitFxShared.RareFrame;
         material.SetVector("_ColFrame", new Vector4(frameCol.r, frameCol.g, frameCol.b, 0.0f));
         material.SetVector("_ColViolet", new Vector4(violet.r, violet.g, violet.b, 0.0f));
+        // 희귀 후광(UITraitFxCombined)은 노드 상태색을 따른다(2026-12-15). UI_TentAbilityComponent의 상태색과 같은 값
+        Color canApplyCol = TraitFxShared.Lin(0, 255, 0);
+        Color cannotCol = TraitFxShared.Lin(185, 74, 66);
+        material.SetVector("_ColCanApply", new Vector4(canApplyCol.r, canApplyCol.g, canApplyCol.b, 0.0f));
+        material.SetVector("_ColCannot", new Vector4(cannotCol.r, cannotCol.g, cannotCol.b, 0.0f));
         material.SetFloat("_FixedTime", -1.0f);
         EditorUtility.SetDirty(material);
         return material;
@@ -467,6 +472,7 @@ public static class TraitApplyFxBuilder
                 "ImpactHalo", "ImpactFlashBG", "ImpactFlashPicture", "ImpactFlashFrame", "ImpactFlashLevel", "ImpactParticles"
             };
             for (int i = 0; i < oldNames.Length; i++) DestroyChild(visual, oldNames[i]);
+            DestroyChild(root.transform, "TraitBurstFx");
 
             // 옛 희귀 효과: Shiny UIEffect(AbilityBase)와 루프 효과 이미지
             RemoveLegacyEffects(root.transform, baseT);
@@ -504,7 +510,13 @@ public static class TraitApplyFxBuilder
             Image flashPicture = NewFlashImage("ImpactFlashPicture", visual, flashMat);
             Image flashFrame = NewFlashImage("ImpactFlashFrame", visual, flashMat);
             Image flashLevel = NewFlashImage("ImpactFlashLevel", visual, flashMat);
-            UI_LootGlowParticles impactParticles = NewParticles("ImpactParticles", visual, particleMat);
+            // 자유 입자와 그 빛은 노드가 찌그러져도 변형되지 않게 AbilityVisual 밖(루트의 형제 TraitBurstFx)에 둔다
+            RectTransform burstRect = NewRect("TraitBurstFx", root.transform);
+            burstRect.sizeDelta = new Vector2(160.0f, 160.0f);
+            burstRect.SetSiblingIndex(visual.GetSiblingIndex() + 1);
+            UI_TraitSoftQuads burstGlow = NewSoftQuads("BurstGlow", burstRect, addMat, _bake.softDot);
+            burstGlow.gameObject.SetActive(false);
+            UI_LootGlowParticles impactParticles = NewParticles("BurstPixels", burstRect, particleMat);
             impactParticles.gameObject.SetActive(false);
 
             SerializedObject impactSo = new SerializedObject(impactFx);
@@ -522,6 +534,7 @@ public static class TraitApplyFxBuilder
             SetObjectArray(impactSo.FindProperty("badgeSprites"), _bake.badgeSprites);
             SetObjectArray(impactSo.FindProperty("badgeMasks"), _bake.badgeMasks);
             impactSo.FindProperty("particles").objectReferenceValue = impactParticles;
+            impactSo.FindProperty("glow").objectReferenceValue = burstGlow;
             impactSo.ApplyModifiedPropertiesWithoutUndo();
 
             // 새 그래픽마다 원형 공개 스텐실 리더(열림 연출 중 원 밖이 가려진다)
@@ -532,6 +545,7 @@ public static class TraitApplyFxBuilder
             AddStencilReader(flashFrame);
             AddStencilReader(flashLevel);
             AddStencilReader(impactParticles);
+            AddStencilReader(burstGlow);
 
             SerializedObject nodeSo = new SerializedObject(node);
             nodeSo.FindProperty("traitImpactFx").objectReferenceValue = impactFx;

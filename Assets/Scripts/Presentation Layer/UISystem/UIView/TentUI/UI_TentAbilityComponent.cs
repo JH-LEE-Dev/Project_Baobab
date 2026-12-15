@@ -4182,12 +4182,11 @@ public class UI_TentAbilityComponent : MonoBehaviour
             RectTransform source = node.RectTransform;
             if (source != null)
             {
-                Vector3 origin = source.TransformPoint(source.rect.center);
                 bool prestigeGained = before.PrestigeLevel < AbilityHUD.MaxPrestigeLevel &&
                     (after.RawExperience > before.RawExperience || after.PrestigeLevel > before.PrestigeLevel);
                 float side = 0f;
                 if (prestigeGained)
-                    side = LaunchExperienceProjectile(origin, GetPrestigeArrivalTarget(before, after), startColor,
+                    side = LaunchExperienceProjectile(source, GetPrestigeArrivalTarget(before, after), startColor,
                         new Color32(180, 235, 161, 255), now, 0f);
 
                 int region = before.Region.Region;
@@ -4195,7 +4194,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
                     before.Region.Experience < before.Region.Limit &&
                     (after.Region.Region != region || after.Region.Experience > before.Region.Experience);
                 float regionSide = regionGained
-                    ? LaunchExperienceProjectile(origin, GetRegionArrivalTarget(before, after, region), startColor,
+                    ? LaunchExperienceProjectile(source, GetRegionArrivalTarget(before, after, region), startColor,
                         RegionExperienceImpactColor(region), now, -side)
                     : 0f;
                 launched = side != 0f || regionSide != 0f;
@@ -4250,7 +4249,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
             prestigeArrivalFx.PlayRegionArrival(region, after.Region.Experience, before.Region.Limit);
     }
 
-    private float LaunchExperienceProjectile(Vector3 origin, RectTransform target, Color start, Color end, double now, float side)
+    private float LaunchExperienceProjectile(RectTransform origin, RectTransform target, Color start, Color end, double now, float side)
     {
         if (target == null || abilityBackground == null)
             return 0f;
