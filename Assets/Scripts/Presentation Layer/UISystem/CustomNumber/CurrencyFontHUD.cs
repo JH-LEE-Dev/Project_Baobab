@@ -164,6 +164,7 @@ namespace PresentationLayer.UISystem.CustomNumber
         private long numberTweenDisplayedLongValue;
         private long numberTweenTargetValue;
         private Color currentGlyphColor = Color.white;
+        private bool bMainGlyphsHidden;
 
         public event Action VisibleContentBoundsChanged;
 
@@ -1401,13 +1402,26 @@ namespace PresentationLayer.UISystem.CustomNumber
             return 0 <= _index && _index < glyphVisibility.Count && glyphVisibility[_index];
         }
 
+        // 본 금액 글자만 숨긴다(증감 "+N" 글자는 그대로 뜬다). 글자 자리·폭은 그대로 둬서 "+N"이 뜨는 자리는 바뀌지 않는다.
+        public void SetMainGlyphsHidden(bool _hidden)
+        {
+            Initialize();
+
+            if (bMainGlyphsHidden == _hidden)
+                return;
+
+            bMainGlyphsHidden = _hidden;
+            for (int i = 0; i < glyphPool.Count; i++)
+                ApplyGlyphColor(i);
+        }
+
         private void ApplyGlyphColor(int _index)
         {
             if (_index < 0 || _index >= glyphPool.Count || null == glyphPool[_index])
                 return;
 
             Color _color = currentGlyphColor;
-            if (false == IsGlyphVisible(_index))
+            if (false == IsGlyphVisible(_index) || bMainGlyphsHidden)
                 _color.a = 0.0f;
 
             glyphPool[_index].color = _color;

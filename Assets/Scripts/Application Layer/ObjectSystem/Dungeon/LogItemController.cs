@@ -77,6 +77,8 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
 
     [Header("Skill Attribute")]
     private float jackPotChance = 0f;
+    // 잭팟 확률 특성(I · II) 누적 합(퍼센트). jackPotChance는 이 값 / 100으로만 만든다.
+    private float jackPotChancePercentTotal = 0f;
     private float jackPotAmount = 2f;
 
     // "수종 개량" 특성. 켜지면 습득하는 모든 원목이 현재 지역에서 가장 가치가 높은 수종으로 바뀐다.
@@ -829,8 +831,9 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
 
     public void IncreaseJackPotChance(float _amount)
     {
-        //0~1의 값.
-        jackPotChance = (_amount / 100f);
+        // 누적형: 잭팟 확률 I(10) · II(40)를 모두 가지면 50% (0~1의 값으로 저장).
+        jackPotChancePercentTotal += _amount;
+        jackPotChance = (jackPotChancePercentTotal / 100f);
     }
 
     public void IncreaseJackPotAmount(float _amount)

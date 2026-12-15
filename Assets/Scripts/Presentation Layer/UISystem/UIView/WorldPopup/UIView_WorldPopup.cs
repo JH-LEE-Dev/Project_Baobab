@@ -82,6 +82,7 @@ public class UIView_WorldPopup : UIView
         {
             shopNPC.ShopMoneyChangedEvent -= UpdateTraderMoneyText;
             shopNPC.RemoteDepositModeChangedEvent -= RemoteDepositModeChanged;
+            shopNPC.RemoteDepositAmountShownEvent -= RemoteDepositAmountShown;
         }
     }
 
@@ -204,11 +205,21 @@ public class UIView_WorldPopup : UIView
 
         shopNPC.RemoteDepositModeChangedEvent -= RemoteDepositModeChanged;
         shopNPC.RemoteDepositModeChangedEvent += RemoteDepositModeChanged;
+
+        shopNPC.RemoteDepositAmountShownEvent -= RemoteDepositAmountShown;
+        shopNPC.RemoteDepositAmountShownEvent += RemoteDepositAmountShown;
+
+        RemoteDepositModeChanged(shopNPC.IsRemoteDepositLocked);
     }
 
     private void UpdateTraderMoneyText()
     {
         if (null == shopNPC || null == ui_TraderCoin)
+            return;
+
+        // 자동 입금 중에는 잔액을 숨기고 "+금액"만 띄운다. 숨긴 잔액을 바꾸면 떠 있는 "+금액"이 끊기므로(SetNumber가 증감 표시를 지운다)
+        // 0에 묶어 두고, 잠금이 풀릴 때 맞춘다(RemoteDepositModeChanged).
+        if (shopNPC.IsRemoteDepositLocked)
             return;
 
         if (bTraderCoinAnim)
@@ -225,14 +236,17 @@ public class UIView_WorldPopup : UIView
         if (null == ui_TraderCoin)
             return;
 
-        if (_bLocked)
-        {
-            ui_TraderCoin.gameObject.SetActive(false);
-        }
-        else if (MapType.Town == currentMapType)
-        {
-            ui_TraderCoin.gameObject.SetActive(true);
-        }
+        // 자동 입금이 적용되면 상점 잔액 HUD는 아이콘·숫자를 숨기고 "+금액"만 띄운다(보이고 숨는 건 평소처럼 GoUp/GoDown 페이드가 맡는다).
+        ui_TraderCoin.SetAmountOnlyMode(_bLocked);
+        SnapTraderMoneyText();
+    }
+
+    private void RemoteDepositAmountShown(long _amount)
+    {
+        if (null == ui_TraderCoin || null == shopNPC || false == shopNPC.IsRemoteDepositLocked)
+            return;
+
+        ui_TraderCoin.PlayDeltaAmount(_amount);
     }
 
     public void DependencyInjection(IInventory _container, ILogCutterProvider _logCutterProvider, IShopNPC _shopNPC, IInventory _offroadContainer)
@@ -316,7 +330,7 @@ public class UIView_WorldPopup : UIView
         if (null == shopNPC || null == ui_TraderCoin)
             return;
 
-        ui_TraderCoin.SyncMoneyTextSilent(shopNPC.currentMoney);
+        ui_TraderCoin.SyncMoneyTextSilent(shopNPC.IsRemoteDepositLocked ? 0 : shopNPC.currentMoney);
     }
 
     private void ResetLogCutterUIs()

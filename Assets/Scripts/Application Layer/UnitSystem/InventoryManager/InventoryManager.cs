@@ -894,8 +894,11 @@ public class InventoryManager : MonoBehaviour, IInventory, IInventoryForSkill, I
     // 가장 싼 수종이 들어올 때는 자격을 만족하는 슬롯이 없어 제안이 없다. "잡템 자리를 만들라"는
     // 제안은 구조적으로 나오지 않는다.
     //
-    // 한 번 띄운 제안은 그것이 무효가 될 때까지 바꾸지 않는다(sticky). 0.2초마다 "못 먹은 원목"이
+    // 한 번 띄운 제안의 <b>버릴 슬롯</b>은 그것이 무효가 될 때까지 바꾸지 않는다(sticky). 0.2초마다 "못 먹은 원목"이
     // 바뀌면서 강조 슬롯이 튀어다니면 "뜬 걸 눌렀는데 그 사이 바뀌어 있었다"가 생긴다.
+    // <b>들어올 종류</b>는 고정하지 않는다 - 같은 슬롯을 버리는 거래 중 이득이 가장 큰 종류로 계속 맞춘다
+    // (SelectBestIncomingKindForSlot). 화면에는 버릴 슬롯만 보이므로 이 갱신은 눈에 띄지 않고, 고정하면
+    // 일반 원목 제안이 떠 있는 사이 옆에 황금 원목이 떨어져도 일반 원목이 들어와 이득 기준을 어긴다.
     // 교체 직후에는 잠시(SwapCooldown) 다음 제안을 띄우지 않아, 버린 원목이 내려앉고 새 원목이
     // 들어오는 결과를 눈으로 확인할 시간을 준다. 그 시간이 곧 신뢰가 쌓이는 시간이다.
 
@@ -955,8 +958,8 @@ public class InventoryManager : MonoBehaviour, IInventory, IInventoryForSkill, I
     private const float SwapCooldown = 1.0f;
 
     /// <summary>
-    /// 현재 띄워 둔 제안의 슬롯. 들어올 종류(swapSelectedKind)와 한 쌍이다. 이 쌍이 무효가 되기 전까지는
-    /// 이득이 더 큰 거래가 생겨도 바꾸지 않는다.
+    /// 현재 띄워 둔 제안의 슬롯. 이 슬롯이 무효가 되기 전까지는 다른 슬롯을 버리는 이득이 더 큰 거래가 생겨도
+    /// 바꾸지 않는다. 들어올 종류(swapSelectedKind)는 이 슬롯을 버리는 거래 안에서 이득이 가장 큰 쪽으로 갱신된다.
     /// </summary>
     private int stickyVictimSlotIndex = -1;
 
@@ -1129,8 +1132,9 @@ public class InventoryManager : MonoBehaviour, IInventory, IInventoryForSkill, I
     /// 제안할 거래(들어올 종류 + 버릴 슬롯)를 고른다. 종류 하나에 대한 규칙(자격·상한·선정)은 LogSwapRule 한 곳에 있고,
     /// 여기서는 살아 있는 기록 전부를 따져 이득이 가장 큰 거래를 고른다. 없으면 false.
     ///
-    /// 한 번 띄운 거래(swapSelectedKind + stickyVictimSlotIndex)는 그것이 무효가 될 때까지 유지한다 - 종류의 기록이
-    /// 만료되거나 그 슬롯이 더는 후보가 아니게 되면 그때 전체를 다시 고른다.
+    /// 한 번 띄운 거래의 버릴 슬롯(stickyVictimSlotIndex)은 그것이 무효가 될 때까지 유지한다 - 살아 있는 어느 종류
+    /// 기준으로도 그 슬롯이 더는 후보가 아니게 되면 그때 전체를 다시 고른다. 유지하는 동안에도 들어올 종류
+    /// (swapSelectedKind)는 같은 슬롯을 버리는 거래 중 이득이 가장 큰 쪽으로 맞춘다.
     /// (슬롯 수가 10칸 상한이고 종류 표도 78칸이라 매 프레임 훑어도 부담이 없고, 살아 있는 기록이 없으면 곧바로 빠져나온다)
     /// </summary>
     private bool TryFindLogSwapVictimSlot(out int _slotIndex)
@@ -1152,17 +1156,16 @@ public class InventoryManager : MonoBehaviour, IInventory, IInventoryForSkill, I
 
         CollectSwapExcludedSlots();
 
-        // 1. 띄워 둔 거래가 아직 유효하면 그대로 둔다.
-        if (swapSelectedKind >= 0 && stickyVictimSlotIndex >= 0 && IsSwapRequestLive(swapSelectedKind, now))
+        // 1. 띄워 둔 버릴 슬롯이 살아 있는 어느 종류 기준으로든 아직 후보면 그 슬롯을 그대로 두고, 들어올 종류만
+        //    그 슬롯 기준 최선으로 맞춘다. 지금 들어올 종류의 기록이 살아 있는지를 조건으로 삼으면, 이득이 커서
+        //    갈아탄 종류(예: 황금)의 기록만 먼저 만료될 때 처음 종류가 살아 있어도 2단계로 넘어가 슬롯이 옮겨 간다.
+        if (stickyVictimSlotIndex >= 0)
         {
-            long stickyUnitValue = LogValue.GetUnitValue(LogKind.TreeTypeOf(swapSelectedKind), LogKind.LogStateOf(swapSelectedKind));
-
-            int kept = LogSwapRule.SelectVictim(inventorySlots, currentSlotCount, stickyUnitValue,
-                swapRequests[swapSelectedKind].count, maxItemsPerSlot, swapExcludedSlots, stickyVictimSlotIndex, out _);
-
-            if (kept == stickyVictimSlotIndex)
+            int keptKind = SelectBestIncomingKindForSlot(stickyVictimSlotIndex, swapSelectedKind, now);
+            if (keptKind >= 0)
             {
-                _slotIndex = kept;
+                swapSelectedKind = keptKind;
+                _slotIndex = stickyVictimSlotIndex;
                 return true;
             }
         }
@@ -1203,6 +1206,45 @@ public class InventoryManager : MonoBehaviour, IInventory, IInventoryForSkill, I
         stickyVictimSlotIndex = bestSlotIndex;
         _slotIndex = bestSlotIndex;
         return bestSlotIndex >= 0;
+    }
+
+    /// <summary>
+    /// 버릴 슬롯(_slotIndex)을 고정한 채, 그 슬롯을 버리는 거래 중 이득이 가장 큰 들어올 종류를 고른다. 없으면 -1
+    /// (슬롯이 범위 밖이거나 제외 대상이거나, 살아 있는 어느 종류 기준으로도 후보가 아님 - 슬롯이 무효가 됐다는 뜻).
+    /// 후보는 살아 있는 기록(= 최근 습득 범위에서 못 먹은 종류)뿐이고, 그 종류의 자격·상한(LogSwapRule.IsCandidate)을
+    /// 이 슬롯이 통과해야 한다. 버릴 슬롯이 같으니 이득 차이는 곧 들어올 쪽 가치 차이다.
+    /// 이득이 같으면 지금 종류(_currentKind)를 유지한다 - 개수가 오르내릴 때마다 종류가 왔다 갔다 하지 않게.
+    /// 슬롯 범위·제외 판정은 LogSwapRule.SelectVictim의 sticky 경로와 같다. swapExcludedSlots는 호출 전에 채워져 있어야 한다.
+    /// </summary>
+    private int SelectBestIncomingKindForSlot(int _slotIndex, int _currentKind, float _now)
+    {
+        int slotCount = Mathf.Min(currentSlotCount, inventorySlots.Count);
+        if (_slotIndex < 0 || _slotIndex >= slotCount) return -1;
+
+        InventorySlot slot = inventorySlots[_slotIndex];
+        if (swapExcludedSlots.Contains(slot)) return -1;
+
+        int bestKind = -1;
+        long bestGain = 0;
+
+        for (int kind = 0; kind < swapRequests.Length; kind++)
+        {
+            if (!IsSwapRequestLive(kind, _now)) continue;
+
+            long unitValue = LogValue.GetUnitValue(LogKind.TreeTypeOf(kind), LogKind.LogStateOf(kind));
+            int incomingCount = swapRequests[kind].count;
+
+            if (!LogSwapRule.IsCandidate(slot, unitValue, incomingCount, maxItemsPerSlot, out long victimTotal, out _)) continue;
+
+            long gain = LogSwapRule.GetGain(unitValue, incomingCount, maxItemsPerSlot, victimTotal);
+            if (bestKind < 0 || gain > bestGain || (gain == bestGain && kind == _currentKind))
+            {
+                bestKind = kind;
+                bestGain = gain;
+            }
+        }
+
+        return bestKind;
     }
 
     /// <summary>

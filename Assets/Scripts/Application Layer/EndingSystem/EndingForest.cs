@@ -1759,6 +1759,27 @@ public class EndingForest : MonoBehaviour
 
         rowLayerMasks[_row] = mask;
         rowCells[_row] = cells;
+
+        ReleaseReedsOffStage(_row, cells);
+    }
+
+    // 갈대는 물 지도를 미리 정한 줄(아직 안 만든 줄)에도 놓이는데, 그 사이 전환 물결이 지나가면 줄이 다른 스테이지로
+    // 만들어진다. 갈대를 걷는 곳(ReleaseCellObjects)은 이미 만든 줄을 뒤집을 때뿐이라, 줄을 만들 때도 같은 기준
+    // (무리 첫 칸)으로 스테이지가 달라진 갈대를 걷는다.
+    private void ReleaseReedsOffStage(int _row, RowCells _cells)
+    {
+        for (int r = reedEntries.Count - 1; r >= 0; r--)
+        {
+            ReedEntry reed = reedEntries[r];
+            if (-reed.cell.y != _row) continue;
+
+            int i = reed.cell.x - roadMinX;
+            if (i < 0 || i >= _cells.stage.Length || _cells.stage[i] == reed.stage) continue;
+
+            EndingBiomeLayer layer = GetLayer(reed.stage);
+            if (null != layer && null != layer.Generator) layer.Generator.Despawn(reed.obj);
+            reedEntries.RemoveAt(r);
+        }
     }
 
     // 칸 하나를 _layer 스테이지로 만든다: 타일은 _layer의 줄 배열 _index 칸에 채우고(깔기는 부른 쪽), 장식·나무는 띄워 _cells에 적는다.

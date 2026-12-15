@@ -287,6 +287,13 @@ namespace PresentationLayer.VFX
             for (int i = 0; i < mainSlots.Length; i++) mainSlots[i].bActive = false;
             for (int i = 0; i < regionSlots.Length; i++) regionSlots[i].bActive = false;
             bLabelActive = false;
+            // +N 글자는 mainFxRoot 밖(PlusLabel)에 있어 FinishMain이 끄지 않는다. 텐트가 라벨 도중에 닫히면
+            // 마지막 모습 그대로 남아 다시 열었을 때 멈춘 "+N"이 보이므로 여기서 함께 끈다.
+            if (null != labelGlyphs)
+            {
+                for (int i = 0; i < labelGlyphs.Length; i++)
+                    if (null != labelGlyphs[i] && true == labelGlyphs[i].gameObject.activeSelf) labelGlyphs[i].gameObject.SetActive(false);
+            }
             FinishMain();
             FinishRegion();
         }
