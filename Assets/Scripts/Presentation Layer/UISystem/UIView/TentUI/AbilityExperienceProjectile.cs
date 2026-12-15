@@ -28,6 +28,7 @@ internal sealed class AbilityExperienceProjectile : MaskableGraphic
     private struct Shot
     {
         public Vector2 Source;
+        public RectTransform SourceRect;
         public RectTransform Target;
         public Color StartColor;
         public Color EndColor;
@@ -57,16 +58,18 @@ internal sealed class AbilityExperienceProjectile : MaskableGraphic
         public Vector2 Approach;
     }
 
-    internal float Launch(Vector3 source, RectTransform target, Color startColor, Color endColor, double now, float side)
+    internal float Launch(RectTransform source, RectTransform target, Color startColor, Color endColor, double now, float side)
     {
         LoadSparkFrames();
         if (side == 0f)
             side = pathRandom.Next(2) == 0 ? -1f : 1f;
 
-        Vector2 localSource = rectTransform.InverseTransformPoint(source);
+        // 출발 노드는 스크롤·줌으로 움직이므로 RectTransform을 들고 매 프레임 다시 읽는다(Advance)
+        Vector2 localSource = GetLocalTarget(source);
         shots.Add(new Shot
         {
             Source = localSource,
+            SourceRect = source,
             Target = target,
             StartColor = startColor,
             EndColor = endColor,
@@ -92,6 +95,7 @@ internal sealed class AbilityExperienceProjectile : MaskableGraphic
         for (int i = shots.Count - 1; i >= 0; i--)
         {
             Shot shot = shots[i];
+            FollowSource(ref shot);
             if (shot.Target != null)
                 EmitSparks(ref shot, now);
 
@@ -121,8 +125,12 @@ internal sealed class AbilityExperienceProjectile : MaskableGraphic
         foreach (Spark spark in sparks)
             DrawSpark(mesh, spark);
 
-        foreach (Shot shot in shots)
+        for (int i = 0; i < shots.Count; i++)
         {
+            // 스크롤이 Advance 뒤(LateUpdate 등)에 반영돼도 같은 프레임 노드 자리에서 그린다
+            Shot shot = shots[i];
+            FollowSource(ref shot);
+            shots[i] = shot;
             if (shot.Target == null)
                 continue;
 
@@ -167,6 +175,17 @@ internal sealed class AbilityExperienceProjectile : MaskableGraphic
     }
 
     private Vector2 GetLocalTarget(RectTransform target) => rectTransform.InverseTransformPoint(target.TransformPoint(target.rect.center));
+
+    // 출발 노드가 움직인 만큼 곡선 출발점과 불꽃 거리 기준점을 같이 옮긴다. 노드가 사라지면 마지막 자리에 둔다.
+    private void FollowSource(ref Shot shot)
+    {
+        if (shot.SourceRect == null)
+            return;
+
+        Vector2 source = GetLocalTarget(shot.SourceRect);
+        shot.LastSparkPathPoint += source - shot.Source;
+        shot.Source = source;
+    }
 
     private void EmitSparks(ref Shot shot, double now)
     {
