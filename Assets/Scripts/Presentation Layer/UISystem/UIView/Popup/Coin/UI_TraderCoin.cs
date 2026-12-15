@@ -51,6 +51,18 @@ public class UI_TraderCoin : MonoBehaviour
         currencyCounter.SetNumberAnimated(_newMoney, true);
     }
 
+    // 자동 입금 중: 동전 아이콘과 상점 잔액은 숨기고 "+금액"만 띄운다.
+    public void SetAmountOnlyMode(bool _amountOnly)
+    {
+        currencyCounter?.SetAmountOnly(_amountOnly);
+    }
+
+    // 잔액은 그대로 두고 "+금액"만 띄운다(UpdateMoneyText_Anim의 증가 표시와 같은 자리).
+    public void PlayDeltaAmount(long _amount)
+    {
+        currencyCounter?.PlayDeltaAmount(_amount, true);
+    }
+
     private void PlayTwistMotion()
     {
         if (null == omp)
