@@ -280,9 +280,13 @@ public static class UploadPreflightCheck
             _r.Errors.Add($"배포 종류가 다릅니다. 이 폴더는 [{_release}] 인데 지금 올리려는 것은 [{_r.ExpectedRelease}] 입니다.");
         }
 
-        if (_version != PlayerSettings.bundleVersion)
+        // 데모와 정식은 버전을 따로 매기므로(ReleaseVersions) 에디터의 bundleVersion 이 아니라
+        // 올리려는 배포의 버전과 비교한다. 데모를 빌드하고 정식 모드로 되돌린 뒤 검사해도 맞게 나온다.
+        string _expectedVersion = ReleaseVersions.For(_r.ExpectedRelease);
+
+        if (_version != _expectedVersion)
         {
-            _r.Warnings.Add($"버전이 다릅니다. 빌드 {_version} / 프로젝트 {PlayerSettings.bundleVersion}. 오래된 빌드일 수 있습니다.");
+            _r.Warnings.Add($"버전이 다릅니다. 빌드 {_version} / {(BuildRelease.Full == _r.ExpectedRelease ? "정식" : "데모")} 버전 {_expectedVersion}(ReleaseVersions). 오래된 빌드일 수 있습니다.");
         }
 
         if ("TRAILER" == Get(_r.Stamp, "PURPOSE"))
