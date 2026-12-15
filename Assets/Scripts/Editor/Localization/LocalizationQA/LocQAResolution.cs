@@ -25,7 +25,15 @@ namespace LocalizationQA
             {
                 get
                 {
-                    int _scale = SettingsData.GetPixelScale(height);
+                    int _scale = SettingsData.GetPixelScale(width, height);
+
+                    // 좁은 화면을 Windowbox로 자르면 UI는 잘린 안쪽(카메라 영역)에만 놓인다. (CroppedAreaFitter)
+                    if (true == SettingsData.IsWindowboxRequired(width, height))
+                    {
+                        RectInt _view = SettingsData.GetCameraViewPixelRect(width, height);
+                        return new Vector2((float)_view.width / _scale, (float)_view.height / _scale);
+                    }
+
                     return new Vector2((float)width / _scale, (float)height / _scale);
                 }
             }

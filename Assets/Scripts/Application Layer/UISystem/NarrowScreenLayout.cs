@@ -94,7 +94,7 @@ public static class NarrowScreenLayout
         if (UnityEngine.UI.CanvasScaler.ScaleMode.ConstantPixelSize != _scaler.uiScaleMode)
             return false;
 
-        float _expected = SettingsData.GetPixelScale(Screen.height);
+        float _expected = SettingsData.GetPixelScale(Screen.width, Screen.height);
         return Mathf.Abs(_scaler.scaleFactor - _expected) < 0.001f && Mathf.Abs(_canvas.scaleFactor - _expected) < 0.001f;
     }
 

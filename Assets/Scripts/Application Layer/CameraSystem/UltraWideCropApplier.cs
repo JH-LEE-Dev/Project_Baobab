@@ -36,6 +36,12 @@ public class UltraWideCropApplier : MonoBehaviour
     private int appliedWidth;
     private int appliedHeight;
 
+    // Windowbox로 자르는 동안 기준 해상도를 화면에 맞춰 덮어쓰고, 자르기가 끝나면 되돌린다(RestoreReference). 기준 해상도를 고르는 쪽(PixelPerfectReferenceResolutionApplier)은 월드 카메라에만
+    // 있고 UI 카메라에는 없으며, 에디터에서는 설정의 창모드 해상도를 기준으로 고르기 때문에, 그대로 두면 두 카메라가
+    // 서로 다른 크기로 잘린다. (가로만 자르는 Pillarbox는 세로 기준값이 결과에 영향이 없어 이 문제가 없다)
+    private bool bWindowboxReference;
+    private Vector2Int savedReference;
+
     private void Awake()
     {
         pixelPerfectCamera = GetComponent<PixelPerfectCamera>();
@@ -58,6 +64,8 @@ public class UltraWideCropApplier : MonoBehaviour
     /// </summary>
     private void Update()
     {
+        if (true == bWindowboxReference) EnsureWindowboxReference();
+
         if (Screen.width == appliedWidth && Screen.height == appliedHeight) return;
 
         Apply();
@@ -74,10 +82,16 @@ public class UltraWideCropApplier : MonoBehaviour
         appliedHeight = Screen.height;
 
         // 잘린 영역을 비우는 쪽(CroppedAreaGuard)과 같은 판정을 써야 하므로 SettingsData에 맡긴다.
-        PixelPerfectCamera.CropFrame _desired =
-            SettingsData.IsPillarboxRequired(appliedWidth, appliedHeight)
-                ? PixelPerfectCamera.CropFrame.Pillarbox
-                : PixelPerfectCamera.CropFrame.None;
+        // 좁은 화면(보이는 폭 640 미만)은 배율을 낮추고 가로·세로를 함께 자른다. (SettingsData.IsWindowboxRequired)
+        PixelPerfectCamera.CropFrame _desired = PixelPerfectCamera.CropFrame.None;
+        if (true == SettingsData.IsWindowboxRequired(appliedWidth, appliedHeight))
+        {
+            _desired = PixelPerfectCamera.CropFrame.Windowbox;
+        }
+        else if (true == SettingsData.IsPillarboxRequired(appliedWidth, appliedHeight))
+        {
+            _desired = PixelPerfectCamera.CropFrame.Pillarbox;
+        }
 
         // 같은 값을 다시 넣으면 PixelPerfectCamera가 오프스크린 RT를 재할당할 수 있으므로
         // 실제로 바뀔 때만 쓴다.
@@ -85,6 +99,57 @@ public class UltraWideCropApplier : MonoBehaviour
         {
             pixelPerfectCamera.cropFrame = _desired;
         }
+
+        if (PixelPerfectCamera.CropFrame.Windowbox == _desired)
+        {
+            if (false == bWindowboxReference)
+            {
+                bWindowboxReference = true;
+                savedReference = new Vector2Int(pixelPerfectCamera.refResolutionX, pixelPerfectCamera.refResolutionY);
+            }
+            EnsureWindowboxReference();
+        }
+        else
+        {
+            RestoreReference();
+        }
+    }
+
+    /// <summary>
+    /// Windowbox 영역 계산(SettingsData.GetCameraViewPixelRect)과 같은 기준 해상도를 카메라에 넣습니다.
+    /// 다른 쪽이 그 사이 다른 값을 넣었어도 다음 프레임에 다시 맞춥니다. 같은 값이면 쓰지 않습니다.
+    /// </summary>
+    private void EnsureWindowboxReference()
+    {
+        SettingsData.GetReferenceResolution(appliedWidth, appliedHeight, out int _refWidth, out int _refHeight);
+        if (pixelPerfectCamera.refResolutionX == _refWidth && pixelPerfectCamera.refResolutionY == _refHeight) return;
+
+        pixelPerfectCamera.refResolutionX = _refWidth;
+        pixelPerfectCamera.refResolutionY = _refHeight;
+    }
+
+    /// <summary>
+    /// Windowbox가 끝나면 기준 해상도를 원래 주인에게 돌려줍니다.
+    /// 같은 카메라에 기준 해상도를 고르는 쪽(PixelPerfectReferenceResolutionApplier)이 있으면 그쪽이 지금 화면으로 다시 고르게 합니다.
+    /// 기억해 둔 값으로 되돌리면, 자르는 동안 그쪽이 새로 고른 값이 마침 같은 값이라 알아채지 못한 경우 옛 값이 남습니다.
+    /// 고르는 쪽이 없는 카메라(UI 카메라)는 아무도 기준 해상도를 바꾸지 않으므로 자르기 전 값으로 되돌립니다.
+    /// </summary>
+    private void RestoreReference()
+    {
+        if (false == bWindowboxReference) return;
+        bWindowboxReference = false;
+
+        if (null == pixelPerfectCamera) return;
+
+        if (true == TryGetComponent(out PixelPerfectReferenceResolutionApplier _referenceApplier)
+            && true == _referenceApplier.isActiveAndEnabled
+            && true == _referenceApplier.Reapply())
+        {
+            return;
+        }
+
+        pixelPerfectCamera.refResolutionX = savedReference.x;
+        pixelPerfectCamera.refResolutionY = savedReference.y;
     }
 
     private void OnDisable()
@@ -95,5 +160,8 @@ public class UltraWideCropApplier : MonoBehaviour
         {
             pixelPerfectCamera.cropFrame = PixelPerfectCamera.CropFrame.None;
         }
+
+        // 기준 해상도도 덮어쓴 채 남기지 않는다.
+        RestoreReference();
     }
 }

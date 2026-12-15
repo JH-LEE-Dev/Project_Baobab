@@ -44,6 +44,8 @@ public class CroppedAreaGuard : MonoBehaviour
     private Canvas maskCanvas;
     private RectTransform leftBar;
     private RectTransform rightBar;
+    private RectTransform bottomBar;
+    private RectTransform topBar;
 
     // 마지막으로 반영한 화면 크기. 변화가 없으면 아무 일도 하지 않기 위한 것이다.
     private int appliedWidth;
@@ -117,7 +119,9 @@ public class CroppedAreaGuard : MonoBehaviour
         appliedWidth = _screenWidth;
         appliedHeight = _screenHeight;
 
-        bool _bCropped = SettingsData.IsPillarboxRequired(_screenWidth, _screenHeight);
+        // 좁은 화면을 Windowbox로 자르면 위아래에도 띠가 생긴다. (SettingsData.IsWindowboxRequired)
+        bool _bCropped = SettingsData.IsPillarboxRequired(_screenWidth, _screenHeight)
+            || SettingsData.IsWindowboxRequired(_screenWidth, _screenHeight);
 
         clearCamera.enabled = _bCropped;
 
@@ -134,6 +138,8 @@ public class CroppedAreaGuard : MonoBehaviour
         // 마스크 캔버스에는 CanvasScaler가 없어 1단위 = 1픽셀이다. 띠 폭을 픽셀 그대로 넣는다.
         leftBar.sizeDelta = new Vector2(_view.xMin, 0f);
         rightBar.sizeDelta = new Vector2(_screenWidth - _view.xMax, 0f);
+        bottomBar.sizeDelta = new Vector2(0f, _view.yMin);
+        topBar.sizeDelta = new Vector2(0f, _screenHeight - _view.yMax);
     }
 
     private void CreateClearCamera()
@@ -176,6 +182,8 @@ public class CroppedAreaGuard : MonoBehaviour
 
         leftBar = CreateBar("LeftBar", 0f);
         rightBar = CreateBar("RightBar", 1f);
+        bottomBar = CreateHorizontalBar("BottomBar", 0f);
+        topBar = CreateHorizontalBar("TopBar", 1f);
     }
 
     /// <summary>
@@ -191,6 +199,29 @@ public class CroppedAreaGuard : MonoBehaviour
         _rect.anchorMin = new Vector2(_anchorX, 0f);
         _rect.anchorMax = new Vector2(_anchorX, 1f);
         _rect.pivot = new Vector2(_anchorX, 0.5f);
+        _rect.anchoredPosition = Vector2.zero;
+        _rect.sizeDelta = Vector2.zero;
+
+        Image _image = _go.AddComponent<Image>();
+        _image.color = Color.black;
+        _image.raycastTarget = true;
+
+        return _rect;
+    }
+
+    /// <summary>
+    /// 화면 아래(_anchorY = 0) 또는 위(1) 가장자리에 붙어 가로로 꽉 차는 검은 막대를 만듭니다.
+    /// Windowbox로 자른 좁은 화면에서만 높이가 생깁니다. 높이는 Apply에서 정합니다.
+    /// </summary>
+    private RectTransform CreateHorizontalBar(string _name, float _anchorY)
+    {
+        GameObject _go = new GameObject(_name, typeof(RectTransform));
+        _go.transform.SetParent(maskCanvas.transform, false);
+
+        RectTransform _rect = (RectTransform)_go.transform;
+        _rect.anchorMin = new Vector2(0f, _anchorY);
+        _rect.anchorMax = new Vector2(1f, _anchorY);
+        _rect.pivot = new Vector2(0.5f, _anchorY);
         _rect.anchoredPosition = Vector2.zero;
         _rect.sizeDelta = Vector2.zero;
 

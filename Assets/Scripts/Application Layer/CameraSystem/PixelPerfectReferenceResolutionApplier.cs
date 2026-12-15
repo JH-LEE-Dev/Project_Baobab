@@ -37,6 +37,19 @@ public class PixelPerfectReferenceResolutionApplier : MonoBehaviour
         SettingsManager.Instance.OnScreenTargetResolvedEvent -= ApplyReferenceResolution;
     }
 
+    /// <summary>
+    /// 지금 화면 목표로 기준 해상도를 다시 고릅니다. 다른 컴포넌트가 잠시 덮어쓴 값을 되돌릴 때 씁니다.
+    /// (UltraWideCropApplier가 Windowbox를 끝낼 때) 설정 관리자가 이미 없으면(종료 중) 아무것도 하지 않고 false를 돌려줍니다.
+    /// </summary>
+    public bool Reapply()
+    {
+        if (false == SettingsManager.HasInstance) return false;
+
+        SettingsManager.Instance.GetCurrentScreenTarget(out int _width, out int _height);
+        ApplyReferenceResolution(_width, _height);
+        return true;
+    }
+
     private void ApplyReferenceResolution(int _width, int _height)
     {
         SettingsData.GetReferenceResolution(_width, _height, out int _refWidth, out int _refHeight);

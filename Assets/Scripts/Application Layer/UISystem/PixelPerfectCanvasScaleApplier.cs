@@ -74,7 +74,7 @@ public class PixelPerfectCanvasScaleApplier : MonoBehaviour
         appliedWidth = _screenWidth;
         appliedHeight = _screenHeight;
 
-        int _scale = SettingsData.GetPixelScale(_screenHeight);
+        int _scale = SettingsData.GetPixelScale(_screenWidth, _screenHeight);
 
         // ScaleWithScreenSize로는 정수 배율을 표현할 수 없어(화면세로/기준세로가 실수)
         // ConstantPixelSize로 바꾸고 배율을 직접 지정한다.

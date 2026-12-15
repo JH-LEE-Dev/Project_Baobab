@@ -509,6 +509,57 @@ public struct SettingsData
     }
 
     /// <summary>
+    /// 가로까지 보고 정한 실제 배율입니다. 좁은 화면을 Windowbox로 자를 때(IsWindowboxRequired)만
+    /// 세로 기준 배율보다 작아지고, 그 밖의 화면에서는 GetPixelScale(세로)와 같습니다.
+    /// 화면 가로를 알 수 있는 곳은 이쪽을 써야 월드 카메라와 UI의 배율이 어긋나지 않습니다.
+    /// </summary>
+    public static int GetPixelScale(int _screenWidth, int _screenHeight)
+    {
+        if (true == IsWindowboxRequired(_screenWidth, _screenHeight))
+        {
+            return GetCropZoom(_screenWidth, _screenHeight);
+        }
+
+        return GetPixelScale(_screenHeight);
+    }
+
+    /// <summary>
+    /// 좁은 화면을 Windowbox로 자르는 최소 배율입니다. 잘랐을 때 배율이 이보다 작아지는 화면
+    /// (1024x768, 800x600은 1배)은 그림이 절반 크기가 되므로 자르지 않고 기존 맞춤(NarrowScreenLayout)에 맡깁니다.
+    /// </summary>
+    private const int NARROW_CROP_MIN_SCALE = 2;
+
+    /// <summary>
+    /// 이 화면을 Windowbox(가로·세로 모두 잘라 기준 해상도의 정수배 영역만 그림)로 그려야 하는지 반환합니다.
+    ///
+    /// 세로 기준 배율로는 보이는 폭이 640보다 좁아지는 화면(1680x1050 → 560, 1280x1024 → 427 등)에서,
+    /// 배율을 "가로 640이 다 들어가는 정수"로 낮추고 남는 가장자리를 자릅니다. 그러면 보이는 영역이
+    /// 16:9·16:10 화면과 같은 640x360(또는 640x400)이 되어 640 폭으로 만든 UI가 잘리지 않습니다.
+    ///
+    /// 보이는 폭이 640 이상인 화면은 절대 걸리지 않으므로(가로/640 내림이 세로 기준 배율보다 작아질 수 없음)
+    /// 16:9·16:10·울트라와이드의 배율·시야는 기존과 같습니다.
+    /// </summary>
+    public static bool IsWindowboxRequired(int _screenWidth, int _screenHeight)
+    {
+        if (_screenWidth <= 0 || _screenHeight <= 0) return false;
+
+        float _visibleWidth = (float)_screenWidth / GetPixelScale(_screenHeight);
+        if (_visibleWidth >= PIXEL_PERFECT_REF_WIDTH - PILLARBOX_WIDTH_EPSILON) return false;
+
+        return GetCropZoom(_screenWidth, _screenHeight) >= NARROW_CROP_MIN_SCALE;
+    }
+
+    /// <summary>
+    /// PixelPerfectCamera가 Crop Frame을 켰을 때 쓰는 배율과 같은 식입니다.
+    /// (PixelPerfectCameraInternal.CalculateCameraProperties: max(1, min(세로/기준세로, 가로/기준가로)), 정수 나눗셈)
+    /// </summary>
+    private static int GetCropZoom(int _screenWidth, int _screenHeight)
+    {
+        GetReferenceResolution(_screenWidth, _screenHeight, out int _refWidth, out int _refHeight);
+        return Mathf.Max(1, Mathf.Min(_screenHeight / _refHeight, _screenWidth / _refWidth));
+    }
+
+    /// <summary>
     /// 보이는 폭이 기준 폭을 넘었는지 판단할 때 쓰는 여유입니다. 부동소수 오차로 640.0000x가
     /// 걸리지 않도록 조금 둡니다.
     /// </summary>
@@ -552,6 +603,18 @@ public struct SettingsData
     /// </summary>
     public static RectInt GetCameraViewPixelRect(int _screenWidth, int _screenHeight)
     {
+        // Windowbox: 기준 해상도의 정수배 영역을 화면 가운데에 둔다. (CalculateCameraProperties의 cropFrameXAndY 경로)
+        if (true == IsWindowboxRequired(_screenWidth, _screenHeight))
+        {
+            GetReferenceResolution(_screenWidth, _screenHeight, out int _boxRefWidth, out int _boxRefHeight);
+
+            int _boxZoom = GetCropZoom(_screenWidth, _screenHeight);
+            int _boxWidth = _boxZoom * _boxRefWidth;
+            int _boxHeight = _boxZoom * _boxRefHeight;
+
+            return new RectInt((_screenWidth - _boxWidth) / 2, (_screenHeight - _boxHeight) / 2, _boxWidth, _boxHeight);
+        }
+
         if (false == IsPillarboxRequired(_screenWidth, _screenHeight))
         {
             return new RectInt(0, 0, Mathf.Max(0, _screenWidth), Mathf.Max(0, _screenHeight));
@@ -578,6 +641,21 @@ public struct SettingsData
     /// 화면 세로가 CAMERA_VIEW_HEIGHT의 정수배인 해상도(16:9 프리셋 전부)에서는
     /// _authoredOrthoSize를 그대로 돌려주므로 아무것도 달라지지 않습니다.
     /// </summary>
+    public static float GetPixelPerfectOrthoSize(int _screenWidth, int _screenHeight, float _authoredOrthoSize)
+    {
+        if (_screenHeight <= 0 || _authoredOrthoSize <= 0f) return _authoredOrthoSize;
+
+        // Windowbox면 PixelPerfectCamera가 직교 크기를 기준 세로(360 또는 400)에 고정하므로, 보이는 시야 높이도 그 값이다.
+        // 이 값을 넣어 두면 CorrectCinemachineOrthoSize의 보정이 항등이 된다(배율 = 자르기 배율).
+        if (true == IsWindowboxRequired(_screenWidth, _screenHeight))
+        {
+            GetReferenceResolution(_screenWidth, _screenHeight, out int _refWidth, out int _refHeight);
+            return _authoredOrthoSize * _refHeight / CAMERA_VIEW_HEIGHT;
+        }
+
+        return GetPixelPerfectOrthoSize(_screenHeight, _authoredOrthoSize);
+    }
+
     public static float GetPixelPerfectOrthoSize(int _screenHeight, float _authoredOrthoSize)
     {
         if (_screenHeight <= 0 || _authoredOrthoSize <= 0f) return _authoredOrthoSize;

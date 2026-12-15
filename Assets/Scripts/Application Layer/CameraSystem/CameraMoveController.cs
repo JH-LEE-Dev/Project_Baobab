@@ -69,6 +69,7 @@ public class CameraMoveController : MonoBehaviour
     // ZoomCamera·ShakeCamera가 각자 FindAnyObjectByType으로 채우는 경로가 있어서, 플래그 하나로
     // 관리하면 그 경로들에서 교체를 놓친다. 카메라 자체를 기준으로 두면 전부 자동으로 걸린다.
     private CinemachineCamera authoredOrthographicSizeSource;
+    private int appliedScreenWidth;
     private int appliedScreenHeight;
     private Tween zoomTween;
     private CinemachinePixelPerfect pixelPerfectExtension;
@@ -309,8 +310,9 @@ public class CameraMoveController : MonoBehaviour
             authoredOrthographicSizeSource = virtualCamera;
         }
 
+        appliedScreenWidth = Screen.width;
         appliedScreenHeight = Screen.height;
-        baseOrthographicSize = SettingsData.GetPixelPerfectOrthoSize(appliedScreenHeight, authoredOrthographicSize);
+        baseOrthographicSize = SettingsData.GetPixelPerfectOrthoSize(appliedScreenWidth, appliedScreenHeight, authoredOrthographicSize);
 
         // 트윈 중이면 연출이 끊기므로 건드리지 않는다. 트윈은 어차피 baseOrthographicSize로
         // 복귀하도록 만들어져 있어서, 값만 갱신해두면 끝날 때 알아서 맞는 지점에 도착한다.
@@ -396,7 +398,7 @@ public class CameraMoveController : MonoBehaviour
         // OnScreenTargetResolvedEvent 시점에는 Screen.SetResolution이 아직 반영 전이라
         // Screen 값이 옛날 값이므로, 이벤트가 아니라 실제 화면 크기를 직접 감시한다.
         // 값이 그대로면 비교 두 번으로 끝난다. 카메라가 교체된 경우도 같이 잡는다.
-        if (Screen.height != appliedScreenHeight || authoredOrthographicSizeSource != virtualCamera)
+        if (Screen.width != appliedScreenWidth || Screen.height != appliedScreenHeight || authoredOrthographicSizeSource != virtualCamera)
         {
             RefreshBaseOrthographicSize();
         }
