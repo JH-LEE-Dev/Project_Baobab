@@ -6,7 +6,7 @@ namespace PresentationLayer.VFX
     /// <summary>
     /// ① 노드 찍힘 임팩트. 시안 TraitClickMaster(fx_common / fx_remaster / fx_master)를 옮겼다. 연쇄 · 마스터 흡입은 빼기로 했다. 모든 시간은 30fps 틱이다.
     /// - 일반 찍기: 흰 원 → 끊긴 겹고리 → 호 퍼짐 → 점(● ◆ + .) 반짝. 노드 프레임색 4톤. 연타(0.4초 안 재클릭)마다 황금각 회전 · 반지름 증가.
-    ///   남은 점은 노드로 모이지 않고 제 수명대로 사라진다(2026-12-15 흡입 제거).
+    ///   남은 점은 노드로 모이지 않고 제 수명 끝에서 + → . 로 작아지며 사라진다(2026-12-15 흡입 제거 · 작아지며 사라짐).
     /// - 마스터: 노드 흰 번쩍 2틱 + 프레임 번쩍과 함께 청록 큰 터짐 + 3틱 뒤 금색 작은 터짐 + 금색 대각 큰 별 4. 노드는 UIMasterJelly.
     /// 배치 규칙: 노드 모양에 붙는 빛(흰 번쩍 · 노드 모양 후광 · 프레임 번쩍)은 AbilityVisual 안(노드와 같이 찌그러짐),
     /// 자유 입자(원 · 호 · 점 · 별 · 꼬리)와 그 입자의 부드러운 빛은 AbilityVisual 밖 TraitBurstFx(particles · glow)에 같은 좌표 · 같은 틱으로 그린다.
@@ -30,6 +30,8 @@ namespace PresentationLayer.VFX
         private const float GlowScale = 1.0f;         // 시안 glow 알파 -> 가산 빛 세기
         private const float EndNormal = 1.6f;         // 찍은 뒤 이 시간이 지나면 재생을 끝낸다
         private const float EndMax = 2.4f;
+        private const float StarFadeStart = 0.85f;    // 마스터 금빛 별이 이 시각부터 1.3초까지 모양이 줄며 사라진다
+        private const float DotFadeTime = 0.25f;      // 터짐 점이 수명 마지막 이 시간 동안 + → . 로 작아지며 사라진다
 
         private const int MaxClicks = 12;
         private const int DotsPerBurst = 10;
@@ -428,10 +430,14 @@ namespace PresentationLayer.VFX
             DrawMasterStars(ml, in palGold, 38.0f);
         }
 
-        // 대각 네 자리 금빛 큰 별: ◆ → 긴 + → + 로 반짝(1.3초)
+        // 대각 네 자리 금빛 큰 별: ◆ → 긴 + → + 로 반짝(1.3초).
+        // 마지막 0.45초는 밝기는 그대로 두고 긴 + → + → 작은 + → . 로 모양만 줄여 사라진다. 빛은 반지름만 줄인다(2026-12-15).
         private void DrawMasterStars(float _lt, in TraitPal _pal, float _radius)
         {
-            if (0.08f > _lt || 1.3f < _lt) return;
+            if (0.08f > _lt || 1.3f <= _lt) return;
+
+            int stage = StarFadeStart > _lt ? -1 : Mathf.Min(3, Mathf.FloorToInt((_lt - StarFadeStart) / (1.3f - StarFadeStart) * 4.0f));
+            float glowRadius = 0 > stage ? 7.0f : Mathf.Lerp(7.0f, 2.0f, stage / 3.0f);
 
             int f = Mathf.FloorToInt(_lt * 30.0f);
             for (int j = 0; j < 4; j++)
@@ -441,18 +447,38 @@ namespace PresentationLayer.VFX
                 float y = -0.5f + Mathf.Sin(a) * _radius - 6.0f * _lt;
                 int q = (f + j * 3) % 12;
 
-                AddGlow(x + 0.5f, y + 0.5f, 7.0f, in _pal.midLin, 3 > q ? 0.55f : 0.25f);
-                if (3 > q)
+                if (3 > stage) AddGlow(x + 0.5f, y + 0.5f, glowRadius, in _pal.midLin, 3 > q ? 0.55f : 0.25f);
+
+                if (0 > stage)
+                {
+                    if (3 > q)
+                    {
+                        DrawShapeAt(TraitFxShared.KindPlus5, x, y, in _pal.hi, true);
+                        DrawPixelAt(x + 3.0f, y, in _pal.mid);
+                        DrawPixelAt(x - 3.0f, y, in _pal.mid);
+                        DrawPixelAt(x, y + 3.0f, in _pal.mid);
+                        DrawPixelAt(x, y - 3.0f, in _pal.mid);
+                    }
+                    else
+                    {
+                        DrawShapeAt(8 > q ? TraitFxShared.KindDiamond : TraitFxShared.KindPlus, x, y, in _pal.mid, true);
+                    }
+                }
+                else if (0 == stage)
                 {
                     DrawShapeAt(TraitFxShared.KindPlus5, x, y, in _pal.hi, true);
-                    DrawPixelAt(x + 3.0f, y, in _pal.mid);
-                    DrawPixelAt(x - 3.0f, y, in _pal.mid);
-                    DrawPixelAt(x, y + 3.0f, in _pal.mid);
-                    DrawPixelAt(x, y - 3.0f, in _pal.mid);
+                }
+                else if (1 == stage)
+                {
+                    DrawShapeAt(TraitFxShared.KindPlus, x, y, in _pal.hi, true);
+                }
+                else if (2 == stage)
+                {
+                    DrawShapeAt(TraitFxShared.KindPlus, x, y, in _pal.mid, false);
                 }
                 else
                 {
-                    DrawShapeAt(8 > q ? TraitFxShared.KindDiamond : TraitFxShared.KindPlus, x, y, in _pal.mid, true);
+                    DrawPixelAt(x, y, in _pal.hi);
                 }
             }
         }
@@ -524,7 +550,7 @@ namespace PresentationLayer.VFX
                 }
             }
 
-            // 점: ●/◆로 튀어나가 원을 이루고, 남아서 + . 로 반짝이다 꺼짐
+            // 점: ●/◆로 튀어나가 원을 이루고, 남아서 + . 로 반짝이다 + → . 로 작아지며 꺼짐
             for (int j = 0; j < _p.nDot; j++)
             {
                 DotInfo d = GetDotInfo(in _p, j);
@@ -537,11 +563,11 @@ namespace PresentationLayer.VFX
                     if (0.1f > _lt) AddGlow(x + 0.5f, y + 0.5f, 5.0f, in pal.midLin, 0.4f);
                     DrawShapeAt(true == d.bBig ? TraitFxShared.KindCircle : TraitFxShared.KindDiamond, x, y, in pal.mid, false);
                 }
-                else if (_lt > d.life - 0.25f)
+                else if (_lt > d.life - DotFadeTime)
                 {
-                    if (1 == (f % 2)) continue;
-
-                    DrawShapeAt(TraitFxShared.KindDot, x, y, in pal.hi, false);
+                    // 깜빡이다 꺼지지 않고 + → . 로 작아지며 사라진다. 밝기는 그대로(2026-12-15)
+                    bool bLarge = d.life - _lt > DotFadeTime * 0.5f;
+                    DrawShapeAt(true == bLarge ? TraitFxShared.KindPlus : TraitFxShared.KindDot, x, y, in pal.hi, false);
                 }
                 else
                 {
