@@ -6169,7 +6169,7 @@
             "entryId": "LootTooltipUI/growth_next",
             "source": "코드분석",
             "template": "",
-            "samples": "<sprite=\"LootGrowthIcons\" name=\"level\"> <COLOR=54D86A>3</COLOR>"
+            "samples": "{key:LootTooltipUI/growth_level_label|3}"
         },
         {
             "slotGuid": "f9cf806ea42d58849800b366300ef44c",

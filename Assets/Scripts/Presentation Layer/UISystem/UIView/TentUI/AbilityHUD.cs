@@ -568,8 +568,7 @@ public class AbilityHUD : MonoBehaviour
         if (regionGateHint == null)
         {
             if ((!Application.isPlaying && !AbilityRegionBar.IsEditorPreviewEnabled) ||
-                regionGateHintFont == null || lockSprite == null || levelLabel == null ||
-                levelDigits == null || levelDigits.Length != 10 || System.Array.Exists(levelDigits, sprite => sprite == null))
+                regionGateHintFont == null || lockSprite == null)
                 return;
 
             var hint = new GameObject("Region Gate Hint", typeof(RectTransform), typeof(AbilityRegionGateHint));
@@ -578,7 +577,7 @@ public class AbilityHUD : MonoBehaviour
             if (!Application.isPlaying)
                 hint.hideFlags = HideFlags.DontSave;
             regionGateHint = hint.GetComponent<AbilityRegionGateHint>();
-            regionGateHint.Initialize(regionGateHintFont, lockSprite, levelLabel, levelDigits);
+            regionGateHint.Initialize(regionGateHintFont, lockSprite);
             regionGateHint.SetText(pendingRegionGateText);
         }
 
