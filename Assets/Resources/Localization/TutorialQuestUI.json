@@ -101,7 +101,7 @@
       "id": 5,
       "key": "PutItemsInLogContainer_Title",
       "kr": "가져온 원목을 <COLOR=8bbeff>제재소 원목 보관함</COLOR>에 넣으세요",
-      "en": "Store logs in the <COLOR=8bbeff>sawmill storage</COLOR>",
+      "en": "Put logs in the <COLOR=8bbeff>sawmill’s log bin</COLOR>",
       "zhHans": "将带回来的原木放入<COLOR=8bbeff>锯木厂原木储存箱</COLOR>",
       "zhHant": "將帶回來的原木放入<COLOR=8bbeff>鋸木廠原木儲存箱</COLOR>",
       "ja": "持ち帰った丸太を<COLOR=8bbeff>製材所の丸太保管箱</COLOR>に入れよう",
