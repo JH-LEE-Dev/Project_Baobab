@@ -531,12 +531,6 @@ public class LogProcessingManager : MonoBehaviour, ILogProcessingSystemCH, ICutt
         UpdateRemoteDepositState();
     }
 
-    /// <summary>HUD가 올라오고 내려갈 때 TownSystem이 알려준다. 자동 입금의 쌓인 돈 "+금액"·정산 금화는 HUD가 올라온 뒤에 나간다(입금 시작 시점은 그대로).</summary>
-    public void SetPopupUIUp(bool _bUp)
-    {
-        shopNPC?.SetPopupUIUp(_bUp);
-    }
-
     /// <summary>
     /// 마을을 떠나는 카메라 상승이 시작됐다(OffroadContainer.StopRemoteTransportForDeparture와 같은 시점). 이번 마을 방문에서는
     /// 더 이상 자동 입금하지 않고, 그 뒤 평가된 돈은 잠긴 상점에 쌓인다. TownSystem이 부른다.

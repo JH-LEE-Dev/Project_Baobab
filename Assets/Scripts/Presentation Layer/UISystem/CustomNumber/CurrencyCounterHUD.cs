@@ -54,7 +54,6 @@ namespace PresentationLayer.UISystem.CustomNumber
         private long currentValue;
         private bool initialized;
         private RectTransform currencyIconRect;
-        private CanvasGroup currencyIconGroup;
         private RectTransform currencyFontRect;
         private Vector2 defaultIconPosition;
         private Vector2 defaultFontPosition;
@@ -200,32 +199,6 @@ namespace PresentationLayer.UISystem.CustomNumber
         {
             InitializeIfNeeded();
             currencyFontHUD?.SetMode(_mode);
-        }
-
-        // 아이콘과 본 금액을 숨기고 증감 "+N"만 보이게 한다. 배치는 그대로 둬 "+N"은 평소와 같은 자리에 뜬다.
-        public void SetAmountOnly(bool _amountOnly)
-        {
-            InitializeIfNeeded();
-
-            // 아이콘의 반짝임(ShinyEffectComponent)은 숨겨진 자식 오브젝트로 그려지므로 Image만 끄면 남는다. 아이콘째 투명하게 만든다.
-            if (null != currencyIcon && (_amountOnly || null != currencyIconGroup))
-            {
-                if (null == currencyIconGroup)
-                    currencyIconGroup = currencyIcon.GetComponent<CanvasGroup>();
-                if (null == currencyIconGroup)
-                    currencyIconGroup = currencyIcon.gameObject.AddComponent<CanvasGroup>();
-
-                currencyIconGroup.alpha = _amountOnly ? 0.0f : 1.0f;
-            }
-
-            currencyFontHUD?.SetMainGlyphsHidden(_amountOnly);
-        }
-
-        // 표시 금액은 건드리지 않고 증감 "+N"만 띄운다.
-        public void PlayDeltaAmount(long _amount, bool _useAmountPivotB = false)
-        {
-            InitializeIfNeeded();
-            currencyFontHUD?.PlayDeltaAmountMotion(_amount, _useAmountPivotB);
         }
 
         public void SetLayoutMode(CurrencyCounterLayoutMode _mode)
