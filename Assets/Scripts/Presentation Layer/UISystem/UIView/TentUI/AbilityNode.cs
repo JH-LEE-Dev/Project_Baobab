@@ -611,9 +611,14 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
             return;
         }
 
-        CacheInteractionReferences();
+        // 터치 영역을 이미 찾아 뒀으면 참조 캐시와 레이캐스트 정리를 다시 하지 않는다. 위와 같은 이유로 이미 끝나 있는 일이고,
+        // 화면이 흔들리는 동안에는 보정값이 매 프레임 바뀌어 모든 노드가 자식 그래픽을 매 프레임 다시 훑었다.
         if (abilityNodeTouchArea == null)
-            return;
+        {
+            CacheInteractionReferences();
+            if (abilityNodeTouchArea == null)
+                return;
+        }
 
         abilityNodeTouchArea.anchoredPosition += _compensation - interactionShakeCompensation;
         interactionShakeCompensation = _compensation;

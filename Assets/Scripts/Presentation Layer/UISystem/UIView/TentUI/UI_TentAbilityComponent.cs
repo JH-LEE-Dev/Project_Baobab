@@ -124,6 +124,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
     // 꺼진 노드를 미리 걸러낼 반경 = 프리팹에서 잰 최대 거리 x 배수 + 여유(노드 로컬 단위)
     private const float NodeCullRadiusScale = 1.5f;
     private const float NodeCullRadiusExtraMargin = 32f;
+    // 흔들림으로 밀린 양 × 이 값이 컬링 여유(nodeViewportCullPadding) 이하일 때만 흔들리는 동안 컬링 재계산을 건너뛴다.
+    private const float ViewShakeCullSkipPaddingRatio = 8f;
     // 툴팁 위치 계산용 꼭짓점 버퍼(매번 new Vector3[4] 하던 할당을 없앤다)
     private static readonly Vector3[] toolTipCornerBuffer = new Vector3[4];
     // 툴팁을 띄우는 중에 미리보기 응답(SkillAccumulatedValuePreviewProvided)이 같은 내용을 이미 적용했는지
@@ -3828,7 +3830,18 @@ public class UI_TentAbilityComponent : MonoBehaviour
         Vector2 offsetDelta = appliedOffset - currentViewShakeOffset;
         moveTarget.anchoredPosition = clampedPosition;
         currentViewShakeOffset = appliedOffset;
-        nodeViewportLayoutDirty = true;
+
+        // 흔들림으로 화면이 몇 단위 밀려 있는 동안에는 노드 켜고 끄기(컬링)를 다시 계산하지 않는다.
+        // 컬링은 화면 영역보다 nodeViewportCullPadding만큼 넓게 잡으므로, 밀린 양이 그 여유의 1/8 이하면 켜고 끄기가 갈릴 수 있는 노드는
+        // 화면 밖 여유 띠에만 있어 화면에 그려지는 것이 같다. 흔들림이 0으로 돌아오는 호출(끝날 때 포함)에서 다시 계산해 원래 상태로 맞춘다.
+        // 드래그 · 줌 같은 다른 화면 변화는 지금처럼 따로 다시 계산을 건다.
+        bool shakeDisplaced = (0f != _offset.x || 0f != _offset.y) && (0f != appliedOffset.x || 0f != appliedOffset.y);
+        if (false == shakeDisplaced ||
+            Mathf.Max(Mathf.Abs(appliedOffset.x), Mathf.Abs(appliedOffset.y)) * ViewShakeCullSkipPaddingRatio > nodeViewportCullPadding)
+        {
+            nodeViewportLayoutDirty = true;
+        }
+
         toolTipLayoutDirty = true;
 
         RectTransform lineShakeTarget = GetLineShakeTarget();

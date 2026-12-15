@@ -654,10 +654,45 @@ namespace PresentationLayer.VFX
             float ro = _r + _th;
             int lo = Mathf.FloorToInt(-ro - 1.0f);
             int hi = Mathf.CeilToInt(ro + 1.0f);
-            for (int y = lo; y <= hi; y++)
+
+            // 훑는 칸 줄이기: 호가 놓일 수 있는 칸만 본다(전에는 고리를 감싸는 정사각형 전체를 호마다 훑었다).
+            // 아래 범위들은 모두 넉넉히 잡은 "포함 범위"이고 칸마다의 판정식은 그대로라, 그려지는 칸과 그 순서가 전과 같다.
+            int xLo = lo;
+            int xHi = hi;
+            int yLo = lo;
+            int yHi = hi;
+            GetArcScanBounds(_r, ro, _ac, _span * 0.5f, ref xLo, ref xHi, ref yLo, ref yHi);
+
+            for (int y = yLo; y <= yHi; y++)
             {
-                for (int x = lo; x <= hi; x++)
+                // 이 줄에서 고리(반지름 _r ~ ro)가 걸칠 수 있는 x 범위. 바깥은 반지름 ro + 1 원, 안쪽 구멍은 반지름 _r - 1 원으로 잡고 한 칸씩 더 여유를 둔다.
+                float rowDy = Mathf.Abs(y + 0.5f);
+                float outerSq = (ro + 1.0f) * (ro + 1.0f) - rowDy * rowDy;
+                if (0.0f >= outerSq) continue;
+
+                float outerHalf = Mathf.Sqrt(outerSq);
+                int rowLo = Mathf.Max(xLo, Mathf.FloorToInt(-outerHalf - 0.5f) - 1);
+                int rowHi = Mathf.Min(xHi, Mathf.CeilToInt(outerHalf - 0.5f) + 1);
+
+                int holeLo = 1;
+                int holeHi = 0;
+                float innerR = _r - 1.0f;
+                if (innerR > rowDy)
                 {
+                    float innerHalf = Mathf.Sqrt(innerR * innerR - rowDy * rowDy);
+                    holeLo = Mathf.CeilToInt(-innerHalf - 0.5f) + 1;
+                    holeHi = Mathf.FloorToInt(innerHalf - 0.5f) - 1;
+                }
+
+                for (int x = rowLo; x <= rowHi; x++)
+                {
+                    // 안쪽 구멍(중심에서 _r - 1보다 가까운 칸)은 건너뛴다
+                    if (x >= holeLo && x <= holeHi)
+                    {
+                        x = holeHi;
+                        continue;
+                    }
+
                     float dx = x + 0.5f;
                     float dy = y + 0.5f;
                     float d = Mathf.Sqrt(dx * dx + dy * dy);
@@ -675,6 +710,47 @@ namespace PresentationLayer.VFX
             }
 
             FlushRun();
+        }
+
+        // 호(반지름 _r ~ _ro, 중심각 _ac, 반폭 _half)를 감싸는 칸 범위로 훑는 범위를 좁힌다. 각도 0.02rad · 칸 2개 여유를 둔 포함 범위다.
+        private static void GetArcScanBounds(float _r, float _ro, float _ac, float _half, ref int _xLo, ref int _xHi, ref int _yLo, ref int _yHi)
+        {
+            // 반 바퀴 가까이 덮는 호(겹고리)는 좁히지 않는다. 값이 이상할 때(NaN)도 좁히지 않는다.
+            if (false == (_half < Mathf.PI - 0.05f)) return;
+
+            float a0 = _ac - _half - 0.02f;
+            float a1 = _ac + _half + 0.02f;
+            float c0 = Mathf.Cos(a0);
+            float c1 = Mathf.Cos(a1);
+            float s0 = Mathf.Sin(a0);
+            float s1 = Mathf.Sin(a1);
+
+            // 구간 안의 cos · sin 최대 · 최소(구간이 축 방향을 지나면 ±1)
+            float cMax = true == ArcSpanContains(a0, a1, 0.0f) ? 1.0f : Mathf.Max(c0, c1);
+            float cMin = true == ArcSpanContains(a0, a1, Mathf.PI) ? -1.0f : Mathf.Min(c0, c1);
+            float sMax = true == ArcSpanContains(a0, a1, Mathf.PI * 0.5f) ? 1.0f : Mathf.Max(s0, s1);
+            float sMin = true == ArcSpanContains(a0, a1, -Mathf.PI * 0.5f) ? -1.0f : Mathf.Min(s0, s1);
+
+            // 칸 중심(x + 0.5, y + 0.5)이 들어갈 수 있는 범위
+            float xMax = (0.0f < cMax ? _ro : _r) * cMax;
+            float xMin = (0.0f > cMin ? _ro : _r) * cMin;
+            float yMax = (0.0f < sMax ? _ro : _r) * sMax;
+            float yMin = (0.0f > sMin ? _ro : _r) * sMin;
+
+            // 값이 이상하면(NaN) 비교가 거짓이라 좁히지 않는다
+            if (false == (xMin <= xMax && yMin <= yMax)) return;
+
+            _xLo = Mathf.Max(_xLo, Mathf.FloorToInt(xMin - 2.5f));
+            _xHi = Mathf.Min(_xHi, Mathf.CeilToInt(xMax + 1.5f));
+            _yLo = Mathf.Max(_yLo, Mathf.FloorToInt(yMin - 2.5f));
+            _yHi = Mathf.Min(_yHi, Mathf.CeilToInt(yMax + 1.5f));
+        }
+
+        // 각도 구간 [_a0, _a1]이 _target + 2πk(k 정수) 방향을 지나는지
+        private static bool ArcSpanContains(float _a0, float _a1, float _target)
+        {
+            float k = Mathf.Ceil((_a0 - _target) / Tau);
+            return _target + k * Tau <= _a1;
         }
 
         private static float WrapAngle(float _a)

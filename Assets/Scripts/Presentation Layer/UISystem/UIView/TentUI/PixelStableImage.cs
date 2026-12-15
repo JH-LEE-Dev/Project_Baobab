@@ -30,7 +30,7 @@ using UnityEngine.UI;
 //    이동 알림을 받으면 바로 대기열에 넣지 않고 모아 두었다가, 다음 캔버스 갱신 직전(예전에 대기열을 처리하던 바로 그 갱신, 같은 위치)에
 //    메시를 만든 순간의 월드 행렬 · 루트 캔버스 역행렬과 지금 것을 비교한다. 루트 캔버스 · 배율 · 루트 역행렬이 그대로이고, 월드 행렬의 회전·크기 부분이 비트까지 같고
 //    루트 캔버스 기준 이동이 화면 정수 픽셀(SameSnapTolerancePixels 안)이며 로컬 사각형이 같으면, 보정 사각형의 두 꼭짓점이 모두 같은 정수만큼 옮겨져 1)의 판정도 반드시 "그대로 둔다"이므로 아무것도 하지 않는다.
-//    메시를 만들 때 꼭짓점이 화면 반 픽셀 경계 근처(HalfPixelMarginPixels 안)였으면 반올림이 갈릴 수 있어 이 건너뛰기를 쓰지 않는다.
+//    메시를 만들 때 꼭짓점이 화면 반 픽셀 경계 근처(이번 이동이 정수에서 벗어난 양 + halfPixelGuardPixels 안)였으면 반올림이 갈릴 수 있어 이 건너뛰기를 쓰지 않는다.
 //    그 밖의 경우(소수 이동·줌·크기 변경·다른 정점 변경 대기·메시 수정 컴포넌트 등)는 그 자리에서 원래 이동 알림 처리(대기열 + 레이아웃 표시)를 한다.
 //    레이아웃 다시 계산은 위치가 아니라 크기·설정으로 정해지므로, 크기가 그대로인 평행 이동에서 빼도 결과가 같다.
 //    같은 오브젝트의 PixelStableUIEffect(위치와 무관한 UIEffect)가 받는 이동 알림도 여기에 맡겨, 정수 이동이 아니면 효과의 원래 처리를 대신 한다.
@@ -39,8 +39,14 @@ public class PixelStableImage : Image
     // 래스터라이저의 서브픽셀 격자(보통 1/256픽셀) 반 칸(약 0.002픽셀)보다 작게 잡는다.
     private const float SameSnapTolerancePixels = 0.001f;
 
-    // 메시를 만들 때 꼭짓점이 화면 반 픽셀 경계에서 이보다 가까우면 3)의 건너뛰기를 쓰지 않는다(계산 순서 차이에 따른 부동소수 오차보다 넉넉히).
+    // 채움(Filled) 그림의 채움 끝이 화면 반 픽셀(픽셀 중심)에서 이보다 가까우면 메시를 그대로 둘 근거를 적지 않는다(TryPopulateLinearFilledSprite).
     private const float HalfPixelMarginPixels = 0.01f;
+
+    // 3)의 건너뛰기에 필요한 여유: 메시를 만들 때 꼭짓점이 화면 반 픽셀 경계에서 (이번 이동이 정수 픽셀에서 벗어난 양 + 이 값) 넘게 떨어져 있어야 한다.
+    // 이동이 정수에서 벗어난 만큼은 꼭짓점이 경계 쪽으로 갈 수 있으므로 따로 더하고, 이 값은 계산 순서 차이에 따른 부동소수 오차 몫이다.
+    // 예전에는 벗어난 양과 상관없이 0.01을 요구해, 줌 뒤 시야 소수부가 그 띠에 걸리면 노드 그림 수백 장이 끌기 프레임마다 보정 사각형을 다시 확인했다.
+    // 도구가 0으로 바꿔 경계에서 판정이 실제로 갈리는 거리를 잰다(측정·대조용).
+    public static float halfPixelGuardPixels = 0.002f;
 
     // 끄면(false) 예전처럼 이동 알림마다 바로 재구성 대기열에 넣는다(측정·대조용 스위치).
     public static bool bDeferIntegerMoveNotifications = true;
@@ -89,8 +95,10 @@ public class PixelStableImage : Image
     private Rect builtLocalRect;
     private Canvas builtRootCanvas;
     private float builtScaleFactor;
-    // 메시를 만든 순간 꼭짓점이 화면 반 픽셀 경계에서 넉넉히 떨어져 있었는지(0 = 아직 안 봄, 1 = 떨어짐, 2 = 가까움). 처음 확인할 때 한 번만 계산한다.
+    // 메시를 만든 순간 꼭짓점이 화면 반 픽셀 경계에서 떨어져 있었는지(0 = 아직 안 봄, 1 = halfPixelGuardPixels 이상 떨어짐, 2 = 그보다 가까움). 처음 확인할 때 한 번만 계산한다.
     private byte builtMarginState;
+    // 그때 네 꼭짓점 좌표 중 반 픽셀 경계에 가장 가까운 것의 거리(화면 픽셀). builtMarginState가 0이 아닐 때만 뜻이 있다.
+    private float builtHalfPixelClearance;
     private bool isMoveCheckDeferred;
 
     // 캔버스 갱신 한 번 안에서 같은 캔버스의 루트 캔버스 · 배율 · 루트 역행렬은 같다(갱신 도중 루트 캔버스는 움직이지 않는다).
@@ -278,8 +286,8 @@ public class PixelStableImage : Image
         hasBuiltPlacement = true;
     }
 
-    // 메시를 만든 순간 보정 사각형의 원래 꼭짓점이 화면 반 픽셀 경계에서 HalfPixelMarginPixels 넘게 떨어져 있었는지
-    private bool IsBuiltClearOfHalfPixel()
+    // 메시를 만든 순간 보정 사각형의 원래 꼭짓점이 화면 반 픽셀 경계에서 얼마나 떨어져 있었는지(네 좌표 중 가장 가까운 거리, 화면 픽셀)
+    private float GetBuiltHalfPixelClearance()
     {
         Matrix4x4 canvasMatrix = builtRootInverse * builtWorldMatrix;
 
@@ -290,8 +298,15 @@ public class PixelStableImage : Image
 
         Vector3 cornerMin = canvasMatrix.MultiplyPoint3x4(new Vector3(builtLocalRect.xMin, builtLocalRect.yMin, 0f)) * builtScaleFactor;
         Vector3 cornerMax = canvasMatrix.MultiplyPoint3x4(new Vector3(builtLocalRect.xMax, builtLocalRect.yMax, 0f)) * builtScaleFactor;
-        return false == (IsNearHalfPixel(cornerMin.x - latticeX) || IsNearHalfPixel(cornerMin.y - latticeY) ||
-                         IsNearHalfPixel(cornerMax.x - latticeX) || IsNearHalfPixel(cornerMax.y - latticeY));
+        return Mathf.Min(Mathf.Min(GetHalfPixelClearance(cornerMin.x - latticeX), GetHalfPixelClearance(cornerMin.y - latticeY)),
+                         Mathf.Min(GetHalfPixelClearance(cornerMax.x - latticeX), GetHalfPixelClearance(cornerMax.y - latticeY)));
+    }
+
+    private static float GetHalfPixelClearance(float _pixel)
+    {
+        float clearance = Mathf.Abs(_pixel - Mathf.Floor(_pixel) - 0.5f);
+        // NaN · 무한대면 비교가 거짓이라 0(경계 위)으로 본다(건너뛰지 않음).
+        return clearance >= 0f ? clearance : 0f;
     }
 
     // Matrix4x4 ==는 근사 비교라 값을 하나씩 정확히 비교한다.
@@ -348,17 +363,24 @@ public class PixelStableImage : Image
         // 루트 캔버스 기준 이동량(화면 픽셀) = 루트 역행렬의 회전 · 크기 부분 × 월드 이동량 × 배율
         Vector3 move = rootInverse.MultiplyVector(new Vector3(m.m03 - b.m03, m.m13 - b.m13, m.m23 - b.m23)) * scaleFactor;
         // NaN이면 비교가 거짓이라 정수 이동이 아닌 것으로 본다.
-        if (false == (Mathf.Abs(move.x - Mathf.Round(move.x)) <= SameSnapTolerancePixels &&
-                      Mathf.Abs(move.y - Mathf.Round(move.y)) <= SameSnapTolerancePixels &&
+        float offX = Mathf.Abs(move.x - Mathf.Round(move.x));
+        float offY = Mathf.Abs(move.y - Mathf.Round(move.y));
+        if (false == (offX <= SameSnapTolerancePixels &&
+                      offY <= SameSnapTolerancePixels &&
                       Mathf.Abs(move.z) <= SameSnapTolerancePixels))
         {
             return false;
         }
 
+        float guard = halfPixelGuardPixels;
         if (0 == builtMarginState)
-            builtMarginState = IsBuiltClearOfHalfPixel() ? (byte)1 : (byte)2;
+        {
+            builtHalfPixelClearance = GetBuiltHalfPixelClearance();
+            builtMarginState = builtHalfPixelClearance >= guard ? (byte)1 : (byte)2;
+        }
 
-        return 1 == builtMarginState;
+        // 꼭짓점은 이번 이동이 정수에서 벗어난 양(offX · offY)만큼 경계 쪽으로 갈 수 있으므로, 그만큼과 오차 몫(guard)을 더한 것보다 멀리 있어야 반올림이 갈리지 않는다.
+        return 1 == builtMarginState && Mathf.Max(offX, offY) + guard <= builtHalfPixelClearance;
     }
 
     // 캔버스 갱신 직전: 모아 둔 이동 알림을 확인해 정수 픽셀 평행 이동이 아니면 원래대로 처리한다.
