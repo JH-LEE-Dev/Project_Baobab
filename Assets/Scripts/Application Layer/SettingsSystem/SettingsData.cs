@@ -524,10 +524,11 @@ public struct SettingsData
     }
 
     /// <summary>
-    /// 좁은 화면을 Windowbox로 자르는 최소 배율입니다. 잘랐을 때 배율이 이보다 작아지는 화면
-    /// (1024x768, 800x600은 1배)은 그림이 절반 크기가 되므로 자르지 않고 기존 맞춤(NarrowScreenLayout)에 맡깁니다.
+    /// 좁은 화면을 Windowbox로 자르는 최소 배율입니다. 1024x768·800x600처럼 1배로만 자를 수 있는 화면도 자릅니다.
+    /// (그림은 2배일 때의 절반 크기가 되지만, 보이는 영역과 UI 배치가 다른 화면과 같아져 글이 화면 밖으로 잘리지 않습니다)
+    /// 기준 영역(640x400 또는 640x360)이 1배로도 들어가지 않는 화면(가로 640 미만 등)은 자를 수 없어 기존 맞춤(NarrowScreenLayout)에 맡깁니다.
     /// </summary>
-    private const int NARROW_CROP_MIN_SCALE = 2;
+    private const int NARROW_CROP_MIN_SCALE = 1;
 
     /// <summary>
     /// 이 화면을 Windowbox(가로·세로 모두 잘라 기준 해상도의 정수배 영역만 그림)로 그려야 하는지 반환합니다.
@@ -546,7 +547,9 @@ public struct SettingsData
         float _visibleWidth = (float)_screenWidth / GetPixelScale(_screenHeight);
         if (_visibleWidth >= PIXEL_PERFECT_REF_WIDTH - PILLARBOX_WIDTH_EPSILON) return false;
 
-        return GetCropZoom(_screenWidth, _screenHeight) >= NARROW_CROP_MIN_SCALE;
+        // GetCropZoom은 1 아래로 내려가지 않으므로(PixelPerfectCamera와 같은 식) 기준 영역이 실제로 들어가는지는 따로 본다.
+        GetReferenceResolution(_screenWidth, _screenHeight, out int _refWidth, out int _refHeight);
+        return Mathf.Min(_screenHeight / _refHeight, _screenWidth / _refWidth) >= NARROW_CROP_MIN_SCALE;
     }
 
     /// <summary>

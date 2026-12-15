@@ -46,9 +46,9 @@ namespace LocalizationQA
             new Vector2Int(1440, 900),
             new Vector2Int(1600, 900),
             new Vector2Int(1680, 1050),
-            new Vector2Int(2880, 1800),   // 16:10 고해상도 노트북. 배율 5라 캔버스가 576×360으로 640보다 좁다.
-            new Vector2Int(2256, 1504),   // 3:2 노트북. 캔버스 564×376
-            new Vector2Int(1024, 768),    // 4:3. 캔버스 512×384
+            new Vector2Int(2880, 1800),   // 16:10 고해상도 노트북. 세로 배율로는 보이는 폭 576이라 4배로 낮춰 640×400만 그린다.
+            new Vector2Int(2256, 1504),   // 3:2 노트북. 3배로 낮춰 640×400
+            new Vector2Int(1024, 768),    // 4:3. 1배로 낮춰 640×400
             new Vector2Int(1280, 1024),
             new Vector2Int(2560, 1080),
             new Vector2Int(3440, 1440),
@@ -148,7 +148,7 @@ namespace LocalizationQA
             ("HUD_PopupNav_Main", "FitToVisibleWidth"),
             // 좁은 화면 맞춤: 저장 확인 중 문구가 한 줄로 잘릴 때만 칸 폭을 보이는 폭으로 줄여 줄바꿈한다.
             ("UIView_SaveCheck", "FitCheckingTextToVisibleWidth"),
-            // 좁은 화면 맞춤: 옵션 창이 실제로 잘릴 때만(800×600) 탭·행 폭을 줄이고 창을 화면 가운데로 옮긴다.
+            // 좁은 화면 맞춤: 옵션 창이 실제로 잘릴 때만(640×400도 못 그리는 아주 작은 화면) 탭·행 폭을 줄이고 창을 화면 가운데로 옮긴다.
             ("UI_Option", "FitToVisibleWidth"),
         };
 
