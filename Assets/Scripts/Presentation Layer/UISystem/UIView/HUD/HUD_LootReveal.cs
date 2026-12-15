@@ -93,9 +93,9 @@ public class HUD_LootReveal : MonoBehaviour
     private const string GrowthNextKey = "growth_next";
     private const string GrowthMaxKey = "growth_max";
     private const string GrowthPreviewHintKey = "growth_preview_hint";
-    // 평소 줄에서 "N 에서 성장"과 키 안내 사이 간격, 미리보기/방금 성장 머리표(꽃 + 초록 N / UP 배지)
+    private const string GrowthLevelKey = "growth_level_label";
+    // 평소 줄의 성장 조건과 키 안내 사이 간격, 최대 성장과 방금 성장 배지
     private const string GrowthHintGapTag = "<space=10>";
-    private const string GrowthLevelFormat = "<sprite=\"LootGrowthIcons\" name=\"level\"> <COLOR=54D86A>{0}</COLOR>";
     private const string GrowthMaxHeadTag = "<sprite=\"LootGrowthIcons\" name=\"master\"> ";
     private const string GrowthSparkHeadTag = "<sprite=\"LootGrowthIcons\" name=\"up\">";
     [SerializeField] private Ease lootPopEase = Ease.OutBack;
@@ -1653,7 +1653,7 @@ public class HUD_LootReveal : MonoBehaviour
         ComposeGrowthTexts(revealLocManager);
     }
 
-    // "Lv N에서 성장"(+ 키 안내) 또는 "[M 배지] 최대 성장". 키 안내는 미리보기가 가능한 평소 상태에서만 붙인다.
+    // 성장 조건(+ 키 안내) 또는 "[M 배지] 최대 성장". 키 안내는 미리보기가 가능한 평소 상태에서만 붙인다.
     private void ComposeNormalText(LocalizationManager _locManager, bool _bNormal)
     {
         if (null == lootGrowthText)
@@ -1670,7 +1670,7 @@ public class HUD_LootReveal : MonoBehaviour
         }
 
         growthBuilder.Clear();
-        growthBuilder.AppendFormat(_locManager.GetText(GrowthNextKey), FormatGrowthLevel());
+        growthBuilder.AppendFormat(_locManager.GetText(GrowthNextKey), FormatGrowthLevel(_locManager));
 
         if (true == hasPreviewRows)
         {
@@ -1682,9 +1682,10 @@ public class HUD_LootReveal : MonoBehaviour
         lootGrowthText.ForceMeshUpdate(true);
     }
 
-    private string FormatGrowthLevel() => string.Format(GrowthLevelFormat, growthNextLevel + 1);
+    private string FormatGrowthLevel(LocalizationManager _locManager) =>
+        string.Format(_locManager.GetText(GrowthLevelKey), growthNextLevel + 1);
 
-    // 증가량 묶음: 머리표(미리보기 = Lv + 표시 레벨 / 방금 성장 = UP 배지) + 최대 2줄.
+    // 증가량 묶음: 머리표(미리보기 = 표시 레벨 / 방금 성장 = UP 배지) + 최대 2줄.
     private void ComposeChangeTexts(List<LootGrowthVisualData.GrowthChangeRow> _rows, bool _bPreview, LocalizationManager _locManager)
     {
         int _rowCount = Mathf.Min(_rows.Count, null != lootGrowthChangeRowTexts ? lootGrowthChangeRowTexts.Length : 0);
@@ -1697,7 +1698,7 @@ public class HUD_LootReveal : MonoBehaviour
         {
             if (true == _bPreview)
             {
-                lootGrowthChangeHeadText.text = FormatGrowthLevel();
+                lootGrowthChangeHeadText.text = FormatGrowthLevel(_locManager);
             }
             else
             {
@@ -1708,7 +1709,7 @@ public class HUD_LootReveal : MonoBehaviour
             _headRT.anchoredPosition = new Vector2(0f, _topY);
             lootGrowthChangeHeadText.ForceMeshUpdate(true);
 
-            // 미리보기 머리표(Lv + N)가 기본 칸보다 넓으면 줄 글자가 붙지 않게 칸을 넓힌다.
+            // 미리보기 머리표가 기본 칸보다 넓으면 줄 글자가 붙지 않게 칸을 넓힌다.
             if (true == _bPreview)
             {
                 _headWidth = Mathf.Max(_headWidth, lootGrowthChangeHeadText.preferredWidth + growthHeadPaddingPreview);

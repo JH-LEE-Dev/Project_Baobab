@@ -160,9 +160,7 @@ namespace LocalizationQA
 
             TMP_FontAsset _font = FieldValue(_hud, "regionGateHintFont") as TMP_FontAsset;
             Sprite _lock = FieldValue(_hud, "lockSprite") as Sprite;
-            Sprite _label = FieldValue(_hud, "levelLabel") as Sprite;
-            Sprite[] _digits = FieldValue(_hud, "levelDigits") as Sprite[];
-            if (null == _font || null == _lock || null == _label || null == _digits || 10 != _digits.Length || Array.Exists(_digits, _d => null == _d)) return;
+            if (null == _font || null == _lock) return;
 
             GameObject _hint = new GameObject(RegionGateHintName, typeof(RectTransform), typeof(AbilityRegionGateHint));
             _hint.layer = _bar.gameObject.layer;
@@ -170,7 +168,7 @@ namespace LocalizationQA
             AbilityRegionGateHint _gate = _hint.GetComponent<AbilityRegionGateHint>();
             WithoutFontLocalizer(() =>
             {
-                _gate.Initialize(_font, _lock, _label, _digits);
+                _gate.Initialize(_font, _lock);
                 _gate.SetLevel(RegionGatePrestigeLevel(RegionGateSampleRegion) + 1);
                 _gate.SetVisible(true);
             });
@@ -188,22 +186,16 @@ namespace LocalizationQA
             return null != _method ? (int)_method.Invoke(null, new object[] { _region }) : _region * 3;
         }
 
-        // 해금 조건 문구는 게임 코드(Draw)가 넣고 그 폭으로 배경·아이콘 자리를 정한다. 언어마다 그 언어 문구로 다시 그린다.
+        // 게임 코드가 해금 조건 문구에 레벨을 넣고 언어별 문구 폭에 맞춰 배경을 배치한다.
         private static LocQAHostPlan RegionGatePlan(AbilityRegionGateHint _gate, LocQAEntry _entry)
         {
-            MethodInfo _draw = typeof(AbilityRegionGateHint).GetMethod("Draw", FLAGS, null, Type.EmptyTypes, null);
             return new LocQAHostPlan
             {
                 ownsText = true,
                 onLanguage = _lang =>
                 {
                     string _text = null != _entry ? LocQALanguages.Resolve(_entry.data, _lang) : string.Empty;
-                    WithoutFontLocalizer(() =>
-                    {
-                        _gate.SetText(_text);
-                        // 앞 언어와 문구가 같으면 SetText가 다시 그리지 않으므로, 이 언어 폰트로 폭을 다시 재도록 직접 그린다.
-                        _draw?.Invoke(_gate, null);
-                    });
+                    WithoutFontLocalizer(() => _gate.SetText(_text));
                 },
             };
         }
