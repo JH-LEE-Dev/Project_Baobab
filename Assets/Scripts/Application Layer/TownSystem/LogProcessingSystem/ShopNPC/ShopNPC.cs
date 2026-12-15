@@ -61,9 +61,6 @@ public class ShopNPC : MonoBehaviour, IShopNPC, IShadowCaster
     public event Action<bool> InteractStateEvent;
     public event Action<long> EarnMoneyEvent;
     public event Action<bool> RemoteDepositModeChangedEvent;
-    // 자동 입금 중 상점에 들어온 금액(평가기 금화가 상점에 박힐 때, 마을에 돌아와 쌓인 돈을 보내기 직전). 숨겨진 상점 돈 HUD 대신
-    // 그 자리에 "+금액"만 띄우는 데 쓴다. 그림 전용이라 돈·타이밍에는 관여하지 않는다.
-    public event Action<long> RemoteDepositAmountShownEvent;
 
     // 외부 의존성
     [SerializeField] private Transform npcTransform;
@@ -126,19 +123,7 @@ public class ShopNPC : MonoBehaviour, IShopNPC, IShadowCaster
     private int burstCoinsRemaining = 0;
     private long burstMoneyRemaining = 0;
     private int burstLogsRemaining = 0;
-    // 마을에 돌아와 쌓인 돈의 "+금액"을 띄운 뒤 첫 정산 금화가 출발하기까지 기다리는 시간(초). 그사이 돈은 미지급 돈으로 저장된다.
-    [SerializeField, Min(0f)] private float remoteBurstStartDelay = 0.5f;
     private float burstTimer = 0f;
-
-    // 입금은 마을에 도착해 캐릭터가 움직일 수 있게 된 순간 시작하지만, 상점 돈 HUD는 그보다 늦게(0.7초 뒤 + 0.3초 페이드) 올라온다.
-    // 그래서 쌓인 돈의 "+금액"과 정산 금화 출발은 HUD가 다 올라온 뒤로 미룬다(bBurstWaitingHUD). 돈은 이미 미지급 돈으로 옮겨져 있다.
-    // HUD가 올라오는 신호를 끝내 못 받으면 RemoteBurstHUDWaitLimit초 뒤에 그냥 보낸다.
-    private const float RemoteBurstHUDFadeWait = 0.3f;
-    private const float RemoteBurstHUDWaitLimit = 3f;
-    private bool bPopupUIUp = false;
-    private float popupUIUpTime = 0f;
-    private bool bBurstWaitingHUD = false;
-    private float burstHUDWaitElapsed = 0f;
     private float burstInterval = 0f;
 
     // 상호작용 키는 Input System 콜백(해당 프레임의 모든 Update()보다 먼저 실행됨)에서 바로 들어온다.
@@ -534,41 +519,6 @@ public class ShopNPC : MonoBehaviour, IShopNPC, IShadowCaster
         }
 
         StartRemoteBurst(leftover, logCount);
-
-        // 상점 돈 HUD가 숨겨져 있으므로 쌓여 있던 돈을 먼저 그 자리에 "+금액"으로 띄우고, 숫자가 다 떠오른 뒤 금화를 보낸다.
-        // HUD가 아직 올라오지 않았으면(마을 도착 직후) 올라온 뒤에 띄운다(UpdateRemoteBurst).
-        if (IsPopupUIReady())
-        {
-            ReleaseRemoteBurstShow();
-        }
-        else
-        {
-            bBurstWaitingHUD = true;
-            burstHUDWaitElapsed = 0f;
-        }
-    }
-
-    /// <summary>HUD가 올라오고 내려갈 때(PopupUIUp/DownSignal) TownSystem이 LogProcessingManager를 거쳐 알려준다.</summary>
-    public void SetPopupUIUp(bool _bUp)
-    {
-        if (_bUp && !bPopupUIUp) popupUIUpTime = Time.time;
-        bPopupUIUp = _bUp;
-    }
-
-    // HUD가 올라오기 시작한 뒤 페이드 인이 끝났는지.
-    private bool IsPopupUIReady()
-    {
-        return bPopupUIUp && Time.time - popupUIUpTime >= RemoteBurstHUDFadeWait;
-    }
-
-    // 대기 중인 정산 금액 전체를 "+금액"으로 띄우고, 숫자가 다 떠오른 뒤 첫 금화가 출발하게 한다.
-    private void ReleaseRemoteBurstShow()
-    {
-        bBurstWaitingHUD = false;
-        burstHUDWaitElapsed = 0f;
-
-        if (0 < burstMoneyRemaining && IsMoneyVfxVisible()) RemoteDepositAmountShownEvent?.Invoke(burstMoneyRemaining);
-        burstTimer = remoteBurstStartDelay;
     }
 
     private void StartRemoteBurst(long _money, int _logCount)
@@ -602,13 +552,6 @@ public class ShopNPC : MonoBehaviour, IShopNPC, IShadowCaster
             return;
         }
 
-        if (bBurstWaitingHUD)
-        {
-            burstHUDWaitElapsed += _deltaTime;
-            if (false == IsPopupUIReady() && burstHUDWaitElapsed < RemoteBurstHUDWaitLimit) return;
-            ReleaseRemoteBurstShow();
-        }
-
         burstTimer -= _deltaTime;
         while (burstTimer <= 0f && 0 < burstCoinsRemaining)
         {
@@ -634,8 +577,6 @@ public class ShopNPC : MonoBehaviour, IShopNPC, IShadowCaster
         burstMoneyRemaining = 0;
         burstLogsRemaining = 0;
         burstTimer = 0f;
-        bBurstWaitingHUD = false;
-        burstHUDWaitElapsed = 0f;
     }
 
     private void OnTriggerEnter2D(Collider2D _other)
@@ -958,9 +899,6 @@ public class ShopNPC : MonoBehaviour, IShopNPC, IShadowCaster
                 // 더 던지지 않고 실린 돈만 바로 넣는다.
                 if (dc.bRemoteDeposit)
                 {
-                    // 상점 돈 HUD가 숨겨져 있으므로 박힌 금화에 실린 돈을 그 자리에 "+금액"으로 띄운다(특등품 덤 금화는 0이라 건너뛴다).
-                    if (0 < dc.remoteMoney && IsMoneyVfxVisible()) RemoteDepositAmountShownEvent?.Invoke(dc.remoteMoney);
-
                     if (bRemoteDepositRunning) LaunchRemoteDepositCoin(dc.remoteMoney, dc.remoteLogs);
                     else PayRemoteDepositMoney(dc.remoteMoney, dc.remoteLogs);
                 }

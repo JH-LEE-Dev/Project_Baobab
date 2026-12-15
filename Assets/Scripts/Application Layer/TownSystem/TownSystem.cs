@@ -419,19 +419,6 @@ public class TownSystem : MonoBehaviour
         signalHub.Subscribe<TutorialStepStartedSignal>(TutorialStepStarted);
         signalHub.Subscribe<TutorialStepCompletedSignal>(TutorialStepCompleted);
         signalHub.Subscribe<WarningUIClosedSignal>(WarningUIClosed);
-        signalHub.Subscribe<PopupUIUpSignal>(PopupUIWentUp);
-        signalHub.Subscribe<PopupUIDownSignal>(PopupUIWentDown);
-    }
-
-    // 자동 입금: 마을 도착 때 쌓인 돈의 "+금액"·정산 금화는 상점 돈 HUD가 올라온 뒤에 나간다(ShopNPC.ClearMoneyToPlayer).
-    private void PopupUIWentUp(PopupUIUpSignal _signal)
-    {
-        logProcessingManager?.SetPopupUIUp(true);
-    }
-
-    private void PopupUIWentDown(PopupUIDownSignal _signal)
-    {
-        logProcessingManager?.SetPopupUIUp(false);
     }
 
     private void UnSubscribeSignals()
@@ -451,8 +438,6 @@ public class TownSystem : MonoBehaviour
         signalHub.UnSubscribe<CompleteDungeonEntrySignal>(CompleteDungeonEntry);
         signalHub.UnSubscribe<TutorialStepStartedSignal>(TutorialStepStarted);
         signalHub.UnSubscribe<TutorialStepCompletedSignal>(TutorialStepCompleted);
-        signalHub.UnSubscribe<PopupUIUpSignal>(PopupUIWentUp);
-        signalHub.UnSubscribe<PopupUIDownSignal>(PopupUIWentDown);
         signalHub.UnSubscribe<WarningUIClosedSignal>(WarningUIClosed);
     }
 
