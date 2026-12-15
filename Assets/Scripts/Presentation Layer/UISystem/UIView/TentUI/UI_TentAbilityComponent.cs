@@ -660,6 +660,27 @@ public class UI_TentAbilityComponent : MonoBehaviour
         toolTipInstance.HideImmediately();
     }
 
+    private void PlaceToolTipInDrawOrder()
+    {
+        EnsureToolTipInstance();
+        if (toolTipInstance == null)
+            return;
+
+        // 튜토리얼은 HUD만 페이드하므로 툴팁은 기존 부모에서 표시한다.
+        RectTransform parent = toolTipParent != null ? toolTipParent : abilityBackground;
+        if (bIsTutorialState == false && abilityHUD != null && abilityHUD.ToolTipRenderParent != null)
+            parent = abilityHUD.ToolTipRenderParent;
+
+        if (toolTipInstance.transform.parent != parent)
+        {
+            toolTipInstance.transform.SetParent(parent, false);
+            foreach (Transform child in toolTipInstance.GetComponentsInChildren<Transform>(true))
+                child.gameObject.layer = parent.gameObject.layer;
+        }
+
+        toolTipInstance.transform.SetAsLastSibling();
+    }
+
     private void EnsureSelectionCursorInstance()
     {
         if (selectionCursorInstance != null || selectionCursorPrefab == null || moveTarget == null)
@@ -732,6 +753,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
         SetAbilityAlpha(1f);
         SetAbilityInputEnabled(false);
         BuildNodesIfNeeded();
+        PlaceToolTipInDrawOrder();
         EnsureCircleRevealStencilReaders();
         SyncNodeLevelsFromProvider();
         RefreshNodeVisibility(false);
@@ -1754,7 +1776,14 @@ public class UI_TentAbilityComponent : MonoBehaviour
         float x = FitToolTipXToScreen(nodeCenter.x, nodeWidth, toolTipSize.x);
         float y = ClampToolTipYToScreen(nodeCenter.y, toolTipSize.y);
 
-        toolTipInstance.SetAnchoredPosition(new Vector2(x, y));
+        Vector2 position = new Vector2(x, y);
+        if (toolTipInstance.transform.parent is RectTransform parent && parent != abilityBackground)
+        {
+            Vector2 localPosition = parent.InverseTransformPoint(abilityBackground.TransformPoint(position));
+            position = localPosition - parent.rect.center;
+        }
+
+        toolTipInstance.SetAnchoredPosition(position);
 
         if (shouldPlayShowMotion)
             toolTipInstance.PlayShowMotion();

@@ -16,6 +16,9 @@ using UnityEngine.Rendering;
 ///         그 뒤로는 본편 주행처럼 출발 이펙트(Go)가 일정 간격으로 계속 난다.
 ///         이미 달리던 차라 크랭킹이 든 본편 시동 소리(OffroadNonEdit) 대신 공회전 루프를 틀고 본편 주행 피치까지 올린다.
 ///   주차(Park): 소풍 장면. 바퀴와 흔들림이 멈춘다.
+///   스테이지 모습(SetStageLook): 본편 OffroadVehicleObj.ChangeSprite처럼 3·4스테이지에서는 그 스테이지 차체·바퀴 그림으로 바꾼다.
+///         본편 스테이지 바퀴 그림은 한 장뿐이라, 그 스테이지에서는 바퀴 애니메이터를 끄고 그 그림을 그대로 둔다.
+///         달리는 중 바뀔 때(BeginStageLook)는 새 나무처럼 물결 빛 색으로 은은하게 빛나고, 가장 밝을 때 그림을 바꾸며 한 번 덜컹한다.
 /// 움직임은 차체(Flip)에만 주고 그림자는 그대로 두어 차가 땅에 붙어 보이게 한다.
 /// 정렬은 본편 CustomSortable과 같은 규칙(-y × 100)으로 매 프레임 맞춘다.
 /// </summary>
@@ -35,6 +38,18 @@ public class EndingOffroadVisual : MonoBehaviour
     [SerializeField] private Sprite picnicBasketCarriedSprite;
     [Tooltip("바구니를 내려놓은 뒤 보이는 빈 짐칸(본편 BoxUnCarry). 없으면 짐칸 그림만 숨긴다.")]
     [SerializeField] private SpriteRenderer emptyRackRenderer;
+
+    [Header("스테이지별 차 그림 (본편 OffroadVehicleObj.ChangeSprite)")]
+    [SerializeField] private SpriteRenderer baseRenderer;
+    [SerializeField] private SpriteRenderer wheelRenderer;
+    [Tooltip("스테이지 순서(0부터)별 차체 그림. 비어 있으면 원래 그림(본편도 1·2스테이지는 원래 그림).")]
+    [SerializeField] private Sprite[] stageBaseSprites;
+    [Tooltip("스테이지 순서(0부터)별 바퀴 그림. 비어 있으면 원래 바퀴 애니메이션.")]
+    [SerializeField] private Sprite[] stageWheelSprites;
+    [Tooltip("스테이지가 바뀔 때 빛나는 세기 최대값(새 나무 빛과 같은 결).")]
+    [SerializeField, Range(0f, 1f)] private float stageGlowPeak = 0.55f;
+    [Tooltip("빛났다 사그라드는 시간(초). 가장 밝은 때(앞 12%)에 그림을 바꾼다.")]
+    [SerializeField] private float stageGlowSeconds = 0.7f;
 
     [Header("주행 떨림")]
     [Tooltip("달리는 동안 매 프레임 잔떨림(월드). 본편 OffRoadVehicle.prefab의 shakeIntensity와 같은 값.")]
@@ -106,6 +121,19 @@ public class EndingOffroadVisual : MonoBehaviour
     private float nextBumpTime;
     private Vector3[] suspensionBaseLocals;
     private Vector3 cargoBaseLocal;
+    private Sprite originalBaseSprite;
+    private Sprite originalWheelSprite;
+    private int stageLook;
+    private bool bStageWheel;
+    private const float StageGlowPeakTime = 0.12f;
+    private static readonly int FlashAmountID = Shader.PropertyToID("_FlashAmount");
+    private static readonly int FlashColorID = Shader.PropertyToID("_FlashColor");
+    private MaterialPropertyBlock glowBlock;
+    private AnimationCurve stageGlowCurve;
+    private int pendingStage = -1;
+    private float stageChangeStart;
+    private Color stageGlowColor = Color.white;
+    private bool bStageSwapped;
 
     /// <summary>차체 그림(그림자 제외)이 차지하는 월드 영역. 앞쪽 나무가 차를 가리는지 볼 때 쓴다.</summary>
     public Bounds BodyBounds
@@ -152,6 +180,107 @@ public class EndingOffroadVisual : MonoBehaviour
             }
         }
         if (null != suspensionCargo) cargoBaseLocal = suspensionCargo.localPosition;
+        if (null != baseRenderer) originalBaseSprite = baseRenderer.sprite;
+        if (null != wheelRenderer) originalWheelSprite = wheelRenderer.sprite;
+    }
+
+    /// <summary>
+    /// _stage 스테이지(0부터) 차 모습으로 바꾼다. 그 스테이지 그림이 없으면 원래 그림으로 돌아간다.
+    /// EndingDirector가 차 자리를 지난 전환 물결에 맞춰 부른다.
+    /// </summary>
+    public void SetStageLook(int _stage)
+    {
+        // 연출 없이 바로 바꿀 때(시작·소풍)는 진행 중인 바뀜 연출을 끝낸다.
+        if (pendingStage >= 0)
+        {
+            pendingStage = -1;
+            SetGlow(0f);
+        }
+        ApplyStageLook(_stage);
+    }
+
+    /// <summary>
+    /// 달리는 중 _stage 스테이지 모습으로 바뀐다: 물결 빛 색(_glow)으로 은은하게 빛나고, 가장 밝을 때 그림을 바꾸며 한 번 덜컹한다.
+    /// 이미 그 모습이거나 그 모습으로 바뀌는 중이면 아무것도 하지 않는다.
+    /// </summary>
+    public void BeginStageLook(int _stage, Color _glow)
+    {
+        if (pendingStage >= 0 ? _stage == pendingStage : _stage == stageLook) return;
+
+        if (stageGlowSeconds <= 0f)
+        {
+            SetStageLook(_stage);
+            return;
+        }
+
+        if (null == stageGlowCurve)
+        {
+            stageGlowCurve = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(StageGlowPeakTime, 1f), new Keyframe(1f, 0f));
+        }
+
+        pendingStage = _stage;
+        stageChangeStart = Time.time;
+        stageGlowColor = _glow;
+        bStageSwapped = false;
+    }
+
+    private void UpdateStageChange()
+    {
+        if (pendingStage < 0) return;
+
+        float t = (Time.time - stageChangeStart) / Mathf.Max(0.01f, stageGlowSeconds);
+        if (false == bStageSwapped && t >= StageGlowPeakTime)
+        {
+            bStageSwapped = true;
+            ApplyStageLook(pendingStage);
+            if (EState.Drive == state && speed > 0.01f) StartBump(0, Time.time);
+        }
+
+        if (t >= 1f)
+        {
+            pendingStage = -1;
+            SetGlow(0f);
+            return;
+        }
+
+        SetGlow(Mathf.Clamp01(stageGlowCurve.Evaluate(t)) * Mathf.Clamp01(stageGlowPeak));
+    }
+
+    // 차체 그림(빛남 속성이 있는 재질만, 그림자 제외)에 빛남 세기를 넣는다. 다른 속성은 그대로 두려고 읽어서 고쳐 넣는다.
+    private void SetGlow(float _amount)
+    {
+        if (null == bodyRenderers) return;
+        if (null == glowBlock) glowBlock = new MaterialPropertyBlock();
+
+        for (int i = 0; i < bodyRenderers.Length; i++)
+        {
+            SpriteRenderer sr = bodyRenderers[i];
+            if (null == sr || null == sr.sharedMaterial || false == sr.sharedMaterial.HasProperty(FlashAmountID)) continue;
+
+            sr.GetPropertyBlock(glowBlock);
+            glowBlock.SetFloat(FlashAmountID, _amount);
+            glowBlock.SetColor(FlashColorID, stageGlowColor);
+            sr.SetPropertyBlock(glowBlock);
+        }
+    }
+
+    private void ApplyStageLook(int _stage)
+    {
+        if (_stage == stageLook) return;
+        stageLook = _stage;
+
+        Sprite stageBase = GetStageSprite(stageBaseSprites, _stage);
+        if (null != baseRenderer) baseRenderer.sprite = null != stageBase ? stageBase : originalBaseSprite;
+
+        Sprite stageWheel = GetStageSprite(stageWheelSprites, _stage);
+        bStageWheel = null != stageWheel && null != wheelRenderer;
+        if (null != wheelAnimator) wheelAnimator.enabled = false == bStageWheel;
+        if (null != wheelRenderer) wheelRenderer.sprite = bStageWheel ? stageWheel : originalWheelSprite;
+    }
+
+    private static Sprite GetStageSprite(Sprite[] _sprites, int _stage)
+    {
+        return null != _sprites && _stage >= 0 && _stage < _sprites.Length ? _sprites[_stage] : null;
     }
 
     /// <summary>EndingDirector가 정한 이번 프레임의 위치(차체 기준점)와 속도. 손맛 오프셋은 이 위치 위에 얹는다.</summary>
@@ -235,6 +364,7 @@ public class EndingOffroadVisual : MonoBehaviour
 
     private void LateUpdate()
     {
+        UpdateStageChange();
         ApplyPose();
     }
 
@@ -271,7 +401,7 @@ public class EndingOffroadVisual : MonoBehaviour
             }
         }
 
-        if (null != wheelAnimator)
+        if (null != wheelAnimator && false == bStageWheel)
         {
             float wheelScale = bLaunched ? 1f : pathWheelSpeedMultiplier;
             wheelAnimator.speed = speed * wheelSpeedPerUnit * wheelScale;

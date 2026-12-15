@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Tilemaps;
+using PresentationLayer.VFX;
 
 /// <summary>
 /// 엔딩의 숲. 본편 지형 생성기(TileMapGenerator)와 같은 타일·장식·밀도(Stage1~4TileData)와
@@ -17,6 +18,10 @@ using UnityEngine.Tilemaps;
 ///   만큼 더 빨리 퍼져 앞쪽에 만들어 둔 줄까지 다 바꾼 뒤 끝나고, 그 뒤 만드는 줄은 처음부터 새 스테이지다.
 ///   스테이지마다 Grid 프리팹 묶음(EndingBiomeLayer)을 따로 두어 각자 재질로 그린다.
 ///   분위기 연출(전역값·색보정·파티클)과 물결 빛은 EndingStageAmbience가 물결에 맞춰 바꾼다.
+/// [별뿌리숲 별자리] 본편 3스테이지처럼 별 표식 나무(3~5그루)를 본편 점선(VFX_ConstellationDottedLine)으로 잇는다.
+///   별자리는 길을 따라 constellationRowSpacing 줄마다 길 저편·이편을 번갈아 두고, 별 자리는 셀 좌표 해시로 정한다(본편 별 간격·크기 규칙).
+///   별자리 안쪽(별을 이은 다각형)과 별 둘레는 다른 나무를 심지 않는 빈터로 두어 별 표식 나무와 점선이 숲에 묻히지 않게 한다.
+///   별 칸이 모두 별뿌리숲으로 깔리면 점선이 나타나고, 별 하나라도 다른 스테이지로 바뀌거나 지나가면 걷는다.
 /// [물·용암 웅덩이] 본편처럼 노이즈로 만든 웅덩이를 길 양옆에 둔다(물가 테두리·모서리·스텐실·물 장식·물가 모래 포함).
 ///   웅덩이는 한 스테이지 안에만 생기도록 경계 앞뒤 waterMarginRows 줄에는 두지 않는다.
 /// [소풍] 오솔길을 모두 지운 뒤 같은 자리에 풀빛너른숲 3(소나무 60 · 자작나무 40)의 빈터를 한 번에 만든다.
@@ -54,6 +59,26 @@ public class EndingForest : MonoBehaviour
     [SerializeField] private float treeGlowSeconds = 0.7f;
     [Tooltip("한 스테이지가 이어지는 최소 줄 수(전환 구간 제외). 크레딧이 짧아 한 스테이지는 약 48줄(13초)이므로 그보다 작게 둔다.")]
     [SerializeField] private int minStageRows = 20;
+
+    [Header("별뿌리숲 별자리 (본편 3스테이지)")]
+    [Tooltip("별자리를 두는 스테이지 순서(0부터, 2 = 3스테이지 별뿌리숲).")]
+    [SerializeField] private int constellationStage = 2;
+    [Tooltip("본편 별자리 점선(VFX_ConstellationDottedLine). 별 표식 나무 윗부분을 잇는다.")]
+    [SerializeField] private ConstellationDottedLine constellationLinePrefab;
+    [Tooltip("별자리 사이 줄 간격. 길 저편·이편을 번갈아 둔다.")]
+    [SerializeField] private int constellationRowSpacing = 8;
+    [Tooltip("별자리 가운데 셀 x(길 저편). 별이 화면 위 끝에 걸리지 않고 길 쪽 흙에 들지 않는 자리.")]
+    [SerializeField] private float constellationFarCenterX = 6f;
+    [Tooltip("별자리 가운데 셀 x(길 이편, 음수). 별이 화면 아래 끝과 빈 띠(차를 가리는 자리)에 들지 않는 자리.")]
+    [SerializeField] private float constellationNearCenterX = -10f;
+    [Tooltip("별자리 가운데에서 별까지 길 방향 땅 거리(최소~최대). 본편 별자리 크기 하한(2.0)과 마법진 링 안쪽에 맞춘다.")]
+    [SerializeField] private Vector2 constellationReach = new Vector2(2.1f, 2.9f);
+    [Tooltip("길을 가로지르는 방향 폭 = 길 방향 거리 × 이 값. 화면은 길을 따라 길게 보이므로 별자리를 길 따라 길쭉하게 두어 화면 위아래 끝에 걸리지 않게 한다.")]
+    [SerializeField, Range(0.3f, 1f)] private float constellationAcrossRatio = 0.6f;
+    [Tooltip("별 둘레 빈터 반지름(땅 거리). 별자리 안쪽 다각형과 이 둘레에는 다른 나무를 심지 않는다.")]
+    [SerializeField] private float constellationClearRadius = 0.9f;
+    [Tooltip("빈터를 화면 아래쪽(앞줄)으로 더 비우는 높이(월드). 앞줄 나무 수관이 위로 솟아 점선·별 표식 나무를 덮지 않게 수관 키만큼 비운다.")]
+    [SerializeField] private float constellationCanopyClear = 1.0f;
 
     [Header("물·용암 웅덩이")]
     [Tooltip("전환 구간 앞뒤로 웅덩이를 두지 않는 줄 수(전환 구간 안에는 늘 두지 않는다). 웅덩이가 섞이는 칸에 걸치지 않게 한다. " +
@@ -164,6 +189,10 @@ public class EndingForest : MonoBehaviour
         public SpriteRenderer[] bodyRenderers;
         // 본편 묘목 성장 연출(튕기며 커지고 최대일 때 번쩍임). 전환 물결로 새로 피어나는 나무에 쓴다.
         public SaplingVEComponent sapling;
+        // 본편 3스테이지 별 표식 나무.
+        public bool bStar;
+        // 별 표식 나무의 윗부분 자리(점선 꼭짓점). 심을 때(크기 1일 때) 잰다.
+        public Vector3 starTop;
         public bool bVerge;
         public bool bFaded;
     }
@@ -210,6 +239,41 @@ public class EndingForest : MonoBehaviour
     // 새 나무가 피어나는 연출을 걸 화면 범위(월드, 여유 포함). 밖의 칸은 그대로 바꾼다.
     private Rect waveViewRect;
     private const float WaveViewMargin = 2f;
+
+    // 별자리 하나: 별 칸(셀 x, 줄)과 지금 그리는 점선.
+    private class ConstellationSite
+    {
+        public Vector2Int[] stars;
+        // 다른 나무를 심지 않는 빈터 칸(별자리 안쪽과 별 둘레, 별 칸 제외).
+        public Vector2Int[] grove;
+        public int minRow;
+        public int maxRow;
+        public ConstellationDottedLine line;
+        public bool bDirty;
+    }
+    // 본편 별자리 규칙(Stage3TreeGenerationStrategySO): 별 3~5개, 별끼리 땅 거리 1.8 이상.
+    private const int MinConstellationStars = 3;
+    private const int MaxConstellationStars = 5;
+    private const float ConstellationStarSpacing = 1.8f;
+    private const int ConstellationPickAttempts = 16;
+    // 빈터를 수관 높이만큼 훑을 때 나누는 칸 수와 수관 반폭(월드).
+    private const int GroveCanopySteps = 4;
+    private const float GroveCanopyHalfWidth = 0.3f;
+    // 별자리를 이 줄 수만큼 미리 정해 둔다(별 칸이 만들어지기 전에 정해져 있어야 한다).
+    private const int ConstellationLookAheadRows = 12;
+    private readonly Dictionary<int, ConstellationSite> constellationSites = new Dictionary<int, ConstellationSite>();
+    private readonly Dictionary<Vector2Int, ConstellationSite> constellationStarCells = new Dictionary<Vector2Int, ConstellationSite>();
+    private readonly Dictionary<Vector2Int, ConstellationSite> constellationGroveCells = new Dictionary<Vector2Int, ConstellationSite>();
+    private readonly List<Vector2Int> constellationGroveBuffer = new List<Vector2Int>(64);
+    private readonly List<Vector2> constellationHullBuffer = new List<Vector2>(MaxConstellationStars);
+    private readonly List<ConstellationSite> dirtyConstellations = new List<ConstellationSite>(8);
+    private readonly List<int> constellationSiteKeys = new List<int>(16);
+    private readonly Stack<ConstellationDottedLine> constellationLinePool = new Stack<ConstellationDottedLine>();
+    private readonly List<Vector3> constellationTops = new List<Vector3>(MaxConstellationStars);
+    private readonly List<ConstellationNode> constellationNodes = new List<ConstellationNode>(MaxConstellationStars);
+    private readonly List<Vector2Int> constellationPickBuffer = new List<Vector2Int>(MaxConstellationStars);
+    private int nextConstellationSite = int.MinValue;
+    private Transform constellationLineRoot;
 
     // 물가 갈대(1스테이지만 있다). 물결이 그 칸을 바꾸면 걷는다.
     private struct ReedEntry
@@ -409,6 +473,7 @@ public class EndingForest : MonoBehaviour
     public void UpdateAmbience(float _viewRow)
     {
         UpdateWaves(_viewRow);
+        RefreshConstellations();
         if (null != ambience) ambience.Update(_viewRow);
     }
 
@@ -435,6 +500,29 @@ public class EndingForest : MonoBehaviour
         wave.origin = _origin;
         wave.radius = 0f;
         wave.startTime = Time.time;
+    }
+
+    /// <summary>전환 물결 빛 색(새 나무·차가 바뀔 때 은은히 빛나는 색).</summary>
+    public Color WaveGlowColor => null != waveLook ? waveLook.groundGlowColor : Color.white;
+
+    /// <summary>
+    /// 월드 _position 자리가 지금 될 스테이지: 시작한 물결 중 앞머리가 칸을 바꾸는 만큼(가장 밝은 자리) 지나간 가장 늦은 물결의 스테이지.
+    /// 차 모습을 칸이 바뀌는 때에 맞춰 바꿀 때 쓴다.
+    /// </summary>
+    public int GetWaveStageAt(Vector3 _position)
+    {
+        if (null == stageWaves) return 0;
+
+        Vector2 point = _position;
+        float lag = WaveSwapLag;
+        for (int k = stageWaves.Length - 1; k >= 1; k--)
+        {
+            StageWave wave = stageWaves[k];
+            if (false == wave.bStarted) continue;
+            if (wave.bComplete || GetWavePassed(wave, point) >= lag) return k;
+        }
+
+        return 0;
     }
 
     /// <summary>_stage 물결이 퍼지는 중이면 중심과 지금 반지름(땅 거리). 시작하지 않았으면 false.</summary>
@@ -825,6 +913,8 @@ public class EndingForest : MonoBehaviour
     // 칸 하나에 띄운 장식·나무·갈대를 돌려준다.
     private void ReleaseCellObjects(RowCells _cells, int _index, int _stage, Vector2Int _cell)
     {
+        MarkConstellationCell(_cell.x, -_cell.y);
+
         Component deco = _cells.deco[_index];
         if (null != deco)
         {
@@ -1598,6 +1688,7 @@ public class EndingForest : MonoBehaviour
         int row = Mathf.FloorToInt(_row);
         builtMinRow = row - keepBehind;
         builtMaxRow = builtMinRow - 1;
+        nextConstellationSite = FloorDiv(builtMinRow, Mathf.Max(1, constellationRowSpacing)) - 1;
         UpdateRoad(_row);
     }
 
@@ -1628,6 +1719,8 @@ public class EndingForest : MonoBehaviour
         UpdateShoreReeds();
         TrimWaterRows(builtMinRow - WaterLookAheadRows);
         RefreshWaterMaps();
+        TrimConstellations();
+        RefreshConstellations();
     }
 
     // _row번째 줄 = 셀 y가 -_row인 줄. 셀 x는 길을 가로지르는 방향이다.
@@ -1635,6 +1728,7 @@ public class EndingForest : MonoBehaviour
     {
         int cellY = -_row;
         RowCells cells = RentRowCells();
+        EnsureConstellationSites(_row + ConstellationLookAheadRows);
 
         for (int s = 0; s < layers.Length; s++) layers[s].ResetRow();
 
@@ -1665,6 +1759,27 @@ public class EndingForest : MonoBehaviour
 
         rowLayerMasks[_row] = mask;
         rowCells[_row] = cells;
+
+        ReleaseReedsOffStage(_row, cells);
+    }
+
+    // 갈대는 물 지도를 미리 정한 줄(아직 안 만든 줄)에도 놓이는데, 그 사이 전환 물결이 지나가면 줄이 다른 스테이지로
+    // 만들어진다. 갈대를 걷는 곳(ReleaseCellObjects)은 이미 만든 줄을 뒤집을 때뿐이라, 줄을 만들 때도 같은 기준
+    // (무리 첫 칸)으로 스테이지가 달라진 갈대를 걷는다.
+    private void ReleaseReedsOffStage(int _row, RowCells _cells)
+    {
+        for (int r = reedEntries.Count - 1; r >= 0; r--)
+        {
+            ReedEntry reed = reedEntries[r];
+            if (-reed.cell.y != _row) continue;
+
+            int i = reed.cell.x - roadMinX;
+            if (i < 0 || i >= _cells.stage.Length || _cells.stage[i] == reed.stage) continue;
+
+            EndingBiomeLayer layer = GetLayer(reed.stage);
+            if (null != layer && null != layer.Generator) layer.Generator.Despawn(reed.obj);
+            reedEntries.RemoveAt(r);
+        }
     }
 
     // 칸 하나를 _layer 스테이지로 만든다: 타일은 _layer의 줄 배열 _index 칸에 채우고(깔기는 부른 쪽), 장식·나무는 띄워 _cells에 적는다.
@@ -1672,11 +1787,16 @@ public class EndingForest : MonoBehaviour
     {
         _cells.deco[_index] = null;
         _cells.tree[_index] = null;
+        // 별 칸이면 스테이지가 바뀌었으니 그 별자리를 다시 본다(물·흙이 되어 별이 없어져도).
+        MarkConstellationCell(_cell.x, _row);
         if (null == _layer.Data) return;
 
         int x = _cell.x;
         int cellY = _cell.y;
         int i = _index;
+        bool bConstellationLayer = _layer == GetLayer(constellationStage);
+        bool bStarCell = bConstellationLayer && constellationStarCells.ContainsKey(new Vector2Int(x, _row));
+        bool bGroveCell = bConstellationLayer && false == bStarCell && constellationGroveCells.ContainsKey(new Vector2Int(x, _row));
 
         if (IsWater(x, _row))
         {
@@ -1690,8 +1810,8 @@ public class EndingForest : MonoBehaviour
         bool bShore = IsShoreCell(x, cellY);
         bool bRoadSand = ax <= 1 || (2 == ax && Hash(x, cellY, 1) < roadEdgeSandChance);
         bool bSand = bRoadSand || bShore;
-        // 차가 지나가는 칸(|x| <= 1)에는 바위를 두지 않는다.
-        bool bLane = ax <= 1;
+        // 차가 지나가는 칸(|x| <= 1)과 별자리 빈터(별 칸 포함)에는 바위를 두지 않는다.
+        bool bLane = ax <= 1 || bStarCell || bGroveCell;
 
         _layer.RowGround[i] = PickGround(_layer.Data, bSand, x, cellY);
         // 물가 칸에는 본편처럼 육지 스텐실을 깐다(물 위 그림자·반사 가리기).
@@ -1701,6 +1821,29 @@ public class EndingForest : MonoBehaviour
         _cells.deco[i] = spawned;
 
         bool bVerge = x < 0 && x > nearSideTreeStartX && x <= nearVergeTreeStartX;
+        // 별 칸은 밀도와 상관없이 별 표식 나무를 심는다(본편 별자리 나무와 같다).
+        if (bStarCell && false == bSand && false == bBlocked)
+        {
+            TreeView star = PlaceTree(_cell, PickWeighted(_layer.TreeTypes, _layer.TreeWeights, Hash(x, cellY, 3)));
+            if (null != star)
+            {
+                _cells.tree[i] = star;
+                star.bStar = true;
+                if (null != star.visual)
+                {
+                    star.visual.SetConstellationMarkActive(true);
+                    star.starTop = star.visual.GetTopRootPosition();
+                }
+                else
+                {
+                    star.starTop = star.root.transform.position;
+                }
+            }
+            return;
+        }
+
+        if (bGroveCell) return;
+
         if (false == bSand && false == bBlocked && (x >= farSideTreeStartX || x <= nearSideTreeStartX || bVerge))
         {
             float clump = Mathf.PerlinNoise((x + 1000f) * treeClumpScale, (cellY + 1000f) * treeClumpScale);
@@ -2069,6 +2212,314 @@ public class EndingForest : MonoBehaviour
 
     #endregion
 
+    #region Constellations
+
+    private static int FloorDiv(int _a, int _b)
+    {
+        int q = _a / _b;
+        if ((_a % _b != 0) && ((_a < 0) != (_b < 0))) q--;
+        return q;
+    }
+
+    // _row 줄까지 별 칸이 들 수 있는 별자리를 정해 둔다.
+    private void EnsureConstellationSites(int _row)
+    {
+        if (int.MinValue == nextConstellationSite) return;
+
+        int spacing = Mathf.Max(1, constellationRowSpacing);
+        while (nextConstellationSite * spacing <= _row)
+        {
+            CreateConstellationSite(nextConstellationSite);
+            nextConstellationSite++;
+        }
+    }
+
+    // _index번째 별자리: 가운데 줄은 _index × 간격 근처, 짝수는 길 저편·홀수는 길 이편. 별은 가운데를 고르게 둘러싸도록
+    // 각도를 나눠 놓고 본편 별 간격(1.8)을 지키는 조합을 셀 좌표 해시로 고른다. 못 고르면 그 자리는 비운다.
+    private void CreateConstellationSite(int _index)
+    {
+        int spacing = Mathf.Max(1, constellationRowSpacing);
+        bool bFar = 0 == (_index & 1);
+        float centerRow = _index * spacing + (Hash(_index, 0, 41) - 0.5f) * spacing * 0.5f;
+        float centerX = (bFar ? constellationFarCenterX : constellationNearCenterX) + (Hash(_index, 0, 42) - 0.5f);
+        Vector2 center = cellOrigin + cellAxisX * centerX + cellAxisY * (-centerRow);
+        // 땅 평면(세로 두 배)에서 길 방향·길을 가로지르는 방향 단위 벡터(아이소 셀 축은 땅 평면에서 서로 수직이다).
+        Vector2 alongGround = new Vector2(-cellAxisY.x, -cellAxisY.y * 2f).normalized;
+        Vector2 acrossGround = new Vector2(cellAxisX.x, cellAxisX.y * 2f).normalized;
+
+        // 땅 거리(세로 두 배) → 셀 좌표로 되돌리는 2×2 역행렬.
+        float det = cellAxisX.x * cellAxisY.y - cellAxisX.y * cellAxisY.x;
+        if (Mathf.Abs(det) < 0.000001f) return;
+
+        float reachMin = Mathf.Max(0.5f, Mathf.Min(constellationReach.x, constellationReach.y));
+        float reachMax = Mathf.Max(reachMin, constellationReach.y);
+
+        for (int attempt = 0; attempt < ConstellationPickAttempts; attempt++)
+        {
+            int salt = 50 + attempt * 8;
+            int count = MinConstellationStars + Mathf.Min(MaxConstellationStars - MinConstellationStars, (int)(Hash(_index, attempt, salt) * (MaxConstellationStars - MinConstellationStars + 1)));
+            float baseAngle = Hash(_index, attempt, salt + 1) * Mathf.PI * 2f;
+            float step = Mathf.PI * 2f / count;
+
+            constellationPickBuffer.Clear();
+            bool bOk = true;
+            for (int k = 0; k < count && bOk; k++)
+            {
+                float angle = baseAngle + step * k + (Hash(_index, attempt * 8 + k, salt + 2) - 0.5f) * step * 0.6f;
+                float reach = Mathf.Lerp(reachMin, reachMax, Hash(_index, attempt * 8 + k, salt + 3));
+                // 길 따라 길쭉한 타원 위 자리(땅 거리) → 월드(세로를 반으로 누른다, VFX_ConstellationNova.GroundSquashY).
+                Vector2 ground = alongGround * (Mathf.Cos(angle) * reach) + acrossGround * (Mathf.Sin(angle) * reach * constellationAcrossRatio);
+                Vector2 world = center + new Vector2(ground.x, ground.y * VFX_ConstellationNova.GroundSquashY);
+                Vector2 d = world - cellOrigin;
+                int cx = Mathf.RoundToInt((d.x * cellAxisY.y - d.y * cellAxisY.x) / det);
+                int cy = Mathf.RoundToInt((cellAxisX.x * d.y - cellAxisX.y * d.x) / det);
+                Vector2Int star = new Vector2Int(cx, -cy);
+
+                bOk = IsConstellationStarCellAllowed(star, bFar) && false == constellationStarCells.ContainsKey(star);
+                for (int j = 0; j < constellationPickBuffer.Count && bOk; j++)
+                {
+                    Vector2Int other = constellationPickBuffer[j];
+                    bOk = VFX_ConstellationNova.GetGroundDistance(CellCenterFast(star.x, -star.y), CellCenterFast(other.x, -other.y)) >= ConstellationStarSpacing;
+                }
+                if (bOk) constellationPickBuffer.Add(star);
+            }
+
+            if (false == bOk) continue;
+
+            ConstellationSite site = new ConstellationSite
+            {
+                stars = constellationPickBuffer.ToArray(),
+                grove = CollectGroveCells(constellationPickBuffer),
+                minRow = int.MaxValue,
+                maxRow = int.MinValue,
+            };
+            for (int k = 0; k < site.stars.Length; k++)
+            {
+                site.minRow = Mathf.Min(site.minRow, site.stars[k].y);
+                site.maxRow = Mathf.Max(site.maxRow, site.stars[k].y);
+                constellationStarCells[site.stars[k]] = site;
+            }
+            for (int k = 0; k < site.grove.Length; k++)
+            {
+                if (false == constellationGroveCells.ContainsKey(site.grove[k])) constellationGroveCells[site.grove[k]] = site;
+            }
+            constellationSites[_index] = site;
+            return;
+        }
+    }
+
+    // 별자리 빈터 칸: 별 칸 중심을 이은 볼록 다각형 안이거나 어느 별에서든 땅 거리 constellationClearRadius 안인 칸(별 칸 제외).
+    // 나무는 칸보다 위로 솟아 보이므로, 칸 자리를 수관 높이(constellationCanopyClear)·폭만큼 위로 훑어 그 안에 들면 비운다
+    // (점선은 별 표식 나무 윗부분을 잇으므로 앞줄 나무 수관이 그 자리를 덮지 않게).
+    // 별자리는 별 칸이 만들어지기 몇 줄 전에 정하므로 빈터 칸도 깔리기 전에 정해진다.
+    private Vector2Int[] CollectGroveCells(List<Vector2Int> _stars)
+    {
+        constellationGroveBuffer.Clear();
+        constellationHullBuffer.Clear();
+        if (null == _stars || _stars.Count < 3) return constellationGroveBuffer.ToArray();
+
+        // 땅 평면(세로 두 배) 점을 가운데 기준 각도 순으로 늘어놓는다(별은 가운데를 고르게 둘러싸므로 볼록에 가깝다).
+        Vector2 centroid = Vector2.zero;
+        for (int k = 0; k < _stars.Count; k++)
+        {
+            Vector2 c = CellCenterFast(_stars[k].x, -_stars[k].y);
+            constellationHullBuffer.Add(new Vector2(c.x, c.y * 2f));
+            centroid += constellationHullBuffer[k];
+        }
+        centroid /= _stars.Count;
+        constellationHullBuffer.Sort((_a, _b) => Mathf.Atan2(_a.y - centroid.y, _a.x - centroid.x).CompareTo(Mathf.Atan2(_b.y - centroid.y, _b.x - centroid.x)));
+
+        int minX = int.MaxValue, maxX = int.MinValue, minRow = int.MaxValue, maxRow = int.MinValue;
+        for (int k = 0; k < _stars.Count; k++)
+        {
+            minX = Mathf.Min(minX, _stars[k].x);
+            maxX = Mathf.Max(maxX, _stars[k].x);
+            minRow = Mathf.Min(minRow, _stars[k].y);
+            maxRow = Mathf.Max(maxRow, _stars[k].y);
+        }
+        float clear = Mathf.Max(0f, constellationClearRadius);
+        float canopy = Mathf.Max(0f, constellationCanopyClear);
+        // 수관 높이 h만큼 위는 셀 (x-2h, 줄+2h)쯤이라 그만큼 더 본다.
+        int pad = Mathf.CeilToInt(clear * 2f) + Mathf.CeilToInt(canopy * 2f) + 2;
+
+        for (int row = minRow - pad; row <= maxRow + pad; row++)
+        {
+            for (int x = minX - pad; x <= maxX + pad; x++)
+            {
+                Vector2Int cell = new Vector2Int(x, row);
+                if (_stars.Contains(cell)) continue;
+
+                Vector2 c = CellCenterFast(x, -row);
+                bool bIn = false;
+                for (int h = -1; h <= GroveCanopySteps && false == bIn; h++)
+                {
+                    for (int w = -1; w <= 1 && false == bIn; w++)
+                    {
+                        Vector2 p = c + new Vector2(w * GroveCanopyHalfWidth, h * canopy / GroveCanopySteps);
+                        bIn = IsInsideConvex(constellationHullBuffer, new Vector2(p.x, p.y * 2f));
+                        for (int k = 0; k < _stars.Count && false == bIn; k++)
+                        {
+                            bIn = VFX_ConstellationNova.GetGroundDistance(p, CellCenterFast(_stars[k].x, -_stars[k].y)) < clear;
+                        }
+                    }
+                }
+                if (bIn) constellationGroveBuffer.Add(cell);
+            }
+        }
+
+        return constellationGroveBuffer.ToArray();
+    }
+
+    // _point가 각도 순으로 늘어놓은 _poly(볼록) 안인지. 꼭짓점 방향(시계·반시계)과 상관없이 모든 변의 같은 쪽이면 안이다.
+    private static bool IsInsideConvex(List<Vector2> _poly, Vector2 _point)
+    {
+        int sign = 0;
+        for (int k = 0; k < _poly.Count; k++)
+        {
+            Vector2 a = _poly[k];
+            Vector2 b = _poly[(k + 1) % _poly.Count];
+            float cross = (b.x - a.x) * (_point.y - a.y) - (b.y - a.y) * (_point.x - a.x);
+            int side = cross > 0f ? 1 : (cross < 0f ? -1 : 0);
+            if (0 == side) continue;
+            if (0 == sign) sign = side;
+            else if (side != sign) return false;
+        }
+        return true;
+    }
+
+    // 별 칸이 될 수 있는 자리: 그쪽 숲 안(길 쪽 흙·빈 띠 밖)이고 만드는 범위 끝(화면 밖)이 아닌 칸.
+    private bool IsConstellationStarCellAllowed(Vector2Int _cell, bool _bFar)
+    {
+        if (_cell.x <= roadMinX + 1 || _cell.x >= roadMaxX - 1) return false;
+        return _bFar ? _cell.x >= farSideTreeStartX + 1 : _cell.x <= nearSideTreeStartX - 1;
+    }
+
+    // 별 칸(셀 x, 줄)이면 그 별자리를 다시 보게 한다.
+    private void MarkConstellationCell(int _x, int _row)
+    {
+        if (0 == constellationStarCells.Count) return;
+        if (false == constellationStarCells.TryGetValue(new Vector2Int(_x, _row), out ConstellationSite site)) return;
+        if (site.bDirty) return;
+
+        site.bDirty = true;
+        dirtyConstellations.Add(site);
+    }
+
+    // 다시 볼 별자리마다: 별 칸이 모두 만들어졌고 모두 별뿌리숲이면, 심긴 별 표식 나무(3그루 이상)를 점선으로 잇는다.
+    // 별 칸이 물·흙이라 빠진 별은 건너뛴다. 아직 만들지 않은 칸이 있거나 다른 스테이지 칸이 있으면 점선을 걷는다.
+    private void RefreshConstellations()
+    {
+        if (0 == dirtyConstellations.Count) return;
+
+        for (int d = 0; d < dirtyConstellations.Count; d++)
+        {
+            ConstellationSite site = dirtyConstellations[d];
+            site.bDirty = false;
+
+            constellationTops.Clear();
+            bool bReady = bRoadActive && site.minRow >= builtMinRow && site.maxRow <= builtMaxRow;
+            for (int k = 0; k < site.stars.Length && bReady; k++)
+            {
+                Vector2Int star = site.stars[k];
+                int i = star.x - roadMinX;
+                if (false == rowCells.TryGetValue(star.y, out RowCells cells) || cells.stage[i] != constellationStage)
+                {
+                    bReady = false;
+                    break;
+                }
+
+                TreeView tree = cells.tree[i];
+                if (null != tree && tree.bStar) constellationTops.Add(tree.starTop);
+            }
+
+            if (bReady && constellationTops.Count >= MinConstellationStars) ShowConstellationLine(site);
+            else HideConstellationLine(site);
+        }
+        dirtyConstellations.Clear();
+    }
+
+    private void ShowConstellationLine(ConstellationSite _site)
+    {
+        if (null != _site.line || null == constellationLinePrefab) return;
+
+        if (null == constellationLineRoot)
+        {
+            constellationLineRoot = new GameObject("Constellations").transform;
+            constellationLineRoot.SetParent(transform, false);
+        }
+
+        ConstellationDottedLine line = constellationLinePool.Count > 0 ? constellationLinePool.Pop() : Instantiate(constellationLinePrefab, constellationLineRoot);
+        line.gameObject.SetActive(true);
+        // 점선 메쉬는 꼭짓점 월드 좌표를 그대로 쓰므로 월드 원점에 둔다(본편 InDungeonVFXManager.ShowDottedLine과 같다).
+        line.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+
+        // 본편처럼 레이저와 같은 꼬임 풀기로 꼭짓점 순서를 정돈한다.
+        ConstellationPixelLaser.UntanglePoints(constellationTops, 0);
+        constellationNodes.Clear();
+        for (int k = 0; k < constellationTops.Count; k++) constellationNodes.Add(new ConstellationNode(constellationTops[k], false));
+        line.SetNodes(constellationNodes, true);
+
+        _site.line = line;
+    }
+
+    private void HideConstellationLine(ConstellationSite _site)
+    {
+        if (null == _site.line) return;
+
+        _site.line.ReturnToPool();
+        constellationLinePool.Push(_site.line);
+        _site.line = null;
+    }
+
+    // 지나간 줄에 별이 있던 별자리는 걷는다.
+    private void TrimConstellations()
+    {
+        if (0 == constellationSites.Count) return;
+
+        constellationSiteKeys.Clear();
+        foreach (KeyValuePair<int, ConstellationSite> pair in constellationSites)
+        {
+            if (pair.Value.minRow < builtMinRow) constellationSiteKeys.Add(pair.Key);
+        }
+
+        for (int k = 0; k < constellationSiteKeys.Count; k++)
+        {
+            ConstellationSite site = constellationSites[constellationSiteKeys[k]];
+            RemoveConstellationSite(site);
+            constellationSites.Remove(constellationSiteKeys[k]);
+        }
+    }
+
+    private void RemoveConstellationSite(ConstellationSite _site)
+    {
+        HideConstellationLine(_site);
+        for (int k = 0; k < _site.stars.Length; k++)
+        {
+            if (constellationStarCells.TryGetValue(_site.stars[k], out ConstellationSite owner) && owner == _site) constellationStarCells.Remove(_site.stars[k]);
+        }
+        for (int k = 0; k < _site.grove.Length; k++)
+        {
+            if (constellationGroveCells.TryGetValue(_site.grove[k], out ConstellationSite owner) && owner == _site) constellationGroveCells.Remove(_site.grove[k]);
+        }
+        if (_site.bDirty)
+        {
+            dirtyConstellations.Remove(_site);
+            _site.bDirty = false;
+        }
+    }
+
+    private void ClearConstellations()
+    {
+        foreach (ConstellationSite site in constellationSites.Values) HideConstellationLine(site);
+        constellationSites.Clear();
+        constellationStarCells.Clear();
+        constellationGroveCells.Clear();
+        dirtyConstellations.Clear();
+        nextConstellationSite = int.MinValue;
+    }
+
+    #endregion
+
     #region Objects
 
     private TreeView PlaceTree(Vector3Int _cell, TreeType _type)
@@ -2186,6 +2637,12 @@ public class EndingForest : MonoBehaviour
             _tree.bFaded = false;
         }
 
+        if (_tree.bStar)
+        {
+            if (null != _tree.visual) _tree.visual.SetConstellationMarkActive(false);
+            _tree.bStar = false;
+        }
+
         // 피어나던 중이면 성장 연출·빛을 멈추고 크기를 되돌린다.
         // (빛이 도중에 멈춘 채 남지 않게 세기 0을 바로 넣는다.)
         if (null != _tree.visual && null != treeGlowCurve) TreeFlashSystem.Begin(_tree.visual, treeGlowCurve, 0f);
@@ -2220,6 +2677,7 @@ public class EndingForest : MonoBehaviour
         }
         rowCells.Clear();
         ResetWaves();
+        ClearConstellations();
         rowLayerMasks.Clear();
         ClearWaterRows();
         ClearShoreReeds();

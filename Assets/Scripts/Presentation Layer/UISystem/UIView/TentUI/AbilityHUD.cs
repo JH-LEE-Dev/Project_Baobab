@@ -1605,6 +1605,8 @@ public class AbilityHUD : MonoBehaviour
         ApplyCanvasSortingSettings(levelUpParticleCanvas, levelUpParticleSortingOrder, true);
     }
 
+    internal RectTransform ToolTipRenderParent => abilityHUDCanvas != null ? (RectTransform)abilityHUDCanvas.transform : null;
+
     private void ApplyCanvasSortingSettings(Canvas _canvas, int _sortingOrder, bool _applyReferencePixelsPerUnit)
     {
         if (null == _canvas)
