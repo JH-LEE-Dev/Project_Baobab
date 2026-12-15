@@ -167,13 +167,15 @@ namespace PresentationLayer.VFX
         /// _axisXx/_axisXy, _axisYx/_axisYy = 노드(AbilityVisual)의 x / y 축 벡터(이 그래픽 로컬 기준, 회전·크기 포함).
         /// 네 꼭짓점 = 중심 ± 축X x 반폭 ± 축Y x 반높이라 노드가 기울거나 줄어들면 후광도 같이 돈다(v1.6). 축이 (1,0) / (0,1)이면 똑바른 사각형이다.
         /// </summary>
-        public void Halo(float _phase01, float _alpha, float _axisXx, float _axisXy, float _axisYx, float _axisYy)
+        public void Halo(float _phase01, int _state, float _alpha, float _axisXx, float _axisXy, float _axisYx, float _axisYy)
         {
             if (false == TryAddQuad(out int v)) return;
 
             byte phaseByte = (byte)Mathf.RoundToInt(Mathf.Clamp01(_phase01) * 255.0f);
             byte alphaByte = (byte)Mathf.RoundToInt(Mathf.Clamp01(_alpha) * 255.0f);
-            Color32 color = new Color32(phaseByte, phaseByte, phaseByte, alphaByte);
+            // G = 노드 상태(0 / 128 / 255). 셰이더가 상태색(청록 · 찍기 가능 · 비용 부족)을 고른다
+            byte stateByte = 0 == _state ? (byte)0 : (1 == _state ? (byte)128 : (byte)255);
+            Color32 color = new Color32(phaseByte, stateByte, phaseByte, alphaByte);
             float ax = _axisXx * haloSize.x * 0.5f;
             float ay = _axisXy * haloSize.x * 0.5f;
             float bx = _axisYx * haloSize.y * 0.5f;

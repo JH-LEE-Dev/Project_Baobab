@@ -42,16 +42,12 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     [Header("VFX Settings")]
     [SerializeField] private VFXComponent vfxComponent;
 
-    [Header("Max Level Sprite Effect")]
-    [SerializeField] private Image maxLevelUpEffectImage;
-    [SerializeField] private Sprite[] maxLevelUpEffectFrames;
-    [SerializeField, Min(1f)] private float maxLevelUpEffectFrameRate = 24f;
-
     [Header("Motion Settings")]
     [SerializeField] private ObjectMotionPlayer motionPlayer;
     [SerializeField] private string hoverMotionTag = "UIHover";
     [SerializeField] private string unHoverMotionTag = "UIUnHover";
     [SerializeField] private string clickMotionTag = "UIClick";
+    [SerializeField] private string masterJellyMotionTag = "UIMasterJelly";
     [SerializeField] private string nonPassClickMotionTag = "UIClick_Nonpass";
     [SerializeField] private bool resetCurrentMotionBeforePlay = false;
     [SerializeField] private float clickCancelDragThreshold = 8f;
@@ -74,15 +70,13 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     private MotionEntry unHoverMotionEntry;
     private MotionEntry clickMotionEntry;
     private MotionEntry nonPassClickMotionEntry;
+    private MotionEntry masterJellyMotionEntry;
     private bool progressionVisible = true;
     private bool viewportVisible = true;
     private bool isImportantNode;
     // 최대 레벨 도달 승인(PlayMaxLevelUpEffect)과 같은 프레임에 이어지는 찍기 임팩트를 금색으로 재생하기 위한 표시
     private bool pendingMaxLevelImpact;
     private int pendingMaxLevelImpactFrame = -1;
-    private Tween maxLevelUpEffectTween;
-    private float maxLevelUpEffectActiveFrameRate;
-    private int maxLevelUpEffectLastFrameIndex;
     private RectTransform levelUpWaveRoot;
     private Vector2 levelUpWaveDirection;
     private Vector2 levelUpWaveStartOffset;
@@ -141,9 +135,9 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         if (null != motionPlayer)
             motionPlayer.Initialize();
 
-        CacheMaxLevelUpEffectReference();
-        SortMaxLevelUpEffectFrames();
-        HideMaxLevelUpEffect();
+        // 찍기 이펙트가 젤리 모션을 부를 수 있게 노드를 넘긴다
+        if (null != traitImpactFx)
+            traitImpactFx.Initialize(this);
     }
 
     private void OnEnable()
@@ -151,15 +145,12 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         CacheInteractionReferences();
         EnsureLevelUpWaveRoot();
         RefreshImportantNodeEffect();
-        CacheMaxLevelUpEffectReference();
-        HideMaxLevelUpEffect();
         UpdateAreaIconVisibility();
     }
 
     private void OnDisable()
     {
         StopLevelUpWave();
-        StopMaxLevelUpEffect();
         CancelHoverState();
         consumedRapidClick = false;
         if (areaIconFade != null)
@@ -767,6 +758,10 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         completedVisual = _completed;
         currentNodeFrameColor = _baseColor;
 
+        // 희귀 장식 빛을 노드 상태색에 맞춘다(0 = 마스터 · 1 = 찍기 가능 · 2 = 비용 부족)
+        if (null != traitRareFx)
+            traitRareFx.SetNodeState(true == _completed ? 0 : (true == _canApply ? 1 : 2), _baseColor);
+
         if (abilityBaseImage != null)
         {
             _baseColor.a = visualHidden ? 0f : _baseColor.a;
@@ -803,7 +798,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         RefreshImportantNodeEffect();
     }
 
-    // 희귀 노드 장식(UI_TraitRareNodeFx)을 켜고 끈다. 보이는 희귀 노드만 켠다. 장식 색은 청록 고정이고, 프레임 색 흐름은 1레벨 이상(찍은 노드)일 때만 켠다(0레벨은 상태색 프레임).
+    // 희귀 노드 장식(UI_TraitRareNodeFx)을 켜고 끈다. 보이는 희귀 노드만 켠다. 장식 빛은 노드 상태색을 따르고(SetNodeState), 프레임 색 흐름은 1레벨 이상(찍은 노드)일 때만 켠다(0레벨은 상태색 프레임).
     private void RefreshImportantNodeEffect()
     {
         if (null == traitRareFx)
@@ -839,161 +834,6 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     {
         pendingMaxLevelImpact = true;
         pendingMaxLevelImpactFrame = Time.frameCount;
-        StopMaxLevelUpEffect();
-        CacheMaxLevelUpEffectReference();
-        if (maxLevelUpEffectImage == null || maxLevelUpEffectFrames == null || maxLevelUpEffectFrames.Length == 0)
-            return;
-
-        maxLevelUpEffectImage.raycastTarget = false;
-        maxLevelUpEffectImage.sprite = maxLevelUpEffectFrames[0];
-        maxLevelUpEffectImage.gameObject.SetActive(true);
-
-        maxLevelUpEffectActiveFrameRate = Mathf.Max(1f, maxLevelUpEffectFrameRate);
-        float duration = maxLevelUpEffectFrames.Length / maxLevelUpEffectActiveFrameRate;
-        maxLevelUpEffectLastFrameIndex = 0;
-        maxLevelUpEffectTween = DOVirtual.Float(0f, duration, duration, UpdateMaxLevelUpEffectFrame)
-        .SetEase(Ease.Linear)
-        .SetUpdate(true)
-        .OnComplete(CompleteMaxLevelUpEffect);
-    }
-
-    private void UpdateMaxLevelUpEffectFrame(float _elapsedTime)
-    {
-        int _frameIndex = Mathf.Min(
-            Mathf.FloorToInt(_elapsedTime * maxLevelUpEffectActiveFrameRate),
-            maxLevelUpEffectFrames.Length - 1);
-        if (_frameIndex == maxLevelUpEffectLastFrameIndex)
-            return;
-
-        maxLevelUpEffectLastFrameIndex = _frameIndex;
-        maxLevelUpEffectImage.sprite = maxLevelUpEffectFrames[_frameIndex];
-    }
-
-    private void CompleteMaxLevelUpEffect()
-    {
-        maxLevelUpEffectTween = null;
-        HideMaxLevelUpEffect();
-    }
-
-    private void StopMaxLevelUpEffect()
-    {
-        if (maxLevelUpEffectTween != null && maxLevelUpEffectTween.IsActive())
-            maxLevelUpEffectTween.Kill(false);
-
-        maxLevelUpEffectTween = null;
-        HideMaxLevelUpEffect();
-    }
-
-    private void HideMaxLevelUpEffect()
-    {
-        if (maxLevelUpEffectImage != null)
-            maxLevelUpEffectImage.gameObject.SetActive(false);
-    }
-
-    private void CacheMaxLevelUpEffectReference()
-    {
-        if (maxLevelUpEffectImage == null)
-        {
-            Transform effectTransform = FindChildRecursive(transform, "MaxLevelUpEffect");
-            if (effectTransform != null)
-                maxLevelUpEffectImage = effectTransform.GetComponent<Image>();
-        }
-
-        if (maxLevelUpEffectImage != null)
-            maxLevelUpEffectImage.raycastTarget = false;
-    }
-
-    private void SortMaxLevelUpEffectFrames()
-    {
-        if (maxLevelUpEffectFrames != null && maxLevelUpEffectFrames.Length > 1)
-            SortSpriteFramesByName(maxLevelUpEffectFrames);
-    }
-
-    // 이미 CompareSpriteFrameNames 기준으로 엄격한 오름차순(같은 순위 없음)이면 정렬 결과가 입력 그대로이므로 정렬을 건너뛴다.
-    // 아니면 원래처럼 정렬한다(노드가 처음 켜질 때마다 비교 한 번에 이름 문자열을 여러 번 새로 받던 비용을 줄인다).
-    private static void SortSpriteFramesByName(Sprite[] _frames)
-    {
-        if (IsStrictlyAscendingByFrameName(_frames))
-            return;
-
-        Array.Sort(_frames, CompareSpriteFrameNames);
-    }
-
-    private static bool IsStrictlyAscendingByFrameName(Sprite[] _frames)
-    {
-        Sprite previousSprite = _frames[0];
-        string previousName = previousSprite == null ? string.Empty : previousSprite.name;
-        int previousIndex = GetSpriteFrameIndex(previousSprite, previousName);
-
-        for (int i = 1; i < _frames.Length; i++)
-        {
-            Sprite currentSprite = _frames[i];
-            string currentName = currentSprite == null ? string.Empty : currentSprite.name;
-            int currentIndex = GetSpriteFrameIndex(currentSprite, currentName);
-
-            // CompareSpriteFrameNames(previous, current) < 0 과 같은 판정
-            int indexComparison = previousIndex.CompareTo(currentIndex);
-            if (indexComparison > 0)
-                return false;
-
-            if (indexComparison == 0 && string.CompareOrdinal(previousName, currentName) >= 0)
-                return false;
-
-            previousName = currentName;
-            previousIndex = currentIndex;
-        }
-
-        return true;
-    }
-
-    private static int CompareSpriteFrameNames(Sprite _left, Sprite _right)
-    {
-        int leftIndex = GetSpriteFrameIndex(_left);
-        int rightIndex = GetSpriteFrameIndex(_right);
-        int indexComparison = leftIndex.CompareTo(rightIndex);
-        if (indexComparison != 0)
-            return indexComparison;
-
-        string leftName = _left == null ? string.Empty : _left.name;
-        string rightName = _right == null ? string.Empty : _right.name;
-        return string.CompareOrdinal(leftName, rightName);
-    }
-
-    private static int GetSpriteFrameIndex(Sprite _sprite)
-    {
-        if (_sprite == null || string.IsNullOrEmpty(_sprite.name))
-            return int.MaxValue;
-
-        string spriteName = _sprite.name;
-        int digitStart = spriteName.Length;
-        while (digitStart > 0 && char.IsDigit(spriteName[digitStart - 1]))
-            digitStart--;
-
-        if (digitStart >= spriteName.Length)
-            return int.MaxValue;
-
-        return int.TryParse(spriteName.Substring(digitStart), out int frameIndex)
-            ? frameIndex
-            : int.MaxValue;
-    }
-
-    // GetSpriteFrameIndex(_sprite)와 같은 계산을 이미 읽어 둔 이름으로 한다.
-    private static int GetSpriteFrameIndex(Sprite _sprite, string _spriteName)
-    {
-        if (_sprite == null || string.IsNullOrEmpty(_spriteName))
-            return int.MaxValue;
-
-        string spriteName = _spriteName;
-        int digitStart = spriteName.Length;
-        while (digitStart > 0 && char.IsDigit(spriteName[digitStart - 1]))
-            digitStart--;
-
-        if (digitStart >= spriteName.Length)
-            return int.MaxValue;
-
-        return int.TryParse(spriteName.Substring(digitStart), out int frameIndex)
-            ? frameIndex
-            : int.MaxValue;
     }
 
     // 마우스가 노드 위에 올라오면 상위 컴포넌트에 툴팁 표시를 요청한다.
@@ -1176,18 +1016,59 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
 
     public void PlayClickRequestMotion()
     {
-        PlayClickMotion();
-        PlayApprovedNodeEffect();
+        bool isMaxLevelImpact = true == pendingMaxLevelImpact && Time.frameCount == pendingMaxLevelImpactFrame;
+
+        // 마스터 찍기는 UIClick 대신 이펙트가 UIMasterJelly를 재생한다(같은 대상에 배율 모션이 둘 겹치지 않게)
+        if (false == isMaxLevelImpact || null == traitImpactFx)
+            PlayClickMotion();
+
+        PlayApprovedNodeEffect(isMaxLevelImpact);
     }
 
     // 특성 찍기에 성공했을 때 노드 이펙트를 재생하는 자리. 최대 레벨에 도달한 찍기는 승인 처리에서 PlayMaxLevelUpEffect가 같은 프레임에 먼저 불린다.
-    private void PlayApprovedNodeEffect()
+    private void PlayApprovedNodeEffect(bool _isMaxLevelImpact)
     {
-        bool isMaxLevelImpact = true == pendingMaxLevelImpact && Time.frameCount == pendingMaxLevelImpactFrame;
         pendingMaxLevelImpact = false;
 
         if (null != traitImpactFx)
-            traitImpactFx.Play(currentNodeFrameColor, isMaxLevelImpact);
+        {
+            BringToFrontAmongNodes();
+            traitImpactFx.Play(currentNodeFrameColor, _isMaxLevelImpact);
+        }
+    }
+
+    // 터짐 끝이 이웃 노드 자리(중심 간 최소 64 아트 px)까지 닿으므로, 찍은 노드를 다른 노드들 위로 올린다.
+    // 마지막 노드 자리로만 옮겨서 그 뒤의 덮개(희귀 앞층 · 선택 커서)와의 앞뒤는 그대로 둔다.
+    private void BringToFrontAmongNodes()
+    {
+        Transform parent = transform.parent;
+        if (null == parent)
+            return;
+
+        for (int i = parent.childCount - 1; 0 <= i; i--)
+        {
+            Transform sibling = parent.GetChild(i);
+            if (false == sibling.TryGetComponent(out AbilityNode _))
+                continue;
+
+            if (sibling != transform)
+                transform.SetSiblingIndex(i);
+            return;
+        }
+    }
+
+    // 마스터 찍기: 큰 젤리 뽀잉. UIClick을 대신한다.
+    public void PlayMasterJellyMotion()
+    {
+        if (null == motionPlayer || string.IsNullOrEmpty(masterJellyMotionTag))
+            return;
+
+        ResetEntryMotion(hoverMotionEntry);
+        ResetEntryMotion(unHoverMotionEntry);
+        ResetEntryMotion(nonPassClickMotionEntry);
+        ResetEntryMotion(clickMotionEntry);
+        ResetEntryMotion(masterJellyMotionEntry);
+        masterJellyMotionEntry = motionPlayer.Play(masterJellyMotionTag, bReset: resetCurrentMotionBeforePlay);
     }
 
     public void PlayRejectedRequestMotion()
@@ -1206,6 +1087,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         ResetEntryMotion(clickMotionEntry);
         ResetEntryMotion(unHoverMotionEntry);
         ResetEntryMotion(nonPassClickMotionEntry);
+        ResetEntryMotion(masterJellyMotionEntry);
         hoverMotionEntry = motionPlayer.Play(hoverMotionTag, bReset: resetCurrentMotionBeforePlay);
     }
 
@@ -1229,6 +1111,9 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         ResetEntryMotion(hoverMotionEntry);
         ResetEntryMotion(unHoverMotionEntry);
         ResetEntryMotion(nonPassClickMotionEntry);
+        ResetEntryMotion(masterJellyMotionEntry);
+        // 연타: 이전 클릭 모션을 원래 배율로 되돌린 뒤 새로 시작한다(되돌리지 않으면 찌그러진 배율이 새 기준으로 저장돼 쌓인다)
+        ResetEntryMotion(clickMotionEntry);
         clickMotionEntry = motionPlayer.Play(clickMotionTag, bReset: resetCurrentMotionBeforePlay);
     }
 
@@ -1240,6 +1125,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         ResetEntryMotion(hoverMotionEntry);
         ResetEntryMotion(unHoverMotionEntry);
         ResetEntryMotion(clickMotionEntry);
+        ResetEntryMotion(masterJellyMotionEntry);
         nonPassClickMotionEntry = motionPlayer.Play(nonPassClickMotionTag, bReset: resetCurrentMotionBeforePlay);
     }
 
@@ -1271,7 +1157,10 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         bool isNonPassClickPlaying = string.IsNullOrEmpty(nonPassClickMotionTag) == false &&
                                      motionPlayer.IsPlaying(nonPassClickMotionTag);
 
-        return isClickPlaying || isNonPassClickPlaying;
+        bool isMasterJellyPlaying = string.IsNullOrEmpty(masterJellyMotionTag) == false &&
+                                    motionPlayer.IsPlaying(masterJellyMotionTag);
+
+        return isClickPlaying || isNonPassClickPlaying || isMasterJellyPlaying;
     }
 
     public void RefreshHoverAfterCapture()

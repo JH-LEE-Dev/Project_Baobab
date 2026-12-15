@@ -39,6 +39,8 @@ Material:
     - _StencilWriteMask: 255
     - _UseUIAlphaClip: 0
     m_Colors:
+    - _ColCanApply: {r: 0, g: 1, b: 0, a: 0}
+    - _ColCannot: {r: 0.48514998, g: 0.06847818, b: 0.05448028, a: 0}
     - _ColFrame: {r: 0.09758736, g: 0.67954254, b: 0.8879232, a: 0}
     - _ColViolet: {r: 0.30498737, g: 0.21586053, b: 1, a: 0}
     - _HaloRect: {r: 2, g: 2, b: 64, a: 64}

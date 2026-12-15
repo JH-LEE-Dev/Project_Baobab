@@ -5,7 +5,8 @@ namespace PresentationLayer.VFX
 {
     /// <summary>
     /// 희귀 노드(이름에 서식 태그가 있는 노드) 장식. 시안 5의 확정 조합: 기본 프레임 + 숨 쉬는 후광 + R1 반딧불 궤도 + R2 피어오르는 별가루 + F1 프레임 발광 숨쉬기 + F2 프레임 결정 반짝임 + F4 색 흐름.
-    /// 장식 색은 노드 상태와 무관하게 청록(88,215,242) 고정이다(사용자 결정 2026-12-14). 프레임 이미지 색은 빌더가 구워 둔다.
+    /// 장식 색(후광 · 반딧불 · 별가루 · 반짝임)은 노드 프레임색(상태색)을 따른다. 보라 포인트 자리는 노드색의 밝은 톤(흰색 55% 혼합)이다(사용자 결정 2026-12-15, 이전 청록 고정 대체).
+    /// 프레임 이미지(F1 · F4 색 흐름) 색은 빌더가 구워 둔 그대로다.
     /// 단 프레임 재착색(F1·F4 색 흐름)은 1레벨 이상(찍은 노드)에서만 켠다(v1.3, 사용자 결정 A안). 0레벨 노드는 원래 상태색 프레임을 보이고 후광·반딧불·별가루만 희귀함을 표시한다.
     /// v1.2 구성(드로우콜 최적화): 이 컴포넌트는 데이터 제공자다.
     /// - 프레임(RareFrame, M_UITraitFrameFlow)만 노드 안(AbilityBase 바로 위)에 남는다. 셰이더 시간으로 움직이고 CPU 갱신 0.
@@ -33,7 +34,6 @@ namespace PresentationLayer.VFX
         private static readonly float orbitSin = Mathf.Sin(OrbitTilt);
         private static readonly float[] dustOffsetX = { 0.0f, 1.0f, -1.0f, 0.0f, 0.0f };
         private static readonly float[] dustOffsetY = { 0.0f, 0.0f, 0.0f, 1.0f, -1.0f };
-        private static readonly Color frameColor = TraitFxShared.RareFrame;
 
         //외부 의존성
         [SerializeField] private Image frameImage;
@@ -62,6 +62,10 @@ namespace PresentationLayer.VFX
         private float lastAxisYy;
         private int lastDimByte = -1;
         private float frameFill = -1.0f;
+        private int nodeState;                                    // 0 = 마스터(청록) · 1 = 찍기 가능 · 2 = 비용 부족. 후광 셰이더가 정점 G로 받는다
+        private Color nodeColor = TraitFxShared.RareFrame;        // 노드 프레임색(선형)
+        private Color accentColor = TraitFxShared.RareFrame;      // 노드 프레임색의 밝은 톤(선형). 이전 보라 자리
+        private bool bColorValid;
 
         public bool IsShown => bShown;
 
@@ -85,6 +89,19 @@ namespace PresentationLayer.VFX
 
             bShown = true;
             Register();
+        }
+
+        /// <summary>노드 상태색을 받는다. _state: 0 = 마스터 · 1 = 찍기 가능 · 2 = 비용 부족. _frameColor = 노드 프레임색(UI 감마 색). 바뀌면 다음 프레임에 다시 내보낸다.</summary>
+        public void SetNodeState(int _state, Color _frameColor)
+        {
+            if (true == bColorValid && _state == nodeState) return;
+
+            bColorValid = true;
+            nodeState = _state;
+            nodeColor = TraitFxShared.FromFrame(_frameColor);
+            Color hi = new Color(Mathf.Lerp(_frameColor.r, 1.0f, 0.55f), Mathf.Lerp(_frameColor.g, 1.0f, 0.55f), Mathf.Lerp(_frameColor.b, 1.0f, 0.55f), 1.0f);
+            accentColor = TraitFxShared.FromFrame(hi);
+            lastDimByte = -1;
         }
 
         /// <summary>
@@ -141,7 +158,7 @@ namespace PresentationLayer.VFX
             _front.SetOrigin(cx, cy);
 
             // 후광만 노드의 회전·크기를 따른다(호버·클릭 모션 중 똑바른 사각형이 남지 않게). 반딧불·별가루는 점이라 중심만 따른다.
-            _back.Halo(haloPhase01, emitDim, axx, axy, ayx, ayy);
+            _back.Halo(haloPhase01, nodeState, emitDim, axx, axy, ayx, ayy);
             BuildSoft(_tq);
             BuildPixels(_tq);
         }
@@ -281,7 +298,7 @@ namespace PresentationLayer.VFX
             double w = System.Math.PI * 2.0 / OrbitPeriod;
             for (int k = 0; k < 2; k++)
             {
-                Color col = 0 == k ? frameColor : TraitFxShared.Violet;
+                Color col = 0 == k ? nodeColor : accentColor;
                 double th = w * _tq + k * System.Math.PI + phase;
                 for (int m = TrailCount - 1; m >= 0; m--)
                 {
@@ -294,23 +311,22 @@ namespace PresentationLayer.VFX
             }
 
             if (true == EvalCrystal(_tq, out int cx, out int cy, out float cla) && 0.067f > cla)
-                layerFront.Soft(cx + 0.5f, -(cy + 0.5f), 3.5f, TraitFxShared.AddColor(frameColor, 0.45f * emitDim));
+                layerFront.Soft(cx + 0.5f, -(cy + 0.5f), 3.5f, TraitFxShared.AddColor(nodeColor, 0.45f * emitDim));
 
             if (true == EvalSparkle(_tq, out float sx, out float sy, out float sla, out bool bAccent) && 0.1f > sla)
-                layerFront.Soft(sx + 0.5f, -(sy + 0.5f), 4.0f, TraitFxShared.AddColor(true == bAccent ? TraitFxShared.Violet : frameColor, 0.35f * emitDim));
+                layerFront.Soft(sx + 0.5f, -(sy + 0.5f), 4.0f, TraitFxShared.AddColor(true == bAccent ? accentColor : nodeColor, 0.35f * emitDim));
         }
 
         // 픽셀(30fps 틱이 바뀔 때만)
         private void BuildPixels(double _tq)
         {
             Color white = TraitFxShared.White;
-            Color violet = TraitFxShared.Violet;
             double w = System.Math.PI * 2.0 / OrbitPeriod;
 
             // F2 결정 반짝임
             if (true == EvalCrystal(_tq, out int fx, out int fy, out float fla))
             {
-                Color hiC = TraitFxShared.Mix(frameColor, white, 0.7f);
+                Color hiC = TraitFxShared.Mix(nodeColor, white, 0.7f);
                 if (0.067f > fla)
                 {
                     ShapeFront(TraitFxShared.KindPlus, fx, fy, hiC, 1.7f);
@@ -330,7 +346,7 @@ namespace PresentationLayer.VFX
             // R1 반딧불 궤도: 픽셀 심 + 흘리는 가루
             for (int k = 0; k < 2; k++)
             {
-                Color col = 0 == k ? frameColor : violet;
+                Color col = 0 == k ? nodeColor : accentColor;
                 OrbitPos(w * _tq + k * System.Math.PI + phase, out float qx, out float qy, out bool bFront);
                 Color core = TraitFxShared.Mix(col, white, 0.45f);
                 if (true == bFront)
@@ -392,7 +408,7 @@ namespace PresentationLayer.VFX
                 float x = sx + Mathf.Sin((float)age * 3.2f + j) * 1.3f;
                 float y = sy - (12.0f + r.Next() * 10.0f) * TraitFxShared.EaseOutCubic(f);
                 bool bPlus = 0.25f <= f && 0.5f > f;
-                Color col = r.Next() < 0.75f ? TraitFxShared.Mix(frameColor, white, 0.25f) : TraitFxShared.Mix(violet, white, 0.25f);
+                Color col = r.Next() < 0.75f ? TraitFxShared.Mix(nodeColor, white, 0.25f) : TraitFxShared.Mix(accentColor, white, 0.25f);
                 float s = (true == bPlus ? 1.45f : 1.25f) * (0.8f < f ? (1.0f - f) / 0.2f : 1.0f);
                 if (true == bPlus)
                 {
@@ -408,7 +424,7 @@ namespace PresentationLayer.VFX
             // 가끔 무작위 위치에서 한 번 반짝
             if (true == EvalSparkle(_tq, out float spx, out float spy, out float sla, out bool bAccent))
             {
-                Color col = true == bAccent ? violet : frameColor;
+                Color col = true == bAccent ? accentColor : nodeColor;
                 if (0.1f > sla)
                 {
                     for (int k2 = -2; k2 <= 2; k2++)

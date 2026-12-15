@@ -14,7 +14,8 @@ Shader "Custom/UI/UITraitFxCombined"
         [PerRendererData] _MainTex ("Atlas", 2D) = "white" {}
         _GlowMax ("Glow Max (정점 알파 1의 발광 배율)", Float) = 2.5
         _ColFrame ("F4 프레임색 청록 (선형)", Vector) = (0.098, 0.680, 0.888, 0)
-        _ColViolet ("F4 보라 (선형)", Vector) = (0.305, 0.216, 1.0, 0)
+        _ColCanApply ("찍기 가능 초록 (선형)", Vector) = (0, 1, 0, 0)
+        _ColCannot ("비용 부족 빨강 (선형)", Vector) = (0.485, 0.068, 0.054, 0)
         _HaloRect ("후광 아틀라스 영역 (텍셀 x, y, 폭, 높이)", Vector) = (0, 0, 64, 64)
         _FixedTime ("검수용 고정 시간(초, 음수면 _Time.y)", Float) = -1
 
@@ -91,7 +92,8 @@ Shader "Custom/UI/UITraitFxCombined"
             float4 _ClipRect;
             float _GlowMax;
             float4 _ColFrame;
-            float4 _ColViolet;
+            float4 _ColCanApply;
+            float4 _ColCannot;
             float4 _HaloRect;
             float _FixedTime;
             float _UIVertexColorAlwaysGammaSpace;
@@ -178,15 +180,17 @@ Shader "Custom/UI/UITraitFxCombined"
                 float ly = clamp((_HaloRect.y + _HaloRect.w - 1.0 - t.y) - pad, 0.0, 31.0);
 
                 float u = frac((lx + ly) / 64.0 + tq / 6.0);
-                // 팔레트 [청록, 보라, 청록](UITraitFrameFlow와 같다. 민트는 찍기 가능 초록과 붙어 뺐다, 2026-12-14)
+                // 팔레트 [노드색, 노드색 밝은 톤, 노드색](2026-12-15: 청록 고정 → 노드 상태색). 정점 G = 상태(0 마스터 청록 · 0.5 찍기 가능 · 1 비용 부족)
                 float k = u * 2.0;
                 float seg = floor(k);
                 float f = k - seg;
                 float sm = f * f * (3.0 - 2.0 * f);
 
-                float3 fc = _ColFrame.rgb;
-                float3 a = seg < 0.5 ? fc : _ColViolet.rgb;
-                float3 b = seg < 0.5 ? _ColViolet.rgb : fc;
+                float st01 = IsGammaSpace() ? IN.color.g : LinearToGammaSpaceExact(IN.color.g);
+                float3 fc = st01 < 0.25 ? _ColFrame.rgb : (st01 < 0.75 ? _ColCanApply.rgb : _ColCannot.rgb);
+                float3 ac = GammaToLinearSpace(lerp(LinearToGammaSpace(fc), 1.0, 0.55));
+                float3 a = seg < 0.5 ? fc : ac;
+                float3 b = seg < 0.5 ? ac : fc;
                 float3 c = lerp(a, b, sm);
 
                 float bq = 0.5 + 0.5 * sin(TWO_PI * tq / 2.6 + ph);
