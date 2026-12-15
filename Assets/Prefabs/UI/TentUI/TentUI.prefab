@@ -857,7 +857,7 @@ MonoBehaviour:
   padZoomSpeedPerSecond: 0.85
   padZoomMinimumDuration: 0.1
   nodeHoverSoundSuppressDurationAfterOpen: 0.3
-  viewGridHalfExtents: {x: 60, y: 30}
+  viewGridHalfExtents: {x: 60, y: 33}
   viewShakeDuration: 0.2
   viewShakeStrength: 2.8
   viewShakeFrequency: 50
