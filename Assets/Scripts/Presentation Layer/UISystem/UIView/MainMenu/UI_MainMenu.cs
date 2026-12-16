@@ -14,7 +14,7 @@ public class UI_MainMenu : MonoBehaviour
     // 외부 의존성
     [Header("Main Buttons")]
     [SerializeField] private UI_MainMenuButton newGameButton;
-    [SerializeField, Tooltip("새 게임+ 버튼. 엔딩을 본 적이 있을 때만 보인다(새로하기 바로 아래).")]
+    [SerializeField, Tooltip("새 게임+ 버튼(새로하기 바로 아래). 늘 보이고, 엔딩을 본 적이 없으면 잠겨(회색) 있다. 데모 등 새 게임+가 없는 빌드에서는 숨는다.")]
     private UI_MainMenuButton newGamePlusButton;
     [SerializeField] private UI_MainMenuButton loadGameButton;
     [SerializeField] private UI_MainMenuButton exitButton;
@@ -206,8 +206,13 @@ public class UI_MainMenu : MonoBehaviour
         }
 
         if (null != newGameButton) newGameButton.gameObject.SetActive(true);
-        // 새 게임+: 엔딩을 한 번이라도 봤으면 보인다(세이브 밖 해금 표식 포함, SaveManager.IsNewGamePlusUnlocked).
-        if (null != newGamePlusButton) newGamePlusButton.gameObject.SetActive(null != parentView && true == parentView.IsNewGamePlusUnlocked());
+        // 새 게임+: 새 게임+가 있는 빌드면 처음부터 보이고, 엔딩을 한 번이라도 보기 전에는 잠겨(회색) 있다
+        // (세이브 밖 해금 표식 포함, SaveManager.IsNewGamePlusUnlocked). 데모·공개 전 빌드는 해금될 수 없어 숨긴다.
+        if (null != newGamePlusButton)
+        {
+            newGamePlusButton.gameObject.SetActive(true == BuildInfo.IsNewGamePlusAvailable);
+            newGamePlusButton.SetLocked(false == IsNewGamePlusUnlocked());
+        }
         if (null != optionButton) optionButton.gameObject.SetActive(true);
         if (null != creditButton) creditButton.gameObject.SetActive(true);
         if (null != exitButton) exitButton.gameObject.SetActive(true);
@@ -632,9 +637,15 @@ public class UI_MainMenu : MonoBehaviour
     /// 세이브가 있으면 기존 진행 상황 경고와 초록색 안내를 함께 표시한다.
     /// 세이브가 없으면 확인 팝업을 건너뛰고 새 게임+를 시작한다.
     /// </summary>
+    private bool IsNewGamePlusUnlocked()
+    {
+        return null != parentView && true == parentView.IsNewGamePlusUnlocked();
+    }
+
     private void OnNewGamePlusClicked()
     {
         if (true == isInputBlocked) return;
+        if (false == IsNewGamePlusUnlocked()) return;
         isInputBlocked = true;
 
         if (null == parentView) return;

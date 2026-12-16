@@ -663,8 +663,23 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     /// <summary>
     /// 메인 메뉴의 새 게임+ 버튼을 보일지. 엔딩을 한 번이라도 봤으면 해금이다.
     /// 새 게임+·새로하기는 세이브를 지우므로 세이브 밖 표식(GamePaths.NewGamePlusUnlockFile)도 함께 본다.
+    /// 에디터에서는 이 PC의 해금 기록과 상관없이 늘 잠겨 있고, Tools/새 게임+/에디터에서 해금 토글로만 열린다(NewGamePlusEditorUnlock).
     /// </summary>
     public bool IsNewGamePlusUnlocked()
+    {
+        if (false == BuildInfo.IsNewGamePlusAvailable) return false;
+#if UNITY_EDITOR
+        return NewGamePlusEditorUnlock.IsOn;
+#else
+        return HasNewGamePlusUnlockRecord();
+#endif
+    }
+
+    /// <summary>
+    /// 이 빌드에서 이 PC에 새 게임+ 해금 기록이 실제로 있는지. 에디터 잠금·토글과 무관하다.
+    /// 엔딩에서 '이번에 처음 해금됐는지'를 가릴 때 쓴다(BootStrap.MarkEndingSeen).
+    /// </summary>
+    public bool HasNewGamePlusUnlockRecordForBuild()
     {
         if (false == BuildInfo.IsNewGamePlusAvailable) return false;
         return HasNewGamePlusUnlockRecord();

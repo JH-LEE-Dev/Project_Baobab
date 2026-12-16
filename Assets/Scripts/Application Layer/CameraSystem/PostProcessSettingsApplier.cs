@@ -34,7 +34,7 @@ using DG.Tweening;
 /// 슬라이더 값은 두 경우 모두 "세기"만 조절한다(0%면 아무것도 보이지 않는다).
 ///
 /// 블룸 슬라이더는 명도·채도처럼 상시 적용된다. 프로필에 설정된 블룸 세기를 Awake에서 읽어 100%로 삼고,
-/// 0%는 그 세기의 minBloomScale배(기본 0.7 = 30% 감소)이고 그 사이는 직선으로 잇는다. 0%여도 블룸이 꺼지지는 않는다.
+/// 0%는 그 세기의 minBloomScale배(기본 0.5 = 50% 감소)이고 그 사이는 직선으로 잇는다. 0%여도 블룸이 꺼지지는 않는다.
 /// 이펙트들은 각자 HDR 색으로 빛나고 이 블룸 하나가 그 빛을 번지게 하므로, 이 세기 하나로 모든 이펙트의 빛 번짐이 함께 조절된다.
 /// </summary>
 [RequireComponent(typeof(Volume))]
@@ -80,8 +80,8 @@ public class PostProcessSettingsApplier : MonoBehaviour
     [Tooltip("채도 슬라이더 0%일 때의 saturation 값. 100%는 프로필에 설정된 원래 채도값을 그대로 쓴다")]
     [SerializeField] private float minSaturation = -100f;
 
-    [Tooltip("블룸 슬라이더 0%일 때 프로필 블룸 세기에 곱하는 배율(0.7 = 30% 감소). 100%는 프로필에 설정된 원래 세기를 그대로 쓰고, 그 사이는 직선으로 이어진다")]
-    [SerializeField, Range(0f, 1f)] private float minBloomScale = 0.7f;
+    [Tooltip("블룸 슬라이더 0%일 때 프로필 블룸 세기에 곱하는 배율(0.5 = 50% 감소). 100%는 프로필에 설정된 원래 세기를 그대로 쓰고, 그 사이는 직선으로 이어진다")]
+    [SerializeField, Range(0f, 1f)] private float minBloomScale = 0.5f;
 
     private Volume volume;
     private ChromaticAberration chromaticAberration;

@@ -288,9 +288,10 @@ public class BootStrap : MonoBehaviour, IBootStrapProvider
     {
         if (isTempScene || saveManager == null) return false;
 
-        bool wasUnlocked = saveManager.IsNewGamePlusUnlocked();
+        // 메인 메뉴 표시(IsNewGamePlusUnlocked)는 에디터에서 늘 잠기므로, 처음 해금 여부는 실제 해금 기록으로 가린다.
+        bool wasUnlocked = saveManager.HasNewGamePlusUnlockRecordForBuild();
         saveManager.MarkEndingSeen();
-        return !wasUnlocked && saveManager.IsNewGamePlusUnlocked();
+        return !wasUnlocked && saveManager.HasNewGamePlusUnlockRecordForBuild();
     }
 
     /// <summary>

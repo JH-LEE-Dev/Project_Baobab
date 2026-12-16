@@ -70,6 +70,7 @@ MonoBehaviour:
   deathPulseFadeOutDuration: 0.5
   minPostExposure: -2
   minSaturation: -100
+  minBloomScale: 0.5
 --- !u!1 &7138655054702420511
 GameObject:
   m_ObjectHideFlags: 0
