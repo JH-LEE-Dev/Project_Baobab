@@ -12,7 +12,7 @@
 "appbuild"
 {
 	"appid"		"5129170"
-	"desc"		"LumberBoy 1.0.0-steam PLAYTEST (9f921254c)"
+	"desc"		"LumberBoy 0.9.2-steam PLAYTEST (481ad56e5)"
 	"buildoutput"	"C:\Unity Build\_SteamPipeOutput\PLAYTEST_STEAM_FULL"
 	"contentroot"	"C:\Unity Build\PLAYTEST_STEAM_FULL"
 	"setlive"	""
