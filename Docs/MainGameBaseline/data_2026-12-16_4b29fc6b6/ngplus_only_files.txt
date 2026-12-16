@@ -1,0 +1,47 @@
+Assets/Data/Ability/AbilityNodeDatabase_NGPlus.json
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusBlastDebris.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusBlastDebris_Overheat.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusExplosion.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusExplosion_Overheat.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusLumiFirefly.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusLumiShadow.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusLumiSpark.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusLumiTracer.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusMycelium.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusRobotBolt.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusRobotBolt_Overheat.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusShockPulse.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusShockPulse_Overheat.mat
+Assets/Graphics/VFX/Materials/NGPlus/M_NGPlusStarWaveGround.mat
+Assets/Scriptable Obj/ItemData/LogItemData/LogDurabilityDataBase_NGPlus.asset
+Assets/Scriptable Obj/ItemData/LogItemData/LogItemValueDataBase_NGPlus.asset
+Assets/Scriptable Obj/NGPlus/NGPlusVfxSet.asset
+Assets/Scriptable Obj/SkillData/SkillDataBase_NGPlus.asset
+Assets/Scriptable Obj/TreeStatData/TreeBalanceData_NGPlus.asset
+Assets/Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus.asset
+Assets/Scripts/Application Layer/Common/NGPlusTuning.cs
+Assets/Scripts/Application Layer/Common/NewGamePlusEditorUnlock.cs
+Assets/Scripts/Application Layer/Common/NewGamePlusMode.cs
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/NGPlusMycelium.cs
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/NGPlusStarWave.cs
+Assets/Scripts/Application Layer/SkillSystem/SkillCommand/BoomerangPlus/SC_BoomerangPlus.cs
+Assets/Scripts/Editor/NewGamePlus/NewGamePlusEditorUnlockMenu.cs
+Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/NGPlus/ShockWavePlusExplosionSystem.cs
+Assets/Scripts/Presentation Layer/ComponentSystem/DroneComponent/NGPlus/RobotPierceSystem.cs
+Assets/Scripts/Presentation Layer/VFX/NGPlus/NGPlusMyceliumNetwork.cs
+Assets/Scripts/Presentation Layer/VFX/NGPlus/NGPlusVfxSet.cs
+Assets/Scripts/Presentation Layer/VFX/NGPlus/VFX_NGPlusMycelium.cs
+Assets/Shaders/Include/NGPlusPixelFx.hlsl
+Assets/Shaders/VFX/NGPlusBlastDebris.shader
+Assets/Shaders/VFX/NGPlusExplosionGradient.shader
+Assets/Shaders/VFX/NGPlusLumiFirefly.shader
+Assets/Shaders/VFX/NGPlusLumiShadow.shader
+Assets/Shaders/VFX/NGPlusLumiSpark.shader
+Assets/Shaders/VFX/NGPlusLumiTracer.shader
+Assets/Shaders/VFX/NGPlusRobotBolt.shader
+Assets/Shaders/VFX/NGPlusShockPulse.shader
+Assets/Shaders/VFX/NGPlusStarWaveGround.shader
+Assets/Sounds/NGPlus/Lumi_Clip/Lumi_Hit.wav
+Assets/Sounds/NGPlus/Lumi_Clip/Lumi_Shot.wav
+Assets/Sounds/NGPlus/ShockWaveSmallExplosion_Clip/ShockWaveSmallExplosion_00.wav
+Assets/Sounds/NGPlus/ShockWaveSmallExplosion_Clip/ShockWaveSmallExplosion_01.wav

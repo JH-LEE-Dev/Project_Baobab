@@ -1,0 +1,48 @@
+     69 Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs
+     59 Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs
+     34 Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs
+     32 Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs
+     25 Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs
+     17 Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs
+     14 Assets/Scripts/Editor/Build/DemoContentStripper.cs
+     11 Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs
+     10 Assets/Scripts/Presentation Layer/UnitSystem/Character/Character.cs
+     10 Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UIView_MainMenu.cs
+     10 Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/Cutter/LogCutter.cs
+      8 Assets/Scripts/Presentation Layer/ComponentSystem/LumiComponent/LumiCompanion.cs
+      6 Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/AxeExtraAttackCreator.cs
+      6 Assets/Scripts/Application Layer/ObjectSystem/Dungeon/LogItemController.cs
+      6 Assets/Scripts/Application Layer/Common/BuildInfo.cs
+      4 Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/LogProcessingManager.cs
+      4 Assets/Scripts/Application Layer/Installer/UIInstaller/MainMenu/MainMenuUIInstaller.cs
+      3 Assets/Scripts/Tools/AbilityTool/AbilityToolManager.cs
+      3 Assets/Scripts/Presentation Layer/ComponentSystem/StatComponent/StatComponent.cs
+      3 Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/ShockWave.cs
+      3 Assets/Scripts/Application Layer/UnitSystem/InventoryManager/InventoryManager.cs
+      3 Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/LogProcessLine.cs
+      3 Assets/Scripts/Application Layer/SaveSystem/SaveData.cs
+      3 Assets/Scripts/Application Layer/EndingSystem/EndingPlayStatsText.cs
+      3 Assets/Scripts/Application Layer/EndingSystem/EndingDirector.cs
+      3 Assets/Scripts/Application Layer/Common/GamePaths.cs
+      2 Assets/Scripts/Presentation Layer/ComponentSystem/BoomerangComponent/Boomerang.cs
+      2 Assets/Scripts/Editor/Build/AbilityBuildVariantStripper.cs
+      2 Assets/Scripts/Application Layer/TutorialSystem/RegionGuideSystem.cs
+      2 Assets/Scripts/Application Layer/SkillSystem/SkillManager/SkillManager.cs
+      2 Assets/Scripts/Application Layer/Installer/GameInstaller/GameInstaller.cs
+      2 Assets/Scripts/Application Layer/EnvironmentSystem/EnvironmentSystem.cs
+      1 Assets/Scripts/Tools/AbilityTool/AbilityToolNode.cs
+      1 Assets/Scripts/Presentation Layer/UISystem/UIView/TentUI/AbilityNode.cs
+      1 Assets/Scripts/Presentation Layer/ObjectSystem/TreeObj.cs
+      1 Assets/Scripts/Presentation Layer/ComponentSystem/AttackComponent/AttackComponent.cs
+      1 Assets/Scripts/Editor/Localization/LocalizationQA/LocQAAbilityTooltip.cs
+      1 Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/LogEvaluator/LogEvaluator.cs
+      1 Assets/Scripts/Application Layer/SkillSystem/Interface/ICharacterStatCH.cs
+      1 Assets/Scripts/Application Layer/SaveSystem/Interface/IMainMenuSaveSystem.cs
+      1 Assets/Scripts/Application Layer/ObjectSystem/Item/LogDurabilityDataBase.cs
+      1 Assets/Scripts/Application Layer/ObjectSystem/Dungeon/TreeBalanceData.cs
+      1 Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonVFXManager.cs
+      1 Assets/Scripts/Application Layer/EnvironmentSystem/TileMapGenerator/StageForestBreath.cs
+      1 Assets/Scripts/Application Layer/EndingSystem/EndingStageAmbience.cs
+      1 Assets/Scripts/Application Layer/EndingSystem/EndingResultPanel.cs
+      1 Assets/Scripts/Application Layer/EndingSystem/EndingForest.cs
+      1 Assets/Scripts/Application Layer/Bootstrap/Interface/IBootstrapProvider.cs

@@ -751,8 +751,10 @@ public class SettingsManager : MonoBehaviour
 
     // '적용'으로 반영된 값. current는 옵션 창에서 고르기만 한 값일 수 있어 따로 둔다.
     private EOnOff appliedConfineCursorInWindow = EOnOff.Off;
+#if !(UNITY_STANDALONE_WIN && !UNITY_EDITOR)
     private bool bCursorLockApplied = false;
     private CursorLockMode appliedCursorLockMode = CursorLockMode.None;
+#endif
 
     /// <summary>
     /// 지금 설정값의 창 모드 커서 가두기를 반영합니다. 화면 항목이 아니라서 적용 경로 세 곳이 모두 부릅니다.
@@ -777,12 +779,20 @@ public class SettingsManager : MonoBehaviour
             && false == Screen.fullScreen
             && true == Application.isFocused;
 
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        // Windows 빌드: Unity의 Confined는 커서 기준점만 가둬 나무 커서 그림이 오른쪽·아래로 창 밖에 삐져나간다.
+        // 그림 크기만큼 줄인 영역을 직접 건다. 창 이동·크기 변경을 따라가야 해서 걸려 있는 동안은 매 프레임 비교한다.
+        if (true == _confine) CursorClipWin32.Confine();
+        else CursorClipWin32.Release();
+        return;
+#else
         CursorLockMode _mode = true == _confine ? CursorLockMode.Confined : CursorLockMode.None;
         if (true == bCursorLockApplied && _mode == appliedCursorLockMode) return;
 
         bCursorLockApplied = true;
         appliedCursorLockMode = _mode;
         Cursor.lockState = _mode;
+#endif
     }
 
     /// <summary>
@@ -1280,6 +1290,9 @@ public class SettingsManager : MonoBehaviour
 
         // 에디터는 플레이 모드를 나가도 커서 가두기가 남을 수 있다. 빌드에서는 프로세스가 끝나며 풀린다.
         Cursor.lockState = CursorLockMode.None;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        CursorClipWin32.Release();
+#endif
     }
 
     /// <summary>

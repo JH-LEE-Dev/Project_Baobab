@@ -1,0 +1,122 @@
+snap switch True
+defer switch True
+effect defer switch True
+transparent skip switch True
+line shift switch True line skip move True
+child fast inside switch True
+view matrix skip switch True
+pixelStableUIEffect 0 active 0
+half pixel guard 0.002
+begin SGTs3 screen 1920x1080 canvas ScreenSpaceCanvas(Clone) sf 3 pp True graphics 3257 active 649 pixelStable(active) 464 zoom 1 minZoom 0.2
+loop marks 145
+zone 0 zoom -> 1 (min 0.2)
+phase 0I at frame 260
+phase 0M at frame 939
+phase 0T at frame 1294
+zone 1 zoom -> 0.3 (min 0.2)
+phase 1I at frame 2408
+phase 1M at frame 3022
+phase 1T at frame 3301
+half pixel guard during run 0.002
+shake split zone 0 ms/frame: touchComp 0.1268 setOffsetRest 0.0488 cull 0.0812 tip 0.0003 n 354
+shake split zone 1 ms/frame: touchComp 0.1310 setOffsetRest 0.0503 cull 0.0305 tip 0.0003 n 278
+stamps 84 master 29 rejected 0 noCandidate 18 idxUpd 73 idxLate 90
+idle tally over 452 frames
+Q	452	Image @ Visual/FlowerObjectPivot/FlowerObject_00/Bottom
+Q	452	Image @ FlowerObjectPivot/FlowerObject_07/Bottom/BottomWhite
+Q	452	Image @ FlowerObjectPivot/FlowerObject_06/Bottom/BottomWhite
+Q	452	Image @ Visual/FlowerObjectPivot/FlowerObject_06/Bottom
+Q	452	Image @ FlowerObjectPivot/FlowerObject_05/Bottom/BottomWhite
+Q	452	Image @ Visual/FlowerObjectPivot/FlowerObject_05/Bottom
+Q	452	Image @ FlowerObjectPivot/FlowerObject_04/Bottom/BottomWhite
+Q	452	Image @ Visual/FlowerObjectPivot/FlowerObject_04/Bottom
+Q	452	Image @ Visual/FlowerObjectPivot/FlowerObject_07/Bottom
+Q	452	Image @ FlowerObjectPivot/FlowerObject_02/Bottom/BottomWhite
+Q	452	Image @ Visual/FlowerObjectPivot/FlowerObject_02/Bottom
+Q	452	Image @ FlowerObjectPivot/FlowerObject_01/Bottom/BottomWhite
+Q	452	Image @ Visual/FlowerObjectPivot/FlowerObject_01/Bottom
+Q	452	Image @ FlowerObjectPivot/FlowerObject_00/Bottom/BottomWhite
+Q	450	Image @ AbilityHUD/Visual/Prestige Level Display/Level Label
+Q	450	Image @ Visual/Prestige Level Display/Current Number/Units Digit
+Q	370	Image @ Visual/FlowerObjectPivot/FlowerObject_03/Bottom
+Q	370	Image @ FlowerObjectPivot/FlowerObject_03/Bottom/BottomWhite
+Q	120	UI_TraitRareLayer @ CircleMask/AbiliyBG/AbilityContent/TraitRareLayerFront
+Q	120	UI_TraitRareLayer @ CircleMask/AbiliyBG/AbilityContent/TraitRareLayerBack
+Q	105	RawImage @ AbiliyBG/Node Area Icon Overlay/Area Icon/Diagonal Shine
+Q	28	Image @ UI_InitialSetupPopup/Objets/LanguagePanel/LanguageBox
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_16
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_17
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_14
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_12
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_13
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_08
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_09
+Q	28	Image @ LanguagePanel/LanguageBox/TitleRow/Icon_Globe
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_05
+Q	28	Image @ LanguageBox/LanguageSelector/BTN_Prev/IMG
+Q	28	Image @ LanguageBox/LanguageSelector/BTN_Next/RayCast
+Q	28	Image @ LanguageBox/LanguageSelector/BTN_Next/IMG
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_00
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_01
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_02
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_03
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_04
+Q	28	Image @ LanguageBox/PageDots/Dot_00/DotCursor
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_06
+Q	28	Image @ LanguageBox/LanguageSelector/BTN_Prev/RayCast
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_10
+Q	28	TextMeshProUGUI @ LanguageBox/LanguageSelector/ValueFrame/TXT_Korean
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_11
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_15
+Q	28	Image @ UI_InitialSetupPopup/Objets/LanguagePanel/LanguageConfirmButton
+Q	28	Image @ Objets/LanguagePanel/LanguageConfirmButton/Image
+Q	28	Image @ LanguagePanel/LanguageBox/PageDots/Dot_07
+Q	27	Image @ CameraOverlayRoot(Clone)/UIView_MainMenu_Instance/UI_InitialSetupPopup/Dimmer
+Q	13	Image @ Overlay Canvas(Clone)/OverlayRoot(Clone)/SkyProduction_Instance/Cloud
+Q	7	Image @ Visual/FlowerObjectPivot/FlowerObject_03/Top
+Q	7	Image @ FlowerObjectPivot/FlowerObject_03/Top/TopWhite
+Q	5	Image @ Visual/FlowerObjectPivot/FlowerObject_00/Top
+Q	5	Image @ FlowerObjectPivot/FlowerObject_00/Top/TopWhite
+Q	5	Image @ FlowerObjectPivot/FlowerObject_06/Top/TopWhite
+Q	5	Image @ Visual/FlowerObjectPivot/FlowerObject_06/Top
+Q	4	Image @ FlowerObjectPivot/FlowerObject_05/Top/TopWhite
+Q	4	Image @ Visual/FlowerObjectPivot/FlowerObject_05/Top
+Q	2	Image @ Visual/FlowerObjectPivot/FlowerObject_01/Top
+Q	2	Image @ FlowerObjectPivot/FlowerObject_07/Top/TopWhite
+Q	2	Image @ Visual/FlowerObjectPivot/FlowerObject_07/Top
+Q	2	Image @ Visual/FlowerObjectPivot/FlowerObject_02/Top
+Q	2	Image @ FlowerObjectPivot/FlowerObject_02/Top/TopWhite
+Q	2	Image @ FlowerObjectPivot/FlowerObject_01/Top/TopWhite
+Q	1	TextMeshProUGUI @ Objets/LanguagePanel/LanguageBox/TXT_Subtitle
+Q	1	TextMeshProUGUI @ LanguagePanel/LanguageBox/TitleRow/TXT_Title
+Q	1	Image @ Visual/FlowerObjectPivot/FlowerObject_04/Top
+Q	1	Image @ FlowerObjectPivot/FlowerObject_04/Top/TopWhite
+
+line shift frames 0 / 3504
+child fast audit checks 0 exactInside 0 byChild 0 BAD 0 brokenMismatch 0 frames 0
+drag split ms/frame (prep logical lines tip cull total n):
+loop split ms/frame (>= 0.01 in any phase): name	0I(396)	0M(311)	0T(1061)	1I(375)	1M(244)	1T(830)
+L	EarlyUpdate.S0	0.0386	0.3068	0.1296	0.0395	0.2576	0.2333
+L	EarlyUpdate.PollPlayerConnection	0.0211	0.0219	0.0213	0.0216	0.0220	0.0213
+L	EarlyUpdate.UpdateCanvasRectTransform	0.0418	0.3034	0.0430	0.0430	0.3154	0.0437
+L	FixedUpdate.AudioFixedUpdate	0.0118	0.0162	0.0168	0.0139	0.0214	0.0229
+L	FixedUpdate.ScriptRunBehaviourFixedUpdate	0.0060	0.0081	0.0076	0.0064	0.0106	0.0098
+L	FixedUpdate.Physics2DFixedUpdate	0.0095	0.0125	0.0119	0.0102	0.0163	0.0153
+L	FixedUpdate.ScriptRunDelayedFixedFrameRate	0.0057	0.0081	0.0073	0.0064	0.0108	0.0095
+L	Update.ScriptRunBehaviourUpdate	0.6054	0.6186	0.9971	0.9176	1.0552	1.6192
+L	Update.ScriptRunDelayedDynamicFrameRate	0.0138	0.0173	0.0165	0.0154	0.0214	0.0199
+L	PreLateUpdate.DirectorUpdateAnimationBegin	0.0346	0.0367	0.0367	0.0356	0.0385	0.0372
+L	PreLateUpdate.DirectorUpdateAnimationEnd	0.0115	0.0117	0.0116	0.0114	0.0121	0.0118
+L	PreLateUpdate.ParticleSystemBeginUpdateAll	0.0257	0.0281	0.0283	0.0271	0.0312	0.0288
+L	PreLateUpdate.ScriptRunBehaviourLateUpdate	0.3162	0.3238	0.3268	0.3741	0.4032	0.3920
+L	PostLateUpdate.UpdateRectTransform	0.0190	0.0294	0.0238	0.0208	0.0358	0.0295
+L	PostLateUpdate.CvA	0.1188	0.0086	0.0093	0.0086	0.0097	0.0093
+L	PostLateUpdate.PlayerUpdateCanvases	0.6491	2.1982	1.6867	0.6846	4.1894	3.5709
+L	PostLateUpdate.CvB	0.0055	0.0075	0.0075	0.0060	0.0100	0.0091
+L	PostLateUpdate.UpdateAudio	0.0848	0.0916	0.1000	0.0878	0.1002	0.1132
+L	PostLateUpdate.ParticleSystemEndUpdateAll	0.0112	0.0129	0.0140	0.0114	0.0163	0.0154
+L	PostLateUpdate.UpdateAllRenderers	0.0457	0.0538	0.0521	0.0480	0.0598	0.0560
+L	PostLateUpdate.SortingGroupsUpdate	0.0299	0.0312	0.0315	0.0290	0.0329	0.0316
+L	PostLateUpdate.<after>	6.6142	7.0043	7.1161	6.8020	7.5105	7.4149
+cull class per frame: hidden | offFast n ms | offFull n ms inside rects boundsMs | on n ms outside rects boundsMs | frames
+done frames 3917

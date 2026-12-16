@@ -1,0 +1,1697 @@
+// 임시 던전 프로파일링 도구(측정 끝나면 삭제). 에디터 전용. 세이브는 샌드박스 폴더 + 저장 차단(bSaveBlockedByUnreadableSave), 상태 변경은 메모리에서만.
+// 큐(Library/LbProfile/_dqueue.txt) 한 줄 = label|scenario|warm|capture. scenario = d_<ForestType>[_heavy]
+using UnityEngine;
+using UnityEditor;
+using UnityEditorInternal;
+using UnityEditor.Profiling;
+using Unity.Profiling;
+using System.Collections.Generic;
+
+[InitializeOnLoad]
+internal static class LbDQueue
+{
+    const string QueuePath = "Library/LbProfile/_dqueue.txt";
+    static LbDQueue() { EditorApplication.playModeStateChanged -= OnChanged; EditorApplication.playModeStateChanged += OnChanged; EditorApplication.update -= Poll; EditorApplication.update += Poll; }
+
+    // ===== GPU 안전장치(2026-12-02 연속 측정으로 PC가 먹통이 된 사고 뒤 추가, 메모리 auto-run-gpu-safety - 지우거나 우회 금지) =====
+    // 감시(Library/LbProfile/gpu_watchdog.ps1)가 2초마다 _gpu.txt("유닉스초 온도 전력")를 쓰고, 이상하면 _gpu_abort.txt를 만든다.
+    // 시작 전: 감시 기록이 없거나 10초 넘게 묵었거나 abort 파일이 있거나 온도가 StartMaxTemp를 넘으면 시작하지 않는다.
+    // 판 사이 CoolSec, BatchSize판마다 BatchRestSec 쉰다. 플레이 중: abort 파일 · AbortTemp 이상 · 감시 끊김(15초)이면 플레이를 끝내고 대기열을 비운다.
+    const string GpuPath = "Library/LbProfile/_gpu.txt", GpuAbortPath = "Library/LbProfile/_gpu_abort.txt", LogPath = "Library/LbProfile/_dseq.log";
+    const int StartMaxTemp = 65, AbortTemp = 82, BatchSize = 5;
+    // 2026-12-02 사용자 결정: 고정 휴식은 없앰(측정 중 최고 53도 · 55W로 부하가 낮음). 온도 관문(StartMaxTemp)이 필요할 때만 식힌다.
+    const double CoolSec = 0, BatchRestSec = 0;
+    const string KeyHarnessPlay = "LbHarnessPlay", KeyLastExit = "LbHarnessLastExit", KeyRuns = "LbHarnessRunsSinceRest";
+    static double nextGpuRead; static int gpuTemp = -1; static double gpuAge = 1e9; static bool gpuAbort; static string lastWait = "";
+
+    static double UnixNow() { return System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0; }
+    // 감시가 쓰는 도중에 읽으면 빈 파일일 수 있어(2026-12-02 헛 중단), 읽기에 실패하면 마지막으로 제대로 읽은 값을 그대로 둔다.
+    // 나이(gpuAge)는 마지막으로 제대로 읽은 기록의 시각 기준이라, 감시가 정말 멈추면 계속 늘어난다.
+    static long gpuStamp;
+    static void ReadGpu()
+    {
+        gpuAbort = System.IO.File.Exists(GpuAbortPath);
+        gpuReadErr = "";
+        try
+        {
+            if (System.IO.File.Exists(GpuPath))
+            {
+                var s = System.IO.File.ReadAllText(GpuPath).Trim().Split(' ');
+                if (s.Length >= 2 && long.TryParse(s[0], out long t) && int.TryParse(s[1], out int c)) { gpuTemp = c; gpuStamp = t; }
+            }
+        }
+        catch (System.Exception e) { gpuReadErr = e.GetType().Name; }
+        // 바꿔치기 파일을 못 읽는 동안(2026-12-02 22:23 감시는 2초마다 썼는데 하네스가 15초 넘게 못 읽어 헛 중단) 덧붙이기만 하는 기록 파일 끝 줄도 본다.
+        if (0 == gpuStamp || UnixNow() - gpuStamp > 4)
+        {
+            try
+            {
+                using (var fs = new System.IO.FileStream("Library/LbProfile/_gpu_hist.csv", System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete))
+                {
+                    long n = System.Math.Min(256, fs.Length); fs.Seek(fs.Length - n, System.IO.SeekOrigin.Begin);
+                    var buf = new byte[n]; int r = fs.Read(buf, 0, (int)n);
+                    var lines = System.Text.Encoding.ASCII.GetString(buf, 0, r).Trim().Split('\n');
+                    var p = lines[lines.Length - 1].Trim().Split(',');
+                    if (p.Length >= 2 && System.DateTime.TryParseExact(p[0], "HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out System.DateTime hm) && int.TryParse(p[1], out int c2))
+                    {
+                        var local = System.DateTime.Today.Add(hm.TimeOfDay);
+                        if (local > System.DateTime.Now.AddMinutes(1)) local = local.AddDays(-1);
+                        long t2 = new System.DateTimeOffset(local).ToUnixTimeSeconds();
+                        if (t2 > gpuStamp) { gpuStamp = t2; gpuTemp = c2; gpuReadErr += "+hist"; }
+                    }
+                }
+            }
+            catch (System.Exception e) { gpuReadErr += "/hist " + e.GetType().Name; }
+        }
+        gpuAge = 0 == gpuStamp ? 1e9 : UnixNow() - gpuStamp;
+    }
+    static string gpuReadErr = "";
+    static void Wait(string _why) { if (_why == lastWait) return; lastWait = _why; System.IO.File.AppendAllText(LogPath, System.DateTime.Now.ToString("HH:mm:ss") + " WAIT " + _why + "\n"); }
+    static void SafetyAbort(string _why)
+    {
+        System.IO.File.AppendAllText(LogPath, System.DateTime.Now.ToString("HH:mm:ss") + " SAFETY ABORT " + _why + " - queue cleared, play stopped\n");
+        System.IO.File.WriteAllText(QueuePath, "");
+        if (EditorApplication.isPlaying) EditorApplication.isPlaying = false;
+    }
+    // 시작해도 되는지(안 되면 이유를 적고 false)
+    static bool SafeToStart()
+    {
+        ReadGpu();
+        if (gpuAbort) { SafetyAbort("abort file exists (" + GpuAbortPath + ") - tell the user before removing it"); return false; }
+        if (gpuAge > 10) { Wait("gpu watchdog not running (start Library/LbProfile/gpu_watchdog.ps1)"); return false; }
+        if (gpuTemp > StartMaxTemp) { Wait("gpu " + gpuTemp + "C > " + StartMaxTemp + "C, cooling"); return false; }
+        double since = UnixNow() - double.Parse(SessionState.GetString(KeyLastExit, "0"), System.Globalization.CultureInfo.InvariantCulture);
+        int runs = SessionState.GetInt(KeyRuns, 0);
+        if (runs >= BatchSize) { if (since < BatchRestSec) { Wait("batch rest " + BatchRestSec + "s after " + runs + " runs"); return false; } SessionState.SetInt(KeyRuns, 0); }
+        else if (since < CoolSec) { Wait("cooldown " + CoolSec + "s between runs"); return false; }
+        lastWait = "";
+        return true;
+    }
+
+    // 에디터가 뒤에 있으면 delayCall 재진입이 안 걸려, 플레이가 멈춰 있고 큐가 남아 있으면 4초 뒤 다음 건을 시작한다.
+    static double idleSince = -1;
+    static void Poll()
+    {
+        // 하네스가 띄운 플레이 동안 1초마다 감시 상태를 본다
+        if (EditorApplication.isPlaying && SessionState.GetBool(KeyHarnessPlay, false) && EditorApplication.timeSinceStartup >= nextGpuRead)
+        {
+            nextGpuRead = EditorApplication.timeSinceStartup + 1.0;
+            ReadGpu();
+            if (gpuAbort) SafetyAbort("abort file during play");
+            else if (gpuAge > 15) SafetyAbort("gpu watchdog stopped during play (age " + gpuAge.ToString("F1") + "s, read " + gpuReadErr + ")");
+            else if (gpuTemp >= AbortTemp) SafetyAbort("gpu " + gpuTemp + "C during play");
+        }
+        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating) { idleSince = -1; return; }
+        if (idleSince < 0) { idleSince = EditorApplication.timeSinceStartup; return; }
+        if (EditorApplication.timeSinceStartup - idleSince < 4.0) return;
+        idleSince = -1;
+        StartNext();
+    }
+
+    // 큐 맨 앞이 "golden|mode|label|baseline|scenario|frames"면 골든 러너를 띄우고(그 줄은 여기서 뺀다), 아니면 측정 플레이를 시작한다.
+    const string GoldenFlag = "LbGoldenLaunched";
+    static void StartNext()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        var q = ReadQueue();
+        if (q.Length == 0) return;
+        // 샌드박스 저장 폴더가 없으면(에디터 재시작으로 SessionState가 비면) 플레이에 들어가지 않는다 - 실제 세이브를 읽지도 않게.
+        {
+            string sbx = SessionState.GetString(LbSandboxSave.Key, "");
+            if (string.IsNullOrEmpty(sbx) || false == System.IO.Directory.Exists(sbx))
+            {
+                System.IO.File.AppendAllText("Library/LbProfile/_dseq.log", System.DateTime.Now.ToString("HH:mm:ss") + " ABORT before play: no sandbox folder, queue cleared\n");
+                System.IO.File.WriteAllText(QueuePath, "");
+                return;
+            }
+        }
+        if (false == SafeToStart()) return;
+        SessionState.SetBool(KeyHarnessPlay, true);
+        SessionState.SetInt(KeyRuns, SessionState.GetInt(KeyRuns, 0) + 1);
+        System.IO.File.AppendAllText(LogPath, System.DateTime.Now.ToString("HH:mm:ss") + " START gpu " + gpuTemp + "C run " + SessionState.GetInt(KeyRuns, 0) + "/" + BatchSize + "\n");
+        if (q[0].StartsWith("golden|"))
+        {
+            var p = q[0].Split('|');
+            var rest = new List<string>(q); rest.RemoveAt(0);
+            System.IO.File.WriteAllLines(QueuePath, rest.ToArray());
+            SessionState.SetBool(GoldenFlag, true);
+            System.IO.File.AppendAllText("Library/LbProfile/_dseq.log", System.DateTime.Now.ToString("HH:mm:ss") + " golden " + p[1] + " " + p[2] + " vs '" + p[3] + "' " + p[4] + " " + p[5] + "\n");
+            Diagnostics.TownGolden.TownGoldenRunner.Launch(p[1], p[2], p[3].Replace(';', '|'), p[4], p.Length > 6 && p[6] == "img", int.Parse(p[5]));
+            return;
+        }
+        EditorApplication.isPlaying = true;
+    }
+
+    static string[] ReadQueue() { if (false == System.IO.File.Exists(QueuePath)) return new string[0]; var l = new List<string>(); foreach (var s in System.IO.File.ReadAllLines(QueuePath)) if (s.Trim().Length > 0) l.Add(s.Trim()); return l.ToArray(); }
+
+    public static void Kick() { StartNext(); }
+
+    static void OnChanged(PlayModeStateChange _s)
+    {
+        if (_s == PlayModeStateChange.EnteredPlayMode)
+        {
+            if (SessionState.GetBool(GoldenFlag, false)) { SessionState.EraseBool(GoldenFlag); return; }
+            var q = ReadQueue();
+            if (q.Length == 0) return;
+            var p = q[0].Split('|');
+            var rest = new List<string>(q); rest.RemoveAt(0);
+            System.IO.File.WriteAllLines(QueuePath, rest.ToArray());
+            LbDSeq.Start(p[0], p[1], double.Parse(p[2]), double.Parse(p[3]));
+        }
+        else if (_s == PlayModeStateChange.EnteredEditMode)
+        {
+            if (SessionState.GetBool(KeyHarnessPlay, false))
+            {
+                SessionState.SetBool(KeyHarnessPlay, false);
+                SessionState.SetString(KeyLastExit, UnixNow().ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            if (ReadQueue().Length > 0) EditorApplication.delayCall += Kick;
+        }
+    }
+}
+
+internal static class LbDSeq
+{
+    static int state;
+    static double tState, tLoadStart;
+    static int fLoadStart;
+    static string label, scenario;
+    static double warm, capture;
+    static bool bHeavy;
+    static MapType map; static ForestType forest;
+    static double driveStart; static int driveSeg = -1; static double nextDash;
+    static readonly System.Reflection.BindingFlags FL = (System.Reflection.BindingFlags)(4 | 16 | 32);
+    static string setupLog = "";
+    static string lastPhase = "";
+    static readonly Vector2Int[] Dirs =
+    {
+        new Vector2Int(1, 0), new Vector2Int(1, 1), new Vector2Int(0, 1), new Vector2Int(-1, 1),
+        new Vector2Int(-1, 0), new Vector2Int(-1, -1), new Vector2Int(0, -1), new Vector2Int(1, -1),
+    };
+    public static Vector2 pinOffset;
+    public static bool bPin;
+
+    public static void Start(string _label, string _scenario, double _warm, double _capture)
+    {
+        label = _label; scenario = _scenario; warm = _warm; capture = _capture;
+        if (scenario.StartsWith("t_"))
+        {
+            state = 200; tState = EditorApplication.timeSinceStartup; setupLog = ""; lastPhase = ""; driveSeg = -1; bPin = false;
+            EditorApplication.update -= Tick;
+            EditorApplication.update += Tick;
+            LbInputLock.Set(true);
+            return;
+        }
+        string f = scenario.Substring(2);
+        bHeavy = f.EndsWith("_heavy"); if (bHeavy) f = f.Substring(0, f.Length - 6);
+        forest = (ForestType)System.Enum.Parse(typeof(ForestType), f);
+        map = (MapType)System.Enum.Parse(typeof(MapType), f.Substring(0, f.LastIndexOf('_')));
+        state = 0; tState = EditorApplication.timeSinceStartup; setupLog = ""; driveSeg = -1; bPin = false;
+        EditorApplication.update -= Tick;
+        EditorApplication.update += Tick;
+        UnityEngine.InputSystem.InputSystem.onBeforeUpdate -= PinMouse;
+        UnityEngine.InputSystem.InputSystem.onBeforeUpdate += PinMouse;
+        LbInputLock.Set(true);
+    }
+
+    // 실제 마우스 대신 화면 중심 + 오프셋에 고정(조준 방향)
+    static void PinMouse()
+    {
+        if (false == bPin || false == EditorApplication.isPlaying) return;
+        var m = UnityEngine.InputSystem.Mouse.current; if (null == m) return;
+        Vector2 pin = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) + pinOffset;
+        if (m.position.ReadValue() != pin) UnityEngine.InputSystem.LowLevel.InputState.Change(m.position, pin);
+    }
+
+    static void Log(string _s) { Debug.Log("[LbDSeq] " + _s); System.IO.Directory.CreateDirectory("Library/LbProfile"); System.IO.File.AppendAllText("Library/LbProfile/_dseq.log", System.DateTime.Now.ToString("HH:mm:ss") + " " + label + " " + _s + "\n"); }
+    static void Next() { state++; tState = EditorApplication.timeSinceStartup; }
+    static bool MovePaused() { var im = Object.FindAnyObjectByType<InputManager>(); return null == im || null == im.inputReader || im.inputReader.IsMovePaused; }
+    // 매 틱 찾으면 오브젝트가 많은 숲에서 틱당 6ms씩 걸려 에디터 프레임을 깎는다(실측). 찾은 것을 들고 있다가 없어졌을 때만 다시 찾는다.
+    static InputManager cachedInputManager;
+    static InputReader Reader() { if (null == cachedInputManager) cachedInputManager = Object.FindAnyObjectByType<InputManager>(); return null != cachedInputManager ? cachedInputManager.inputReader : null; }
+    static void Raise(object _t, string _ev, params object[] _args)
+    {
+        var f = _t.GetType().GetField(_ev, FL);
+        var d = null != f ? f.GetValue(_t) as System.Delegate : null;
+        if (null != d) d.DynamicInvoke(_args);
+    }
+
+    static void Tick()
+    {
+        if (false == EditorApplication.isPlaying) { EditorApplication.update -= Tick; bPin = false; Log("stopped (not playing) at state " + state); return; }
+        double now = EditorApplication.timeSinceStartup;
+        double el = now - tState;
+        var swTick = System.Diagnostics.Stopwatch.StartNew();
+        string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        swSceneMs += swTick.Elapsed.TotalMilliseconds;
+        try
+        {
+            switch (state)
+            {
+                // 마을 TentUI 측정: 마을로 들어가 모든 특성을 최대로 찍고(메모리에서만) 텐트를 연 뒤, 연출이 끝나면 _LbTentTemp에 넘긴다.
+                case 200:
+                {
+                    if (el < 3) return;
+                    var bs = Object.FindAnyObjectByType<BootStrap>();
+                    var sm = null != bs ? bs.GetComponent<SaveManager>() : null;
+                    if (null == sm || null == bs || ESaveCheckState.Ready != sm.SaveCheckState) { if (el > 90) { Log("timeout save check"); Exit(); } return; }
+                    { object cst = typeof(BootStrap).GetField("currentSceneType", FL).GetValue(bs); if ("MainMenu" != cst.ToString()) { if (el > 60) { Log("timeout waiting main menu ready (" + cst + ")"); Exit(); } return; } }
+                    { string sbx = SessionState.GetString(LbSandboxSave.Key, ""); if (string.IsNullOrEmpty(sbx) || GamePaths.SaveFolder != sbx) { Log("ABORT: save folder not sandbox: " + GamePaths.SaveFolder); Exit(); return; } }
+                    typeof(SaveManager).GetField("bSaveBlockedByUnreadableSave", FL).SetValue(sm, true);
+                    {
+                        var view0 = Object.FindAnyObjectByType<UIView_MainMenu>();
+                        var pak0 = Object.FindAnyObjectByType<UI_PressAnyKey>();
+                        if (null != view0 && null != pak0 && true == (bool)typeof(UI_PressAnyKey).GetField("isWaitingForInput", FL).GetValue(pak0))
+                        {
+                            typeof(UI_PressAnyKey).GetField("isWaitingForInput", FL).SetValue(pak0, false);
+                            typeof(UIView_MainMenu).GetMethod("OnPressAnyKeyCompleted", FL).Invoke(view0, null);
+                            Log("press any key passed at " + Time.frameCount);
+                            tState = now; return;
+                        }
+                        if (null != pak0 && true == pak0.gameObject.activeInHierarchy) { if (el > 60) { Log("press any key still visible"); } else return; }
+                    }
+                    Log("save blocked=" + typeof(SaveManager).GetField("bSaveBlockedByUnreadableSave", FL).GetValue(sm));
+                    typeof(BootStrap).GetMethod("GoToTownScene", FL).Invoke(bs, new object[] { false == sm.HasSaveData() });
+                    state = 201; tState = now;
+                    break;
+                }
+                case 201:
+                {
+                    if (scene != "TownScene" || MovePaused() || null == Object.FindAnyObjectByType<TownSystem>()) { if (el > 90) { Log("timeout waiting town"); Exit(); } return; }
+                    if (el < 2) return;
+                    if (false == label.Contains("cur_")) SetupHeavy();
+                    if (label.StartsWith("fd_")) { LbFD.Begin(label, warm); Log("town frame debugger begin at " + Time.frameCount); state = 211; tState = now; break; }
+                    if (label.Contains("townonly_")) { LbTCap.extraHeader = setupLog; LbTCap.Begin(label, warm, capture); Log("town capture begin at " + Time.frameCount); state = 210; tState = now; break; }
+                    typeof(TownSystem).GetMethod("TentInteract", FL).Invoke(Object.FindAnyObjectByType<TownSystem>(), new object[] { true });
+                    Log("tent open requested at " + Time.frameCount);
+                    tLoadStart = now;
+                    state = 202; tState = now;
+                    break;
+                }
+                case 202:
+                {
+                    var tc = Object.FindAnyObjectByType<UI_TentAbilityComponent>();
+                    if (null == tc) { if (el > 30) { Log("timeout tent component"); Exit(); } return; }
+                    var tt = typeof(UI_TentAbilityComponent);
+                    var bg = tt.GetField("abilityBackground", FL).GetValue(tc) as Component;
+                    bool open = null != bg && bg.gameObject.activeInHierarchy;
+                    bool reveal = (bool)tt.GetField("isOpeningZoomReveal", FL).GetValue(tc) || (bool)tt.GetField("isCircleRevealPlaying", FL).GetValue(tc);
+                    if (false == open || reveal) { tState = now; if (now - tLoadStart > 60) { Log("timeout tent open/reveal"); Exit(); } return; }
+                    if (el < 2.0) return;
+                    Log("tent ready at " + Time.frameCount);
+                    if (label.Contains("G")) { var smg = Object.FindAnyObjectByType<SettingsManager>(); if (null != smg) { smg.LiftFrameCapForBenchmark(); Log("frame cap lifted for tent"); } else Log("NO SettingsManager"); }
+                    _LbTentTemp.Begin(label);
+                    state = 203; tState = now;
+                    break;
+                }
+                case 210:
+                {
+                    if (false == LbTCap.bDone) { if (el > warm + capture + 60) { Log("timeout town capture"); Exit(); } return; }
+                    Exit();
+                    break;
+                }
+                case 211:
+                {
+                    if (false == LbFD.bDone) { if (el > warm + 600) { Log("timeout town fd"); Exit(); } return; }
+                    Exit();
+                    break;
+                }
+                case 203:
+                {
+                    if (false == _LbTentTemp.bDone) { if (el > 400) { Log("timeout tent measure"); Exit(); } return; }
+                    Exit();
+                    break;
+                }
+                case 0:
+                {
+                    if (el < 3) return;
+                    var bs = Object.FindAnyObjectByType<BootStrap>();
+                    var sm = null != bs ? bs.GetComponent<SaveManager>() : null;
+                    if (null == sm || null == bs || ESaveCheckState.Ready != sm.SaveCheckState) return;
+                    // 메인 메뉴 준비가 끝나기 전에 마을로 넘어가면 숲 진입이 튜토리얼 원정으로 처리된다(2026-11-28 실측). 준비가 끝날 때까지 기다린다.
+                    { object cst = typeof(BootStrap).GetField("currentSceneType", FL).GetValue(bs); if ("MainMenu" != cst.ToString()) { if (el > 60) { Log("timeout waiting main menu ready (" + cst + ")"); Exit(); } return; } }
+                    { string sbx = SessionState.GetString(LbSandboxSave.Key, ""); if (string.IsNullOrEmpty(sbx) || GamePaths.SaveFolder != sbx) { Log("ABORT: save folder not sandbox: " + GamePaths.SaveFolder); Exit(); return; } Log("sandbox folder ok"); }
+                    typeof(SaveManager).GetField("bSaveBlockedByUnreadableSave", FL).SetValue(sm, true);
+                    {
+                        var view0 = Object.FindAnyObjectByType<UIView_MainMenu>();
+                        var pak0 = Object.FindAnyObjectByType<UI_PressAnyKey>();
+                        if (null != view0 && null != pak0 && true == (bool)typeof(UI_PressAnyKey).GetField("isWaitingForInput", FL).GetValue(pak0))
+                        {
+                            typeof(UI_PressAnyKey).GetField("isWaitingForInput", FL).SetValue(pak0, false);
+                            typeof(UIView_MainMenu).GetMethod("OnPressAnyKeyCompleted", FL).Invoke(view0, null);
+                            Log("press any key passed at " + Time.frameCount);
+                            tState = now; return;
+                        }
+                        if (null != pak0 && true == pak0.gameObject.activeInHierarchy) { if (el > 60) { Log("press any key still visible"); } else return; }
+                    }
+                    Log("save blocked=" + typeof(SaveManager).GetField("bSaveBlockedByUnreadableSave", FL).GetValue(sm));
+                    typeof(BootStrap).GetMethod("GoToTownScene", FL).Invoke(bs, new object[] { false == sm.HasSaveData() });
+                    Next();
+                    break;
+                }
+                case 1:
+                {
+                    if (scene != "TownScene" || MovePaused() || null == Object.FindAnyObjectByType<TownSystem>()) { if (el > 90) { Log("timeout waiting town"); Exit(); } return; }
+                    if (el < 2) return;
+                    if (bHeavy) SetupHeavy();
+                    // PortalActivated는 운반 상자에 원목이 남아 있으면(FillOffroad가 2400개 채움) 출발 경고창을 띄우고 멈춘다(2026-12-10 추가). 경고를 건너 바로 탑승한다.
+                    typeof(TownSystem).GetMethod("BeginVehicleDeparture", FL).Invoke(Object.FindAnyObjectByType<TownSystem>(), null);
+                    Next();
+                    break;
+                }
+                case 2:
+                {
+                    var popup = Object.FindAnyObjectByType<UIView_MenuPopup>(FindObjectsInactive.Include);
+                    if (null == popup || false == popup.IsVisible) { tState = now; if (now - tLoadStart > 600) { } return; }
+                    if (el < 1.5) return;
+                    tLoadStart = now; fLoadStart = Time.frameCount;
+                    if (label.StartsWith("ld_")) { LbTCap.extraHeader = setupLog; LbTCap.Begin(label, 0, capture); }
+                    Raise(popup, "DungeonSelectedEvent", map, forest);
+                    Log("depart " + map + " " + forest);
+                    Next();
+                    break;
+                }
+                case 3:
+                {
+                    if (scene != "DungeonScene" || MovePaused()) { tState = now; if (now - tLoadStart > 120) { Log("timeout waiting dungeon"); Exit(); } return; }
+                    if (el < 1.5) return;
+                    string lt = "town->dungeon control " + ((now - tLoadStart) * 1000).ToString("F0") + " ms (" + (Time.frameCount - fLoadStart) + " f)";
+                    Log(lt); setupLog += lt + "\n";
+                    var r = Reader();
+                    if (label.Contains("len0_"))
+                    {
+                        int nAc = 0;
+                        foreach (AttackComponent ac in Object.FindObjectsByType<AttackComponent>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                        {
+                            typeof(AttackComponent).GetField("hitRadiusLeniency", FL).SetValue(ac, 1f);
+                            typeof(AttackComponent).GetField("hitAngleLeniency", FL).SetValue(ac, 0f);
+                            nAc++;
+                        }
+                        string ll = "len0: attack leniency off on " + nAc + " components";
+                        Log(ll); setupLog += ll + "\n";
+                    }
+                    bPin = true; pinOffset = new Vector2(220f, 0f);
+                    if (null != r) Raise(r, "MouseClickEvent");
+                    driveStart = now; driveSeg = -1; nextDash = now + 1.5;
+                    LbTCap.extraHeader = setupLog;
+                    if (label.StartsWith("fd_")) LbFD.Begin(label, warm); else if (label.StartsWith("cs_")) LbCensus.bDone = false; else if (false == label.StartsWith("ld_")) LbTCap.Begin(label, warm, capture);
+                    scStart = now; scNext = now + warm; bResultArmed = false;
+                    Next();
+                    break;
+                }
+                case 4:
+                {
+                    var r = Reader();
+                    swReaderMs += swTick.Elapsed.TotalMilliseconds; swCount++;
+                    int seg = (int)((now - driveStart) / 2.0);
+                    if (seg != driveSeg && null != r)
+                    {
+                        driveSeg = seg;
+                        Vector2Int d = Dirs[(seg * 3) % Dirs.Length];
+                        Raise(r, "MoveEvent", new Vector2(d.x, d.y));
+                        pinOffset = new Vector2(d.x, d.y).normalized * 220f;
+                    }
+                    if (now >= nextDash && null != r) { nextDash = now + 4.0; Raise(r, "DashKeyPressedEvent"); }
+                    Scenes(now);
+                    swScenesMs += swTick.Elapsed.TotalMilliseconds;
+                    if (label.StartsWith("cs_"))
+                    {
+                        if (now < scStart + warm) return;
+                        if (false == LbCensus.bDone) { LbCensus.Dump(label); return; }
+                    }
+                    else if (label.StartsWith("fd_") ? false == LbFD.bDone : false == LbTCap.bDone) return;
+                    if (null != r) { Raise(r, "MoveEvent", Vector2.zero); Raise(r, "MouseReleaseEvent"); }
+                    Exit();
+                    break;
+                }
+            }
+        }
+        catch (System.Exception ex)
+        {
+            Log("EXCEPTION state " + state + ": " + ex);
+            EditorApplication.update -= Tick;
+        }
+    }
+
+    // A2 고부하 장면 강제(측정 전용, 메모리에서만). sc_spore_: 3초마다 캐릭터 위치에 포자 대폭발 III,
+    // sc_meteor_: 유성우가 끝날 때마다 유성우 III, sc_result_: 측정 3초 뒤 스태미나를 1로 내려 자연 소모로 쓰러져 결과 창.
+    static double scStart, scNext; static bool bResultArmed;
+    static void Scenes(double _now)
+    {
+        if (_now < scNext) return;
+        // 장면을 강제하는 측정(이름에 sc_ / auraS3_ 포함)이 아니면 할 일이 없다. 매 틱 찾으면 틱당 9ms씩 걸린다(실측).
+        if (false == label.Contains("sc_") && false == label.Contains("auraS3_")) { scNext = double.MaxValue; return; }
+        var idom = Object.FindAnyObjectByType<InDungeonObjectManager>();
+        var ch = Object.FindAnyObjectByType<Character>();
+        if (null == idom || null == ch) return;
+        if (label.Contains("sc_spore_"))
+        {
+            scNext = _now + 3.0;
+            typeof(InDungeonObjectManager).GetMethod("TriggerSporeBigExplosion", FL).Invoke(idom, new object[] { ch.transform.position, 3 });
+            Log("spore big explosion III at " + Time.frameCount);
+        }
+        else if (label.Contains("sc_spore1_") || label.Contains("sc_spore2_"))
+        {
+            int tier = label.Contains("sc_spore1_") ? 1 : 2;
+            scNext = _now + 3.0;
+            typeof(InDungeonObjectManager).GetMethod("TriggerSporeBigExplosion", FL).Invoke(idom, new object[] { ch.transform.position, tier });
+            Log("spore big explosion " + tier + " at " + Time.frameCount);
+        }
+        else if (label.Contains("sc_quake1_") || label.Contains("sc_quake3_"))
+        {
+            int tier = label.Contains("sc_quake1_") ? 1 : 3;
+            scNext = _now + 1.0;
+            if (true == (bool)typeof(InDungeonObjectManager).GetField("bQuakeStrikeInProgress", FL).GetValue(idom)) return;
+            typeof(InDungeonObjectManager).GetMethod("TriggerQuake", FL).Invoke(idom, new object[] { tier });
+            Log("quake " + tier + " at " + Time.frameCount);
+        }
+        else if (label.Contains("auraS3_"))
+        {
+            scNext = _now + 1.0;
+            var axe = Object.FindAnyObjectByType<PresentationLayer.UISystem.UIView.HUD.Equipment.HUD_EquipmentAxe>();
+            if (null == axe) { Log("no HUD_EquipmentAxe"); return; }
+            axe.SetOverheat(true);
+            axe.SetOverheatStage(3, 0.5f);
+            Log("aura forced stage 3 at " + Time.frameCount);
+        }
+        else if (label.Contains("sc_heat_"))
+        {
+            scNext = _now + 2.5;
+            var hp = Object.FindAnyObjectByType<PHealthComponent>();
+            if (null != hp) typeof(PHealthComponent).GetField("currentStamina", FL).SetValue(hp, hp.MaxStamina);
+            bool b = ch.ApplyTreeHeatHit(new Vector3Int(1, 0, 0));
+            Log("tree heat hit " + b + " at " + Time.frameCount);
+        }
+        else if (label.Contains("sc_warn_") && false == bResultArmed && _now >= scStart + warm + 1.0)
+        {
+            bResultArmed = true;
+            Raise(idom, "ActivateWarningUIEvent");
+            Log("warning ui at " + Time.frameCount);
+        }
+        else if (label.Contains("sc_meteor_"))
+        {
+            scNext = _now + 0.25;
+            if (true == (bool)typeof(InDungeonObjectManager).GetField("bMeteorShowerActive", FL).GetValue(idom)) return;
+            var routine = (System.Collections.IEnumerator)typeof(InDungeonObjectManager).GetMethod("MeteorShowerRoutine", FL).Invoke(idom, new object[] { 3 });
+            idom.StartCoroutine(routine);
+            Log("meteor shower III at " + Time.frameCount);
+        }
+        else if (label.Contains("sc_result_") && false == bResultArmed && _now >= scStart + warm + 3.0)
+        {
+            bResultArmed = true;
+            var hp = Object.FindAnyObjectByType<PHealthComponent>();
+            if (null == hp) { Log("no PHealthComponent"); return; }
+            typeof(PHealthComponent).GetField("currentStamina", FL).SetValue(hp, 1f);
+            Log("stamina -> 1 at " + Time.frameCount + " (max " + hp.MaxStamina + ")");
+        }
+    }
+
+    static double swSceneMs, swReaderMs, swScenesMs; static int swCount;
+    static void Exit()
+    {
+        LbInputLock.Set(false);
+        if (swCount > 0) Log("driver tick ms (cumulative): after scene name " + (swSceneMs / swCount).ToString("F3") + " after Reader " + (swReaderMs / swCount).ToString("F3") + " after Scenes " + (swScenesMs / swCount).ToString("F3") + " over " + swCount + " ticks");
+        swSceneMs = swReaderMs = swScenesMs = 0; swCount = 0;
+        {
+            var at = typeof(PresentationLayer.UISystem.UIView.HUD.Equipment.HUD_AxeOverheatAura);
+            System.Func<string, string> rd = n => { var fi = at.GetField(n, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static); return null == fi ? "-" : fi.GetValue(null).ToString(); };
+            System.Func<System.Type, string, string> rs = (ty, n) => { var fi = ty.GetField(n, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static); return null == fi ? "-" : fi.GetValue(null).ToString(); };
+            Log("r02 spore " + rs(typeof(PresentationLayer.VFX.VFX_SporeBigExplosion), "DbgSporeHits") + "/" + rs(typeof(PresentationLayer.VFX.VFX_SporeBigExplosion), "DbgSporeMismatch")
+                + " nova " + rs(typeof(PresentationLayer.VFX.VFX_ConstellationNova), "DbgNovaHits") + "/" + rs(typeof(PresentationLayer.VFX.VFX_ConstellationNova), "DbgNovaMismatch")
+                + " quake " + rs(typeof(QuakeTileRipple), "DbgQuakeHits") + "/" + rs(typeof(QuakeTileRipple), "DbgQuakeMismatch"));
+            { var dh = typeof(TreeObj).GetField("DbgHits", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static); if (null != dh) { var a = (long[])dh.GetValue(null); Log("hits total " + a[0] + " crit " + a[7] + " burnTick " + a[8] + " | outside band0 " + a[1] + " band2 " + a[2] + " band4 " + a[3] + " band6 " + a[4] + " band8 " + a[5] + " band12 " + a[6]); System.Array.Clear(a, 0, a.Length); } }
+            { var dr = typeof(TreeObj).GetField("DbgRepeat", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static); if (null != dr) { var a = (long[])dr.GetValue(null); Log("repeat on same tree: <0.05s " + a[0] + " <0.1s " + a[1] + " <0.2s " + a[2] + " <0.3s " + a[3] + " sameFrame " + a[4] + " | crit after crit <0.1s " + a[5] + " <0.2s " + a[6] + " <0.3s " + a[7]); System.Array.Clear(a, 0, a.Length); } }
+            Log("aura cache noise hits " + rd("DbgNoiseHits") + " mismatch " + rd("DbgNoiseMismatch") + " angle hits " + rd("DbgAngleHits") + " mismatch " + rd("DbgAngleMismatch"));
+        }
+        {
+            int emberCount = 0, rendererCount = 0, spriteCount = 0, guided = 0;
+            foreach (var ember in Object.FindObjectsByType<EmberItem>(FindObjectsInactive.Exclude))
+            {
+                emberCount++;
+                if (null != ember.GuideIndicator) guided++;
+                foreach (var sr in ember.GetComponentsInChildren<SpriteRenderer>(true))
+                {
+                    rendererCount++;
+                    if (null != sr.sprite) spriteCount++;
+                }
+            }
+            Log("ember active " + emberCount + " guided " + guided + " sprite renderers " + rendererCount + " with sprite " + spriteCount);
+        }
+        {
+            var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var sb = new System.Text.StringBuilder("pool sizes:");
+            foreach (var vc in Object.FindObjectsByType<VFXComponent>(FindObjectsInactive.Include))
+            {
+                var pd = typeof(VFXComponent).GetField("poolDictionary", bf).GetValue(vc) as Dictionary<string, List<ParticleSystem>>;
+                if (null == pd) continue;
+                foreach (var kv in pd)
+                {
+                    if (kv.Key != "TreeHeatEmitEffect" && kv.Key != "OverheatEmberAcquire" && kv.Key != "OverheatEmberExpire" && kv.Key != "TreeBarrierShatterEffect"
+                        && kv.Key != "SporeBigExplosionEffect" && kv.Key != "StarRainEffect") continue;
+                    sb.Append(" " + vc.name + "/" + kv.Key + "=" + kv.Value.Count);
+                }
+            }
+            foreach (var ec in Object.FindObjectsByType<EmberItemController>(FindObjectsInactive.Include))
+            {
+                var pool = typeof(EmberItemController).GetField("emberPool", bf).GetValue(ec) as UnityEngine.Pool.ObjectPool<EmberItem>;
+                if (null != pool) sb.Append(" emberPool all=" + pool.CountAll + " inactive=" + pool.CountInactive);
+            }
+            Log(sb.ToString());
+        }
+        Log("exiting play");
+        bPin = false;
+        EditorApplication.update -= Tick;
+        EditorApplication.isPlaying = false;
+    }
+
+    static void SetupHeavy()
+    {
+        var skm = Object.FindAnyObjectByType<SkillManager>();
+        var m = typeof(SkillManager).GetMethod("TryApplySkillWithoutCost", FL);
+        var mapObj = (System.Collections.IDictionary)typeof(SkillManager).GetField("skillNodeMap", FL).GetValue(skm);
+        var keys = new System.Collections.ArrayList(mapObj.Keys);
+        // 찍기 측정(판 이름에 대문자 T): 최대 레벨 3 이상인 노드 60개까지는 마지막 몇 레벨(최대 3)을 남겨 둔다 - 측정 도구가 그만큼 직접 찍는다.
+        var shortKeys = new System.Collections.Generic.Dictionary<object, int>();
+        if (label.Contains("T"))
+        {
+            foreach (var k in keys)
+            {
+                var node = mapObj[k]; int mx0 = (int)node.GetType().GetField("maxLevel").GetValue(node);
+                if (mx0 >= 3 && shortKeys.Count < 60) shortKeys[k] = mx0 - Mathf.Min(3, mx0 - 1);
+            }
+            int left = 0; foreach (var kv in shortKeys) { var node = mapObj[kv.Key]; left += (int)node.GetType().GetField("maxLevel").GetValue(node) - kv.Value; }
+            setupLog += "short nodes " + shortKeys.Count + " levels left " + left + "\n";
+        }
+        for (int pass = 0; pass < 60; pass++)
+        {
+            bool any = false;
+            foreach (var k in keys)
+            {
+                var node = mapObj[k]; var nt = node.GetType();
+                int cur = (int)nt.GetField("currentLevel").GetValue(node), mx = (int)nt.GetField("maxLevel").GetValue(node);
+                if (shortKeys.TryGetValue(k, out int lim)) mx = lim;
+                if (cur >= mx) continue;
+                m.Invoke(skm, new object[] { k });
+                if ((int)nt.GetField("currentLevel").GetValue(node) > cur) any = true;
+            }
+            if (!any) break;
+        }
+        int tot = 0, c = 0;
+        foreach (System.Collections.DictionaryEntry e in mapObj) { var nt = e.Value.GetType(); tot += (int)nt.GetField("maxLevel").GetValue(e.Value); c += (int)nt.GetField("currentLevel").GetValue(e.Value); }
+
+        // 전리품 기둥 4개
+        var idom = Object.FindAnyObjectByType<InDungeonObjectManager>();
+        // 엔딩 특성(소풍 바구니)까지 찍히면 차에 탈 때 숲 대신 엔딩으로 출발한다 - 측정은 숲이므로 바구니만 끈다(차량 겉모습만 영향).
+        { var tom = Object.FindAnyObjectByType<TownObjectManager>(); if (null != tom) tom.SetPicnicBasket(false); idom.SetPicnicBasket(false); }
+        idom.bHasAcquiredLostAndFoundBox = true; idom.bHasAcquiredSporePotion = true; idom.bHasAcquiredStarCompass = true; idom.bHasAcquiredObsidianCharm = true;
+        var lpm = Object.FindAnyObjectByType<LootPillarManager>();
+        var sp = (System.Collections.IList)typeof(LootPillarManager).GetField("spawnedPillars", FL).GetValue(lpm);
+        foreach (var o in sp) if (o is Component cc && null != cc) Object.Destroy(cc.gameObject);
+        lpm.SpawnAcquiredPillars(idom);
+        var ts = Object.FindAnyObjectByType<TownSystem>();
+        ts.ApplyLootPillarColliderState(idom);
+
+        // 캐릭터를 원목 보관함과 상점 사이로 옮긴다(카메라가 가공 라인을 비추게)
+        var lc = Object.FindAnyObjectByType<LogContainer>();
+        var shop = Object.FindAnyObjectByType<ShopNPC>();
+        var ch = Object.FindAnyObjectByType<Character>();
+        if (null != lc && null != shop && null != ch)
+        {
+            Vector3 p = (lc.transform.position + shop.transform.position) * 0.5f + new Vector3(0f, -1.5f, 0f);
+            var rb = ch.GetComponent<Rigidbody2D>();
+            ch.transform.position = new Vector3(p.x, p.y, ch.transform.position.z);
+            if (null != rb) rb.position = ch.transform.position;
+        }
+        var lpmgr = Object.FindAnyObjectByType<LogProcessingManager>();
+        int lines = (int)typeof(LogProcessingManager).GetField("activeLineCount", FL).GetValue(lpmgr);
+        var spawner = Object.FindAnyObjectByType<TownUnitSpawner>();
+        object npc = null != spawner ? typeof(TownUnitSpawner).GetField("npcCount", FL)?.GetValue(spawner) : null;
+        FillOffroad();
+        setupLog += "heavy: skills " + c + "/" + tot + " lines " + lines + " porters " + npc + " pillars " + sp.Count + "\n";
+        Log(setupLog);
+    }
+
+    static void FillOffroad()
+    {
+        var oc = Object.FindAnyObjectByType<OffroadContainer>();
+        if (null == oc) return;
+        int slots = (int)typeof(OffroadContainer).GetField("currentSlotCount", FL).GetValue(oc);
+        int per = (int)typeof(OffroadContainer).GetField("maxItemsPerSlot", FL).GetValue(oc);
+        var data = new InventorySaveData();
+        oc.PopulateSaveData(ref data);
+        int len = (int)TreeType.Max;
+        TreeType[] types = { TreeType.OakTree, TreeType.PineTree, TreeType.BirchTree, TreeType.SporepuffTree, TreeType.StarrootTree, TreeType.CinderTree };
+        LogState[] states = { LogState.Normal, LogState.Fascinating, LogState.Advanced, LogState.Perfect, LogState.Normal, LogState.Damaged };
+        data.slots = new List<InventorySlotSaveData>();
+        for (int i = 0; i < slots; i++)
+        {
+            var s = new InventorySlotSaveData();
+            s.itemSaveData = new ItemSaveData { itemType = ItemType.Log, treeType = types[i % types.Length], logState = states[i % states.Length], color = Color.white };
+            s.totalCount = per;
+            s.treeTypeCounts = new int[len];
+            s.treeTypeCounts[(int)s.itemSaveData.treeType] = per;
+            data.slots.Add(s);
+        }
+        oc.LoadSaveData(data);
+    }
+}
+
+internal static class LbTCap
+{
+    public static bool bDone;
+    public static string extraHeader = "";
+    static double t0, warm, capture;
+    static string label;
+    static bool bCapturing;
+    static int lastFrame = -1;
+    static Dictionary<string, double[]> agg = new Dictionary<string, double[]>();
+    static List<float> loopMs = new List<float>();
+    static List<float> gcBytes = new List<float>();
+    static List<KeyValuePair<float, string>> spikes = new List<KeyValuePair<float, string>>();
+    static List<KeyValuePair<float, string>> frameSelf = new List<KeyValuePair<float, string>>();
+    static ProfilerRecorder rBatches, rSetPass, rDraw, rTris;
+    static double sBatches, sSetPass, sDraw, sTris; static int nRec;
+    static double tStartWall;
+
+    public static void Begin(string _label, double _warm, double _capture)
+    {
+        bDone = false; label = _label; warm = _warm; capture = _capture;
+        bAlloc = _label.StartsWith("alloc_"); allocAgg.Clear();
+        t0 = EditorApplication.timeSinceStartup;
+        bCapturing = false; lastFrame = -1;
+        agg.Clear(); loopMs.Clear(); gcBytes.Clear(); spikes.Clear();
+        sBatches = sSetPass = sDraw = sTris = 0; nRec = 0;
+        EditorApplication.update -= Tick;
+        EditorApplication.update += Tick;
+        Tick();
+    }
+
+    public static void Finish()
+    {
+        Drain();
+        Write();
+        Stop();
+    }
+
+    static void Stop()
+    {
+        EditorApplication.update -= Tick;
+        ProfilerDriver.enabled = false;
+        if (bAlloc) ProfilerDriver.memoryRecordMode = ProfilerMemoryRecordMode.None;
+        rBatches.Dispose(); rSetPass.Dispose(); rDraw.Dispose(); rTris.Dispose();
+        Canvas.preWillRenderCanvases -= UiCensus;
+        ProbeApply(-1); LbPerfProbe.skip = 0;
+        if (bVSyncOverridden) { QualitySettings.vSyncCount = savedVSync; Application.targetFrameRate = savedTargetFps; bVSyncOverridden = false; SetGameViewVSync(savedGameViewVSync, false); }
+        if (bGameViewMaximized) SetGameViewMaximized(false);
+        if (bCapStarted) CapStop();
+        bDone = true;
+    }
+
+    static void Drain()
+    {
+        if (false == bCapturing) return;
+        int last = ProfilerDriver.lastFrameIndex - 1;
+        int first = ProfilerDriver.firstFrameIndex;
+        if (lastFrame < first - 1) lastFrame = first - 1;
+        for (int f = lastFrame + 1; f <= last; f++) ProcessFrame(f);
+        if (last > lastFrame) lastFrame = last;
+    }
+
+    static void Tick()
+    {
+        if (false == EditorApplication.isPlaying) { Stop(); return; }
+        double t = EditorApplication.timeSinceStartup - t0;
+        if (false == bCapturing && t >= warm)
+        {
+            bCapturing = true;
+            ProfilerDriver.ClearAllFrames();
+            ProfilerDriver.profileEditor = label.StartsWith("ed_");
+            if (bAlloc) ProfilerDriver.memoryRecordMode = ProfilerMemoryRecordMode.GCAlloc;
+            ProfilerDriver.enabled = false == label.Contains("np_");
+            ProbeReset();
+            // 이름에 nv_가 있으면 측정하는 동안만 수직동기화를 끈다(60프레임 상한에 막히면 항목을 꺼도 차이가 0으로 나온다)
+            if (label.Contains("nv_")) { savedVSync = QualitySettings.vSyncCount; savedTargetFps = Application.targetFrameRate; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; bVSyncOverridden = true; SetGameViewVSync(false, true); }
+            if (label.Contains("max_")) SetGameViewMaximized(true);
+            npDt.Clear(); npFrame = -1; lgShinyBase = null; lgShiny0 = null; lgShiny1 = null; lgMoved = 0; lgLast = -1;
+            if (label.Contains("lift_")) { var smg = Object.FindAnyObjectByType<SettingsManager>(); if (null != smg) { smg.LiftFrameCapForBenchmark(); extraHeader += "frame cap lifted" + (char)10; } else extraHeader += "NO SettingsManager - cap not lifted" + (char)10; }
+            if (label.Contains("pr_")) PrBegin();
+            if (false == label.Contains("imp0_") && false == LogItem.bShinyByMaterial) { LogItem.bShinyByMaterial = true; foreach (LogItem it in Object.FindObjectsByType<LogItem>(FindObjectsInactive.Include, FindObjectsSortMode.None)) it.RefreshShinyMode(); extraHeader += "shiny switch was off - restored" + (char)10; }
+            // 이름에 imp0_: 이번 마을 후보 둘을 끈 상태로 잰다(원목 반짝임 = 예전 속성 블록, 타일 = 원래 타일맵). imp1_은 켠 그대로(비교 표시용)
+            if (label.Contains("imp0_")) { LogItem.bShinyByMaterial = false; int nl = 0; foreach (LogItem it in Object.FindObjectsByType<LogItem>(FindObjectsInactive.Include, FindObjectsSortMode.None)) { it.RefreshShinyMode(); nl++; } var trs = TileRowStripRenderer.Current; bool ta = null != trs && trs.IsActive; if (ta) trs.SetShown(false); extraHeader += "imp0: shiny by block (logs " + nl + "), strips active " + ta + " shown False" + (char)10; }
+            if (label.Contains("imp1_")) { var trs = TileRowStripRenderer.Current; extraHeader += "imp1: shiny by material " + LogItem.bShinyByMaterial + ", strips active " + (null != trs && trs.IsActive) + (char)10; }
+            // 이름에 tlB_: 개별 모드 바닥·물 타일맵을 그리지 않게 해 타일 그리기 상한을 잰다(측정 전용)
+            if (label.Contains("tlB_")) { string tl = ""; foreach (var tr in Object.FindObjectsByType<UnityEngine.Tilemaps.TilemapRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) { string sn = null != tr.sharedMaterial ? tr.sharedMaterial.shader.name : ""; tl += tr.name + "(" + tr.mode + "," + sn + "," + tr.sortingLayerName + "/" + tr.sortingOrder + (tr.enabled ? "" : ",off") + ") "; if (tr.enabled && UnityEngine.Tilemaps.TilemapRenderer.Mode.Individual == tr.mode && (sn.Contains("GroundWindGust") || sn.Contains("WaterTilemap"))) { tr.forceRenderingOff = true; tl += "<HIDDEN> "; } } extraHeader += "tilemaps: " + tl + (char)10; }
+            // 이름에 tmc_가 있으면 측정 동안 개별 모드 타일맵을 묶음 모드로 바꿔 본다(측정 전용, 메모리에서만)
+            if (label.Contains("tmc_")) { int tmN = 0; foreach (var tr in Object.FindObjectsByType<UnityEngine.Tilemaps.TilemapRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) if (tr.enabled && UnityEngine.Tilemaps.TilemapRenderer.Mode.Individual == tr.mode) { tr.mode = UnityEngine.Tilemaps.TilemapRenderer.Mode.Chunk; tmN++; } extraHeader += "tilemaps switched to chunk: " + tmN + (char)10; }
+            rBatches = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Batches Count");
+            rSetPass = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
+            rDraw = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
+            rTris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
+            lastFrame = -1; tStartWall = EditorApplication.timeSinceStartup;
+            ftGpu.Clear(); ftCpu.Clear(); ftMain.Clear(); ftRender.Clear(); ftWait.Clear(); camSpeed.Clear(); camFrame = -1;
+            bRenderCensusDone = false; renderCensusText = ""; bCapFinished = false;
+            uiRebuild.Clear(); uiSame.Clear(); uiLastSig.Clear(); uiLastSigW.Clear(); uiSameStill.Clear(); uiFrames = 0; uiDirtyStacks.Clear(); uiHooked.Clear(); probeRoot = null; Canvas.preWillRenderCanvases -= UiCensus; if (label.StartsWith("ui")) { HookGraphics(); Canvas.preWillRenderCanvases += UiCensus; }
+        }
+        if (bCapturing)
+        {
+            { double dc = UStat("drawCalls"); if (dc > 0) { sBatches += UStat("batches"); sSetPass += UStat("setPassCalls"); sDraw += dc; sTris += UStat("triangles"); nRec++; } }
+            Drain();
+            // 렌더러 집계: 캡처 중간에 한 번, 켜진 렌더러를 분류·셰이더·블록 유무별로 세고 그중 화면에 걸린 수를 센다
+            if (false == bRenderCensusDone && label.StartsWith("rc_") && t >= warm + capture * 0.5) { bRenderCensusDone = true; RenderCensus(); }
+            // 실제 프레임 간격(측정 도구 부하 없이 볼 때 쓴다): 게임 프레임이 바뀔 때마다 실제 경과 시간
+            // 이름에 lgA_/lgB_: 15프레임마다 제재소 원목(LogItem_ToCut)을 훑는다. lgB_는 그 렌더러를 모두 그리지 않게 해 상한을 잰다(측정 전용, lgA_는 같은 훑기 부하만)
+            if (Time.frameCount != npFrame && (label.Contains("lgA_") || label.Contains("lgB_") || label.Contains("lgC_") || label.Contains("lgD_")) && 0 == Time.frameCount % (label.Contains("lg5") ? 5 : 15))
+            {
+                bool off = label.Contains("lgB_"); int lgN = 0;
+                foreach (var rr in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                {
+                    Transform tr = rr.transform; bool hit = false;
+                    for (int d = 0; d < 4 && null != tr; d++, tr = tr.parent) if (tr.name.StartsWith("LogItem_ToCut")) { hit = true; break; }
+                    if (false == hit) continue;
+                    lgN++;
+                    if (off) { rr.forceRenderingOff = true; continue; }
+                    // lgD_: 외곽선 두 렌더러(작성기·외곽선 셰이더)만 끈다
+                    string shn = null != rr.sharedMaterial ? rr.sharedMaterial.shader.name : "";
+                    if (label.Contains("lgD_") && (shn.Contains("OutlineWriter_LogItem") || shn.Contains("OutlineShader_LogItem"))) { rr.forceRenderingOff = true; continue; }
+                    // lgC_: 몸통의 _ShinyEnabled 블록을 같은 값의 재질 사본으로 옮긴다(그림 같음, 묶음 그리기 후보 시험)
+                    if (label.Contains("lgC_") && shn == "Custom/Custom-Sprite-Default-NoSnap" && rr.HasPropertyBlock())
+                    {
+                        var mb = new MaterialPropertyBlock(); rr.GetPropertyBlock(mb);
+                        float sv = mb.GetFloat("_ShinyEnabled");
+                        Material baseM = rr.sharedMaterial; if (null != lgShinyBase && baseM == lgShiny1) baseM = lgShinyBase; else if (null != lgShinyBase && baseM == lgShiny0) baseM = lgShinyBase;
+                        if (null == lgShinyBase) { lgShinyBase = baseM; lgShiny0 = new Material(baseM); lgShiny0.SetFloat("_ShinyEnabled", 0f); lgShiny1 = new Material(baseM); lgShiny1.SetFloat("_ShinyEnabled", 1f); }
+                        rr.sharedMaterial = sv > 0.5f ? lgShiny1 : lgShiny0; rr.SetPropertyBlock(null); lgMoved++;
+                    }
+                }
+                lgLast = lgN;
+            }
+            if (Time.frameCount != npFrame) { if (npFrame >= 0) { npDt.Add(Time.unscaledDeltaTime * 1000f); if (label.Contains("probe_")) ProbeFrame(Time.unscaledDeltaTime * 1000f); if (label.Contains("pr_")) PrFrame(); } npFrame = Time.frameCount; }
+            // 카메라 속도(유닛/초): 게임 프레임이 바뀔 때마다 이동 거리 / 게임 시간
+            {
+                var cm = Camera.main;
+                if (null != cm && Time.frameCount != camFrame)
+                {
+                    Vector3 cp = cm.transform.position;
+                    if (camFrame >= 0 && Time.deltaTime > 0f) camSpeed.Add(Vector2.Distance(new Vector2(cp.x, cp.y), new Vector2(camPrev.x, camPrev.y)) / Time.deltaTime);
+                    camPrev = cp; camFrame = Time.frameCount;
+                }
+            }
+            // 그래픽카드 프레임 시간(FrameTimingManager): 프레임마다 가장 최근 한 건을 모은다
+            FrameTimingManager.CaptureFrameTimings();
+            if (FrameTimingManager.GetLatestTimings(1, ftBuf) > 0)
+            {
+                var ft = ftBuf[0];
+                ftGpu.Add((float)ft.gpuFrameTime); ftCpu.Add((float)ft.cpuFrameTime); ftMain.Add((float)ft.cpuMainThreadFrameTime); ftRender.Add((float)ft.cpuRenderThreadFrameTime); ftWait.Add((float)ft.cpuMainThreadPresentWaitTime);
+            }
+            // 화면 녹화(이름에 cap_ 포함): 게임 시간을 프레임당 1/60초로 고정하고 그려진 프레임마다 한 장씩 저장한다(60프레임 화면에서 보이는 모습 그대로).
+            if (label.Contains("cap_") && false == bCapStarted && false == bCapFinished)
+            {
+                bCapStarted = true; capCount = 0; capLastFrame = -1;
+                capDir = System.IO.Path.Combine(CapRoot, label);
+                System.IO.Directory.CreateDirectory(capDir);
+                Time.captureFramerate = 60;
+                UnityEngine.Rendering.RenderPipelineManager.endContextRendering -= CapOnEndContext;
+                UnityEngine.Rendering.RenderPipelineManager.endContextRendering += CapOnEndContext;
+            }
+            if (bCapStarted && capCount >= CapFrames) { CapStop(); bCapFinished = true; Write(); Stop(); return; }
+            if (t >= warm + capture) { Write(); Stop(); }
+        }
+    }
+
+    // UI 다시 그리기 집계: 매 프레임 캔버스 갱신 직전 그래픽·레이아웃 대기열에 든 요소를 종류·이름별로 센다
+    static readonly Dictionary<string, int> uiRebuild = new Dictionary<string, int>();
+    static int uiFrames;
+    static readonly Dictionary<string, int> uiSame = new Dictionary<string, int>();
+    static readonly Dictionary<string, int> uiDirtyStacks = new Dictionary<string, int>();
+    static int uiStackFrames;
+    static readonly HashSet<int> uiHooked = new HashSet<int>();
+    // 시험용 이미지: HUD 캔버스 아래에 붙여 단계별로 배율·위치를 넣고 다시 그리기 요청 수를 센다
+    static RectTransform probeRoot; static int probeDirty, probeFrame; static readonly int[] probeCount = new int[8]; static string probeCanvasInfo = "";
+    static void ProbeTick()
+    {
+        if (null == probeRoot)
+        {
+            var bi = Object.FindAnyObjectByType<HUD_BuffBar>(FindObjectsInactive.Include);
+            Canvas cv = null != bi ? bi.GetComponentInParent<Canvas>(true) : null;
+            if (null == cv) return;
+            cv = cv.rootCanvas;
+            probeCanvasInfo = cv.name + " mode " + cv.renderMode + " pp " + cv.pixelPerfect + " scaleFactor " + cv.scaleFactor;
+            var go = new GameObject("LbProbeRoot", typeof(RectTransform)); go.transform.SetParent(cv.transform, false);
+            var ig = new GameObject("LbProbeImg", typeof(RectTransform), typeof(UnityEngine.UI.Image)); ig.transform.SetParent(go.transform, false);
+            var im = ig.GetComponent<UnityEngine.UI.Image>(); im.color = new Color(1, 1, 1, 0); im.raycastTarget = false;
+            im.RegisterDirtyVerticesCallback(() => probeDirty++);
+            probeRoot = (RectTransform)go.transform; probeFrame = 0; System.Array.Clear(probeCount, 0, probeCount.Length);
+            return;
+        }
+        // 지난 프레임 단계의 요청 수를 그 단계에 더한다
+        int prevPhase = (probeFrame - 1) / 40;
+        if (probeFrame > 0 && prevPhase < probeCount.Length) probeCount[prevPhase] += probeDirty;
+        probeDirty = 0;
+        int ph = probeFrame / 40; probeFrame++;
+        if (ph >= probeCount.Length) return;
+        switch (ph)
+        {
+            case 0: break;
+            case 1: probeRoot.localScale = Vector3.one; break;
+            case 2: probeRoot.anchoredPosition = Vector2.zero; break;
+            case 3: probeRoot.localScale = (0 == (probeFrame & 1)) ? Vector3.one : new Vector3(1.25f, 1.25f, 1f); break;
+            case 4: probeRoot.localScale = Vector3.one; probeRoot.anchoredPosition = (0 == (probeFrame & 1)) ? Vector2.zero : new Vector2(2f, 0f); break;
+            case 5: probeRoot.anchoredPosition = (0 == (probeFrame & 1)) ? Vector2.zero : new Vector2(0.4f, 0f); break;
+            case 6: probeRoot.anchoredPosition = Vector2.zero; probeRoot.localPosition = probeRoot.localPosition; break;
+            case 7: break;
+        }
+    }
+    static void HookGraphics()
+    {
+        var all = Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var g in all)
+        {
+            if (false == uiHooked.Add(g.GetInstanceID())) continue;
+            var gg = g;
+            g.RegisterDirtyVerticesCallback(() => OnUiDirty(gg, "V"));
+            g.RegisterDirtyMaterialCallback(() => OnUiDirty(gg, "M"));
+        }
+    }
+    static void OnUiDirty(UnityEngine.UI.Graphic g, string kind)
+    {
+        if (false == bCapturing || 0 != (Time.frameCount % 8)) return;
+        if (null == g) return;
+        string nm = g.name.Replace("(Clone)", ""); string par = null != g.transform.parent ? g.transform.parent.name.Replace("(Clone)", "") : "-";
+        var st = new System.Diagnostics.StackTrace(2, false);
+        var sbb = new System.Text.StringBuilder(); int n = 0;
+        for (int i = 0; i < st.FrameCount && n < 7; i++)
+        {
+            var m = st.GetFrame(i).GetMethod(); if (null == m) continue;
+            string tn = null == m.DeclaringType ? "?" : m.DeclaringType.Name;
+            if (tn == "Graphic" || tn == "MaskableGraphic" || tn == "Image" || tn == "RawImage") { if (n == 0) { sbb.Append(tn + "." + m.Name + " < "); } continue; }
+            sbb.Append(tn + "." + m.Name + " < "); n++;
+        }
+        string k = kind + " " + g.GetType().Name + " " + par + "/" + nm + " :: " + sbb;
+        uiDirtyStacks.TryGetValue(k, out int v); uiDirtyStacks[k] = v + 1;
+    }
+    static readonly Dictionary<int, long> uiLastSig = new Dictionary<int, long>();
+    static readonly Dictionary<int, long> uiLastSigW = new Dictionary<int, long>();
+    static readonly Dictionary<string, int> uiSameStill = new Dictionary<string, int>();
+    static long Mix(long h, long v) { unchecked { return (h ^ v) * 1099511628211L + 7; } }
+    static long Fb(float f) { return System.BitConverter.SingleToInt32Bits(f); }
+    // 그래픽 메쉬·재질을 정하는 값들(색·사각형·피벗·스프라이트·채움·텍스처·UV·글자·재질·월드 행렬 제외)
+    static long GraphicSig(UnityEngine.UI.Graphic g)
+    {
+        long h = 1469598103934665603L;
+        var col = g.color; h = Mix(h, Fb(col.r)); h = Mix(h, Fb(col.g)); h = Mix(h, Fb(col.b)); h = Mix(h, Fb(col.a));
+        var rt = g.rectTransform; var r = rt.rect; h = Mix(h, Fb(r.x)); h = Mix(h, Fb(r.y)); h = Mix(h, Fb(r.width)); h = Mix(h, Fb(r.height));
+        h = Mix(h, g.raycastTarget ? 1 : 0);
+        var m = g.materialForRendering; h = Mix(h, null == m ? 0 : m.GetInstanceID());
+        h = Mix(h, null == g.mainTexture ? 0 : g.mainTexture.GetInstanceID());
+        if (g is UnityEngine.UI.Image im)
+        {
+            h = Mix(h, null == im.sprite ? 0 : im.sprite.GetInstanceID()); h = Mix(h, (int)im.type); h = Mix(h, Fb(im.fillAmount)); h = Mix(h, (int)im.fillMethod); h = Mix(h, im.fillOrigin); h = Mix(h, im.fillClockwise ? 1 : 0); h = Mix(h, im.preserveAspect ? 1 : 0); h = Mix(h, Fb(im.pixelsPerUnitMultiplier));
+        }
+        else if (g is UnityEngine.UI.RawImage ri)
+        {
+            var u = ri.uvRect; h = Mix(h, Fb(u.x)); h = Mix(h, Fb(u.y)); h = Mix(h, Fb(u.width)); h = Mix(h, Fb(u.height));
+        }
+        else if (g is TMPro.TMP_Text tx)
+        {
+            h = Mix(h, (null == tx.text ? 0 : tx.text.GetHashCode())); h = Mix(h, Fb(tx.fontSize));
+        }
+        else h = Mix(h, 0x5EED); // 직접 만든 그래픽은 내부 상태를 모르므로 항상 다르다고 본다
+        if (false == (g is UnityEngine.UI.Image) && false == (g is UnityEngine.UI.RawImage) && false == (g is TMPro.TMP_Text)) h = Mix(h, Time.frameCount);
+        return h;
+    }
+    static System.Reflection.FieldInfo fiGq, fiLq;
+    static void UiCensus()
+    {
+        if (false == bCapturing || false == EditorApplication.isPlaying) return;
+        var reg = UnityEngine.UI.CanvasUpdateRegistry.instance;
+        if (null == fiGq) { var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; fiGq = typeof(UnityEngine.UI.CanvasUpdateRegistry).GetField("m_GraphicRebuildQueue", bf); fiLq = typeof(UnityEngine.UI.CanvasUpdateRegistry).GetField("m_LayoutRebuildQueue", bf); }
+        uiFrames++;
+        ProbeTick();
+        if (0 == (uiFrames % 30)) HookGraphics();
+        for (int q = 0; q < 2; q++)
+        {
+            var en = (q == 0 ? fiGq : fiLq).GetValue(reg) as IList<UnityEngine.UI.ICanvasElement>;
+            if (null == en) continue;
+            for (int ei = 0; ei < en.Count; ei++)
+            {
+                var o = en[ei];
+                var c = o as Component; string nm = null == c ? "?" : c.name.Replace("(Clone)", "");
+                string par = (null != c && null != c.transform.parent) ? c.transform.parent.name.Replace("(Clone)", "") : "-";
+                string k = (q == 0 ? "G " : "L ") + o.GetType().Name + " " + par + "/" + nm;
+                uiRebuild.TryGetValue(k, out int v); uiRebuild[k] = v + 1;
+                if (q == 0 && c is UnityEngine.UI.Graphic g)
+                {
+                    long sig = GraphicSig(g); int id = g.GetInstanceID();
+                    // 픽셀 보정 사각형까지 같은지, 그리고 캔버스 안 위치(루트 캔버스 기준)·배율이 같은지 따로 센다
+                    var pr = g.GetPixelAdjustedRect();
+                    long sigP = Mix(Mix(Mix(Mix(sig, Fb(pr.x)), Fb(pr.y)), Fb(pr.width)), Fb(pr.height));
+                    var rc = null != g.canvas ? g.canvas.rootCanvas.transform : null;
+                    Vector3 lp = null != rc ? rc.InverseTransformPoint(g.transform.position) : g.transform.position;
+                    Vector3 ls = g.transform.lossyScale;
+                    long sigW = Mix(Mix(Mix(Mix(Fb(lp.x), Fb(lp.y)), Fb(lp.z)), Fb(ls.x)), Fb(ls.y));
+                    if (uiLastSig.TryGetValue(id, out long prev) && prev == sigP)
+                    {
+                        uiSame.TryGetValue(k, out int sv); uiSame[k] = sv + 1;
+                        if (uiLastSigW.TryGetValue(id, out long pw) && pw == sigW) { uiSameStill.TryGetValue(k, out int sw); uiSameStill[k] = sw + 1; }
+                    }
+                    uiLastSig[id] = sigP; uiLastSigW[id] = sigW;
+                }
+            }
+        }
+    }
+
+    static readonly List<float> camSpeed = new List<float>(); static Vector3 camPrev; static int camFrame = -1;
+    static bool bRenderCensusDone; static string renderCensusText = "";
+    static readonly List<float> npDt = new List<float>(); static int npFrame = -1; static int lgLast = -1, lgMoved = 0; static Material lgShinyBase, lgShiny0, lgShiny1;
+
+    // 항목별 실제 시간(이름에 pr_ 포함): 프로파일러 창 기록 없이 ProfilerRecorder로 스크립트 갱신 함수·게임 루프 단계·엔진 구간 마커의
+    // 프레임당 주 스레드 시간을 모은다. 마커는 처음 불릴 때 생기므로 주기적으로 다시 찾아 붙인다.
+    static readonly List<string> prNames = new List<string>();
+    static readonly List<ProfilerRecorder> prRecs = new List<ProfilerRecorder>();
+    static readonly List<double> prSums = new List<double>();
+    static readonly List<int> prSeen = new List<int>();
+    static readonly HashSet<string> prKnown = new HashSet<string>();
+    static readonly List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle> prHandles = new List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle>();
+    static int prFrames;
+    static readonly string[] PrPhasePrefixes = { "Initialization.", "EarlyUpdate.", "FixedUpdate.", "PreUpdate.", "Update.", "PreLateUpdate.", "PostLateUpdate.", "TimeUpdate." };
+    static readonly string[] PrContains = { "PlayerLoop", "EditorLoop", "Canvas", "UGUI", "Physics2D", "ParticleSystem", "Audio", "RenderPipeline", "Render.", "Camera.Render", "Culling", "Animator", "Director", "GC.Collect", "Tilemap", "SortingGroup", "Light2D", "DOTween", "Inl_", "DrawRenderers", "ScriptableRenderContext", "URP", "Bloom", "PostProcess", "UpdateRendererBoundingVolumes", "Batch" };
+    static bool PrWanted(string _n, string _category)
+    {
+        if ("Scripts" == _category) return true;
+        for (int i = 0; i < PrPhasePrefixes.Length; i++) if (_n.StartsWith(PrPhasePrefixes[i])) return true;
+        for (int i = 0; i < PrContains.Length; i++) if (_n.Contains(PrContains[i])) return true;
+        return false;
+    }
+    static void PrScan()
+    {
+        prHandles.Clear();
+        Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetAvailable(prHandles);
+        for (int i = 0; i < prHandles.Count && prRecs.Count < 4000; i++)
+        {
+            var d = Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(prHandles[i]);
+            if (Unity.Profiling.ProfilerMarkerDataUnit.TimeNanoseconds != d.UnitType) continue;
+            string n = d.Name;
+            if (prKnown.Contains(n) || false == PrWanted(n, d.Category.Name)) continue;
+            prKnown.Add(n);
+            prNames.Add(n); prSums.Add(0); prSeen.Add(0);
+            prRecs.Add(ProfilerRecorder.StartNew(d.Category, n, 1, ProfilerRecorderOptions.Default | ProfilerRecorderOptions.CollectOnlyOnCurrentThread));
+        }
+    }
+    static void PrEnd()
+    {
+        for (int i = 0; i < prRecs.Count; i++) prRecs[i].Dispose();
+        prRecs.Clear(); prNames.Clear(); prSums.Clear(); prSeen.Clear(); prKnown.Clear();
+    }
+    static void PrBegin() { PrEnd(); prFrames = 0; PrScan(); }
+    static void PrFrame()
+    {
+        if (0 == prFrames % 120 && prFrames > 0) PrScan();
+        prFrames++;
+        for (int i = 0; i < prRecs.Count; i++)
+        {
+            long v = prRecs[i].LastValue;
+            if (v > 0) { prSums[i] += v; prSeen[i]++; }
+        }
+    }
+    static string PrReport()
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("== pr (ProfilerRecorder, 주 스레드, ms/프레임 평균, " + prFrames + "프레임, 마커 " + prRecs.Count + "개). 구간은 서로 포함 관계일 수 있음");
+        var order = new List<int>();
+        for (int i = 0; i < prNames.Count; i++) if (prSums[i] > 0) order.Add(i);
+        order.Sort((a, b) => prSums[b].CompareTo(prSums[a]));
+        int lines = 0;
+        for (int k = 0; k < order.Count && lines < 260; k++)
+        {
+            int i = order[k];
+            double ms = prSums[i] / 1e6 / System.Math.Max(1, prFrames);
+            if (ms < 0.015) break;
+            sb.AppendLine("  " + ms.ToString("F3").PadLeft(8) + "  " + ((float)prSeen[i] / System.Math.Max(1, prFrames)).ToString("F2") + "  " + prNames[i]);
+            lines++;
+        }
+        PrEnd();
+        return sb.ToString();
+    }
+
+    // 항목별 실제 비용 재기(이름에 probe_ 포함): 한 판 안에서 [기준 0.8초 -> 항목 하나 끔 0.8초]를 번갈아 돌리며
+    // 끈 구간의 평균 프레임 시간을 앞뒤 기준 구간 평균과 비교한다. 구간이 바뀐 직후 0.25초는 버린다.
+    static readonly string[] ProbeNames = { "열기 폭발", "나무 불타기", "과열 불씨", "치명타 이펙트", "과열 오라", "열기 차오름 표시", "번쩍임 틱", "피격 이펙트 재생", "피격 흔들림·번쩍임 시작", "새 소리 재생", "화면 밖 쓰기 미루기 끔(옛 방식)", "UI 전체", "이펙트 다섯 종 합계" };
+    static readonly int[] ProbeBits = { LbPerfProbe.HeatBurst, LbPerfProbe.TreeBurn, LbPerfProbe.Ember, LbPerfProbe.Crit, LbPerfProbe.Aura, LbPerfProbe.HeatIndicator, LbPerfProbe.Flash, LbPerfProbe.HitFx, LbPerfProbe.HitPunch, LbPerfProbe.Audio, LbPerfProbe.NoDeferral, 0, LbPerfProbe.HeatBurst | LbPerfProbe.TreeBurn | LbPerfProbe.Ember | LbPerfProbe.Crit | LbPerfProbe.Aura };
+    const int ProbeUiIndex = 11;
+    const double ProbePhaseSeconds = 0.6, ProbeSettleSeconds = 0.2;
+    static int probeSeq = -1, probeCur = -1, probePending = -1; static double probePhaseStart; static double probeSum; static int probeN;
+    static double probePrevBase = -1, probePendingMean;
+    static readonly List<double>[] probeDiffs = new List<double>[13];
+    static readonly List<double> probeBaseMeans = new List<double>();
+    static readonly List<Canvas> probeCanvases = new List<Canvas>();
+    static void ProbeReset()
+    {
+        probeSeq = -1; probeCur = -1; probePending = -1; probePrevBase = -1; probeSum = 0; probeN = 0; probeBaseMeans.Clear();
+        for (int i = 0; i < probeDiffs.Length; i++) { if (null == probeDiffs[i]) probeDiffs[i] = new List<double>(); probeDiffs[i].Clear(); }
+        LbPerfProbe.skip = 0;
+    }
+    static void ProbeApply(int _idx)
+    {
+        LbPerfProbe.skip = _idx >= 0 ? ProbeBits[_idx] : 0;
+        if (ProbeUiIndex == _idx)
+        {
+            probeCanvases.Clear();
+            foreach (var c in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) if (c.enabled && c.isRootCanvas) { probeCanvases.Add(c); c.enabled = false; }
+        }
+        else if (probeCanvases.Count > 0)
+        {
+            foreach (var c in probeCanvases) if (null != c) c.enabled = true;
+            probeCanvases.Clear();
+        }
+    }
+    static void ProbeFrame(float _ms)
+    {
+        double now = EditorApplication.timeSinceStartup;
+        if (probeSeq < 0) { probeSeq = 0; probeCur = -1; probePhaseStart = now; probeSum = 0; probeN = 0; ProbeApply(-1); return; }
+        if (now - probePhaseStart >= ProbePhaseSeconds)
+        {
+            double mean = probeN > 0 ? probeSum / probeN : -1;
+            if (probeCur < 0)
+            {
+                // 기준 구간이 끝났다: 앞서 끈 구간이 있으면 앞뒤 기준 평균과 비교해 차이를 적는다
+                if (mean > 0) probeBaseMeans.Add(mean);
+                if (probePending >= 0 && probePrevBase > 0 && mean > 0 && probePendingMean > 0) probeDiffs[probePending].Add((probePrevBase + mean) * 0.5 - probePendingMean);
+                probePending = -1;
+                probePrevBase = mean;
+            }
+            else
+            {
+                probePending = probeCur; probePendingMean = mean;
+            }
+            probeSeq++;
+            int pi0 = label.IndexOf("probe_"); int rot = ((pi0 >= 0 && pi0 + 6 < label.Length ? label[pi0 + 6] : 0) * 5) % ProbeBits.Length;
+            probeCur = (probeSeq % 2 == 1) ? ((probeSeq / 2 + rot) % ProbeBits.Length) : -1;
+            probePhaseStart = now; probeSum = 0; probeN = 0;
+            ProbeApply(probeCur);
+            return;
+        }
+        if (now - probePhaseStart < ProbeSettleSeconds) return;
+        probeSum += _ms; probeN++;
+    }
+    static string ProbeReport()
+    {
+        var sb = new System.Text.StringBuilder();
+        double bsum = 0; foreach (var b in probeBaseMeans) bsum += b;
+        sb.AppendLine("== probe (기준 구간 평균 " + (probeBaseMeans.Count > 0 ? (bsum / probeBaseMeans.Count).ToString("F2") : "-") + " ms, " + probeBaseMeans.Count + "구간). 줄어든 ms = 앞뒤 기준 평균 - 끈 구간 평균");
+        for (int i = 0; i < probeDiffs.Length; i++)
+        {
+            var l = probeDiffs[i]; if (null == l || l.Count == 0) { sb.AppendLine("  " + ProbeNames[i] + " : 표본 없음"); continue; }
+            double sum = 0; foreach (var d in l) sum += d; double mean = sum / l.Count;
+            string vals = ""; foreach (var d in l) vals += d.ToString("F2") + " ";
+            sb.AppendLine("  " + mean.ToString("F2").PadLeft(6) + " ms  (n=" + l.Count + ": " + vals.Trim() + ")  " + ProbeNames[i]);
+        }
+        return sb.ToString();
+    }
+    static bool bGameViewMaximized;
+    static bool bVSyncOverridden; static int savedVSync, savedTargetFps; static bool savedGameViewVSync; static string gameViewVSyncInfo = "";
+    // 게임 창 자체의 수직동기화 옵션(게임 창 전용)을 읽고 바꾼다
+    static void SetGameViewVSync(bool _on, bool _save)
+    {
+        var t = typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.GameView");
+        var wins = Resources.FindObjectsOfTypeAll(t);
+        var bf = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.FlattenHierarchy;
+        var pi = t.GetProperty("vSyncEnabled", bf);
+        if (0 == wins.Length || null == pi) { gameViewVSyncInfo = "gameView vSync prop " + (null == pi ? "없음" : "있음") + " windows " + wins.Length; return; }
+        if (_save) savedGameViewVSync = (bool)pi.GetValue(wins[0]);
+        pi.SetValue(wins[0], _on);
+        gameViewVSyncInfo = "gameView vSync was " + savedGameViewVSync + " now " + (bool)pi.GetValue(wins[0]);
+    }
+    // 씬 뷰가 차지하는 몫을 재려고 게임 창만 크게 띄운다(측정이 끝나면 되돌린다)
+    static void SetGameViewMaximized(bool _b)
+    {
+        var t = typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.GameView");
+        var wins = Resources.FindObjectsOfTypeAll(t);
+        if (wins.Length == 0) return;
+        var w = wins[0] as EditorWindow; if (null == w) return;
+        w.maximized = _b; bGameViewMaximized = _b;
+    }
+    const string CapRoot = @"Library/LbProfile/_cap";
+    const int CapFrames = 480;
+    static bool bCapStarted, bCapFinished; static int capCount, capLastFrame; static string capDir = "";
+    static void CapOnEndContext(UnityEngine.Rendering.ScriptableRenderContext _c, List<Camera> _cams)
+    {
+        if (false == bCapStarted || capCount >= CapFrames) return;
+        if (0 == _cams.Count || null == _cams[0] || CameraType.Game != _cams[0].cameraType) return;
+        if (Time.frameCount == capLastFrame) return;
+        capLastFrame = Time.frameCount;
+        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(capDir, "f_" + capCount.ToString("D4") + ".png"));
+        capCount++;
+    }
+    static void CapStop()
+    {
+        UnityEngine.Rendering.RenderPipelineManager.endContextRendering -= CapOnEndContext;
+        Time.captureFramerate = 0;
+        bCapStarted = false;
+    }
+    static double UStat(string _name) { var pi = typeof(UnityEditor.UnityStats).GetProperty(_name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static); if (null == pi) return 0; return System.Convert.ToDouble(pi.GetValue(null)); }
+    static void RenderCensus()
+    {
+        var all = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        var agg = new Dictionary<string, int[]>();
+        int enabledN = 0, visibleN = 0, forceOff = 0;
+        var perTree = new Dictionary<int, int[]>();
+        foreach (var r in all)
+        {
+            if (false == r.enabled) continue;
+            enabledN++;
+            if (r.forceRenderingOff) forceOff++;
+            bool vis = r.isVisible && false == r.forceRenderingOff;
+            if (vis) visibleN++;
+            string cat;
+            var tvc = r.GetComponentInParent<TreeVisualComponent>();
+            if (null != tvc) { cat = "Tree"; int id = tvc.GetInstanceID(); if (false == perTree.TryGetValue(id, out var pt)) { pt = new int[2]; perTree[id] = pt; } pt[0]++; if (vis) pt[1]++; }
+            else if (r is UnityEngine.Tilemaps.TilemapRenderer) cat = "Tilemap";
+            else if (r is ParticleSystemRenderer) cat = "Particle";
+            else if (null != r.GetComponentInParent<Canvas>()) cat = "UI";
+            else if (r is MeshRenderer) cat = "Mesh(" + r.gameObject.name.Replace("(Clone)", "") + ")";
+            else cat = "Sprite(" + (null != r.transform.parent ? r.transform.parent.name.Replace("(Clone)", "") : r.gameObject.name) + ")";
+            var m = r.sharedMaterial; string sh = null == m ? "null" : (null == m.shader ? "noshader" : m.shader.name);
+            string key = cat + " | " + sh + " | mpb=" + (r.HasPropertyBlock() ? "Y" : "n") + " | " + r.sortingLayerName;
+            if (false == agg.TryGetValue(key, out var a)) { a = new int[2]; agg[key] = a; }
+            a[0]++; if (vis) a[1]++;
+        }
+        var sb = new System.Text.StringBuilder();
+        int treesWithVisible = 0; foreach (var kv in perTree) if (kv.Value[1] > 0) treesWithVisible++;
+        sb.AppendLine("== renderer census: enabled " + enabledN + " (of " + all.Length + " active objects), visible " + visibleN + ", forceRenderingOff " + forceOff + ", trees " + perTree.Count + " (visible trees " + treesWithVisible + ", enabled renderers per tree " + (perTree.Count > 0 ? ((double)CountTree(perTree) / perTree.Count).ToString("F1") : "-") + ")");
+        var list = new List<KeyValuePair<string, int[]>>(agg); list.Sort((x, y) => y.Value[1] != x.Value[1] ? y.Value[1].CompareTo(x.Value[1]) : y.Value[0].CompareTo(x.Value[0]));
+        // 분류가 너무 잘게 쪼개지는 것은 합친다(보이는 수 0이고 켜진 수 5 미만은 기타로)
+        int otherE = 0;
+        foreach (var kv in list) { if (kv.Value[1] == 0 && kv.Value[0] < 5) { otherE += kv.Value[0]; continue; } sb.AppendLine("  visible " + kv.Value[1].ToString().PadLeft(5) + " / enabled " + kv.Value[0].ToString().PadLeft(6) + "  " + kv.Key); }
+        sb.AppendLine("  (기타 켜진 것 " + otherE + ")");
+        renderCensusText = sb.ToString();
+    }
+    static int CountTree(Dictionary<int, int[]> d) { int n = 0; foreach (var kv in d) n += kv.Value[0]; return n; }
+    static readonly FrameTiming[] ftBuf = new FrameTiming[1];
+    static readonly List<float> ftGpu = new List<float>(), ftCpu = new List<float>(), ftMain = new List<float>(), ftRender = new List<float>(), ftWait = new List<float>();
+    static string FtStat(List<float> l)
+    {
+        if (l.Count == 0) return "n/a";
+        var c = new List<float>(l); c.Sort(); double sum = 0; foreach (var x in c) sum += x;
+        return (sum / c.Count).ToString("F2") + " / p50 " + c[c.Count / 2].ToString("F2") + " / p95 " + c[(int)(c.Count * 0.95)].ToString("F2") + " / max " + c[c.Count - 1].ToString("F2");
+    }
+
+    static bool bAlloc;
+    static Dictionary<string, double[]> allocAgg = new Dictionary<string, double[]>();
+    static readonly List<ulong> allocStack = new List<ulong>();
+
+    static void ProcessAlloc(int _f)
+    {
+        using (var r = ProfilerDriver.GetRawFrameDataView(_f, 0))
+        {
+            if (null == r || false == r.valid) return;
+            int gcId = r.GetMarkerId("GC.Alloc");
+            if (gcId == FrameDataView.invalidMarkerId) return;
+            for (int s = 0; s < r.sampleCount; s++)
+            {
+                if (r.GetSampleMarkerId(s) != gcId) continue;
+                long size = r.GetSampleMetadataCount(s) > 0 ? r.GetSampleMetadataAsLong(s, 0) : 0;
+                allocStack.Clear();
+                r.GetSampleCallstack(s, allocStack);
+                var sb = new System.Text.StringBuilder();
+                int n = 0;
+                for (int i = 0; i < allocStack.Count && n < 10; i++)
+                {
+                    var mi = r.ResolveMethodInfo(allocStack[i]);
+                    if (string.IsNullOrEmpty(mi.methodName)) continue;
+                    sb.Append(mi.methodName);
+                    if (mi.sourceFileLine > 0) sb.Append(':').Append(mi.sourceFileLine);
+                    sb.Append(" < ");
+                    n++;
+                }
+                string key = sb.Length > 0 ? sb.ToString() : "(no stack)";
+                double[] a;
+                if (false == allocAgg.TryGetValue(key, out a)) { a = new double[2]; allocAgg[key] = a; }
+                a[0] += size; a[1] += 1;
+            }
+        }
+    }
+
+    static void ProcessFrame(int _f)
+    {
+        if (bAlloc) ProcessAlloc(_f);
+        using (var v = ProfilerDriver.GetHierarchyFrameDataView(_f, 0, HierarchyFrameDataView.ViewModes.MergeSamplesWithTheSameName, HierarchyFrameDataView.columnSelfTime, false))
+        {
+            if (null == v || false == v.valid) return;
+            frameSelf.Clear();
+            float loop = -1f, gc = 0f;
+            Walk(v, v.GetRootItemID(), "", ref loop, ref gc, false);
+            if (loop < 0f) return;
+            if (loop > 200f)
+            {
+                var tsb = new System.Text.StringBuilder();
+                DumpTree(v, v.GetRootItemID(), 0, tsb);
+                System.IO.Directory.CreateDirectory("Library/LbProfile");
+                System.IO.File.WriteAllText("Library/LbProfile/" + label + "_tree_" + _f + ".txt", "frame " + _f + " loop " + loop.ToString("F1") + "\n" + tsb);
+            }
+            loopMs.Add(loop);
+            gcBytes.Add(gc);
+            if ((label.StartsWith("rc_") || label.StartsWith("ed_")) && (loopMs.Count == 150 || loopMs.Count == 300 || loopMs.Count == 450))
+            {
+                var tsb2 = new System.Text.StringBuilder();
+                dumpMin = label.StartsWith("ed_") ? 0.4f : 0.06f; DumpTree(v, v.GetRootItemID(), 0, tsb2); dumpMin = 0.5f;
+                System.IO.File.WriteAllText("Library/LbProfile/" + label + "_tree_n" + loopMs.Count + ".txt", "frame " + _f + " loop " + loop.ToString("F1") + (char)10 + tsb2.ToString());
+            }
+            frameSelf.Sort((a, b) => b.Key.CompareTo(a.Key));
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < frameSelf.Count && i < 10; i++) sb.Append(frameSelf[i].Value).Append(' ').Append(frameSelf[i].Key.ToString("F2")).Append(" | ");
+            spikes.Add(new KeyValuePair<float, string>(loop, sb.ToString()));
+            if (spikes.Count > 60) { spikes.Sort((a, b) => b.Key.CompareTo(a.Key)); spikes.RemoveRange(30, spikes.Count - 30); }
+        }
+    }
+
+    static float dumpMin = 0.5f;
+    static void DumpTree(HierarchyFrameDataView _v, int _id, int _depth, System.Text.StringBuilder _sb)
+    {
+        var list = new List<int>();
+        _v.GetItemChildren(_id, list);
+        for (int i = 0; i < list.Count; i++)
+        {
+            int c = list[i];
+            float total = _v.GetItemColumnDataAsFloat(c, HierarchyFrameDataView.columnTotalTime);
+            if (total < dumpMin) continue;
+            float self = _v.GetItemColumnDataAsFloat(c, HierarchyFrameDataView.columnSelfTime);
+            float calls = _v.GetItemColumnDataAsFloat(c, HierarchyFrameDataView.columnCalls);
+            float gcm = _v.GetItemColumnDataAsFloat(c, HierarchyFrameDataView.columnGcMemory);
+            _sb.Append(' ', _depth * 2).Append(total.ToString("F2")).Append(" self ").Append(self.ToString("F2")).Append(" x").Append(calls.ToString("F0")).Append(" gc ").Append((gcm / 1024f).ToString("F0")).Append("K ").Append(_v.GetItemName(c)).Append('\n');
+            DumpTree(_v, c, _depth + 1, _sb);
+        }
+    }
+
+    static double[] Get(string _name)
+    {
+        double[] a;
+        if (false == agg.TryGetValue(_name, out a)) { a = new double[6]; agg[_name] = a; }
+        return a;
+    }
+
+    static void Walk(HierarchyFrameDataView _v, int _id, string _parent, ref float _loop, ref float _gc, bool _inLoop)
+    {
+        var list = new List<int>();
+        _v.GetItemChildren(_id, list);
+        for (int i = 0; i < list.Count; i++)
+        {
+            int c = list[i];
+            string name = _v.GetItemName(c);
+            bool inLoop = _inLoop;
+            if (name == "PlayerLoop")
+            {
+                _loop = _v.GetItemColumnDataAsFloat(c, HierarchyFrameDataView.columnTotalTime);
+                _gc = _v.GetItemColumnDataAsFloat(c, HierarchyFrameDataView.columnGcMemory);
+                inLoop = true;
+            }
+            if (inLoop)
+            {
+                float self = _v.GetItemColumnDataAsFloat(c, HierarchyFrameDataView.columnSelfTime);
+                float total = _v.GetItemColumnDataAsFloat(c, HierarchyFrameDataView.columnTotalTime);
+                float calls = _v.GetItemColumnDataAsFloat(c, HierarchyFrameDataView.columnCalls);
+                float gcm = _v.GetItemColumnDataAsFloat(c, HierarchyFrameDataView.columnGcMemory);
+                var a = Get(name);
+                a[0] += self; a[1] += total; a[2] += calls; a[3] += gcm; if (self > a[4]) a[4] = self;
+                if (name == "GC.Alloc" && _parent.Length > 0) Get(_parent)[5] += gcm;
+                if (self > 0.05f) frameSelf.Add(new KeyValuePair<float, string>(self, name));
+            }
+            Walk(_v, c, name, ref _loop, ref _gc, inLoop);
+        }
+    }
+
+    static double Tot(string _n) { double[] a; return agg.TryGetValue(_n, out a) ? a[1] : 0; }
+
+    static void Write()
+    {
+        System.IO.Directory.CreateDirectory("Library/LbProfile");
+        var sb = new System.Text.StringBuilder();
+        int n = loopMs.Count;
+        {
+            string wins = gameViewVSyncInfo + " refresh " + Screen.currentResolution.refreshRateRatio.value.ToString("F0") + " | sceneViews " + UnityEditor.SceneView.sceneViews.Count + " profilerOpen " + EditorWindow.HasOpenInstances<UnityEditor.ProfilerWindow>() + " profilerEnabled " + ProfilerDriver.enabled + " vSync " + QualitySettings.vSyncCount + " targetFps " + Application.targetFrameRate;
+            double wall = (EditorApplication.timeSinceStartup - tStartWall);
+            string line = "real frame ms (mean / p50 / p95 / max, " + npDt.Count + " frames in " + wall.ToString("F1") + " s = " + (npDt.Count / System.Math.Max(0.001, wall)).ToString("F1") + " fps) " + FtStat(npDt) + " | " + wins;
+            { var fsb = new System.Text.StringBuilder("i,ms\n"); for (int fi = 0; fi < npDt.Count; fi++) fsb.Append(fi).Append(',').Append(npDt[fi].ToString("F3")).Append('\n'); System.IO.File.WriteAllText("Library/LbProfile/" + label + "_frames.csv", fsb.ToString()); }
+            System.IO.File.WriteAllText("Library/LbProfile/" + label + "_real.txt", extraHeader + (lgLast >= 0 ? "tocut renderers " + lgLast + " moved " + lgMoved + (char)10 : "") + line + "\n" + (label.Contains("probe_") ? ProbeReport() : "") + (label.Contains("pr_") ? PrReport() : ""));
+        }
+        if (n == 0) { System.IO.File.WriteAllText("Library/LbProfile/" + label + ".txt", extraHeader + "no frames"); return; }
+        var sorted = new List<float>(loopMs); sorted.Sort();
+        double sum = 0; foreach (var x in loopMs) sum += x;
+        double gsum = 0; foreach (var x in gcBytes) gsum += x;
+        sb.Append(extraHeader);
+        sb.AppendLine("label " + label + " frames " + n + " wall " + ((EditorApplication.timeSinceStartup - tStartWall) * 1000).ToString("F0") + " ms");
+        sb.AppendLine("PlayerLoop ms mean " + (sum / n).ToString("F3") + " p50 " + sorted[n / 2].ToString("F3") + " p95 " + sorted[(int)(n * 0.95)].ToString("F3") + " p99 " + sorted[(int)(n * 0.99)].ToString("F3") + " max " + sorted[n - 1].ToString("F3") + " sum " + sum.ToString("F0") + " | GC B/f " + (gsum / n).ToString("F0") + " total GC KB " + (gsum / 1024).ToString("F0"));
+        if (nRec > 0) sb.AppendLine("render per frame: batches " + (sBatches / nRec).ToString("F0") + " setpass " + (sSetPass / nRec).ToString("F0") + " drawcalls " + (sDraw / nRec).ToString("F0") + " tris " + (sTris / nRec).ToString("F0"));
+        sb.AppendLine("groups ms/f: render(PlayModeView) " + (Tot("RenderPlayModeViewCameras") / n).ToString("F3") + " | Update " + (Tot("BehaviourUpdate") / n).ToString("F3") + " | LateUpdate " + (Tot("LateBehaviourUpdate") / n).ToString("F3") + " | FixedUpdate " + (Tot("FixedBehaviourUpdate") / n).ToString("F3") + " | Coroutines " + (Tot("CoroutinesDelayedCalls") / n).ToString("F3") + " | Physics2D " + (Tot("Physics2D.Simulate") / n).ToString("F3") + " | Canvas " + (Tot("PostLateUpdate.PlayerUpdateCanvases") / n).ToString("F3") + " | UGUI batches " + (Tot("UGUI.Rendering.UpdateBatches") / n).ToString("F3") + " | Layout " + (Tot("Layout") / n).ToString("F3"));
+        if (uiFrames > 0)
+        {
+            var ul = new List<KeyValuePair<string, int>>(uiRebuild); ul.Sort((a, b) => b.Value.CompareTo(a.Value));
+            sb.AppendLine("== ui rebuild queue per frame (" + uiFrames + " frames, total " + (ul.Count) + " keys)");
+            var dl = new List<KeyValuePair<string, int>>(uiDirtyStacks); dl.Sort((a, b) => b.Value.CompareTo(a.Value));
+            sb.AppendLine("== probe " + probeCanvasInfo + " (40 frames each): idle " + probeCount[0] + " sameScale " + probeCount[1] + " samePos " + probeCount[2] + " diffScale " + probeCount[3] + " diffPosInt " + probeCount[4] + " diffPosFrac " + probeCount[5] + " sameLocalPos " + probeCount[6] + " idle2 " + probeCount[7]);
+            sb.AppendLine("== ui dirty stacks (sampled every 8th frame, count x8 / frames = per frame)");
+            for (int i = 0; i < dl.Count && i < 70; i++) sb.AppendLine("  " + ((double)dl[i].Value * 8 / uiFrames).ToString("F2").PadLeft(7) + "  " + dl[i].Key);
+            for (int i = 0; i < ul.Count && i < 60; i++) { uiSame.TryGetValue(ul[i].Key, out int sv); uiSameStill.TryGetValue(ul[i].Key, out int sw); sb.AppendLine("  " + ((double)ul[i].Value / uiFrames).ToString("F2").PadLeft(7) + " same " + ((double)sv / uiFrames).ToString("F2").PadLeft(6) + " still " + ((double)sw / uiFrames).ToString("F2").PadLeft(6) + "  " + ul[i].Key); }
+        }
+        sb.AppendLine("== frame timing ms (mean / p50 / p95 / max, " + ftGpu.Count + " samples) device " + SystemInfo.graphicsDeviceName + " [" + SystemInfo.graphicsDeviceType + "] screen " + Screen.width + "x" + Screen.height);
+        sb.AppendLine("  camera speed u/s (mean / p50 / p95 / max) " + FtStat(camSpeed));
+        if (renderCensusText.Length > 0) sb.Append(renderCensusText);
+        sb.AppendLine("  gpu frame      " + FtStat(ftGpu));
+        sb.AppendLine("  cpu frame      " + FtStat(ftCpu));
+        sb.AppendLine("  cpu main       " + FtStat(ftMain));
+        sb.AppendLine("  cpu render thr " + FtStat(ftRender));
+        sb.AppendLine("  present wait   " + FtStat(ftWait));
+        var items = new List<KeyValuePair<string, double[]>>(agg);
+        items.Sort((a, b) => b.Value[0].CompareTo(a.Value[0]));
+        sb.AppendLine("== top self time (self ms/f, total ms/f, calls/f, own GC B/f, max self ms)");
+        for (int i = 0; i < items.Count && i < 100; i++)
+        {
+            var a = items[i].Value;
+            sb.AppendLine((a[0] / n).ToString("F3").PadLeft(8) + " " + (a[1] / n).ToString("F3").PadLeft(8) + " " + (a[2] / n).ToString("F1").PadLeft(8) + " " + (a[5] / n).ToString("F0").PadLeft(7) + " " + a[4].ToString("F2").PadLeft(7) + "  " + items[i].Key);
+        }
+        sb.AppendLine("== script items by total (Assembly-CSharp)");
+        items.Sort((a, b) => b.Value[1].CompareTo(a.Value[1]));
+        int k = 0;
+        for (int i = 0; i < items.Count && k < 80; i++)
+        {
+            if (false == items[i].Key.Contains("Assembly-CSharp") && false == items[i].Key.StartsWith("LumberBoy.")) continue;
+            var a = items[i].Value; k++;
+            sb.AppendLine((a[1] / n).ToString("F3").PadLeft(8) + " self " + (a[0] / n).ToString("F3").PadLeft(8) + " calls " + (a[2] / n).ToString("F1").PadLeft(7) + " ownGC " + (a[5] / n).ToString("F0").PadLeft(6) + " maxself " + a[4].ToString("F2").PadLeft(6) + "  " + items[i].Key);
+        }
+        sb.AppendLine("== own GC by item (B/f)");
+        items.Sort((a, b) => b.Value[5].CompareTo(a.Value[5]));
+        for (int i = 0; i < items.Count && i < 40; i++) if (items[i].Value[5] > 0) sb.AppendLine((items[i].Value[5] / n).ToString("F0").PadLeft(8) + "  " + items[i].Key);
+        if (bAlloc)
+        {
+            sb.AppendLine("== alloc stacks (B/f, count/f, stack top first)");
+            var al = new List<KeyValuePair<string, double[]>>(allocAgg);
+            al.Sort((a, b) => b.Value[0].CompareTo(a.Value[0]));
+            for (int i = 0; i < al.Count && i < 60; i++) sb.AppendLine((al[i].Value[0] / n).ToString("F1").PadLeft(8) + " " + (al[i].Value[1] / n).ToString("F2").PadLeft(7) + "  " + al[i].Key);
+        }
+        sb.AppendLine("== windows (300 frames: mean / p95 / max ms)");
+        for (int w = 0; w < n; w += 300)
+        {
+            int e = Mathf.Min(n, w + 300);
+            var ws = loopMs.GetRange(w, e - w); double wsum = 0; foreach (var x in ws) wsum += x; ws.Sort();
+            sb.AppendLine("  f" + w.ToString().PadLeft(5) + " mean " + (wsum / ws.Count).ToString("F2") + " p95 " + ws[(int)(ws.Count * 0.95)].ToString("F2") + " max " + ws[ws.Count - 1].ToString("F2"));
+        }
+        sb.AppendLine("== spike frames");
+        spikes.Sort((a, b) => b.Key.CompareTo(a.Key));
+        for (int i = 0; i < spikes.Count && i < 25; i++) sb.AppendLine(spikes[i].Key.ToString("F2") + " : " + spikes[i].Value);
+        System.IO.File.WriteAllText("Library/LbProfile/" + label + ".txt", sb.ToString());
+    }
+}
+
+
+// 측정용: 플레이에 들어갈 때 세이브 폴더를 임시 사본 폴더로 돌린다(사용자 세이브 폴더는 읽지도 쓰지도 않음).
+[InitializeOnLoad]
+internal static class LbSandboxSave
+{
+    public const string Key = "LbSandboxSaveFolder";
+    static LbSandboxSave()
+    {
+        string folder = SessionState.GetString(Key, "");
+        if (string.IsNullOrEmpty(folder)) return;
+        if (false == EditorApplication.isPlayingOrWillChangePlaymode) return;
+        var f = typeof(GamePaths).GetField("cachedFolder", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        f.SetValue(null, folder);
+        Debug.Log("[LbSandboxSave] save folder -> " + GamePaths.SaveFolder);
+    }
+}
+
+// 프레임 디버거로 한 프레임의 그리기 이벤트를 전부 읽어 배치가 끊기는 원인·오브젝트별로 집계한다.
+internal static class LbFD
+{
+    public static bool bDone;
+    static string label; static double t0, warm; static int st; static EditorWindow win;
+    static System.Type U = typeof(EditorWindow).Assembly.GetType("UnityEditorInternal.FrameDebuggerInternal.FrameDebuggerUtility");
+    static System.Type DT = typeof(EditorWindow).Assembly.GetType("UnityEditorInternal.FrameDebuggerInternal.FrameDebuggerEventData");
+    static readonly System.Reflection.BindingFlags SF = (System.Reflection.BindingFlags)(8 | 16 | 32);
+    static readonly System.Reflection.BindingFlags IF = (System.Reflection.BindingFlags)(4 | 16 | 32);
+    public static void Begin(string _label, double _warm) { label = _label; warm = _warm; t0 = EditorApplication.timeSinceStartup; st = 0; bDone = false; EditorApplication.update -= Tick; EditorApplication.update += Tick; }
+    static void Tick()
+    {
+        if (false == EditorApplication.isPlaying) { EditorApplication.update -= Tick; bDone = true; return; }
+        double t = EditorApplication.timeSinceStartup - t0;
+        try
+        {
+            if (3 == st)
+            {
+                if (Step())
+                {
+                    System.IO.File.WriteAllText("Library/LbProfile/" + label + ".txt", stepSb.ToString());
+                    if (null != win) { win.GetType().GetMethod("DisableFrameDebugger", IF).Invoke(win, null); win.Close(); win = null; }
+                    st = 2; EditorApplication.update -= Tick; bDone = true;
+                }
+                return;
+            }
+            if (0 == st && t >= warm) { var WT = typeof(EditorWindow).Assembly.GetType("UnityEditor.FrameDebuggerWindow"); win = (EditorWindow)WT.GetMethod("OpenWindow", SF).Invoke(null, null); WT.GetMethod("EnableFrameDebugger", IF).Invoke(win, null); st = 1; t0 = EditorApplication.timeSinceStartup; return; }
+            if (1 == st) { UnityEditorInternal.InternalEditorUtility.RepaintAllViews(); int cnt = (int)U.GetProperty("count", SF).GetValue(null); if (cnt <= 0 && t < 8.0) return; }
+            if (1 == st && t >= 1.0 && label.StartsWith("fd_x_")) { BeginSteps(); st = 3; return; }
+            if (1 == st && t >= 1.0) { Dump(); if (null != win) { win.GetType().GetMethod("DisableFrameDebugger", IF).Invoke(win, null); win.Close(); win = null; } st = 2; EditorApplication.update -= Tick; bDone = true; }
+        }
+        catch (System.Exception ex) { System.IO.File.WriteAllText("Library/LbProfile/" + label + ".txt", "EXCEPTION " + ex); EditorApplication.update -= Tick; bDone = true; }
+    }
+    // 사건을 하나씩 골라 가며(한도 = 번호 + 1) 그 사건의 상세 값을 받아 적는다. 상세 값은 고른 사건 것만 온다.
+    static int stepCur, stepWaits, stepTotal; static object stepData; static System.Text.StringBuilder stepSb; static System.Array stepEvs; static string[] stepCauses;
+    static void BeginSteps()
+    {
+        stepTotal = (int)U.GetProperty("count", SF).GetValue(null);
+        stepCauses = (string[])U.GetMethod("GetBatchBreakCauseStrings", SF).Invoke(null, null);
+        stepEvs = (System.Array)U.GetMethod("GetFrameEvents", SF).Invoke(null, null);
+        stepData = System.Activator.CreateInstance(DT);
+        stepSb = new System.Text.StringBuilder();
+        stepSb.Append("label ").Append(label).Append(" events ").Append(stepTotal).Append(NL);
+        stepCur = 0; stepWaits = 0;
+        U.GetProperty("limit", SF).SetValue(null, 1);
+    }
+    static bool Step()
+    {
+        UnityEditorInternal.InternalEditorUtility.RepaintAllViews();
+        bool ok = (bool)U.GetMethod("GetFrameEventData", SF).Invoke(null, new object[] { stepCur, stepData });
+        var fi = DT.GetField("m_FrameEventIndex", IF);
+        bool match = ok && (null == fi || (int)fi.GetValue(stepData) == stepCur);
+        if (null == fi && stepWaits < 3) match = false;
+        if (false == match && stepWaits < 60) { stepWaits++; return false; }
+        RecordStep(match);
+        stepCur++; stepWaits = 0;
+        if (stepCur >= stepTotal || stepCur >= stepEvs.Length) return true;
+        U.GetProperty("limit", SF).SetValue(null, stepCur + 1);
+        return false;
+    }
+    static void RecordStep(bool _ok)
+    {
+        object e = stepEvs.GetValue(stepCur);
+        object type = e.GetType().GetField("m_Type", IF).GetValue(e);
+        UnityEngine.Object obj = (UnityEngine.Object)e.GetType().GetField("m_Obj", IF).GetValue(e);
+        string name = (string)U.GetMethod("GetFrameEventInfoName", SF).Invoke(null, new object[] { stepCur });
+        stepSb.Append(stepCur).Append(" | ").Append(type).Append(" | ").Append(name).Append(" | obj=").Append(obj is Component oc ? PathOf(oc.transform) + ":" + obj.GetType().Name : null != obj ? obj.name + ":" + obj.GetType().Name : "");
+        if (false == _ok) { stepSb.Append(" | NODATA").Append(NL); return; }
+        stepSb.Append(" | ");
+        {
+            // 그려진 컴포넌트가 스프라이트 렌더러면 묶임을 가르는 상태를 같이 적는다
+            var cf = DT.GetField("m_ComponentInstanceID", IF);
+            int cid = null != cf ? (int)cf.GetValue(stepData) : 0;
+            var sr = 0 != cid ? EditorUtility.InstanceIDToObject(cid) as SpriteRenderer : null;
+            if (null != sr)
+            {
+                var b = new MaterialPropertyBlock(); sr.GetPropertyBlock(b);
+                Vector3 ls = sr.transform.lossyScale;
+                stepSb.Append("SR{flip=").Append(sr.flipX ? 1 : 0).Append(sr.flipY ? 1 : 0).Append(" color=").Append(sr.color).Append(" hasBlock=").Append(sr.HasPropertyBlock()).Append(" empty=").Append(b.isEmpty)
+                    .Append(" hBaseColor=").Append(b.HasColor("_BaseColor")).Append(" baseColor=").Append(b.GetColor("_BaseColor")).Append(" hHeight=").Append(b.HasFloat("_ShadowHeightPixels")).Append(" height=").Append(b.GetFloat("_ShadowHeightPixels"))
+                    .Append(" scale=").Append(ls.x.ToString("F3")).Append(',').Append(ls.y.ToString("F3")).Append(" rotZ=").Append(sr.transform.eulerAngles.z.ToString("F1")).Append(" sprite=").Append(null != sr.sprite ? sr.sprite.name : "-").Append(" mat=").Append(null != sr.sharedMaterial ? sr.sharedMaterial.name + "#" + sr.sharedMaterial.GetInstanceID() : "-").Append(" order=").Append(sr.sortingOrder).Append(" id=").Append(cid).Append("}; ");
+            }
+        }
+        AppendFields(stepSb, stepData, 0);
+        stepSb.Append(NL);
+    }
+    static void AppendFields(System.Text.StringBuilder _sb, object _o, int _depth)
+    {
+        foreach (var f in _o.GetType().GetFields(IF))
+        {
+            object v = f.GetValue(_o);
+            if (null == v) continue;
+            string n = f.Name;
+            if (v is string s) { if (s.Length > 0) _sb.Append(n).Append('=').Append(s).Append("; "); }
+            else if (v is int iv)
+            {
+                if (n == "m_BatchBreakCause") _sb.Append(n).Append('=').Append(iv >= 0 && iv < stepCauses.Length ? stepCauses[iv] : iv.ToString()).Append("; ");
+                else if (n.Contains("InstanceID") && 0 != iv) { var o = EditorUtility.InstanceIDToObject(iv); _sb.Append(n).Append('=').Append(o is Component c ? PathOf(c.transform) + ":" + o.GetType().Name : null != o ? o.name + ":" + o.GetType().Name : iv.ToString()).Append("; "); }
+                else if (0 != iv) _sb.Append(n).Append('=').Append(iv).Append("; ");
+            }
+            else if (v is bool || v is float || v is System.Enum || v is uint || v is short || v is long || v is Vector4) _sb.Append(n).Append('=').Append(v).Append("; ");
+            else if (v is int[] ia) { if (ia.Length > 0) { _sb.Append(n).Append("=["); for (int i = 0; i < ia.Length && i < 6; i++) { var o = n.Contains("InstanceID") ? EditorUtility.InstanceIDToObject(ia[i]) : null; _sb.Append(null != o ? o.name : ia[i].ToString()).Append(','); } _sb.Append("] n").Append(ia.Length).Append("; "); } }
+            else if (v is System.Array arr)
+            {
+                if (_depth < 2 && arr.Length > 0)
+                {
+                    _sb.Append(n).Append("=[");
+                    for (int i = 0; i < arr.Length && i < 48; i++)
+                    {
+                        object el = arr.GetValue(i);
+                        if (null == el) continue;
+                        if (el is string es) _sb.Append(es).Append(',');
+                        else if (el.GetType().IsPrimitive) _sb.Append(el).Append(',');
+                        else { _sb.Append('{'); AppendFields(_sb, el, _depth + 1); _sb.Append("},"); }
+                    }
+                    _sb.Append("]; ");
+                }
+            }
+            else if (v is UnityEngine.Object uo) { if (null != uo) _sb.Append(n).Append('=').Append(uo.name).Append("; "); }
+            else if (_depth < 2 && false == v.GetType().IsPrimitive && null != v.GetType().Namespace && v.GetType().Namespace.StartsWith("UnityEditorInternal")) { _sb.Append(n).Append("={"); AppendFields(_sb, v, _depth + 1); _sb.Append("}; "); }
+        }
+    }
+    static string PathOf(Transform _t) { var sb = new System.Text.StringBuilder(); int n = 0; while (null != _t && n < 4) { sb.Insert(0, "/" + _t.name); _t = _t.parent; n++; } return sb.ToString(); }
+    static void Dump()
+    {
+        int count = (int)U.GetProperty("count", SF).GetValue(null);
+        U.GetProperty("limit", SF).SetValue(null, count);
+        string[] causes = (string[])U.GetMethod("GetBatchBreakCauseStrings", SF).Invoke(null, null);
+        var evs = (System.Array)U.GetMethod("GetFrameEvents", SF).Invoke(null, null);
+        var sb = new System.Text.StringBuilder();
+        var byCause = new Dictionary<string, int>(); var byShader = new Dictionary<string, int>(); var byRoot = new Dictionary<string, int>();
+        object data = System.Activator.CreateInstance(DT);
+        var getData = U.GetMethod("GetFrameEventData", SF);
+        int draws = 0;
+        sb.Append("events ").Append(count).Append(NL);
+        for (int i = 0; i < evs.Length; i++)
+        {
+            object e = evs.GetValue(i);
+            object type = e.GetType().GetField("m_Type", IF).GetValue(e);
+            UnityEngine.Object obj = (UnityEngine.Object)e.GetType().GetField("m_Obj", IF).GetValue(e);
+            string name = (string)U.GetMethod("GetFrameEventInfoName", SF).Invoke(null, new object[] { i });
+            bool ok = (bool)getData.Invoke(null, new object[] { i, data });
+            int cause = ok ? (int)DT.GetField("m_BatchBreakCause", IF).GetValue(data) : -1;
+            string shader = ok ? (string)DT.GetField("m_RealShaderName", IF).GetValue(data) : "";
+            int inst = ok ? (int)DT.GetField("m_InstanceCount", IF).GetValue(data) : 0;
+            int dc = ok ? (int)DT.GetField("m_DrawCallCount", IF).GetValue(data) : 0;
+            int compId = ok ? (int)DT.GetField("m_ComponentInstanceID", IF).GetValue(data) : 0;
+            string rt = ok ? (string)DT.GetField("m_RenderTargetName", IF).GetValue(data) : "";
+            UnityEngine.Object comp = 0 != compId ? EditorUtility.InstanceIDToObject(compId) : obj;
+            string path = comp is Component c ? PathOf(c.transform) : null != comp ? comp.name : "";
+            string ts = type.ToString();
+            if (ts.StartsWith("Draw") || ts.Contains("Instanced") || ts.Contains("Mesh")) draws++;
+            string cs = cause >= 0 && cause < causes.Length ? causes[cause] : cause.ToString();
+            sb.Append(i).Append(' ').Append(ts).Append(" | ").Append(name).Append(" | ").Append(shader).Append(" | inst ").Append(inst).Append(" dc ").Append(dc).Append(" | rt ").Append(rt).Append(" | ").Append(path).Append(" | cause ").Append(cs).Append(NL);
+            int v; byCause.TryGetValue(cs, out v); byCause[cs] = v + 1;
+            byShader.TryGetValue(shader, out v); byShader[shader] = v + 1;
+            string root = path.Length > 0 ? path.Split('/')[Mathf.Min(1, path.Split('/').Length - 1)] : "(none)";
+            byRoot.TryGetValue(root, out v); byRoot[root] = v + 1;
+        }
+        var head = new System.Text.StringBuilder();
+        head.Append("label ").Append(label).Append(" events ").Append(evs.Length).Append(NL);
+        Append(head, "by cause", byCause); Append(head, "by shader", byShader); Append(head, "by root", byRoot);
+        System.IO.File.WriteAllText("Library/LbProfile/" + label + ".txt", head.ToString() + "== events" + NL + sb);
+    }
+    static void Append(System.Text.StringBuilder _sb, string _t, Dictionary<string, int> _d)
+    {
+        var l = new List<KeyValuePair<string, int>>(_d); l.Sort((a, b) => b.Value.CompareTo(a.Value));
+        _sb.Append("== ").Append(_t).Append(NL);
+        for (int i = 0; i < l.Count && i < 40; i++) _sb.Append(l[i].Value.ToString().PadLeft(6)).Append("  ").Append(l[i].Key).Append(NL);
+    }
+    const char NL = (char)10;
+}
+
+// 보이는 렌더러 집계: 블록(MPB)이 붙은 렌더러를 이름·재질·셰이더로 묶고, 블록 값 중 재질 값과 다른 프로퍼티를 이유로 적는다.
+internal static class LbCensus
+{
+    public static bool bDone;
+    static string Name(Transform _t) { string n = _t.name; int k = n.IndexOf(" ("); if (k > 0) n = n.Substring(0, k); return n; }
+    static string Owner(Transform _t) { var p = _t.parent; int d = 0; while (null != p && d < 3) { if (p.name.StartsWith("Tree") || p.name.EndsWith("(Clone)")) return Name(p); p = p.parent; d++; } return null != _t.parent ? Name(_t.parent) : "-"; }
+    public static void Dump(string _label)
+    {
+        var groups = new Dictionary<string, int>();
+        var reasons = new Dictionary<string, int>();
+        int vis = 0, visMpb = 0;
+        var mpb = new MaterialPropertyBlock();
+        foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude))
+        {
+            if (false == r.enabled || false == r.isVisible) continue;
+            vis++;
+            bool has = r.HasPropertyBlock();
+            var m = r.sharedMaterial;
+            string key = r.GetType().Name + " | " + (null != m ? m.shader.name : "-") + " | " + (null != m ? m.name : "-") + " | mpb " + has + " | " + Owner(r.transform) + "/" + Name(r.transform);
+            int v; groups.TryGetValue(key, out v); groups[key] = v + 1;
+            if (false == has || null == m) continue;
+            visMpb++;
+            mpb.Clear(); r.GetPropertyBlock(mpb);
+            var sb = new System.Text.StringBuilder();
+            var s = m.shader; int n = s.GetPropertyCount();
+            for (int i = 0; i < n; i++)
+            {
+                string nm = s.GetPropertyName(i); var ty = s.GetPropertyType(i);
+                switch (ty)
+                {
+                    case UnityEngine.Rendering.ShaderPropertyType.Float:
+                    case UnityEngine.Rendering.ShaderPropertyType.Range:
+                        if (mpb.HasFloat(nm) && mpb.GetFloat(nm) != m.GetFloat(nm)) sb.Append(nm).Append(' '); break;
+                    case UnityEngine.Rendering.ShaderPropertyType.Color:
+                        if (mpb.HasColor(nm) && false == mpb.GetColor(nm).Equals(m.GetColor(nm))) sb.Append(nm).Append(' '); break;
+                    case UnityEngine.Rendering.ShaderPropertyType.Vector:
+                        if (mpb.HasVector(nm) && false == mpb.GetVector(nm).Equals(m.GetVector(nm))) sb.Append(nm).Append(' '); break;
+                    case UnityEngine.Rendering.ShaderPropertyType.Texture:
+                        if (mpb.HasTexture(nm) && mpb.GetTexture(nm) != m.GetTexture(nm)) sb.Append(nm).Append(' '); break;
+                }
+            }
+            // 블록에 들어 있고 재질 값과 다른 프로퍼티만 이유로 적는다
+            string why = sb.Length > 0 ? sb.ToString().Trim() : "(재질 값과 같음)";
+            string rk = Owner(r.transform) + "/" + Name(r.transform) + " | " + m.name + " | " + why;
+            reasons.TryGetValue(rk, out v); reasons[rk] = v + 1;
+        }
+        var o = new System.Text.StringBuilder();
+        o.Append("label ").Append(_label).Append(" frame ").Append(Time.frameCount).Append(" visible ").Append(vis).Append(" visible with block ").Append(visMpb).Append('\n');
+        o.Append("== blocked renderers by reason (differs from material)\n");
+        var rl = new List<KeyValuePair<string, int>>(reasons); rl.Sort((a, b) => b.Value.CompareTo(a.Value));
+        foreach (var kv in rl) o.Append(kv.Value.ToString().PadLeft(6)).Append("  ").Append(kv.Key).Append('\n');
+        o.Append("== visible renderers by group\n");
+        var gl = new List<KeyValuePair<string, int>>(groups); gl.Sort((a, b) => b.Value.CompareTo(a.Value));
+        foreach (var kv in gl) o.Append(kv.Value.ToString().PadLeft(6)).Append("  ").Append(kv.Key).Append('\n');
+        System.IO.File.WriteAllText("Library/LbProfile/" + _label + ".txt", o.ToString());
+        bDone = true;
+    }
+}
+
+// 게임 코드에 임시 끄기 스위치(Library/LbProfile/p1_probes의 패치)를 넣지 않은 동안에도 이 도구가 컴파일되게 하는 자리 채움.
+// 스위치를 다시 넣어 잴 때는 이 블록을 지운다(게임 쪽 LbPerfProbe와 이름이 겹친다).
+public static class LbPerfProbe
+{
+    public const int HeatBurst = 1 << 0, TreeBurn = 1 << 1, Ember = 1 << 2, Crit = 1 << 3, Aura = 1 << 4, HeatIndicator = 1 << 5, Flash = 1 << 6, HitFx = 1 << 7, Audio = 1 << 8, NoDeferral = 1 << 9, HitPunch = 1 << 10;
+    public static int skip;
+}
+
+// 측정 중 입력 잠금(골든 러너의 LockDeviceInput과 같은 처리): 실제 마우스·키보드·패드 이벤트를 버리고, 에디터가 포커스를 잃어도
+// 고정 마우스 위치(PinMouse)가 게임 액션에 들어가게 한다. 사용자가 그동안 컴퓨터를 써도 조준·이동이 흔들리지 않는다.
+internal static class LbInputLock
+{
+    static bool bLocked;
+    static UnityEngine.InputSystem.InputSettings.BackgroundBehavior savedBackground;
+    static UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode savedEditorBehavior;
+
+    public static void Set(bool _bLock)
+    {
+        if (_bLock == bLocked) return;
+        bLocked = _bLock;
+        var settings = UnityEngine.InputSystem.InputSystem.settings;
+        if (_bLock)
+        {
+            UnityEngine.InputSystem.InputSystem.onEvent += Block;
+            savedBackground = settings.backgroundBehavior;
+            savedEditorBehavior = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (null != mouse && false == mouse.enabled) UnityEngine.InputSystem.InputSystem.EnableDevice(mouse);
+        }
+        else
+        {
+            UnityEngine.InputSystem.InputSystem.onEvent -= Block;
+            settings.backgroundBehavior = savedBackground;
+            settings.editorInputBehaviorInPlayMode = savedEditorBehavior;
+        }
+    }
+
+    static void Block(UnityEngine.InputSystem.LowLevel.InputEventPtr _event, UnityEngine.InputSystem.InputDevice _device)
+    {
+        if (_device is UnityEngine.InputSystem.Pointer || _device is UnityEngine.InputSystem.Keyboard
+            || _device is UnityEngine.InputSystem.Gamepad || _device is UnityEngine.InputSystem.Joystick) _event.handled = true;
+    }
+}

@@ -1,0 +1,110 @@
+snap switch True
+defer switch True
+effect defer switch True
+transparent skip switch True
+line shift switch True line skip move True
+child fast inside switch True
+view matrix skip switch True
+pixelStableUIEffect 0 active 0
+half pixel guard 0.002
+begin G2 screen 1920x1080 canvas ScreenSpaceCanvas(Clone) sf 3 pp True graphics 3270 active 651 pixelStable(active) 457 zoom 1 minZoom 0.2
+zone 0 zoom -> 1 (min 0.2)
+phase 0I at frame 237
+phase 0D at frame 888
+phase 0F at frame 1175
+phase 0Z at frame 1378
+zone 1 zoom -> 0.3 (min 0.2)
+phase 1I at frame 1675
+phase 1D at frame 2230
+phase 1F at frame 2456
+phase 1Z at frame 2607
+half pixel guard during run 0.002
+idle tally over 433 frames
+Q	433	Image @ Visual/FlowerObjectPivot/FlowerObject_00/Bottom
+Q	433	Image @ FlowerObjectPivot/FlowerObject_00/Bottom/BottomWhite
+Q	433	Image @ Visual/FlowerObjectPivot/FlowerObject_01/Bottom
+Q	433	Image @ FlowerObjectPivot/FlowerObject_01/Bottom/BottomWhite
+Q	433	Image @ Visual/FlowerObjectPivot/FlowerObject_02/Bottom
+Q	433	Image @ FlowerObjectPivot/FlowerObject_02/Bottom/BottomWhite
+Q	433	Image @ Visual/FlowerObjectPivot/FlowerObject_04/Bottom
+Q	433	Image @ FlowerObjectPivot/FlowerObject_04/Bottom/BottomWhite
+Q	433	Image @ FlowerObjectPivot/FlowerObject_09/Bottom/BottomWhite
+Q	433	Image @ Visual/FlowerObjectPivot/FlowerObject_09/Bottom
+Q	433	Image @ Visual/FlowerObjectPivot/FlowerObject_06/Bottom
+Q	433	Image @ FlowerObjectPivot/FlowerObject_06/Bottom/BottomWhite
+Q	433	Image @ FlowerObjectPivot/FlowerObject_08/Bottom/BottomWhite
+Q	433	Image @ Visual/FlowerObjectPivot/FlowerObject_08/Bottom
+Q	431	Image @ Visual/Prestige Level Display/Current Number/Tens Digit
+Q	431	Image @ AbilityHUD/Visual/Prestige Level Display/Level Label
+Q	431	Image @ Visual/Prestige Level Display/Current Number/Units Digit
+Q	375	Image @ Visual/FlowerObjectPivot/FlowerObject_10/Bottom
+Q	375	Image @ FlowerObjectPivot/FlowerObject_10/Bottom/BottomWhite
+Q	366	Image @ FlowerObjectPivot/FlowerObject_03/Bottom/BottomWhite
+Q	366	Image @ Visual/FlowerObjectPivot/FlowerObject_03/Bottom
+Q	348	Image @ FlowerObjectPivot/FlowerObject_05/Bottom/BottomWhite
+Q	348	Image @ Visual/FlowerObjectPivot/FlowerObject_05/Bottom
+Q	344	Image @ Visual/FlowerObjectPivot/FlowerObject_11/Bottom
+Q	344	Image @ FlowerObjectPivot/FlowerObject_11/Bottom/BottomWhite
+Q	340	Image @ Visual/FlowerObjectPivot/FlowerObject_07/Bottom
+Q	340	Image @ FlowerObjectPivot/FlowerObject_07/Bottom/BottomWhite
+Q	120	UI_TraitRareLayer @ CircleMask/AbiliyBG/AbilityContent/TraitRareLayerFront
+Q	120	UI_TraitRareLayer @ CircleMask/AbiliyBG/AbilityContent/TraitRareLayerBack
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_09
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_10
+Q	27	Image @ LanguageBox/PageDots/Dot_00/DotCursor
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_16
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_17
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_14
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_12
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_11
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_13
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_08
+Q	27	Image @ UI_InitialSetupPopup/Objets/LanguagePanel/LanguageBox
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_00
+Q	27	Image @ LanguageBox/LanguageSelector/BTN_Prev/RayCast
+Q	27	Image @ LanguageBox/LanguageSelector/BTN_Prev/IMG
+Q	27	Image @ LanguageBox/LanguageSelector/BTN_Next/RayCast
+Q	27	Image @ LanguageBox/LanguageSelector/BTN_Next/IMG
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_01
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_02
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_03
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_04
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_05
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_06
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_15
+Q	27	Image @ LanguagePanel/LanguageBox/TitleRow/Icon_Globe
+Q	27	Image @ UI_InitialSetupPopup/Objets/LanguagePanel/LanguageConfirmButton
+Q	27	TextMeshProUGUI @ LanguageBox/LanguageSelector/ValueFrame/TXT_Korean
+Q	27	Image @ Objets/LanguagePanel/LanguageConfirmButton/Image
+Q	27	Image @ LanguagePanel/LanguageBox/PageDots/Dot_07
+Q	26	Image @ CameraOverlayRoot(Clone)/UIView_MainMenu_Instance/UI_InitialSetupPopup/Dimmer
+Q	12	Image @ Overlay Canvas(Clone)/OverlayRoot(Clone)/SkyProduction_Instance/Cloud
+Q	6	Image @ Visual/FlowerObjectPivot/FlowerObject_09/Top
+Q	6	Image @ FlowerObjectPivot/FlowerObject_09/Top/TopWhite
+Q	6	Image @ Visual/FlowerObjectPivot/FlowerObject_10/Top
+Q	6	Image @ FlowerObjectPivot/FlowerObject_10/Top/TopWhite
+Q	5	Image @ Visual/FlowerObjectPivot/FlowerObject_00/Top
+Q	5	Image @ Visual/FlowerObjectPivot/FlowerObject_06/Top
+Q	5	Image @ FlowerObjectPivot/FlowerObject_00/Top/TopWhite
+Q	5	Image @ Visual/FlowerObjectPivot/FlowerObject_03/Top
+Q	5	Image @ FlowerObjectPivot/FlowerObject_03/Top/TopWhite
+Q	5	Image @ Visual/FlowerObjectPivot/FlowerObject_11/Top
+Q	5	Image @ FlowerObjectPivot/FlowerObject_11/Top/TopWhite
+Q	5	Image @ FlowerObjectPivot/FlowerObject_06/Top/TopWhite
+Q	4	Image @ Visual/FlowerObjectPivot/FlowerObject_08/Top
+Q	4	Image @ Visual/FlowerObjectPivot/FlowerObject_07/Top
+Q	4	Image @ FlowerObjectPivot/FlowerObject_08/Top/TopWhite
+Q	4	Image @ FlowerObjectPivot/FlowerObject_07/Top/TopWhite
+Q	4	Image @ FlowerObjectPivot/FlowerObject_05/Top/TopWhite
+Q	4	Image @ Visual/FlowerObjectPivot/FlowerObject_05/Top
+Q	3	Image @ FlowerObjectPivot/FlowerObject_01/Top/TopWhite
+Q	3	Image @ FlowerObjectPivot/FlowerObject_04/Top/TopWhite
+Q	3	Image @ Visual/FlowerObjectPivot/FlowerObject_02/Top
+Q	3	Image @ FlowerObjectPivot/FlowerObject_02/Top/TopWhite
+Q	3	Image @ Visual/FlowerObjectPivot/FlowerObject_01/Top
+Q	3	Image @ Visual/FlowerObjectPivot/FlowerObject_04/Top
+Q	1	TextMeshProUGUI @ LanguagePanel/LanguageBox/TitleRow/TXT_Title
+Q	1	TextMeshProUGUI @ Objets/LanguagePanel/LanguageBox/TXT_Subtitle
+
+line shift frames 835 / 2233
+done frames 2617

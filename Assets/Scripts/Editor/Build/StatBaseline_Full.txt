@@ -1,7 +1,7 @@
 # 정식 배포 빌드의 스탯 승인 기준값입니다. GameStatBuildGuard 가 이 값과 대조합니다.
 # 직접 고치지 말고 Tools > 빌드 > 스탯 기준값 승인 (정식) 로 갱신한 뒤, 바뀐 에셋과 함께 커밋하십시오.
 # 형식: 출처|오브젝트|필드 경로 = 값
-# 승인: 2026-12-14 15:46
+# 승인: 2026-12-16 16:02
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm1]|parents = AxeCriticalDamage1,MultiAttack
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm1]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm2]|parents = AxeRange2
@@ -328,9 +328,9 @@ Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveDamage3]|parents = ShockWave
 Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveDamage3]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveDamage4]|parents = ShockWaveOverheatBoost
 Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveDamage4]|requiredPrestigeLevel = 0
-Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveRange1]|parents = Shockwave1
+Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveRange1]|parents = ShockwaveDamage1
 Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveRange1]|requiredPrestigeLevel = 0
-Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveRange2]|parents = ShockwaveRange1
+Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveRange2]|parents = Shockwave2
 Data/Ability/AbilityNodeDatabase_Full|node[ShockwaveRange2]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[SimultaneousProcessing]|parents = SawmillLogStorageExpansion4
 Data/Ability/AbilityNodeDatabase_Full|node[SimultaneousProcessing]|requiredPrestigeLevel = 0
@@ -4741,7 +4741,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Diamo
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DiamondTreeChance].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DiamondTreeChance].prerequisiteSkills[0] = GoldTreeChance
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DiamondTreeChance].skillType = DiamondTreeChance
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DiamondTreeChance].skillTypes[skillCommandType=AdvancedLogChance].amountCurve.baseValue = 0.5
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DiamondTreeChance].skillTypes[skillCommandType=AdvancedLogChance].amountCurve.baseValue = 0.75
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DiamondTreeChance].skillTypes[skillCommandType=AdvancedLogChance].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=DiamondTreeChance].skillTypes[skillCommandType=AdvancedLogChance].skillCommandType = AdvancedLogChance
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Drone1].cost.carrotCurve.baseValue = 0
@@ -5627,7 +5627,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Rainb
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=RainbowTreeChance].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=RainbowTreeChance].prerequisiteSkills[0] = DiamondTreeChance
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=RainbowTreeChance].skillType = RainbowTreeChance
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=RainbowTreeChance].skillTypes[skillCommandType=PerfectLogChance].amountCurve.baseValue = 0.3
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=RainbowTreeChance].skillTypes[skillCommandType=PerfectLogChance].amountCurve.baseValue = 0.45
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=RainbowTreeChance].skillTypes[skillCommandType=PerfectLogChance].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=RainbowTreeChance].skillTypes[skillCommandType=PerfectLogChance].skillCommandType = PerfectLogChance
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=RecoveryPower1].cost.carrotCurve.baseValue = 0
@@ -5862,7 +5862,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Shock
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange1].cost.moneyCurve.baseValue = 1000
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange1].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange1].maxLevel = 5
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange1].prerequisiteSkills[0] = Shockwave1
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange1].prerequisiteSkills[0] = ShockwaveDamage1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange1].skillType = ShockwaveRange1
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange1].skillTypes[skillCommandType=ShockwaveRange].amountCurve.baseValue = 20
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange1].skillTypes[skillCommandType=ShockwaveRange].amountCurve.type = Constant
@@ -5872,7 +5872,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Shock
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange2].cost.moneyCurve.baseValue = 50000
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange2].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange2].maxLevel = 5
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange2].prerequisiteSkills[0] = ShockwaveRange1
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange2].prerequisiteSkills[0] = Shockwave2
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange2].skillType = ShockwaveRange2
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange2].skillTypes[skillCommandType=ShockwaveRange].amountCurve.baseValue = 30
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=ShockwaveRange2].skillTypes[skillCommandType=ShockwaveRange].amountCurve.type = Constant
@@ -6901,7 +6901,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Dia
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=DiamondTreeChance].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=DiamondTreeChance].prerequisiteSkills[0] = GoldTreeChance
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=DiamondTreeChance].skillType = DiamondTreeChance
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=DiamondTreeChance].skillTypes[skillCommandType=AdvancedLogChance].amountCurve.baseValue = 0.5
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=DiamondTreeChance].skillTypes[skillCommandType=AdvancedLogChance].amountCurve.baseValue = 1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=DiamondTreeChance].skillTypes[skillCommandType=AdvancedLogChance].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=DiamondTreeChance].skillTypes[skillCommandType=AdvancedLogChance].skillCommandType = AdvancedLogChance
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=DronePlus1].cost.carrotCurve.baseValue = 0
@@ -7235,7 +7235,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Gol
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=GoldTreeChance].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=GoldTreeChance].prerequisiteSkills[0] = LogValue2
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=GoldTreeChance].skillType = GoldTreeChance
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=GoldTreeChance].skillTypes[skillCommandType=FascinatingLogChance].amountCurve.baseValue = 1.5
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=GoldTreeChance].skillTypes[skillCommandType=FascinatingLogChance].amountCurve.baseValue = 2
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=GoldTreeChance].skillTypes[skillCommandType=FascinatingLogChance].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=GoldTreeChance].skillTypes[skillCommandType=FascinatingLogChance].skillCommandType = FascinatingLogChance
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Hello].cost.carrotCurve.baseValue = 0
@@ -7797,7 +7797,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Rai
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=RainbowTreeChance].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=RainbowTreeChance].prerequisiteSkills[0] = DiamondTreeChance
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=RainbowTreeChance].skillType = RainbowTreeChance
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=RainbowTreeChance].skillTypes[skillCommandType=PerfectLogChance].amountCurve.baseValue = 0.3
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=RainbowTreeChance].skillTypes[skillCommandType=PerfectLogChance].amountCurve.baseValue = 0.5
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=RainbowTreeChance].skillTypes[skillCommandType=PerfectLogChance].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=RainbowTreeChance].skillTypes[skillCommandType=PerfectLogChance].skillCommandType = PerfectLogChance
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=RecoveryPower1].cost.carrotCurve.baseValue = 0

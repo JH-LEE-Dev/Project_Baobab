@@ -1,0 +1,41 @@
+# 자동 측정용 GPU 감시(측정 동안만 띄움). 2초마다:
+#  - nvidia-smi로 온도·전력을 읽어 Library/LbProfile/_gpu.txt("유닉스초 온도 전력")에 쓰고 _gpu_hist.csv에 쌓는다.
+#  - nvidia-smi가 실패하거나, 온도가 AbortTemp 이상이거나, Editor.log에 그래픽 장치 제거 문구가 새로 나오거나,
+#    Editor.log가 줄어들면(에디터 재시작) _gpu_abort.txt에 이유를 쓴다. 하네스는 이 파일이 있으면 플레이를 끝내고 대기열을 비우며 새 판을 시작하지 않는다.
+#  - MaxMinutes가 지나면 스스로 끝난다(그러면 하네스는 감시가 없다며 새 판을 시작하지 않는다).
+param([int]$MaxMinutes = 60, [int]$AbortTemp = 82)
+$dir = 'C:\Unity Project\HiddenStageGames\LumberBoy\Library\LbProfile'
+$gpu = Join-Path $dir '_gpu.txt'; $abort = Join-Path $dir '_gpu_abort.txt'; $hist = Join-Path $dir '_gpu_hist.csv'
+$log = Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log'
+$pos = (Get-Item $log).Length
+$end = (Get-Date).AddMinutes($MaxMinutes)
+# 대소문자 구분(-cmatch). 'TDR'처럼 짧은 문구는 다른 단어 안에서 잡혀(2026-12-02 'tDr' 오탐) 넣지 않는다.
+$patterns = '887A0005|887a0005|DXGI_ERROR_DEVICE|DEVICE_REMOVED|DEVICE_HUNG|Device removed|device removed|Device Removed|GPU device instance has been suspended'
+function Set-Abort($why) { $line = (Get-Date -Format 'HH:mm:ss') + ' ' + $why; Add-Content -Path $abort -Value $line -Encoding utf8; Add-Content -Path $hist -Value ("ABORT," + $line) -Encoding utf8 }
+while ((Get-Date) -lt $end) {
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $out = & nvidia-smi --query-gpu=temperature.gpu,power.draw --format=csv,noheader,nounits 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $out) { Set-Abort 'nvidia-smi failed' }
+    else {
+        $p = ($out | Select-Object -First 1).Split(',') | ForEach-Object { $_.Trim() }
+        $t = [int]$p[0]
+        # 다른 이름으로 쓴 뒤 바꿔치기(읽는 쪽이 빈 파일을 보지 않게)
+        Set-Content -Path ($gpu + '.tmp') -Value ("$now $t " + $p[1]) -Encoding ascii
+        Move-Item -Path ($gpu + '.tmp') -Destination $gpu -Force
+        Add-Content -Path $hist -Value ((Get-Date -Format 'HH:mm:ss') + ",$t," + $p[1]) -Encoding ascii
+        if ($t -ge $AbortTemp) { Set-Abort "gpu temp $t" }
+    }
+    $len = (Get-Item $log).Length
+    if ($len -lt $pos) { Set-Abort 'Editor.log shrank (editor restarted)'; $pos = $len }
+    elseif ($len -gt $pos) {
+        $fs = [System.IO.File]::Open($log, 'Open', 'Read', 'ReadWrite,Delete')
+        try {
+            $n = [Math]::Min($len - $pos, 8MB); $fs.Seek($len - $n, 'Begin') | Out-Null
+            $buf = New-Object byte[] $n; $r = $fs.Read($buf, 0, $n)
+            $txt = [System.Text.Encoding]::UTF8.GetString($buf, 0, $r)
+            if ($txt -cmatch $patterns) { Set-Abort ('editor log: ' + $Matches[0]) }
+        } finally { $fs.Close() }
+        $pos = $len
+    }
+    Start-Sleep -Seconds 2
+}

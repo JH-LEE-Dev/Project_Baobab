@@ -1,0 +1,4 @@
+heavy: skills 845/845 lines 3 porters 0 pillars 4
+frame cap lifted
+imp1: shiny by material True, strips active True
+real frame ms (mean / p50 / p95 / max, 1826 frames in 14.9 s = 122.7 fps) 8.21 / p50 8.10 / p95 9.68 / max 133.63 | gameView vSync was False now False refresh 60 | sceneViews 0 profilerOpen False profilerEnabled False vSync 0 targetFps -1
