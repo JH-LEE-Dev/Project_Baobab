@@ -14,6 +14,7 @@ namespace PresentationLayer.DOTweenAnimationSystem
 
         [Header("Value Settings")]
         [SerializeField] private ValueSettings valueSettings = new ValueSettings();
+        public Vector2? EndAnchoredPosition { get; set; }
 
         private void Reset()
         {
@@ -42,7 +43,8 @@ namespace PresentationLayer.DOTweenAnimationSystem
 
             stateCache.Add(state);
             _rect.localEulerAngles = Vector3.zero;
-            _seq.Join(_rect.DOAnchorPos(state.anchoredPosition + Vector2.up * valueSettings.endOffsetY, forwardDuration).SetEase(valueSettings.hideEase));
+            Vector2 end = EndAnchoredPosition ?? (state.anchoredPosition + Vector2.up * valueSettings.endOffsetY);
+            _seq.Join(_rect.DOAnchorPos(end, forwardDuration).SetEase(valueSettings.hideEase));
         }
 
         protected override void OnCanvasGroup(Sequence _seq, CanvasGroup _group, Ease _currPublicEase)

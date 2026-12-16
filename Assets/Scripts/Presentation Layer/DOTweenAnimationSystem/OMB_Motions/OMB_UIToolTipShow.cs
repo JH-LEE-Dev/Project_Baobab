@@ -8,6 +8,7 @@ namespace PresentationLayer.DOTweenAnimationSystem
         [System.Serializable]
         public class ValueSettings
         {
+            public float startOffsetX;
             public float startOffsetY = -12f;
             public float startAngle = 8f;
             public float angleDamping = 0.25f;
@@ -18,6 +19,7 @@ namespace PresentationLayer.DOTweenAnimationSystem
 
         [Header("Value Settings")]
         [SerializeField] private ValueSettings valueSettings = new ValueSettings();
+        public Vector2 StartOffset => new Vector2(valueSettings.startOffsetX, valueSettings.startOffsetY);
 
         private void Reset()
         {
@@ -45,10 +47,11 @@ namespace PresentationLayer.DOTweenAnimationSystem
             };
 
             stateCache.Add(state);
-            _rect.anchoredPosition = state.anchoredPosition + Vector2.up * valueSettings.startOffsetY;
+            _rect.anchoredPosition = state.anchoredPosition + StartOffset;
             _rect.localEulerAngles = Vector3.zero;
             _seq.Join(_rect.DOAnchorPos(state.anchoredPosition, forwardDuration).SetEase(valueSettings.moveEase));
-            _seq.Join(BuildRotationTween(_rect));
+            if (valueSettings.startAngle != 0f)
+                _seq.Join(BuildRotationTween(_rect));
         }
 
         protected override void OnCanvasGroup(Sequence _seq, CanvasGroup _group, Ease _currPublicEase)

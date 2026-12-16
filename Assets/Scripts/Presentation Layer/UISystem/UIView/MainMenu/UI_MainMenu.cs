@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using DG.Tweening;
+using PresentationLayer.DOTweenAnimationSystem;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -16,6 +18,14 @@ public class UI_MainMenu : MonoBehaviour
     [SerializeField] private UI_MainMenuButton newGameButton;
     [SerializeField, Tooltip("새 게임+ 버튼(새로하기 바로 아래). 늘 보이고, 엔딩을 본 적이 없으면 잠겨(회색) 있다. 데모 등 새 게임+가 없는 빌드에서는 숨는다.")]
     private UI_MainMenuButton newGamePlusButton;
+    [SerializeField, Tooltip("공개 전에는 빌드에서 잠그고 업데이트 안내를 표시합니다. 에디터에서는 Tools/새 게임+/에디터에서 해금을 따릅니다.")]
+    private bool newGamePlusComingSoon = true;
+    [SerializeField] private CanvasGroup newGamePlusTooltip;
+    [SerializeField] private TMP_Text newGamePlusTooltipText;
+    private OMB_UIToolTipShow tooltipShow;
+    private OMB_UIToolTipHide tooltipHide;
+    private List<MotionTarget> tooltipTargets;
+    private bool tooltipVisible;
     [SerializeField] private UI_MainMenuButton loadGameButton;
     [SerializeField] private UI_MainMenuButton exitButton;
 
@@ -92,6 +102,17 @@ public class UI_MainMenu : MonoBehaviour
         if (null != newGamePlusButton)
         {
             newGamePlusButton.Initialize(OnNewGamePlusClicked, null, _inputMgr);
+            if (newGamePlusTooltip != null)
+            {
+                tooltipShow = newGamePlusTooltip.GetComponent<OMB_UIToolTipShow>();
+                tooltipHide = newGamePlusTooltip.GetComponent<OMB_UIToolTipHide>();
+                // 등장 도중 이탈해도 같은 출발점으로 돌아간다. 표시 기준점은 (0, 0).
+                tooltipHide.EndAnchoredPosition = tooltipShow.StartOffset;
+                tooltipTargets = new List<MotionTarget>(1)
+                {
+                    new MotionTarget { rectTransform = (RectTransform)newGamePlusTooltip.transform, canvasGroup = newGamePlusTooltip }
+                };
+            }
         }
 
         if (null != loadGameButton)
@@ -206,12 +227,12 @@ public class UI_MainMenu : MonoBehaviour
         }
 
         if (null != newGameButton) newGameButton.gameObject.SetActive(true);
-        // 새 게임+: 새 게임+가 있는 빌드면 처음부터 보이고, 엔딩을 한 번이라도 보기 전에는 잠겨(회색) 있다
-        // (세이브 밖 해금 표식 포함, SaveManager.IsNewGamePlusUnlocked). 데모·공개 전 빌드는 해금될 수 없어 숨긴다.
+        // 데모에서는 숨기고, 정식판은 공개 전에도 잠긴 버튼으로 안내한다.
         if (null != newGamePlusButton)
         {
-            newGamePlusButton.gameObject.SetActive(true == BuildInfo.IsNewGamePlusAvailable);
+            newGamePlusButton.gameObject.SetActive(BuildInfo.IsFullRelease && (newGamePlusComingSoon || BuildInfo.IsNewGamePlusAvailable));
             newGamePlusButton.SetLocked(false == IsNewGamePlusUnlocked());
+            if (!newGamePlusButton.IsLocked) ResetTooltip();
         }
         if (null != optionButton) optionButton.gameObject.SetActive(true);
         if (null != creditButton) creditButton.gameObject.SetActive(true);
@@ -502,6 +523,8 @@ public class UI_MainMenu : MonoBehaviour
         {
             newGamePlusButton.SetText(viewCtx.localizationManager.GetText(mainMenuUIJsonId, 8));
             newGamePlusButton.SetDotText(_dotText);
+            if (newGamePlusTooltipText != null)
+                newGamePlusTooltipText.text = viewCtx.localizationManager.GetText("NewGamePlusComingSoon");
         }
 
         if (null != loadGameButton)
@@ -633,15 +656,58 @@ public class UI_MainMenu : MonoBehaviour
         }
     }
     
+    private bool IsNewGamePlusUnlocked()
+    {
+#if !UNITY_EDITOR
+        if (newGamePlusComingSoon) return false;
+#endif
+        return null != parentView && parentView.IsNewGamePlusUnlocked();
+    }
+
+    private void LateUpdate()
+    {
+        if (tooltipTargets == null) return;
+        bool show = newGamePlusComingSoon && !isInputBlocked && newGamePlusButton.isActiveAndEnabled
+                    && newGamePlusButton.IsLocked && newGamePlusButton.IsHovered;
+        if (show == tooltipVisible) return;
+
+        tooltipVisible = show;
+        tooltipShow.Stop();
+        tooltipHide.Stop();
+        if (show)
+        {
+            RectTransform rect = tooltipTargets[0].rectTransform;
+            rect.anchoredPosition = Vector2.zero;
+            rect.localRotation = Quaternion.identity;
+            newGamePlusTooltip.gameObject.SetActive(true);
+            tooltipShow.Play(tooltipTargets, null, null, false);
+        }
+        else
+        {
+            tooltipHide.Play(tooltipTargets, null, CloseTooltip, false);
+        }
+    }
+
+    private void CloseTooltip()
+    {
+        newGamePlusTooltip.gameObject.SetActive(false);
+    }
+
+    private void OnDisable() => ResetTooltip();
+
+    private void ResetTooltip()
+    {
+        if (tooltipTargets == null) return;
+        tooltipShow.Stop();
+        tooltipHide.Stop();
+        tooltipVisible = false;
+        CloseTooltip();
+    }
+
     /// <summary>
     /// 세이브가 있으면 기존 진행 상황 경고와 초록색 안내를 함께 표시한다.
     /// 세이브가 없으면 확인 팝업을 건너뛰고 새 게임+를 시작한다.
     /// </summary>
-    private bool IsNewGamePlusUnlocked()
-    {
-        return null != parentView && true == parentView.IsNewGamePlusUnlocked();
-    }
-
     private void OnNewGamePlusClicked()
     {
         if (true == isInputBlocked) return;
