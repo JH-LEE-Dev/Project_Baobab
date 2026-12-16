@@ -496,12 +496,6 @@ public static class LocKeys
         public const int consentAgree = 16777319;
         public const int confirm = 16777320;
         public const int consentDisagree = 16777321;
-        public const int creditDeveloper = 16777322;
-        public const int creditMusic = 16777323;
-        public const int creditAdditionalSound = 16777324;
-        public const int creditCapsuleArtwork = 16777325;
-        public const int creditExternalAudio = 16777326;
-        public const int creditSpecialThanks = 16777327;
     }
 
     public static class MenuPopupUI

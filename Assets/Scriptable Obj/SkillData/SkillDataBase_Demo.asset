@@ -534,7 +534,7 @@ MonoBehaviour:
     - skillCommandType: 35
       amountCurve:
         type: 3
-        baseValue: 10
+        baseValue: 15
         manualValues: []
     prerequisiteSkills: 15000000
   - skillType: 23

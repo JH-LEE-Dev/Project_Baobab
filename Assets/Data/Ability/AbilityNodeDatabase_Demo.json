@@ -3,6 +3,7 @@
         {
             "skillType": "AxeDamage1",
             "nameLocId": 101,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 0,
@@ -12,6 +13,7 @@
         {
             "skillType": "AxeDurability1",
             "nameLocId": 103,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 0,
@@ -28,6 +30,7 @@
         {
             "skillType": "Stamina1",
             "nameLocId": 105,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -5,
@@ -44,6 +47,7 @@
         {
             "skillType": "LogValue1",
             "nameLocId": 107,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 3,
@@ -60,6 +64,7 @@
         {
             "skillType": "MovementSpeed",
             "nameLocId": 109,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -7,
@@ -76,6 +81,7 @@
         {
             "skillType": "FatigueMaxIncrease1",
             "nameLocId": 113,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -3,
@@ -92,6 +98,7 @@
         {
             "skillType": "FatigueMaxIncrease2",
             "nameLocId": 115,
+            "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": -5,
@@ -108,6 +115,7 @@
         {
             "skillType": "FatigueMaxIncrease3",
             "nameLocId": 117,
+            "descriptionLocId": 0,
             "levelBadge": "III",
             "requiredPrestigeLevel": 0,
             "gridX": -7,
@@ -124,6 +132,7 @@
         {
             "skillType": "WideGreenForestOvergrowth",
             "nameLocId": 121,
+            "descriptionLocId": 0,
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
             "gridX": 7,
@@ -140,6 +149,7 @@
         {
             "skillType": "WoodenTransportBoxExpansion1",
             "nameLocId": 123,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 5,
@@ -156,6 +166,7 @@
         {
             "skillType": "InventoryExpansion1",
             "nameLocId": 125,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 9,
@@ -172,6 +183,7 @@
         {
             "skillType": "WoodenTransportBoxExpansion2",
             "nameLocId": 127,
+            "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": 7,
@@ -188,6 +200,7 @@
         {
             "skillType": "LogCapacityIncrease1",
             "nameLocId": 129,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 5,
@@ -204,6 +217,7 @@
         {
             "skillType": "LogCapacityIncrease2",
             "nameLocId": 131,
+            "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": 7,
@@ -220,6 +234,7 @@
         {
             "skillType": "SawmillLogStorageExpansion1",
             "nameLocId": 133,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 5,
@@ -236,6 +251,7 @@
         {
             "skillType": "LogProcessingSpeed1",
             "nameLocId": 135,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 7,
@@ -252,6 +268,7 @@
         {
             "skillType": "SawmillLogStorageExpansion2",
             "nameLocId": 137,
+            "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": 7,
@@ -268,6 +285,7 @@
         {
             "skillType": "PowerSupply",
             "nameLocId": 139,
+            "descriptionLocId": 0,
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
             "gridX": 9,
@@ -284,6 +302,7 @@
         {
             "skillType": "LogProcessingSpeed2",
             "nameLocId": 141,
+            "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": 9,
@@ -300,6 +319,7 @@
         {
             "skillType": "BountifulTree1",
             "nameLocId": 143,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 5,
@@ -316,6 +336,7 @@
         {
             "skillType": "GoldTreeChance",
             "nameLocId": 145,
+            "descriptionLocId": 0,
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
             "gridX": 9,
@@ -332,6 +353,7 @@
         {
             "skillType": "PickupRange1",
             "nameLocId": 147,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -5,
@@ -348,6 +370,7 @@
         {
             "skillType": "LogValue2",
             "nameLocId": 149,
+            "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": 7,
@@ -364,6 +387,7 @@
         {
             "skillType": "BountifulTree2",
             "nameLocId": 151,
+            "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": 9,
@@ -380,6 +404,7 @@
         {
             "skillType": "Shockwave1",
             "nameLocId": 153,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 0,
@@ -396,6 +421,7 @@
         {
             "skillType": "AxeDamage2",
             "nameLocId": 155,
+            "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": 0,
@@ -412,6 +438,7 @@
         {
             "skillType": "AxeAttackSpeed1",
             "nameLocId": 157,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 2,
@@ -428,6 +455,7 @@
         {
             "skillType": "ShockwaveDamage1",
             "nameLocId": 163,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -2,
@@ -444,6 +472,7 @@
         {
             "skillType": "ShockwaveRange1",
             "nameLocId": 165,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 2,
@@ -460,6 +489,7 @@
         {
             "skillType": "Shockwave2",
             "nameLocId": 169,
+            "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": 0,
@@ -476,6 +506,7 @@
         {
             "skillType": "ShockwaveDamage2",
             "nameLocId": 171,
+            "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": -2,
@@ -492,6 +523,7 @@
         {
             "skillType": "ShockwaveRange2",
             "nameLocId": 173,
+            "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
             "gridX": 2,
@@ -508,6 +540,7 @@
         {
             "skillType": "EfficientMovement1",
             "nameLocId": 175,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -9,
@@ -524,6 +557,7 @@
         {
             "skillType": "SteelAxe1",
             "nameLocId": 179,
+            "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -2,

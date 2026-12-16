@@ -114,7 +114,7 @@ public class EndingCreditRoll : MonoBehaviour
 
     /// <summary>
     /// 크레딧이 보통 속도로 흐르는 데 걸릴 초를 미리 잰다(엔딩 시작 때 스테이지 경계를 정하려고). 패널을 같은 프레임 안에서만 잠깐 켜고 끄므로 그려지지 않는다.
-    /// SlideIn과 같은 순서로 제목 문구를 넣고 배치한다.
+    /// SlideIn과 같은 순서로 패널을 활성화하고 배치한다.
     /// </summary>
     public float MeasureScrollSeconds()
     {
@@ -122,7 +122,6 @@ public class EndingCreditRoll : MonoBehaviour
 
         bool bWasActive = panel.gameObject.activeSelf;
         panel.gameObject.SetActive(true);
-        CreditHeadings.Apply(contentRoot, FindAnyObjectByType<LocalizationManager>());
         LayoutRebuilder.ForceRebuildLayoutImmediate(contentRoot);
         float seconds = (viewport.rect.height + contentRoot.rect.height) / scrollSpeed;
         panel.gameObject.SetActive(bWasActive);
@@ -135,7 +134,6 @@ public class EndingCreditRoll : MonoBehaviour
         if (null == panel) return null;
 
         panel.gameObject.SetActive(true);
-        CreditHeadings.Apply(contentRoot, FindAnyObjectByType<LocalizationManager>());
         ResetContent();
         KillPanelTween();
         panel.anchoredPosition = new Vector2(GetPanelWidth(), 0f);

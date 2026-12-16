@@ -52,7 +52,7 @@ public class UI_Credit : MonoBehaviour, IUIDepthCloseable
         }
     }
 
-    public void PlayCredit(LocalizationManager localization = null)
+    public void PlayCredit()
     {
         gameObject.SetActive(true);
         depthController?.RegisterView(this);
@@ -65,7 +65,6 @@ public class UI_Credit : MonoBehaviour, IUIDepthCloseable
         }
 
         if (null == contentRoot) return;
-        CreditHeadings.Apply(contentRoot, localization);
 
         // ContentSizeFitter가 사이즈를 즉시 계산하도록 강제 업데이트
         UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(contentRoot);
