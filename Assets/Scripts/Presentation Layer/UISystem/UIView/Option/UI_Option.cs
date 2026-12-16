@@ -2494,7 +2494,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         {
             string _txt = string.Empty;
             if (null != locManager) _txt = locManager.GetText(LocKeys.OptionUI.resetToDefault);
-            if (true == string.IsNullOrEmpty(_txt)) _txt = "기본 값으로 초기화";
+            if (true == string.IsNullOrEmpty(_txt)) _txt = "기본값으로 초기화";
             resetAllBindingsButton.SetText(_txt);
         }
 

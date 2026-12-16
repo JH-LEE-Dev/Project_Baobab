@@ -1255,7 +1255,7 @@ public class UI_TutorialQuest : MonoBehaviour
             string _text = localizationManager.GetText("ReceiveMoney_Title");
             if (false == string.IsNullOrEmpty(_text)) return _text;
         }
-        return "정산된 금액을 받아가세요!";
+        return "정산된 금액을 받아 가세요!";
     }
 
     private string GetUpgradeAxeTitle()

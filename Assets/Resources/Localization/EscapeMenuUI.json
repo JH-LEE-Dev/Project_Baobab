@@ -52,7 +52,7 @@
     {
       "id": 3,
       "key": "MainMenu",
-      "kr": "메인메뉴",
+      "kr": "메인 메뉴",
       "en": "Main Menu",
       "zhHans": "主菜单",
       "zhHant": "主菜單",
@@ -76,7 +76,7 @@
     {
       "id": 4,
       "key": "ExitGame",
-      "kr": "게임종료",
+      "kr": "게임 종료",
       "en": "Quit Game",
       "zhHans": "退出游戏",
       "zhHant": "退出遊戲",

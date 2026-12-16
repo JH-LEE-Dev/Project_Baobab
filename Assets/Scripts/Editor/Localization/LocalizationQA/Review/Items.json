@@ -7916,7 +7916,7 @@
             "contextGuid": "9ebf378887fd90d49a073c3a90cce74c",
             "contextPath": "UI_Credits/ContentRoot/Core Team/Detail",
             "contextDepth": 1,
-            "defaultText": "HiddenStage Games",
+            "defaultText": "HiddenStageGames",
             "ignored": true
         },
         {
@@ -7979,7 +7979,7 @@
             "contextGuid": "9ebf378887fd90d49a073c3a90cce74c",
             "contextPath": "UI_Credits/ContentRoot/Special Thanks/Title",
             "contextDepth": 1,
-            "defaultText": "SpecialThanks",
+            "defaultText": "Special Thanks",
             "ignored": true
         },
         {

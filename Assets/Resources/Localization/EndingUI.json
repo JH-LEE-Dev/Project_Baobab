@@ -28,7 +28,7 @@
     {
       "id": 2,
       "key": "EndingPlayTime",
-      "kr": "플레이 시간 : {0}",
+      "kr": "플레이 시간: {0}",
       "en": "Play Time: {0}",
       "zhHans": "游玩时间：{0}",
       "zhHant": "遊玩時間：{0}",
@@ -52,7 +52,7 @@
     {
       "id": 3,
       "key": "EndingExhaustCount",
-      "kr": "탈진 횟수 : {0}",
+      "kr": "탈진 횟수: {0}",
       "en": "Times Exhausted: {0}",
       "zhHans": "力竭次数：{0}",
       "zhHant": "力竭次數：{0}",
@@ -76,7 +76,7 @@
     {
       "id": 4,
       "key": "EndingTreesFelled",
-      "kr": "벌목한 나무 개수 : {0}",
+      "kr": "벌목한 나무 개수: {0}",
       "en": "Trees Felled: {0}",
       "zhHans": "砍伐树木数：{0}",
       "zhHant": "砍伐樹木數：{0}",
@@ -100,7 +100,7 @@
     {
       "id": 5,
       "key": "EndingGemTrees",
-      "kr": "발견한 황금 / 다이아 / 프리즘 나무 개수 : {0}",
+      "kr": "발견한 황금 / 다이아 / 프리즘 나무 개수: {0}",
       "en": "Gold / Diamond / Prism Trees Found: {0}",
       "zhHans": "发现的黄金 / 钻石 / 棱镜树数量：{0}",
       "zhHant": "發現的黃金 / 鑽石 / 稜鏡樹數量：{0}",
@@ -124,7 +124,7 @@
     {
       "id": 6,
       "key": "EndingMostVisited",
-      "kr": "가장 많이 방문한 지역 : {0}",
+      "kr": "가장 많이 방문한 지역: {0}",
       "en": "Most Visited Area: {0}",
       "zhHans": "到访最多的区域：{0}",
       "zhHant": "造訪最多的區域：{0}",
