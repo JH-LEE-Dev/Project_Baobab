@@ -69,6 +69,10 @@ public class UI_MainMenuButton : Selectable,
     [SerializeField] private bool clickShadowGlow = true;
     [SerializeField] private Ease clickShadowEase = Ease.OutQuad;
 
+    [Header("Locked Settings (잠긴 버튼: 회색, 누르면 빨간 번쩍만)")]
+    [SerializeField, Tooltip("잠겼을 때 글자와 ◆의 색(원래 색 대신 이 색, 투명도는 원래 값 유지)")]
+    private Color lockedColor = new Color(0.5f, 0.5f, 0.5f, 1f);
+
     [Header("Maintain (Toggled) Settings")]
     [SerializeField] private bool isToggledButton = false; 
     [SerializeField] private float maintainRotationDuration = 1.5f; 
@@ -113,13 +117,19 @@ public class UI_MainMenuButton : Selectable,
     private bool isHovered = false;
     private bool isPointerHovered = false;
     private bool isRaycastFitPending;
+    private bool isLocked = false;
+    private bool hasOriginalColors = false;
+    private Color textOriginalColor = Color.white;
+    private Color dotOriginalColor = Color.white;
 
     public bool IsPointerHovered => isPointerHovered;
+    public bool IsLocked => isLocked;
 
     // 지연 호출 트윈 핸들 (중복 실행 방지 및 킬 관리용)
     private Tween delayedDisappearTween;
     private Tween delayedClickActionTween;
     private Tween delayedManualDisappearTween;
+    private Tween lockedFlashReturnTween;
 
     // 델리게이트 캐싱 (GC Alloc 방지)
     private TweenCallback onAppearCompleteCallback;
@@ -131,6 +141,7 @@ public class UI_MainMenuButton : Selectable,
     private TweenCallback invokeOnClickActionCallback;
     private TweenCallback playDisappearImmediateCallback;
     private TweenCallback invokeManualDisappearCallback;
+    private TweenCallback returnFromLockedFlashCallback;
 
     private DOGetter<Color> getDotShadowColor;
     private DOSetter<Color> setDotShadowColor;
@@ -158,6 +169,7 @@ public class UI_MainMenuButton : Selectable,
         invokeOnClickActionCallback = InvokeOnClickAction;
         playDisappearImmediateCallback = PlayDisappearImmediate;
         invokeManualDisappearCallback = InvokeManualDisappearAction;
+        returnFromLockedFlashCallback = ReturnFromLockedFlash;
 
         getDotShadowColor = GetDotShadowColor;
         setDotShadowColor = SetDotShadowColor;
@@ -335,6 +347,32 @@ public class UI_MainMenuButton : Selectable,
         }
     }
 
+    /// <summary>
+    /// 잠금 상태를 정합니다. 잠기면 글자와 ◆가 회색이 되고, 눌러도 빨간 그림자만 번쩍일 뿐 클릭 동작·퇴장 연출은 하지 않습니다.
+    /// </summary>
+    public void SetLocked(bool _locked)
+    {
+        EnsureTargetComponents();
+
+        if (false == hasOriginalColors)
+        {
+            if (null != targetTextComponent) textOriginalColor = targetTextComponent.color;
+            if (null != dotGraphicComponent) dotOriginalColor = dotGraphicComponent.color;
+            hasOriginalColors = true;
+        }
+
+        isLocked = _locked;
+
+        if (null != targetTextComponent) targetTextComponent.color = true == _locked ? WithAlpha(lockedColor, textOriginalColor.a) : textOriginalColor;
+        if (null != dotGraphicComponent) dotGraphicComponent.color = true == _locked ? WithAlpha(lockedColor, dotOriginalColor.a) : dotOriginalColor;
+    }
+
+    private static Color WithAlpha(Color _color, float _alpha)
+    {
+        _color.a = _alpha;
+        return _color;
+    }
+
     public void Release()
     {
         onClickAction = null;
@@ -396,6 +434,8 @@ public class UI_MainMenuButton : Selectable,
         if (null != textTarget) textTarget.DOKill();
         if (null != dotUIEffect) DOTween.Kill(dotUIEffect);
         if (null != textUIEffect) DOTween.Kill(textUIEffect);
+        if (null != lockedFlashReturnTween && true == lockedFlashReturnTween.IsActive()) lockedFlashReturnTween.Kill();
+        lockedFlashReturnTween = null;
     }
 
     public void PlayAppearMotion(float _delay = 0f)
@@ -652,7 +692,14 @@ public class UI_MainMenuButton : Selectable,
     public void OnPointerClick(PointerEventData _eventData)
     {
         if (true == isClicked || true == isDisappearing || true == isAppearing) return;
-        
+
+        if (true == isLocked)
+        {
+            Sound.PlayUI(SoundID.MainClick);
+            PlayLockedClickFlash();
+            return;
+        }
+
         isClicked = true;
 
         PlayClickShadowMotion();
@@ -667,6 +714,31 @@ public class UI_MainMenuButton : Selectable,
     {
         TweenShadow(dotUIEffect, getDotShadowColor, setDotShadowColor, clickShadowColor, clickShadowGlow, clickDuration, clickShadowEase);
         TweenShadow(textUIEffect, getTextShadowColor, setTextShadowColor, clickShadowColor, clickShadowGlow, clickDuration, clickShadowEase);
+    }
+
+    // 잠긴 버튼: 그림자가 빨갛게 번쩍였다가 지금 호버 상태의 색으로 돌아온다.
+    private void PlayLockedClickFlash()
+    {
+        float _half = clickDuration * 0.5f;
+        TweenShadow(dotUIEffect, getDotShadowColor, setDotShadowColor, disabledClickShadowColor, clickShadowGlow, _half, clickShadowEase);
+        TweenShadow(textUIEffect, getTextShadowColor, setTextShadowColor, disabledClickShadowColor, clickShadowGlow, _half, clickShadowEase);
+
+        if (null != lockedFlashReturnTween && true == lockedFlashReturnTween.IsActive()) lockedFlashReturnTween.Kill();
+        lockedFlashReturnTween = DOVirtual.DelayedCall(_half, returnFromLockedFlashCallback);
+    }
+
+    private void ReturnFromLockedFlash()
+    {
+        lockedFlashReturnTween = null;
+        if (true == isClicked || true == isDisappearing || true == isAppearing || true == isMaintained) return;
+
+        Color _color = true == isHovered ? hoverShadowColor : unhoverShadowColor;
+        bool _glow = true == isHovered ? hoverShadowGlow : unhoverShadowGlow;
+        float _duration = true == isHovered ? hoverDuration : unhoverDuration;
+        Ease _ease = true == isHovered ? hoverShadowEase : unhoverEase;
+
+        TweenShadow(dotUIEffect, getDotShadowColor, setDotShadowColor, _color, _glow, _duration, _ease);
+        TweenShadow(textUIEffect, getTextShadowColor, setTextShadowColor, _color, _glow, _duration, _ease);
     }
 
     private void HandleClickSequence()
