@@ -1,0 +1,610 @@
+== 넓은 초록 숲 30초 (3판: nv_lift_P1, nv_lift_P11, nv_lift_P21)
+  게임 루프(PlayerLoop) 평균 ms : 8.66 / 9.16 / 8.72   -> 중앙값 8.72, 폭 0.51
+  게임 루프 중앙 · 상위5% · 상위1% : 7.93 · 14.13 · 18.12 / 8.50 · 14.47 · 19.54 / 8.24 · 13.31 · 15.76
+  그리기(프레임당) 셰이더 전환 : 258 / 273 / 300 | 그리기 호출 : 1379 / 1420 / 1692 | 삼각형 : 44245 / 46569 / 50386
+  할당(프레임당 바이트, 에디터 포함) : 9303 / 16718 / 9806
+  묶음별 ms/프레임:
+    render(PlayModeView)   3.305 / 3.780 / 3.577   -> 중앙값 3.577
+    Update                 1.280 / 1.286 / 1.224   -> 중앙값 1.280
+    LateUpdate             0.984 / 1.028 / 0.981   -> 중앙값 0.984
+    FixedUpdate            0.033 / 0.038 / 0.038   -> 중앙값 0.038
+    Coroutines             0.081 / 0.094 / 0.083   -> 중앙값 0.083
+    Physics2D              0.024 / 0.023 / 0.022   -> 중앙값 0.023
+    Canvas                 1.240 / 1.061 / 1.091   -> 중앙값 1.091
+    UGUI batches           1.187 / 1.006 / 1.040   -> 중앙값 1.040
+    Layout                 0.022 / 0.010 / 0.015   -> 중앙값 0.015
+  스크립트별 ms/프레임(자식 포함, 판 평균 큰 순, 목록에 없던 판은 빈칸):
+    PresentationLayer.VFX::VFX_OverheatEmber.LateUpdate()            0.257 / 0.263 / 0.255
+    EnvironmentSystem.Update()                                       0.194 / 0.221 / 0.199
+    LogItemController.Update()                                       0.185 / 0.225 / 0.175
+    LumberBoy.Pickup.LogItemsUpdate                                  0.183 / 0.219 / 0.172
+    EmberItemController.Update()                                     0.083 / 0.091 / 0.100
+    Boomerang.Update()                                               0.082 / 0.096 / 0.081
+    PresentationLayer.VFX::VFX_OverheatEmberOneShot.LateUpdate()     0.053 / 0.066 / 0.068
+    LumberBoy.Chop.TreeDead                                          0.047 / 0.056 / 0.050
+    PresentationLayer.VFX::VFX_CampfireFlame.LateUpdate()            0.052 / 0.049 / 0.050
+    AudioManager.LateUpdate()                                        0.046 / 0.053 / 0.045
+    Character.Update()                                               0.042 / 0.044 / 0.040
+    PresentationLayer.VFX::VFX_OverheatAura.LateUpdate()             0.041 / 0.041 / 0.040
+    CroppedAreaFitter.LateUpdate()                                   0.040 / 0.039 / 0.037
+    StageCloudRain.LateUpdate()                                      0.043 / 0.034 / 0.033
+    HUD_Stemina.Update()                                             0.032 / 0.033 / 0.030
+    Character.FixedUpdate()                                          0.027 / 0.032 / 0.032
+    HUD_BuffBar.Update()                                             0.033 / 0.027 / 0.029
+    SteamManager.Update()                                            0.029 / 0.030 / 0.028
+    LumberBoy.Pickup.LogAcquired                                     0.027 / 0.036 / 0.021
+    LumberBoy.Chop.SpawnLogs                                         0.022 / 0.028 / 0.025
+    InDungeonObjectManager.QuakeRoutine() [Coroutine: MoveNext]      0.024 / 0.025 / 0.024
+    EnvironmentObjManager.Update()                                   0.025 / 0.024 / 0.023
+    PresentationLayer.UISystem.CustomNumber::CurrencyCounterShadow.L 0.022 / 0.024 / 0.022
+    Project_Baobab.Presentation.EnvironmentSystem::EnvironmentPartic 0.022 / 0.023 / 0.022
+    OffroadContainer.Update()                                        0.029 / 0.011 / 0.017
+    LumberBoy.Pickup.UnitItemAcquired                                0.017 / 0.022 / 0.013
+    PresentationLayer.VFX::VFX_Haste.LateUpdate()                    0.016 / 0.016 / 0.017
+    BeltObj.LateUpdate()                                             0.015 / 0.015 / 0.015
+    HUD_RelicSkillGauge.Update()                                     0.014 / 0.014 / 0.014
+    Drone.Update()                                                   0.013 / 0.014 / 0.013
+    ResidueDriver.LateUpdate()                                       0.012 / 0.013 / 0.014
+    UI_MainMenuBackground.Update()                                   0.013 / 0.013 / 0.011
+    UI_Storage.Update()                                              0.020 / 0.004 / 0.011
+    PresentationLayer.VFX::VFX_RestAreaPlus.Update()                 0.013 / 0.010 / 0.012
+    VFXPoolInstanceHelper.OnParticleSystemStopped()                  0.010 / 0.012 / 0.011
+    AttackComponent.Update()                                         0.011 / 0.011 / 0.010
+    LumberBoy.Pickup.DetectTick                                      0.008 / 0.010 / 0.012
+    OffroadVehicleObj.Update()                                       0.008 / 0.009 / 0.008
+    HUD_ShieldHPBar.LateUpdate()                                     0.008 / 0.007 / 0.010
+    InDungeonObjectManager.SporeBigExplosionRoutine() [Coroutine: Mo 0.007 / 0.010 / 0.008
+    Drone.LateUpdate()                                               0.008 / 0.008 / 0.008
+    PresentationLayer.UISystem.UIView.HUD.Equipment::HUD_HeatSparks. 0.008 / 0.009 / 0.007
+    UIView_HUD.Update()                                              0.008 / 0.008 / 0.007
+    PresentationLayer.VFX::VFX_GemTierBurst.LateUpdate()             0.006 / 0.011 / 0.006
+    Boomerang.LateUpdate()                                           0.007 / 0.007 / 0.008
+    InDungeonObjectManager.MeteorShowerRoutine() [Coroutine: MoveNex 0.006 / 0.009 / 0.007
+    PresentationLayer.VFX::VFX_StarRain.LateUpdate()                 0.007 / 0.007 / 0.007
+    LumberBoy.Pickup.LogPoolRelease                                  0.007 / 0.009 / 0.005
+    PresentationLayer.VFX::VFX_SporeBigExplosion.LateUpdate()        0.006 / 0.007 / 0.007
+    BlastFurnaceManager.Update()                                     0.007 / 0.006 / 0.006
+    SpriteUvBoundarySetter.LateUpdate()                              0.006 / 0.007 / 0.006
+    StageWindPetals.LateUpdate()                                     0.006 / 0.007 / 0.006
+    Character.LateUpdate()                                           0.006 / 0.006 / 0.005
+    PresentationLayer.VFX::VFX_GemLogPickup.LateUpdate()             0.006 / 0.006 / 0.005
+    AudioManager.FadeOutRoutine() [Coroutine: MoveNext]              0.005 / 0.006 / 0.005
+    EnvironmentInteractionManager.Update()                           0.005 / 0.005 / 0.005
+    LumberBoy.Chop.TreeRelease                                       0.004 / 0.006 / 0.005
+    PresentationLayer.UISystem.UIView.HUD.DirectionalIndicator::HUD_ 0.003 / 0.007 / 0.005
+    PresentationLayer.VFX::VFX_CriticalImpact.LateUpdate()           0.004 / 0.005 / 0.004
+    InventoryManager.Update()                                        0.003 / 0.006 / 0.004
+    OffroadVehicleObj.LateUpdate()                                   0.004 / 0.004 / 0.004
+    LogProcessingManager.Update()                                    0.004 / 0.004 / 0.004
+    ArmComponent.Update()                                            0.004 / 0.004 / 0.004
+    LumberBoy.Pickup.DetectScan                                      0.003 / 0.004 / 0.005
+    LumberBoy.Pickup.LogSwapState                                    0.003 / 0.006 / 0.003
+    LumberBoy.Pickup.InventoryUIItemAdded                            0.004 / 0.004 / 0.003
+    PresentationLayer.UISystem.UIView.HUD.Equipment::HUD_OverheatMul 0.004 / 0.003 / 0.004
+    BoomerangAfterimage.Update()                                     0.004 / 0.003 / 0.004
+    InputManager.Update()                                            0.004 / 0.004 / 0.003
+    LogCutter.Update()                                               0.004 / 0.004 / 0.003
+    PresentationLayer.VFX::VFX_GemLogTrail.LateUpdate()                -   / 0.006 / 0.004
+    PresentationLayer.UISystem::TMPInlineStyleAnimator.Update()      0.003 / 0.003 / 0.003
+    LogInBelt.Update()                                               0.003 / 0.003 / 0.003
+    ShopNPC.Update()                                                 0.003 / 0.003 / 0.003
+    OffroadContainerVComponent.LateUpdate()                          0.003 / 0.003 / 0.003
+    TreeFlashSystemDriver.LateUpdate()                               0.003 / 0.003 / 0.003
+    ItemAuraEffectController.Update()                                  -   / 0.005 / 0.003
+    StaminaRecoverCircle.Update()                                    0.003 /   -   / 0.003
+    UI_InitialSetupPopup.Update()                                    0.003 / 0.003 /   -  
+    PresentationLayer.VFX::TreeSporeDebuffVfxManager.LateUpdate()      -   / 0.006 /   -  
+    ShopNPC.LateUpdate()                                             0.003 /   -   / 0.002
+    ItemAuraEffectController.OnGUI()                                   -   / 0.005 /   -  
+    PresentationLayer.VFX::VFX_OverheatEmber.OnDisable()               -   /   -   / 0.003
+    InDungeonObjectManager.Update()                                  0.002 /   -   /   -  
+    StageCloudShadows.LateUpdate()                                   0.002 /   -   /   -  
+
+== 포자 숲 30초 (3판: nv_lift_P12, nv_lift_P2, nv_lift_P22)
+  게임 루프(PlayerLoop) 평균 ms : 9.82 / 10.04 / 9.63   -> 중앙값 9.82, 폭 0.41
+  게임 루프 중앙 · 상위5% · 상위1% : 9.15 · 15.76 · 20.54 / 9.34 · 16.21 · 22.43 / 8.82 · 16.28 · 22.14
+  그리기(프레임당) 셰이더 전환 : 351 / 391 / 391 | 그리기 호출 : 1031 / 1162 / 1121 | 삼각형 : 52688 / 52994 / 49411
+  할당(프레임당 바이트, 에디터 포함) : 10904 / 11669 / 11094
+  묶음별 ms/프레임:
+    render(PlayModeView)   3.945 / 4.021 / 3.830   -> 중앙값 3.945
+    Update                 1.456 / 1.569 / 1.544   -> 중앙값 1.544
+    LateUpdate             1.069 / 1.121 / 1.026   -> 중앙값 1.069
+    FixedUpdate            0.041 / 0.037 / 0.037   -> 중앙값 0.037
+    Coroutines             0.163 / 0.166 / 0.146   -> 중앙값 0.163
+    Physics2D              0.023 / 0.023 / 0.024   -> 중앙값 0.023
+    Canvas                 1.156 / 1.205 / 1.226   -> 중앙값 1.205
+    UGUI batches           1.101 / 1.152 / 1.175   -> 중앙값 1.152
+    Layout                 0.007 / 0.010 / 0.018   -> 중앙값 0.010
+  스크립트별 ms/프레임(자식 포함, 판 평균 큰 순, 목록에 없던 판은 빈칸):
+    PresentationLayer.VFX::VFX_OverheatEmber.LateUpdate()            0.248 / 0.242 / 0.212
+    EnvironmentSystem.Update()                                       0.222 / 0.225 / 0.206
+    LogItemController.Update()                                       0.202 / 0.201 / 0.178
+    LumberBoy.Pickup.LogItemsUpdate                                  0.200 / 0.198 / 0.176
+    Boomerang.Update()                                               0.100 / 0.107 / 0.089
+    EmberItemController.Update()                                     0.098 / 0.098 / 0.093
+    AudioManager.LateUpdate()                                        0.083 / 0.083 / 0.075
+    StageSporeShieldFx.LateUpdate()                                  0.046 / 0.078 / 0.071
+    LumberBoy.Chop.TreeDead                                          0.059 / 0.069 / 0.052
+    PresentationLayer.VFX::VFX_OverheatEmberOneShot.LateUpdate()     0.062 / 0.060 / 0.055
+    EHealthComponent.Update()                                        0.040 / 0.073 / 0.063
+    InDungeonObjectManager.ShieldExplosionRoutine() [Coroutine: Move 0.057 / 0.055 / 0.053
+    PresentationLayer.VFX::VFX_CampfireFlame.LateUpdate()            0.051 / 0.050 / 0.049
+    HUD_ShieldHPBar.LateUpdate()                                     0.029 / 0.058 / 0.050
+    Character.Update()                                               0.045 / 0.043 / 0.040
+    PresentationLayer.VFX::VFX_OverheatAura.LateUpdate()             0.043 / 0.041 / 0.037
+    CroppedAreaFitter.LateUpdate()                                   0.038 / 0.038 / 0.038
+    SporeExplosionVFX.Update()                                       0.036 / 0.034 / 0.035
+    Character.FixedUpdate()                                          0.035 / 0.031 / 0.031
+    HUD_Stemina.Update()                                             0.033 / 0.033 / 0.031
+    InDungeonObjectManager.QuakeRoutine() [Coroutine: MoveNext]      0.027 / 0.038 / 0.026
+    HUD_BuffBar.Update()                                             0.029 / 0.028 / 0.032
+    LumberBoy.Pickup.LogAcquired                                     0.029 / 0.032 / 0.026
+    SteamManager.Update()                                            0.029 / 0.029 / 0.028
+    LumberBoy.Chop.SpawnLogs                                         0.027 / 0.030 / 0.025
+    Project_Baobab.Presentation.EnvironmentSystem::EnvironmentPartic 0.026 / 0.025 / 0.024
+    EnvironmentObjManager.Update()                                   0.027 / 0.024 / 0.021
+    StageMushroomSpores.Update()                                     0.022 / 0.025 / 0.023
+    PresentationLayer.UISystem.CustomNumber::CurrencyCounterShadow.L 0.023 / 0.022 / 0.021
+    LumberBoy.Pickup.UnitItemAcquired                                0.018 / 0.019 / 0.016
+    PresentationLayer.VFX::VFX_Haste.LateUpdate()                    0.017 / 0.018 / 0.018
+    HUD_RelicSkillGauge.Update()                                     0.015 / 0.017 / 0.013
+    VFXPoolInstanceHelper.OnParticleSystemStopped()                  0.015 / 0.015 / 0.014
+    BeltObj.LateUpdate()                                             0.015 / 0.014 / 0.014
+    PresentationLayer.VFX::VFX_RestAreaPlus.Update()                 0.015 / 0.013 / 0.013
+    ResidueDriver.LateUpdate()                                       0.014 / 0.013 / 0.013
+    OffroadContainer.Update()                                        0.005 / 0.010 / 0.025
+    Drone.Update()                                                   0.014 / 0.013 / 0.012
+    UI_MainMenuBackground.Update()                                   0.013 / 0.013 / 0.013
+    InDungeonObjectManager.SporeBigExplosionRoutine() [Coroutine: Mo 0.014 / 0.012 / 0.008
+    AttackComponent.Update()                                         0.011 / 0.011 / 0.010
+    LumberBoy.Pickup.DetectTick                                      0.011 / 0.010 / 0.011
+    AudioManager.FadeOutRoutine() [Coroutine: MoveNext]              0.010 / 0.010 / 0.009
+    InDungeonObjectManager.MeteorShowerRoutine() [Coroutine: MoveNex 0.007 / 0.007 / 0.012
+    PresentationLayer.UISystem.UIView.HUD.Equipment::HUD_HeatSparks. 0.009 / 0.009 / 0.008
+    UIView_HUD.Update()                                              0.009 / 0.009 / 0.008
+    OffroadVehicleObj.Update()                                       0.009 / 0.008 / 0.008
+    Drone.LateUpdate()                                               0.008 / 0.008 / 0.007
+    PresentationLayer.VFX::VFX_SporeBigExplosion.LateUpdate()        0.010 / 0.008 / 0.004
+    LumberBoy.Pickup.LogPoolRelease                                  0.008 / 0.008 / 0.006
+    Boomerang.LateUpdate()                                           0.007 / 0.007 / 0.007
+    UI_Storage.Update()                                                -   / 0.003 / 0.018
+    PresentationLayer.VFX::VFX_StarRain.LateUpdate()                 0.007 / 0.007 / 0.006
+    PresentationLayer.VFX::VFX_GemTierBurst.LateUpdate()             0.007 / 0.007 / 0.005
+    LumberBoy.Chop.TreeRelease                                       0.006 / 0.007 / 0.006
+    PresentationLayer.UISystem.UIView.HUD.DirectionalIndicator::HUD_ 0.006 / 0.007 / 0.005
+    BlastFurnaceManager.Update()                                     0.006 / 0.006 / 0.005
+    PresentationLayer.VFX::VFX_GemLogPickup.LateUpdate()             0.006 / 0.006 / 0.005
+    PresentationLayer.VFX::VFX_GemLogTrail.LateUpdate()              0.006 / 0.007 / 0.003
+    Character.LateUpdate()                                           0.006 / 0.005 / 0.005
+    SpriteUvBoundarySetter.LateUpdate()                              0.005 / 0.005 / 0.005
+    PresentationLayer.VFX::TreeSporeDebuffVfxManager.LateUpdate()      -   / 0.006 / 0.009
+    EnvironmentInteractionManager.Update()                           0.005 / 0.005 / 0.004
+    LumberBoy.Pickup.DetectScan                                      0.005 / 0.004 / 0.004
+    ArmComponent.Update()                                            0.005 / 0.004 / 0.004
+    OffroadVehicleObj.LateUpdate()                                   0.005 / 0.004 / 0.004
+    InDungeonObjectManager.Update()                                  0.004 / 0.005 / 0.004
+    InventoryManager.Update()                                        0.004 / 0.004 / 0.004
+    TreeFlashSystemDriver.LateUpdate()                               0.004 / 0.004 / 0.004
+    LogProcessingManager.Update()                                    0.004 / 0.004 / 0.004
+    PresentationLayer.UISystem.UIView.HUD.Equipment::HUD_OverheatMul 0.004 / 0.004 / 0.004
+    LumberBoy.Pickup.InventoryUIItemAdded                            0.004 / 0.004 / 0.004
+    InputManager.Update()                                            0.004 / 0.004 / 0.003
+    PresentationLayer.VFX::VFX_CriticalImpact.LateUpdate()           0.004 / 0.003 / 0.004
+    BoomerangAfterimage.Update()                                     0.004 / 0.003 / 0.004
+    LogCutter.Update()                                               0.004 / 0.004 / 0.003
+    LumberBoy.Chop.TreeTileFlush                                     0.003 / 0.005 / 0.003
+    PresentationLayer.UISystem::TMPInlineStyleAnimator.Update()      0.003 / 0.004 / 0.003
+    LumberBoy.Pickup.LogSwapState                                    0.004 /   -   / 0.004
+    LogInBelt.Update()                                               0.003 / 0.003 /   -  
+    ShopNPC.Update()                                                 0.003 /   -   / 0.003
+    PresentationLayer.VFX::VFX_WeakPointHit.LateUpdate()               -   / 0.004 /   -  
+    OffroadContainerVComponent.LateUpdate()                          0.003 /   -   /   -  
+
+== 별뿌리 숲 30초 (3판: nv_lift_P13, nv_lift_P23, nv_lift_P3)
+  게임 루프(PlayerLoop) 평균 ms : 8.68 / 8.26 / 8.35   -> 중앙값 8.35, 폭 0.41
+  게임 루프 중앙 · 상위5% · 상위1% : 7.86 · 13.94 · 17.18 / 7.41 · 13.68 · 18.64 / 7.85 · 13.40 · 16.67
+  그리기(프레임당) 셰이더 전환 : 303 / 310 / 301 | 그리기 호출 : 923 / 944 / 895 | 삼각형 : 47377 / 47814 / 43989
+  할당(프레임당 바이트, 에디터 포함) : 9679 / 9763 / 9828
+  묶음별 ms/프레임:
+    render(PlayModeView)   3.473 / 3.362 / 3.290   -> 중앙값 3.362
+    Update                 1.288 / 1.211 / 1.300   -> 중앙값 1.288
+    LateUpdate             1.039 / 0.999 / 0.948   -> 중앙값 0.999
+    FixedUpdate            0.030 / 0.028 / 0.028   -> 중앙값 0.028
+    Coroutines             0.097 / 0.101 / 0.085   -> 중앙값 0.097
+    Physics2D              0.022 / 0.021 / 0.025   -> 중앙값 0.022
+    Canvas                 1.141 / 0.993 / 1.174   -> 중앙값 1.141
+    UGUI batches           1.088 / 0.942 / 1.122   -> 중앙값 1.088
+    Layout                 0.017 / 0.009 / 0.025   -> 중앙값 0.017
+  스크립트별 ms/프레임(자식 포함, 판 평균 큰 순, 목록에 없던 판은 빈칸):
+    EnvironmentSystem.Update()                                       0.209 / 0.201 / 0.200
+    PresentationLayer.VFX::VFX_OverheatEmber.LateUpdate()            0.168 / 0.170 / 0.161
+    LogItemController.Update()                                       0.161 / 0.157 / 0.140
+    LumberBoy.Pickup.LogItemsUpdate                                  0.159 / 0.156 / 0.138
+    Boomerang.Update()                                               0.074 / 0.068 / 0.067
+    EmberItemController.Update()                                     0.065 / 0.074 / 0.060
+    PresentationLayer.VFX::VFX_ConstellationNova.LateUpdate()        0.067 / 0.073 / 0.058
+    LumberBoy.Chop.TreeDead                                          0.053 / 0.051 / 0.044
+    AudioManager.LateUpdate()                                        0.045 / 0.045 / 0.041
+    PresentationLayer.VFX::VFX_CampfireFlame.LateUpdate()            0.046 / 0.037 / 0.045
+    PresentationLayer.VFX::VFX_OverheatEmberOneShot.LateUpdate()     0.040 / 0.053 / 0.035
+    TreeStarMarkGroundAnimator.Update()                              0.046 / 0.044 / 0.036
+    Character.Update()                                               0.043 / 0.040 / 0.041
+    ConstellationDottedLine.LateUpdate()                             0.042 / 0.044 / 0.035
+    PresentationLayer.VFX::VFX_OverheatAura.LateUpdate()             0.042 / 0.036 / 0.041
+    CroppedAreaFitter.LateUpdate()                                   0.039 / 0.038 / 0.040
+    StageDecoBreath.Update()                                         0.036 / 0.039 / 0.034
+    HUD_BuffBar.Update()                                             0.036 / 0.032 / 0.038
+    HUD_Stemina.Update()                                             0.031 / 0.028 / 0.030
+    SteamManager.Update()                                            0.029 / 0.028 / 0.028
+    LumberBoy.Pickup.LogAcquired                                     0.025 / 0.025 / 0.024
+    Project_Baobab.Presentation.EnvironmentSystem::EnvironmentPartic 0.025 / 0.024 / 0.024
+    Character.FixedUpdate()                                          0.025 / 0.023 / 0.023
+    PresentationLayer.VFX::TreeSporeDebuffVfxManager.LateUpdate()    0.039 / 0.009 / 0.023
+    OffroadContainer.Update()                                        0.024 / 0.009 / 0.036
+    PresentationLayer.UISystem.CustomNumber::CurrencyCounterShadow.L 0.023 / 0.021 / 0.022
+    EnvironmentObjManager.Update()                                   0.023 / 0.021 / 0.021
+    InDungeonObjectManager.QuakeRoutine() [Coroutine: MoveNext]      0.021 / 0.026 / 0.016
+    LumberBoy.Chop.SpawnLogs                                         0.019 / 0.017 / 0.015
+    PresentationLayer.VFX::VFX_BarrierSpark.LateUpdate()             0.016 / 0.019 / 0.016
+    LumberBoy.Pickup.UnitItemAcquired                                0.016 / 0.016 / 0.016
+    PresentationLayer.VFX::VFX_Haste.LateUpdate()                    0.017 / 0.017 / 0.013
+    BeltObj.LateUpdate()                                             0.015 / 0.013 / 0.014
+    PresentationLayer.VFX::ConstellationPixelLaser.MutualSimultaneou 0.014 / 0.015 / 0.013
+    InDungeonObjectManager.ConstellationBlastRoutine() [Coroutine: M 0.016 / 0.013 / 0.012
+    InDungeonObjectManager.ConstellationManifestRoutine() [Coroutine 0.014 / 0.014 / 0.011
+    HUD_RelicSkillGauge.Update()                                     0.014 / 0.013 / 0.012
+    Drone.Update()                                                   0.013 / 0.012 / 0.013
+    PresentationLayer.VFX::VFX_RestAreaPlus.Update()                 0.014 / 0.010 / 0.012
+    UI_MainMenuBackground.Update()                                   0.013 / 0.011 / 0.012
+    VFXPoolInstanceHelper.OnParticleSystemStopped()                  0.012 / 0.013 / 0.010
+    ResidueDriver.LateUpdate()                                       0.010 / 0.012 / 0.012
+    UI_Storage.Update()                                              0.007 /   -   / 0.027
+    AttackComponent.Update()                                         0.010 / 0.010 / 0.010
+    UIView_HUD.Update()                                              0.009 / 0.009 / 0.008
+    InDungeonObjectManager.Update()                                  0.009 / 0.008 / 0.007
+    OffroadVehicleObj.Update()                                       0.008 / 0.008 / 0.008
+    Drone.LateUpdate()                                               0.008 / 0.007 / 0.008
+    PresentationLayer.UISystem.UIView.HUD.Equipment::HUD_HeatSparks. 0.008 / 0.007 / 0.007
+    PresentationLayer.VFX::VFX_BrandStarWrap.LateUpdate()            0.014 / 0.004 /   -  
+    Boomerang.LateUpdate()                                           0.006 / 0.006 / 0.006
+    BlastFurnaceManager.Update()                                     0.006 / 0.006 / 0.006
+    PresentationLayer.VFX::VFX_BarrierShatter.LateUpdate()           0.006 / 0.006 / 0.006
+    QuestIndicator.LateUpdate()                                      0.007 / 0.006 / 0.004
+    LumberBoy.Chop.TreeRelease                                       0.006 / 0.006 / 0.005
+    LumberBoy.Pickup.LogPoolRelease                                  0.006 / 0.006 / 0.005
+    PresentationLayer.VFX::VFX_StarRain.LateUpdate()                 0.006 / 0.005 / 0.006
+    LumberBoy.Pickup.DetectTick                                      0.006 / 0.006 / 0.005
+    InDungeonObjectManager.MeteorShowerRoutine() [Coroutine: MoveNex 0.005 / 0.005 / 0.006
+    InDungeonObjectManager.SporeBigExplosionRoutine() [Coroutine: Mo 0.005 / 0.006 / 0.005
+    Character.LateUpdate()                                           0.005 / 0.005 / 0.005
+    TreeStarMarkAnimatorDriver.Update()                              0.005 / 0.005 / 0.005
+    SpriteUvBoundarySetter.LateUpdate()                              0.005 / 0.005 / 0.005
+    PresentationLayer.VFX::VFX_GemTierBurst.LateUpdate()             0.005 / 0.004 / 0.005
+    HUD_ShieldHPBar.LateUpdate()                                     0.004 / 0.006 / 0.003
+    PresentationLayer.VFX::VFX_BrandStampBurst.LateUpdate()          0.004 / 0.005 / 0.004
+    PresentationLayer.UISystem.UIView.HUD.DirectionalIndicator::HUD_ 0.005 / 0.007 /   -  
+    OffroadVehicleObj.LateUpdate()                                   0.004 / 0.004 / 0.004
+    LogProcessingManager.Update()                                    0.004 / 0.004 / 0.004
+    ArmComponent.Update()                                            0.004 / 0.004 / 0.004
+    PresentationLayer.VFX::VFX_GemLogPickup.LateUpdate()             0.004 / 0.004 / 0.004
+    AudioManager.FadeOutRoutine() [Coroutine: MoveNext]              0.004 / 0.005 / 0.003
+    EnvironmentInteractionManager.Update()                           0.004 / 0.004 / 0.004
+    InputManager.Update()                                            0.004 / 0.004 / 0.004
+    LumberBoy.Pickup.InventoryUIItemAdded                            0.004 / 0.003 / 0.004
+    StageForestBreath.Update()                                       0.003 / 0.004 / 0.004
+    PresentationLayer.VFX::VFX_SporeBigExplosion.LateUpdate()          -   / 0.007 / 0.004
+    LogCutter.Update()                                               0.004 / 0.003 / 0.003
+    PresentationLayer.UISystem::TMPInlineStyleAnimator.Update()      0.003 / 0.003 / 0.003
+    PresentationLayer.UISystem.UIView.HUD.Equipment::HUD_OverheatMul   -   / 0.004 / 0.003
+    ItemAuraEffectController.Update()                                0.003 /   -   / 0.003
+    BoomerangAfterimage.Update()                                     0.003 / 0.003 /   -  
+    StaminaRecoverCircle.Update()                                      -   /   -   / 0.003
+
+== 마그마 숲 30초 (3판: nv_lift_P14, nv_lift_P24, nv_lift_P4)
+  게임 루프(PlayerLoop) 평균 ms : 9.33 / 8.84 / 9.05   -> 중앙값 9.05, 폭 0.49
+  게임 루프 중앙 · 상위5% · 상위1% : 8.86 · 13.88 · 19.45 / 8.44 · 12.47 · 16.17 / 8.52 · 13.68 · 17.06
+  그리기(프레임당) 셰이더 전환 : 342 / 356 / 370 | 그리기 호출 : 992 / 998 / 1087 | 삼각형 : 49607 / 50480 / 51397
+  할당(프레임당 바이트, 에디터 포함) : 11608 / 10932 / 11402
+  묶음별 ms/프레임:
+    render(PlayModeView)   4.051 / 3.743 / 4.015   -> 중앙값 4.015
+    Update                 1.409 / 1.352 / 1.302   -> 중앙값 1.352
+    LateUpdate             0.983 / 0.910 / 0.952   -> 중앙값 0.952
+    FixedUpdate            0.035 / 0.033 / 0.033   -> 중앙값 0.033
+    Coroutines             0.132 / 0.100 / 0.116   -> 중앙값 0.116
+    Physics2D              0.022 / 0.024 / 0.024   -> 중앙값 0.024
+    Canvas                 1.040 / 1.151 / 1.044   -> 중앙값 1.044
+    UGUI batches           0.990 / 1.103 / 0.995   -> 중앙값 0.995
+    Layout                 0.011 / 0.018 / 0.008   -> 중앙값 0.011
+  스크립트별 ms/프레임(자식 포함, 판 평균 큰 순, 목록에 없던 판은 빈칸):
+    EnvironmentSystem.Update()                                       0.215 / 0.205 / 0.194
+    Boomerang.Update()                                               0.186 / 0.152 / 0.169
+    PresentationLayer.VFX::VFX_OverheatEmber.LateUpdate()            0.159 / 0.127 / 0.149
+    LogItemController.Update()                                       0.090 / 0.105 / 0.092
+    LumberBoy.Pickup.LogItemsUpdate                                  0.089 / 0.104 / 0.091
+    AudioManager.LateUpdate()                                        0.073 / 0.064 / 0.071
+    PresentationLayer.VFX::VFX_CampfireFlame.LateUpdate()            0.050 / 0.047 / 0.045
+    EmberItemController.Update()                                     0.044 / 0.044 / 0.045
+    EnvironmentInteractionManager.Update()                           0.045 / 0.036 / 0.042
+    LumberBoy.Chop.TreeDead                                          0.039 / 0.038 / 0.043
+    Character.Update()                                               0.042 / 0.038 / 0.039
+    PresentationLayer.VFX::VFX_OverheatAura.LateUpdate()             0.041 / 0.043 / 0.033
+    PresentationLayer.VFX::TreeSporeDebuffVfxManager.LateUpdate()    0.022 / 0.054 / 0.041
+    CroppedAreaFitter.LateUpdate()                                   0.038 / 0.037 / 0.036
+    InDungeonObjectManager.QuakeRoutine() [Coroutine: MoveNext]      0.041 / 0.025 / 0.027
+    HUD_Stemina.Update()                                             0.032 / 0.032 / 0.028
+    HUD_BuffBar.Update()                                             0.029 / 0.033 / 0.026
+    SteamManager.Update()                                            0.029 / 0.028 / 0.028
+    HUD_ShieldHPBar.LateUpdate()                                     0.033 / 0.022 / 0.030
+    Character.FixedUpdate()                                          0.029 / 0.028 / 0.027
+    TreeHeatIndicator.Update()                                       0.034 / 0.020 / 0.026
+    Project_Baobab.Presentation.EnvironmentSystem::EnvironmentPartic 0.027 / 0.026 / 0.026
+    PresentationLayer.VFX::VFX_OverheatEmberOneShot.LateUpdate()     0.025 / 0.026 / 0.027
+    PresentationLayer.VFX::VFX_CriticalImpact.LateUpdate()           0.026 / 0.023 / 0.026
+    PresentationLayer.VFX::VFX_TreeBurn.LateUpdate()                 0.027 / 0.019 / 0.025
+    PresentationLayer.UISystem.CustomNumber::CurrencyCounterShadow.L 0.023 / 0.021 / 0.022
+    PresentationLayer.VFX::VFX_Haste.LateUpdate()                    0.018 / 0.019 / 0.018
+    LumberBoy.Pickup.LogAcquired                                     0.017 / 0.020 / 0.017
+    PresentationLayer.VFX::VFX_TreeHeatBurst.LateUpdate()            0.023 / 0.014 / 0.017
+    TreeFadeMask.LateUpdate()                                        0.018 / 0.016 / 0.020
+    TreeObj.BurnRoutine() [Coroutine: MoveNext]                      0.020 / 0.014 / 0.018
+    OffroadContainer.Update()                                        0.014 / 0.022 / 0.010
+    BeltObj.LateUpdate()                                             0.015 / 0.014 / 0.015
+    TreeFlashSystemDriver.LateUpdate()                               0.017 / 0.012 / 0.014
+    HUD_RelicSkillGauge.Update()                                     0.016 / 0.014 / 0.013
+    LumberBoy.Chop.SpawnLogs                                         0.013 / 0.015 / 0.015
+    Drone.Update()                                                   0.013 / 0.013 / 0.013
+    PresentationLayer.VFX::VFX_RestAreaPlus.Update()                 0.014 / 0.012 / 0.012
+    TreeObj.HeatEmitRoutine() [Coroutine: MoveNext]                  0.017 / 0.009 / 0.011
+    UIView_HUD.Update()                                              0.014 / 0.011 / 0.012
+    UI_MainMenuBackground.Update()                                   0.013 / 0.012 / 0.012
+    LumberBoy.Pickup.UnitItemAcquired                                0.012 / 0.013 / 0.011
+    UI_Storage.Update()                                              0.007 / 0.018 / 0.007
+    AttackComponent.Update()                                         0.011 / 0.009 / 0.010
+    VFXPoolInstanceHelper.OnParticleSystemStopped()                  0.011 / 0.009 / 0.009
+    QuestIndicator.LateUpdate()                                      0.011 / 0.008 / 0.010
+    LumberBoy.Pickup.DetectTick                                      0.009 / 0.010 / 0.009
+    ResidueDriver.LateUpdate()                                       0.009 / 0.009 / 0.009
+    OffroadVehicleObj.Update()                                       0.009 / 0.008 / 0.008
+    InDungeonObjectManager.MeteorShowerRoutine() [Coroutine: MoveNex 0.007 / 0.008 / 0.010
+    AudioManager.FadeOutRoutine() [Coroutine: MoveNext]              0.009 / 0.007 / 0.008
+    StageLavaEmbers.Update()                                         0.008 / 0.008 / 0.008
+    Drone.LateUpdate()                                               0.008 / 0.007 / 0.008
+    PresentationLayer.UISystem.UIView.HUD.Equipment::HUD_HeatSparks. 0.008 / 0.007 / 0.007
+    Boomerang.LateUpdate()                                           0.007 / 0.008 / 0.007
+    PresentationLayer.VFX::VFX_TreeBurn.Awake()                      0.008 / 0.006 / 0.007
+    BlastFurnaceManager.Update()                                     0.006 / 0.005 / 0.006
+    PresentationLayer.VFX::VFX_StarRain.LateUpdate()                 0.005 / 0.006 / 0.006
+    SpriteUvBoundarySetter.LateUpdate()                              0.006 / 0.005 / 0.005
+    Character.LateUpdate()                                           0.005 / 0.005 / 0.005
+    PresentationLayer.VFX::VFX_SporeBigExplosion.LateUpdate()        0.004 / 0.005 / 0.006
+    PresentationLayer.VFX::VFX_GemTierBurst.LateUpdate()             0.004 / 0.007 / 0.004
+    PresentationLayer.VFX::VFX_WeakPointHit.LateUpdate()             0.005 / 0.004 / 0.005
+    LumberBoy.Chop.TreeRelease                                       0.004 / 0.004 / 0.005
+    InDungeonObjectManager.Update()                                  0.004 / 0.004 / 0.004
+    PresentationLayer.UISystem.UIView.HUD.DirectionalIndicator::HUD_ 0.004 / 0.003 / 0.005
+    LogProcessingManager.Update()                                    0.004 / 0.004 / 0.004
+    ArmComponent.Update()                                            0.004 / 0.004 / 0.004
+    OffroadVehicleObj.LateUpdate()                                   0.004 / 0.004 / 0.004
+    BoomerangAfterimage.Update()                                     0.004 / 0.004 / 0.004
+    PresentationLayer.UISystem.UIView.HUD.Equipment::HUD_OverheatMul 0.004 / 0.004 / 0.004
+    InputManager.Update()                                            0.004 / 0.003 / 0.004
+    LumberBoy.Pickup.LogPoolRelease                                  0.003 / 0.004 / 0.004
+    PresentationLayer.UISystem::TMPInlineStyleAnimator.Update()      0.004 / 0.003 / 0.003
+    LogCutter.Update()                                               0.003 / 0.003 / 0.003
+    LumberBoy.Pickup.DetectScan                                      0.003 / 0.003 / 0.003
+    PresentationLayer.VFX::VFX_GemLogPickup.LateUpdate()               -   / 0.005 / 0.004
+    LogInBelt.Update()                                               0.003 /   -   / 0.003
+    LumberBoy.Chop.TreeTileFlush                                     0.003 /   -   / 0.003
+    PresentationLayer.VFX::VFX_GemLogTrail.LateUpdate()                -   / 0.005 /   -  
+    InDungeonObjectManager.SporeBigExplosionRoutine() [Coroutine: Mo   -   /   -   / 0.005
+    ShopNPC.Update()                                                 0.003 /   -   /   -  
+    ShopNPC.LateUpdate()                                             0.003 /   -   /   -  
+    LumberBoy.Pickup.InventoryUIItemAdded                              -   / 0.003 /   -  
+    StaminaRecoverCircle.Update()                                      -   / 0.003 /   -  
+
+== 마그마 숲 지진 연속 20초 (3판: nv_lift_sc_quake3_P15, nv_lift_sc_quake3_P25, nv_lift_sc_quake3_P5)
+  게임 루프(PlayerLoop) 평균 ms : 9.81 / 10.80 / 9.45   -> 중앙값 9.81, 폭 1.36
+  게임 루프 중앙 · 상위5% · 상위1% : 9.58 · 14.08 · 16.61 / 10.50 · 14.41 · 18.05 / 8.96 · 14.18 · 16.36
+  그리기(프레임당) 셰이더 전환 : 334 / 403 / 352 | 그리기 호출 : 1101 / 1225 / 1116 | 삼각형 : 54160 / 59918 / 54335
+  할당(프레임당 바이트, 에디터 포함) : 7263 / 10687 / 7476
+  묶음별 ms/프레임:
+    render(PlayModeView)   3.793 / 4.354 / 3.716   -> 중앙값 3.793
+    Update                 1.638 / 1.879 / 1.662   -> 중앙값 1.662
+    LateUpdate             0.882 / 0.966 / 0.872   -> 중앙값 0.882
+    FixedUpdate            0.031 / 0.037 / 0.027   -> 중앙값 0.031
+    Coroutines             0.227 / 0.245 / 0.224   -> 중앙값 0.227
+    Physics2D              0.020 / 0.021 / 0.021   -> 중앙값 0.021
+    Canvas                 1.249 / 1.370 / 1.224   -> 중앙값 1.249
+    UGUI batches           1.196 / 1.317 / 1.172   -> 중앙값 1.196
+    Layout                 0.010 / 0.015 / 0.013   -> 중앙값 0.013
+  스크립트별 ms/프레임(자식 포함, 판 평균 큰 순, 목록에 없던 판은 빈칸):
+    EnvironmentSystem.Update()                                       0.587 / 0.619 / 0.562
+    LogItemController.Update()                                       0.193 / 0.211 / 0.183
+    LumberBoy.Pickup.LogItemsUpdate                                  0.192 / 0.209 / 0.182
+    PresentationLayer.VFX::VFX_OverheatEmber.LateUpdate()            0.176 / 0.182 / 0.154
+    InDungeonObjectManager.QuakeRoutine() [Coroutine: MoveNext]      0.154 / 0.161 / 0.153
+    AudioManager.LateUpdate()                                        0.083 / 0.099 / 0.081
+    EmberItemController.Update()                                     0.076 / 0.090 / 0.071
+    Boomerang.Update()                                               0.050 / 0.101 / 0.063
+    LumberBoy.Chop.TreeDead                                          0.067 / 0.075 / 0.066
+    PresentationLayer.VFX::VFX_OverheatEmberOneShot.LateUpdate()     0.049 / 0.055 / 0.046
+    PresentationLayer.VFX::VFX_CampfireFlame.LateUpdate()            0.048 / 0.046 / 0.043
+    Character.Update()                                               0.039 / 0.039 / 0.037
+    CroppedAreaFitter.LateUpdate()                                   0.038 / 0.038 / 0.039
+    HUD_Stemina.Update()                                             0.036 / 0.040 / 0.034
+    TreeHeatIndicator.Update()                                       0.032 / 0.040 / 0.028
+    HUD_BuffBar.Update()                                             0.028 / 0.033 / 0.031
+    SteamManager.Update()                                            0.029 / 0.029 / 0.028
+    PresentationLayer.VFX::VFX_OverheatAura.LateUpdate()             0.025 / 0.032 / 0.029
+    LumberBoy.Pickup.LogAcquired                                     0.029 / 0.028 / 0.026
+    Project_Baobab.Presentation.EnvironmentSystem::EnvironmentPartic 0.027 / 0.025 / 0.027
+    LumberBoy.Chop.SpawnLogs                                         0.024 / 0.032 / 0.023
+    Character.FixedUpdate()                                          0.025 / 0.031 / 0.022
+    PresentationLayer.VFX::VFX_TreeHeatBurst.LateUpdate()            0.022 / 0.026 / 0.020
+    PresentationLayer.UISystem.CustomNumber::CurrencyCounterShadow.L 0.021 / 0.022 / 0.021
+    HUD_ShieldHPBar.LateUpdate()                                     0.018 / 0.024 / 0.021
+    PresentationLayer.VFX::TreeSporeDebuffVfxManager.LateUpdate()    0.005 / 0.013 / 0.037
+    LumberBoy.Pickup.UnitItemAcquired                                0.018 / 0.017 / 0.017
+    PresentationLayer.VFX::VFX_Haste.LateUpdate()                    0.017 / 0.016 / 0.016
+    OffroadContainer.Update()                                        0.010 / 0.022 / 0.016
+    TreeObj.HeatEmitRoutine() [Coroutine: MoveNext]                  0.015 / 0.019 / 0.013
+    VFXPoolInstanceHelper.OnParticleSystemStopped()                  0.015 / 0.018 / 0.013
+    UIView_HUD.Update()                                              0.016 / 0.015 / 0.013
+    HUD_RelicSkillGauge.Update()                                     0.014 / 0.016 / 0.014
+    BeltObj.LateUpdate()                                             0.014 / 0.013 / 0.014
+    UI_MainMenuBackground.Update()                                   0.013 / 0.012 / 0.012
+    ResidueDriver.LateUpdate()                                       0.012 / 0.014 / 0.011
+    Drone.Update()                                                   0.012 / 0.013 / 0.012
+    PresentationLayer.VFX::VFX_RestAreaPlus.Update()                 0.011 / 0.012 / 0.012
+    InDungeonObjectManager.Update()                                  0.012 / 0.010 / 0.011
+    AudioManager.FadeOutRoutine() [Coroutine: MoveNext]              0.009 / 0.010 / 0.009
+    AttackComponent.Update()                                         0.009 / 0.009 / 0.009
+    TreeFlashSystemDriver.LateUpdate()                               0.008 / 0.011 / 0.008
+    PresentationLayer.VFX::VFX_CriticalImpact.LateUpdate()           0.006 / 0.012 / 0.008
+    OffroadVehicleObj.Update()                                       0.008 / 0.008 / 0.008
+    PresentationLayer.UISystem.UIView.HUD.Equipment::HUD_HeatSparks. 0.008 / 0.008 / 0.007
+    LumberBoy.Pickup.DetectTick                                      0.007 / 0.011 / 0.005
+    LumberBoy.Pickup.LogPoolRelease                                  0.008 / 0.008 / 0.006
+    Drone.LateUpdate()                                               0.007 / 0.008 / 0.007
+    StageLavaEmbers.Update()                                         0.007 / 0.007 / 0.007
+    LumberBoy.Chop.TreeRelease                                       0.006 / 0.008 / 0.007
+    PresentationLayer.VFX::VFX_TreeBurn.LateUpdate()                 0.005 / 0.010 / 0.006
+    TreeObj.BurnRoutine() [Coroutine: MoveNext]                      0.004 / 0.010 / 0.006
+    UI_Storage.Update()                                                -   / 0.004 / 0.016
+    BlastFurnaceManager.Update()                                     0.005 / 0.005 / 0.006
+    PresentationLayer.VFX::VFX_GemLogTrail.LateUpdate()              0.006 / 0.009 /   -  
+    SpriteUvBoundarySetter.LateUpdate()                              0.005 / 0.005 / 0.005
+    Character.LateUpdate()                                           0.005 / 0.005 / 0.005
+    PresentationLayer.VFX::VFX_WeakPointHit.LateUpdate()             0.005 / 0.005 / 0.005
+    Boomerang.LateUpdate()                                           0.004 / 0.006 / 0.004
+    PresentationLayer.UISystem.UIView.HUD.DirectionalIndicator::HUD_ 0.004 / 0.005 / 0.004
+    PresentationLayer.VFX::VFX_TreeBurn.Awake()                      0.003 / 0.006 / 0.004
+    LogProcessingManager.Update()                                    0.004 / 0.004 / 0.004
+    OffroadVehicleObj.LateUpdate()                                   0.004 / 0.004 / 0.004
+    ArmComponent.Update()                                            0.004 / 0.004 / 0.004
+    InputManager.Update()                                            0.004 / 0.004 / 0.004
+    PresentationLayer.VFX::VFX_StarRain.LateUpdate()                 0.004 / 0.005 / 0.002
+    EnvironmentInteractionManager.Update()                           0.004 / 0.004 / 0.003
+    PresentationLayer.VFX::VFX_GemTierBurst.LateUpdate()             0.003 / 0.008 /   -  
+    PresentationLayer.UISystem.UIView.HUD.Equipment::HUD_OverheatMul 0.003 / 0.004 / 0.003
+    LumberBoy.Pickup.DetectScan                                      0.003 / 0.004 / 0.003
+    LumberBoy.Pickup.InventoryUIItemAdded                            0.003 / 0.003 / 0.004
+    LumberBoy.Chop.TreeTileFlush                                     0.003 / 0.004 / 0.003
+    PresentationLayer.VFX::VFX_GemLogPickup.LateUpdate()               -   / 0.004 / 0.006
+    LogCutter.Update()                                               0.003 / 0.003 / 0.003
+    UI_InitialSetupPopup.Update()                                    0.003 / 0.003 / 0.002
+    InventoryManager.Update()                                        0.003 / 0.004 /   -  
+    LogInBelt.Update()                                               0.003 /   -   / 0.003
+    ShopNPC.Update()                                                 0.003 /   -   / 0.003
+    InDungeonObjectManager.MeteorShowerRoutine() [Coroutine: MoveNex 0.002 / 0.004 /   -  
+    OffroadContainerVComponent.LateUpdate()                          0.003 /   -   / 0.002
+    ShopNPC.LateUpdate()                                             0.003 /   -   / 0.002
+    LumberBoy.Pickup.LogSwapState                                      -   / 0.004 /   -  
+    ItemAuraEffectController.Update()                                  -   / 0.004 /   -  
+    BoomerangAfterimage.Update()                                       -   / 0.003 /   -  
+    PresentationLayer.VFX::VFX_TreeHeatBurst.OnEnable()              0.002 /   -   /   -  
+    StaminaRecoverCircle.Update()                                      -   /   -   / 0.002
+    PresentationLayer.VFX::VFX_SporeBigExplosion.LateUpdate()          -   /   -   / 0.002
+    AudioManager.VolumeSyncDriverRoutine() [Coroutine: MoveNext]       -   /   -   / 0.002
+
+== 마을 15초(장면 뷰 끔) (3판: nv_lift_max_townonly_imp1_P16, nv_lift_max_townonly_imp1_P26, nv_lift_max_townonly_imp1_P6)
+  게임 루프(PlayerLoop) 평균 ms : 7.74 / 8.07 / 7.82   -> 중앙값 7.82, 폭 0.33
+  게임 루프 중앙 · 상위5% · 상위1% : 7.66 · 9.10 · 11.66 / 7.86 · 10.05 · 12.90 / 7.73 · 9.21 · 11.91
+  그리기(프레임당) 셰이더 전환 : 603 / 606 / 605 | 그리기 호출 : 1386 / 1391 / 1383 | 삼각형 : 19697 / 19722 / 19705
+  할당(프레임당 바이트, 에디터 포함) : 8978 / 9233 / 8946
+  묶음별 ms/프레임:
+    render(PlayModeView)   3.644 / 3.796 / 3.679   -> 중앙값 3.679
+    Update                 1.123 / 1.178 / 1.143   -> 중앙값 1.143
+    LateUpdate             0.656 / 0.688 / 0.663   -> 중앙값 0.663
+    FixedUpdate            0.009 / 0.010 / 0.009   -> 중앙값 0.009
+    Coroutines             0.114 / 0.124 / 0.117   -> 중앙값 0.117
+    Physics2D              0.011 / 0.012 / 0.011   -> 중앙값 0.011
+    Canvas                 0.965 / 0.982 / 0.962   -> 중앙값 0.965
+    UGUI batches           0.921 / 0.937 / 0.917   -> 중앙값 0.921
+    Layout                 0.004 / 0.004 / 0.004   -> 중앙값 0.004
+  스크립트별 ms/프레임(자식 포함, 판 평균 큰 순, 목록에 없던 판은 빈칸):
+    LogContainer.Update()                                            0.351 / 0.373 / 0.356
+    ShopNPC.Update()                                                 0.129 / 0.135 / 0.127
+    PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate()       0.128 / 0.132 / 0.130
+    LogInBelt.Update()                                               0.083 / 0.087 / 0.086
+    OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: Move 0.069 / 0.075 / 0.071
+    TopgradeAssessmentPresenter.LateUpdate()                         0.069 / 0.073 / 0.069
+    AudioManager.LateUpdate()                                        0.066 / 0.072 / 0.069
+    PresentationLayer.VFX::VFX_TownMoney.LateUpdate()                0.052 / 0.053 / 0.051
+    LogCutter.Update()                                               0.050 / 0.051 / 0.052
+    PresentationLayer.UISystem.CustomNumber::CurrencyCounterShadow.L 0.039 / 0.040 / 0.038
+    CroppedAreaFitter.LateUpdate()                                   0.037 / 0.037 / 0.036
+    PresentationLayer.VFX::VFX_LootPillarGlow.LateUpdate()           0.031 / 0.033 / 0.032
+    SteamManager.Update()                                            0.027 / 0.027 / 0.027
+    Character.Update()                                               0.021 / 0.023 / 0.022
+    StageCloudRain.LateUpdate()                                      0.021 / 0.022 / 0.021
+    Project_Baobab.Presentation.EnvironmentSystem::EnvironmentPartic 0.019 / 0.021 / 0.020
+    LogProcessingManager.Update()                                    0.017 / 0.019 / 0.019
+    EnvironmentObjManager.Update()                                   0.017 / 0.018 / 0.018
+    UI_TreeCutter.Update()                                           0.016 / 0.016 / 0.018
+    EnvironmentInteractionManager.Update()                           0.014 / 0.015 / 0.015
+    UI_MainMenuBackground.Update()                                   0.013 / 0.012 / 0.013
+    BeltObj.LateUpdate()                                             0.012 / 0.013 / 0.013
+    PresentationLayer.VFX::VFX_SawmillCombo.LateUpdate()             0.011 / 0.011 / 0.011
+    PuppyManager.Update()                                            0.011 / 0.011 / 0.010
+    TownObjectManager.Update()                                       0.008 / 0.008 / 0.008
+    OffroadVehicleObj.Update()                                       0.006 / 0.007 / 0.007
+    SpriteUvBoundarySetter.LateUpdate()                              0.006 / 0.006 / 0.006
+    Coin.Update()                                                    0.006 / 0.006 / 0.006
+    BlastFurnaceManager.Update()                                     0.006 / 0.006 / 0.006
+    Character.FixedUpdate()                                          0.006 / 0.006 / 0.006
+    StageWindPetals.LateUpdate()                                     0.005 / 0.006 / 0.005
+    InputManager.Update()                                            0.005 / 0.005 / 0.005
+    LogStorage.Update()                                              0.005 / 0.005 / 0.005
+    SawmillComboPresenter.Update()                                   0.005 / 0.005 / 0.005
+    PresentationLayer.VFX::VFX_RestAreaPlus.Update()                 0.004 / 0.006 / 0.005
+    UI_TentAbilityComponent.Update()                                 0.005 / 0.005 / 0.004
+    OffroadContainer.Update()                                        0.004 / 0.004 / 0.004
+    UIView_HUD.Update()                                              0.004 / 0.004 / 0.004
+    PresentationLayer.Environment::LootDisplayObject.Update()        0.004 / 0.004 / 0.004
+    OffroadContainer.RemoteTransferRoutine() [Coroutine: MoveNext]   0.004 / 0.004 / 0.004
+    DecoSpritePatternAnimator.PatternPlayback() [Coroutine: MoveNext 0.003 / 0.004 / 0.003
+    AudioManager.FadeOutRoutine() [Coroutine: MoveNext]              0.003 / 0.003 / 0.003
+    OffroadVehicleObj.LateUpdate()                                   0.003 / 0.003 / 0.003
+    Character.LateUpdate()                                           0.003 / 0.003 / 0.003
+    VFXPoolInstanceHelper.OnParticleSystemStopped()                  0.003 / 0.003 / 0.003
+    ArmComponent.Update()                                            0.003 / 0.003 / 0.003
+    Puppy.Update()                                                   0.002 / 0.002 / 0.005
+    UI_InitialSetupPopup.Update()                                    0.002 / 0.003 / 0.002
+    Puppy.LateUpdate()                                               0.002 / 0.002 / 0.003
+    UI_Storage.Update()                                              0.002 / 0.002 / 0.002
+    StageCloudShadows.LateUpdate()                                   0.002 / 0.002 / 0.002
+    ShopNPC.LateUpdate()                                             0.002 / 0.002 / 0.002
+    AttackComponent.Update()                                         0.002 / 0.002 / 0.002
+    CustomSortable.OnDisable()                                       0.002 / 0.002 / 0.002
+    EnvironmentSystem.Update()                                       0.002 / 0.002 / 0.002
+    LogCutter.LateUpdate()                                           0.002 / 0.002 / 0.002
+    UI_TentAbilityComponent.LateUpdate()                             0.002 / 0.002 / 0.002
+    StaminaRecoverCircle.Update()                                    0.002 / 0.002 / 0.002
+    OffroadContainerVComponent.LateUpdate()                          0.002 / 0.002 / 0.002
+    PixelPerfectCanvasScaleApplier.Update()                          0.002 / 0.002 / 0.002
+    HomeWaterGrassSway.SwayLoop() [Coroutine: MoveNext]              0.002 / 0.002 / 0.002
+    FrameRateLimiter.Start() [Coroutine: MoveNext]                   0.002 / 0.002 / 0.002
+    SaveManager.Update()                                             0.002 / 0.001 / 0.002
+    LogStorage.LateUpdate()                                          0.002 / 0.001 / 0.002
+    UI_Inventory.LateUpdate()                                        0.001 / 0.002 / 0.002
+    InventoryManager.Update()                                        0.001 / 0.002 / 0.002
+    GemLightSource.LateUpdate()                                      0.001 / 0.002 / 0.001
+    AudioManager.VolumeSyncDriverRoutine() [Coroutine: MoveNext]     0.001 / 0.002 / 0.001
+    StageTileFrameAnimationClock.Update()                            0.001 / 0.002 / 0.001
+    UIView_Tent.Update()                                             0.001 / 0.001 / 0.002
+    LogItem.OnDisable()                                              0.001 / 0.001 / 0.001
+    UI_InteractionUnit.LateUpdate()                                  0.001 / 0.001 / 0.001
+    UIView.Update()                                                  0.001 / 0.001 / 0.001
+    BenchmarkHarness.OnGUI()                                         0.001 / 0.001 / 0.001
+    LogItem.OnEnable()                                               0.001 / 0.001 / 0.001
+    ItemAuraOrbitController.OnGUI()                                  0.001 / 0.001 / 0.001
+    DecoSpritePatternAnimator.AnimationLoop() [Coroutine: MoveNext]  0.001 / 0.001 /   -  
+    CameraMoveController.Update()                                    0.001 /   -   / 0.001
+    UIView_WorldPopup.LateUpdate()                                     -   / 0.001 / 0.001
+    Tent.LateUpdate()                                                  -   / 0.001 / 0.001
+    LogContainer.LateUpdate()                                        0.001 /   -   /   -  
+    ItemAuraOrbitController.Update()                                 0.001 /   -   /   -  
+    UI_DashCharaGauge.LateUpdate()                                     -   / 0.001 /   -  
+    PuppyHeartEffect.LateUpdate()                                      -   /   -   / 0.001
+

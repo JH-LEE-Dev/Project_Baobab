@@ -1,0 +1,1650 @@
+// 임시 측정 도구(끝나면 삭제, 커밋 금지): 마을 TentUI(특성 창)를 연 채로 단계별 조작을 흉내 내며 캔버스 비용을 잰다.
+// 게임 코드 · 프리팹은 바꾸지 않는다. 하네스(LbDSeq t_tent)가 텐트를 열고 연출이 끝나면 Begin(꼬리표)을 부른다.
+// 단계(각 PhaseSec초): 배율 1에서 I(가만히) · D(정수 픽셀 끌기) · F(소수 픽셀 이동 - 키보드 · 패드 이동과 같은 꼴) · Z(1 ↔ 0.9 휠 한 칸씩),
+// 그다음 축소(최소 + 한 칸)로 옮겨 같은 넷. 꼬리표에 r이 있으면 단계 순서를 뒤집는다.
+// 매 프레임 tent_<꼬리표>.csv: 프레임 시간 · 캔버스 단계 · UI 배치 갱신 · 게임 그리기 · 그래픽 재구성 대기열 크기 · 배율 · 뷰 위치.
+// 가만히(I) 단계에서는 재구성 대기열의 그래픽을 이름별로 센다.
+#if UNITY_EDITOR
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.Rendering;
+using UnityEngine.LowLevel;
+using UnityEngine.PlayerLoop;
+using Unity.Profiling;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Text;
+
+public static class _LbTentTemp
+{
+    private const string Dir = "Library/LbProfile/n101_tent";
+    private const float PhaseSec = 4f;
+    private struct S0 { } private struct CvA { } private struct CvB { }
+    public static bool bDone = true;
+    private static string tag = "x", path;
+    private static bool bArmed, bRenderScene, bReverse;
+    private static long tPrev, tCv, cv, tRender0, renderGame, preCv;
+    private static int frames, lastQ;
+    private static ProfilerRecorder recBatch;
+    private static readonly StringBuilder rows = new StringBuilder();
+    private static FieldInfo fGraphicQ;
+    private static PropertyInfo pCount, pItem;
+    private static UI_TentAbilityComponent comp;
+    private static RectTransform moveTarget;
+    private static MethodInfo mDrag, mZoomStep, mMinZoom, mSnap, mMark, mCull, mLines;
+    private static FieldInfo fCarry, fPadCursor, fPadVel;
+    private static UnityEngine.InputSystem.Gamepad vpad;
+    private static int nShots; private static double nextShot;
+    private static FieldInfo fCur, fTarget;
+    private static readonly Dictionary<string, int> tally = new Dictionary<string, int>();
+    private static int tallyFrames, tallyD;
+    private static readonly Dictionary<string, int> tallyDDict = new Dictionary<string, int>();
+
+    // 단계 계획: (이름, 배율 구역) - 구역 0 = 1배, 1 = 축소
+    private static readonly List<string> plan = new List<string>();
+    private static int phaseIdx; private static double phaseStart; private static string phase = "-";
+    private static int zone = -1; private static double settleUntil; private static float zoneZoom;
+    private static int zoomDir; private static double nextZoomStep;
+    private static float dirSign = 1f; private static double nextFlip;
+
+    private static readonly BindingFlags FL = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void Install()
+    {
+        bArmed = false; bDone = true; rows.Length = 0; tally.Clear(); tallyFrames = 0;
+        fGraphicQ = typeof(CanvasUpdateRegistry).GetField("m_GraphicRebuildQueue", BindingFlags.Instance | BindingFlags.NonPublic);
+        pCount = fGraphicQ.FieldType.GetProperty("Count"); pItem = fGraphicQ.FieldType.GetProperty("Item");
+        RenderPipelineManager.beginContextRendering -= OnBegin; RenderPipelineManager.beginContextRendering += OnBegin;
+        RenderPipelineManager.endContextRendering -= OnEnd; RenderPipelineManager.endContextRendering += OnEnd;
+        UnityEditor.EditorApplication.playModeStateChanged -= OnPlayMode; UnityEditor.EditorApplication.playModeStateChanged += OnPlayMode;
+        PlayerLoopSystem loop = PlayerLoop.GetCurrentPlayerLoop();
+        var mine = new HashSet<System.Type> { typeof(S0), typeof(CvA), typeof(CvB), typeof(Mk) };
+        for (int i = 0; i < loop.subSystemList.Length; i++)
+        {
+            PlayerLoopSystem ph = loop.subSystemList[i];
+            if (null == ph.subSystemList) continue;
+            var list = new List<PlayerLoopSystem>(ph.subSystemList);
+            list.RemoveAll(s => mine.Contains(s.type));
+            if (typeof(EarlyUpdate) == ph.type) list.Insert(0, new PlayerLoopSystem { type = typeof(S0), updateDelegate = FrameStart });
+            int k = list.FindIndex(s => typeof(PostLateUpdate.PlayerUpdateCanvases) == s.type);
+            if (k >= 0)
+            {
+                list.Insert(k + 1, new PlayerLoopSystem { type = typeof(CvB), updateDelegate = AfterCanvas });
+                list.Insert(k, new PlayerLoopSystem { type = typeof(CvA), updateDelegate = BeforeCanvas });
+            }
+            ph.subSystemList = list.ToArray(); loop.subSystemList[i] = ph;
+        }
+        PlayerLoop.SetPlayerLoop(loop);
+    }
+
+    public static void Begin(string _tag)
+    {
+        tag = _tag; bReverse = tag.Contains("r");
+        path = Dir + "/tent_" + tag + ".csv";
+        System.IO.Directory.CreateDirectory(Dir);
+        comp = UnityEngine.Object.FindAnyObjectByType<UI_TentAbilityComponent>();
+        if (null == comp) { Log("no tent component"); bDone = true; return; }
+        var t = typeof(UI_TentAbilityComponent);
+        moveTarget = (RectTransform)t.GetField("moveTarget", FL).GetValue(comp);
+        mDrag = t.GetMethod("ApplyViewDragScreenDelta", FL);
+        mZoomStep = t.GetMethod("ApplyZoomStep", FL);
+        mMinZoom = t.GetMethod("GetEffectiveMinZoom", FL);
+        fCur = t.GetField("currentZoom", FL); fTarget = t.GetField("targetZoom", FL);
+        mSnap = t.GetMethod("ApplyViewLogicalDeltaPixelSnapped", FL);
+        mMark = t.GetMethod("MarkViewLayoutDirty", FL);
+        mCull = t.GetMethod("RefreshNodeViewportCullingIfNeeded", FL);
+        mLines = t.GetMethod("RefreshLinesIfNeeded", FL);
+        mLogical = t.GetMethod("ApplyViewLogicalDelta", FL); mTip = t.GetMethod("UpdateToolTipPositionIfNeeded", FL);
+        fRootCanvasS = t.GetField("rootCanvas", FL);
+        dLines = (System.Action)System.Delegate.CreateDelegate(typeof(System.Action), comp, mLines);
+        dTip = (System.Action)System.Delegate.CreateDelegate(typeof(System.Action), comp, mTip);
+        dCull = (System.Action)System.Delegate.CreateDelegate(typeof(System.Action), comp, mCull);
+        dMark = (System.Action)System.Delegate.CreateDelegate(typeof(System.Action), comp, mMark);
+        dLogical = (System.Func<Vector2, bool>)System.Delegate.CreateDelegate(typeof(System.Func<Vector2, bool>), comp, mLogical);
+        fCarry = t.GetField("viewMoveSubPixelCarry", FL);
+        fPadCursor = t.GetField("padCursorRect", FL);
+        fPadVel = t.GetField("padViewFollowVelocity", FL);
+        var fSw = t.GetField("bSnapViewMoveToPixel", BindingFlags.Static | BindingFlags.Public);
+        fSw.SetValue(null, false == tag.Contains("o"));
+        Log("snap switch " + fSw.GetValue(null));
+        var fDefer = typeof(PixelStableImage).GetField("bDeferIntegerMoveNotifications", BindingFlags.Static | BindingFlags.Public);
+        fDefer.SetValue(null, false == tag.Contains("n"));
+        Log("defer switch " + fDefer.GetValue(null));
+        PixelStableUIEffect.bDeferMoveToGraphic = false == tag.Contains("e");
+        Log("effect defer switch " + PixelStableUIEffect.bDeferMoveToGraphic);
+        TransparentDeferredImage.bSkipNoOpMoveNotification = false == tag.Contains("j");
+        Log("transparent skip switch " + TransparentDeferredImage.bSkipNoOpMoveNotification);
+        PixelStableUIEffect.bSkipSameViewMatrix = false == tag.Contains("q");
+        UI_TentAbilityComponent.bFastInsideByChildRect = false == tag.Contains("f");
+        AbilityLineRenderer.bShiftOnViewTranslation = false == tag.Contains("z"); AbilityLineGraphic.bSkipMoveNotification = false == tag.Contains("z");
+        Log("line shift switch " + AbilityLineRenderer.bShiftOnViewTranslation + " line skip move " + AbilityLineGraphic.bSkipMoveNotification);
+        laShots = 0; laShifted = 0; laQuadBad = 0; laQuadChecked = 0; laMaxDiff = 0; laPixDiffShots = 0; laPixSensMin = int.MaxValue; laShiftFrames = 0; laFrames = 0; laSaved = 0;
+        Log("child fast inside switch " + UI_TentAbilityComponent.bFastInsideByChildRect);
+        cfAudit = new long[6];
+        Log("view matrix skip switch " + PixelStableUIEffect.bSkipSameViewMatrix);
+        vmAuditFrames = 0; vmAuditChecked = 0; vmAuditBad = 0; vmSensDone = false; vmSensTarget = null;
+        int nFx = 0, nFxOn = 0; foreach (var fx in comp.GetComponentsInChildren<PixelStableUIEffect>(true)) { nFx++; if (fx.isActiveAndEnabled) nFxOn++; }
+        Log("pixelStableUIEffect " + nFx + " active " + nFxOn);
+        var ps = typeof(PixelStableImage);
+        fDeferList = ps.GetField("deferredMoveChecks", BindingFlags.Static | BindingFlags.NonPublic);
+        mIntMove = ps.GetMethod("IsIntegerPixelMoveSinceBuilt", FL);
+        fPsFlag = ps.GetField("isMoveCheckDeferred", FL); fPsSnap = ps.GetField("hasBuiltSnapshot", FL); fPsOther = ps.GetField("hasOtherVertexChange", FL);
+        fPsModKnown = ps.GetField("isMeshModifierStateKnown", FL); fPsMod = ps.GetField("hasActiveMeshModifier", FL);
+        fPsMin = ps.GetField("builtMin", FL); fPsMax = ps.GetField("builtMax", FL); fPsPlace = ps.GetField("hasBuiltPlacement", FL);
+        audit.Clear();
+        if (tag.Contains("g") || tag.Contains("t") || tag.Contains("d") || tag.Contains("u"))
+        {
+            vpad = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Gamepad>("LbTestPad");
+            vpad.MakeCurrent();
+            t.GetMethod("SetControlMode", FL).Invoke(comp, new object[] { System.Enum.Parse(t.GetNestedType("TentAbilityControlMode", BindingFlags.NonPublic | BindingFlags.Public) ?? typeof(UI_TentAbilityComponent).Assembly.GetType("TentAbilityControlMode"), "Pad"), true });
+            Log("virtual pad added, control mode -> " + t.GetField("currentControlMode", FL).GetValue(comp));
+        }
+        var handles = new List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle>();
+        Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetAvailable(handles);
+        foreach (var hd in handles)
+            if ("UGUI.Rendering.UpdateBatches" == Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(hd).Name) { recBatch = new ProfilerRecorder(hd, 1, ProfilerRecorderOptions.Default); recBatch.Start(); break; }
+        // 표식 판(꼬리표에 m): 캔버스 · UGUI · 레이아웃 관련 표식을 모두 기록해 단계별로 평균을 낸다
+        foreach (var mr in markRecs) if (mr.Value.Valid) mr.Value.Dispose();
+        markRecs.Clear(); markAgg.Clear();
+        if (tag.Contains("U"))
+        {
+            // 꼬리표 U(대문자): 스크립트 Update · LateUpdate 표식과 희귀 층 표식을 단계별로 평균
+            foreach (var hd in handles)
+            {
+                var desc = Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(hd);
+                string nm = desc.Name;
+                if (false == (nm.Contains("Update()") || nm.Contains("TraitRare") || nm.Contains("BehaviourUpdate"))) continue;
+                if (desc.UnitType != Unity.Profiling.ProfilerMarkerDataUnit.TimeNanoseconds) continue;
+                var rec = new ProfilerRecorder(hd, 1, ProfilerRecorderOptions.Default); rec.Start();
+                markRecs.Add(new KeyValuePair<string, ProfilerRecorder>(nm, rec));
+            }
+            var rl = PresentationLayer.VFX.UI_TraitRareLayers.Current;
+            int nodeOn = 0, impactOn = 0;
+            foreach (var an in moveTarget.GetComponentsInChildren<AbilityNode>(true)) if (an.isActiveAndEnabled) nodeOn++;
+            foreach (var mb in moveTarget.GetComponentsInChildren<MonoBehaviour>(true)) if (null != mb && mb.isActiveAndEnabled && mb.GetType().Name == "UI_TraitNodeImpactFx") impactOn++;
+            Log("U markers " + markRecs.Count + " rareRegistered " + (null != rl ? rl.RegisteredCount : -1) + " nodeOn " + nodeOn + " impactFxOn " + impactOn);
+        }
+        if (tag.Contains("m"))
+        {
+            var names = new StringBuilder("markers:");
+            foreach (var hd in handles)
+            {
+                var desc = Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(hd);
+                string nm = desc.Name;
+                if (false == (nm.Contains("Canvas") || nm.Contains("UGUI") || nm.Contains("Layout") || nm.Contains("Graphic") || nm.Contains("UIR") || nm.Contains("Batch"))) continue;
+                if (desc.UnitType != Unity.Profiling.ProfilerMarkerDataUnit.TimeNanoseconds) continue;
+                var rec = new ProfilerRecorder(hd, 1, ProfilerRecorderOptions.Default); rec.Start();
+                markRecs.Add(new KeyValuePair<string, ProfilerRecorder>(nm, rec));
+                names.Append(' ').Append(nm);
+            }
+            Log(names.ToString());
+        }
+        plan.Clear();
+        nDiffSaved = 0;
+        stNode = null; stSkillMap = null; stCount = stReject = stNone = stMaster = 0; stFrame = 0; stTicks = 0;
+        // 상한 시험(찍기 판 전용, 플레이가 끝나면 사라짐): 꼬리표 B(대문자) = 화면 흔들림 끔, D(대문자) = 노드 찍기 이펙트 끔
+        dShake = (System.Action<Vector2>)System.Delegate.CreateDelegate(typeof(System.Action<Vector2>), comp, t.GetMethod("SetViewShakeOffset", FL));
+        System.Array.Clear(shAcc, 0, shAcc.Length);
+        if (tag.Contains("B")) { t.GetField("viewShakeDuration", FL).SetValue(comp, 0f); t.GetField("viewShakeStrength", FL).SetValue(comp, 0f); Log("view shake off"); }
+        if (tag.Contains("D"))
+        {
+            var fFx = typeof(AbilityNode).GetField("traitImpactFx", FL); int nOff = 0;
+            foreach (var an in comp.GetComponentsInChildren<AbilityNode>(true)) { fFx.SetValue(an, null); nOff++; }
+            Log("impact fx off on " + nOff + " nodes");
+        }
+        rcChecked = rcBad = rcTouchBad = rcFrames = 0; csShots = csDiffShots = 0; csSensMin = int.MaxValue; csFlips = 0; nextCullShot = 0; stSpawned = null;
+        if (tag.Contains("K")) { try { FxBench(); } catch (System.Exception e) { Log("EXCEPTION fx bench " + e); } }
+        fPsClr = null; System.Array.Clear(clrHist, 0, clrHist.Length); clrBadMax = 0f; clrEdgeMax = 0f; clrEdge = 0;
+        if (tag.Contains("A")) { fPsClr = ps.GetField("builtHalfPixelClearance", FL); fPsMarginA = ps.GetField("builtMarginState", FL); }
+        if (tag.Contains("O")) { savedGuard = PixelStableImage.halfPixelGuardPixels; PixelStableImage.halfPixelGuardPixels = 0f; }
+        Log("half pixel guard " + PixelStableImage.halfPixelGuardPixels);
+        string[] p0 = tag.Contains("T") ? new[] { "I", "M", "T" } :tag.Contains("Q") ? new[] { "N", "H", "N", "H" } :(tag.Contains("X") || tag.Contains("Y") || tag.Contains("W") || tag.Contains("V")) ? new[] { "W" }
+            : tag.Contains("y") ? new[] { "I", "D", "Z", "K", "I" }
+            : (tag.Contains("x") || tag.Contains("h")) ? new[] { "I", "D" }
+            : tag.Contains("w") ? new[] { "D", "D", "D", "D", "D", "D", "K", "K", "K" }
+            : tag.Contains("d") ? new[] { "D", "F", "Z", "K", "G" }
+            : tag.Contains("u") ? new[] { "I", "D", "K", "G", "Z" }
+            : tag.Contains("v") ? new[] { "D", "F", "K" }
+            : tag.Contains("a") ? new[] { "D", "F", "S", "P", "Q" }
+            : tag.Contains("v") ? new[] { "K" }
+            : tag.Contains("g") ? new[] { "G", "R" }
+            : tag.Contains("t") ? new[] { "K", "G", "R" }
+            : new[] { "I", "D", "F", "Z" };
+        // 꼬리표 X · Y(대문자) = 소수부 훑기: 구역 번호 2~9는 배율 0.2~0.9
+        SwN = tag.Contains("V") ? 1000 : 100;
+        foreach (int z in (tag.Contains("V") ? (tag.Contains("W") ? new[] { 0 } : new[] { 1 }) : tag.Contains("W") ? new[] { 0 } : tag.Contains("X") ? new[] { 1, 5, 7, 9 } : tag.Contains("Y") ? new[] { 2, 4, 6, 8 } : tag.Contains("w") ? new[] { 1 } : new[] { 0, 1 })) foreach (var s in p0) plan.Add(z + s);
+        if (bReverse) { plan.Reverse(); }
+        phaseIdx = -1; zone = -1; frames = 0; rows.Length = 0; tally.Clear(); tallyFrames = 0; tallyD = 0; tallyDDict.Clear();
+        rows.Append("frame,t,phase,whole,canvas,batch,renderGame,q,zoom,px,py,pre,main,wait,kx,ky,cx,cy,vx,vy,sDefer,sPre,sWill,sAfter,q2,layQ,st,stMs,upd,late").Append((char)10);
+        Canvas.preWillRenderCanvases -= OnPreEnd; Canvas.willRenderCanvases -= OnWillEnd;
+        if (tag.Contains("p")) { Canvas.preWillRenderCanvases += OnPreEnd; Canvas.willRenderCanvases += OnWillEnd; }
+        // 그래픽 수 집계
+        Canvas root = comp.GetComponentInParent<Canvas>(true); root = null != root ? root.rootCanvas : null;
+        int nG = 0, nPS = 0, nAct = 0;
+        foreach (var g in comp.GetComponentsInChildren<Graphic>(true)) { nG++; if (g.isActiveAndEnabled) { nAct++; if (g is PixelStableImage) nPS++; } }
+        Log("begin " + tag + " screen " + Screen.width + "x" + Screen.height + " canvas " + (null != root ? root.name + " sf " + root.scaleFactor + " pp " + root.pixelPerfect : "null")
+            + " graphics " + nG + " active " + nAct + " pixelStable(active) " + nPS + " zoom " + fCur.GetValue(comp) + " minZoom " + mMinZoom.Invoke(comp, null));
+        if (tag.Contains("c")) AttachCanvas(root);
+        if (tag.Contains("b")) MicroBench();
+        FreshAll(); Canvas.ForceUpdateCanvases();
+        if (tag.Contains("h")) WrapHandlers();
+        split.Clear(); loopAgg.Clear(); loopCnt.Clear();
+        if (tag.Contains("s")) InstallLoopMarks();
+        // 상한 시험(꼬리표 i): 보이지 않는 투명 그림(TransparentDeferredImage)을 모두 꺼서(Graphic.enabled = false) 렌더러에서 뺀다. 끝나면 되돌린다.
+        disabledTdi.Clear();
+        if (tag.Contains("i")) { foreach (var tdi in comp.GetComponentsInChildren<TransparentDeferredImage>(true)) if (tdi.enabled) { tdi.enabled = false; disabledTdi.Add(tdi); } Log("disabled transparent images " + disabledTdi.Count); }
+        bDone = false; bArmed = true; NextPhase();
+    }
+
+    // 시험: moveTarget에 하위 캔버스를 붙인다(메모리에서만). 레이어 · 셰이더 채널은 루트 캔버스 것을 따른다.
+    private static Canvas addedCanvas;
+    private static readonly FrameTiming[] ftBuf = new FrameTiming[1];
+    private static void AttachCanvas(Canvas _root)
+    {
+        if (null == moveTarget || null == _root) return;
+        var go = moveTarget.gameObject;
+        int nRelayer = 0;
+        foreach (var tr in go.GetComponentsInChildren<Transform>(true)) if (tr.gameObject.layer != _root.gameObject.layer) { tr.gameObject.layer = _root.gameObject.layer; nRelayer++; }
+        addedCanvas = go.GetComponent<Canvas>();
+        bool had = null != addedCanvas;
+        if (false == had) { addedCanvas = go.AddComponent<Canvas>(); go.AddComponent<GraphicRaycaster>(); }
+        addedCanvas.additionalShaderChannels = _root.additionalShaderChannels;
+        Log("attached canvas on " + go.name + " (had " + had + ") relayer " + nRelayer + " pp " + addedCanvas.pixelPerfect + " override " + addedCanvas.overrideSorting);
+    }
+
+    // 그래픽 하나당 비용 쪼개기(꼬리표에 b, 측정 시작 전 한 번): 켜진 PixelStableImage 전체에 대해
+    //  a) GetPixelAdjustedRect  b) LayoutRebuilder.MarkLayoutForRebuild  c) 이동 알림(OnRectTransformDimensionsChange) 전체
+    //  d) c 뒤 Canvas.ForceUpdateCanvases(메시를 그대로 두는 재구성 반복 전체)  e) 아무것도 안 더럽힌 ForceUpdateCanvases(바닥)
+    private static void MicroBench()
+    {
+        var list = new List<PixelStableImage>();
+        foreach (var g in comp.GetComponentsInChildren<PixelStableImage>(false)) if (g.isActiveAndEnabled) list.Add(g);
+        var mi = typeof(PixelStableImage).GetMethod("OnRectTransformDimensionsChange", BindingFlags.Instance | BindingFlags.NonPublic);
+        var calls = new List<System.Action>(); foreach (var g in list) calls.Add((System.Action)System.Delegate.CreateDelegate(typeof(System.Action), g, mi));
+        double kk = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        var sb = new StringBuilder("bench graphics " + list.Count);
+        for (int rep = 0; rep < 3; rep++)
+        {
+            Canvas.ForceUpdateCanvases();
+            long t0 = Ts(); Canvas.ForceUpdateCanvases(); long t1 = Ts();
+            Rect acc = default; foreach (var g in list) { Rect r = g.GetPixelAdjustedRect(); acc.x += r.x; } long t2 = Ts();
+            foreach (var g in list) LayoutRebuilder.MarkLayoutForRebuild(g.rectTransform); long t3 = Ts();
+            Canvas.ForceUpdateCanvases(); long t4 = Ts();
+            foreach (var c in calls) c(); long t5 = Ts();
+            Canvas.ForceUpdateCanvases(); long t6 = Ts();
+            sb.Append(" | rep ").Append(rep).Append(" base ").Append(((t1 - t0) * kk).ToString("F3")).Append(" adjRect ").Append(((t2 - t1) * kk).ToString("F3"))
+              .Append(" markLayout ").Append(((t3 - t2) * kk).ToString("F3")).Append(" (+layoutUpdate ").Append(((t4 - t3) * kk).ToString("F3")).Append(")")
+              .Append(" notify ").Append(((t5 - t4) * kk).ToString("F3")).Append(" rebuildKept ").Append(((t6 - t5) * kk).ToString("F3"));
+        }
+        Log(sb.ToString());
+        // 둘째: 화면을 실제로 정수 픽셀(로컬 1 = 화면 배율 픽셀) 옮긴 뒤
+        //  mat = 모든 그래픽 localToWorldMatrix 읽기(트랜스폼 재계산 포함) → notify → rebuild(재계산 끝난 뒤 재구성)
+        //  되돌려 옮긴 뒤 바로 notify → rebuild2(재계산 포함 재구성), mat2 = 깨끗한 상태에서 행렬 다시 읽기
+        var sb2 = new StringBuilder("bench2");
+        for (int rep = 0; rep < 3; rep++)
+        {
+            Vector2 p0 = moveTarget.anchoredPosition;
+            moveTarget.anchoredPosition = p0 + new Vector2(1f, 0f);
+            long t0 = Ts(); float accm = 0f; foreach (var g in list) accm += g.transform.localToWorldMatrix.m03; long t1 = Ts();
+            foreach (var c in calls) c(); long t2 = Ts();
+            Canvas.ForceUpdateCanvases(); long t3 = Ts();
+            moveTarget.anchoredPosition = p0;
+            long t4 = Ts(); foreach (var c in calls) c(); long t5 = Ts();
+            Canvas.ForceUpdateCanvases(); long t6 = Ts();
+            foreach (var g in list) accm += g.transform.localToWorldMatrix.m03; long t7 = Ts();
+            sb2.Append(" | rep ").Append(rep).Append(" mat ").Append(((t1 - t0) * kk).ToString("F3")).Append(" notify ").Append(((t2 - t1) * kk).ToString("F3"))
+               .Append(" rebuild ").Append(((t3 - t2) * kk).ToString("F3")).Append(" notify2 ").Append(((t5 - t4) * kk).ToString("F3"))
+               .Append(" rebuild2 ").Append(((t6 - t5) * kk).ToString("F3")).Append(" mat2 ").Append(((t7 - t6) * kk).ToString("F3")).Append(" (").Append(accm.ToString("F0")).Append(")");
+        }
+        Log(sb2.ToString());
+    }
+
+    // ---- 후보 B 판정 대조(꼬리표 d): 캔버스 갱신 직전, 모아 둔 그래픽마다 B의 판정(건너뜀)과 예전 방식의 판정(그대로 둠)을 비교 ----
+    private static FieldInfo fDeferList, fPsFlag, fPsSnap, fPsOther, fPsModKnown, fPsMod, fPsMin, fPsMax, fPsPlace;
+    private static MethodInfo mIntMove;
+    // 단계별: [모아 둔 수, B 건너뜀, 예전 그대로 둠, 잘못 건너뜀(B 건너뜀 + 예전 다시 만듦), 놓친 것(B 처리 + 예전 그대로), 배치 기록 없음, 프레임 수], 건너뛴 것의 보정 사각형 최대 차이(픽셀)
+    private static readonly Dictionary<string, double[]> audit = new Dictionary<string, double[]>();
+    // 꼬리표 A(대문자) = 판정 대조만(가상 패드 없이, 어느 단계에서든). 꼬리표 O(대문자) = 반 픽셀 여유를 0으로 두고 경계에서 판정이 실제로 갈리는 거리를 잰다(끝나면 되돌림).
+    private static FieldInfo fPsClr, fPsMarginA; private static readonly long[,] clrHist = new long[25, 4]; private static float clrBadMax, clrEdgeMax; private static long clrEdge; private static float savedGuard = -1f;
+    private static void RestoreGuard() { if (savedGuard >= 0f) { PixelStableImage.halfPixelGuardPixels = savedGuard; savedGuard = -1f; } }
+    private static void Audit()
+    {
+        var list = fDeferList.GetValue(null) as System.Collections.IList; if (null == list) return;
+        string key = zone + phase;
+        if (false == audit.TryGetValue(key, out double[] a)) { a = new double[8]; audit[key] = a; }
+        a[6] += 1;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var g = list[i] as PixelStableImage; if (null == g) continue;
+            a[0] += 1;
+            bool skip = (bool)mIntMove.Invoke(g, null);
+            if (false == (bool)fPsPlace.GetValue(g)) a[5] += 1;
+            bool keep = false; float diffPx = float.NaN;
+            if ((bool)fPsSnap.GetValue(g) && false == (bool)fPsOther.GetValue(g) && (bool)fPsModKnown.GetValue(g) && false == (bool)fPsMod.GetValue(g))
+            {
+                Rect r = g.GetPixelAdjustedRect(); Vector2 mn = (Vector2)fPsMin.GetValue(g), mx = (Vector2)fPsMax.GetValue(g);
+                float d = Mathf.Max(Mathf.Max(Mathf.Abs(r.xMin - mn.x), Mathf.Abs(r.yMin - mn.y)), Mathf.Max(Mathf.Abs(r.xMax - mx.x), Mathf.Abs(r.yMax - mx.y)));
+                Canvas rc = g.canvas.rootCanvas; Vector3 os = g.rectTransform.lossyScale, rs = rc.transform.lossyScale;
+                float ppu = rc.scaleFactor * Mathf.Max(Mathf.Abs(os.x / rs.x), Mathf.Abs(os.y / rs.y));
+                diffPx = d * ppu;
+                keep = 0f == d || diffPx <= 0.001f;
+            }
+            if (skip) a[1] += 1;
+            if (keep) a[2] += 1;
+            if (null != fPsClr && 0 != (byte)fPsMarginA.GetValue(g))
+            {
+                // 반 픽셀 경계까지 거리(0.0005 간격 칸)별: [확인한 수, 건너뜀, 잘못 건너뜀, 예전 그대로 둠]
+                float clr = (float)fPsClr.GetValue(g); int cb = Mathf.Clamp((int)(clr / 0.0005f), 0, 24);
+                // 잘못 건너뜀은 둘로 나눈다: 반올림이 갈림(보정 사각형이 0.5픽셀 넘게 다름 - 그림이 1픽셀 어긋남) / 허용 오차 0.001 언저리(이동이 정수에서 0.001쯤 벗어난 경우, 그림은 같음)
+                bool flip = skip && diffPx > 0.5f;
+                clrHist[cb, 0]++; if (skip) clrHist[cb, 1]++; if (flip) { clrHist[cb, 2]++; if (clr > clrBadMax) clrBadMax = clr; } if (keep) clrHist[cb, 3]++;
+                if (skip && false == keep && false == flip) { clrEdge++; if (diffPx > clrEdgeMax) clrEdgeMax = diffPx; }
+            }
+            if (skip && false == keep) { a[3] += 1; if (a[3] <= 5) Log("BAD skip " + key + " " + g.name + " diffPx " + diffPx); }
+            if (false == skip && keep) a[4] += 1;
+            if (skip && diffPx > a[7]) a[7] = diffPx;
+        }
+    }
+    private static void DropDeferred()
+    {
+        var list = fDeferList.GetValue(null) as System.Collections.IList; if (null == list) return;
+        for (int i = 0; i < list.Count; i++) { var g = list[i]; if (null != g) fPsFlag.SetValue(g, false); }
+        list.Clear();
+    }
+    private static bool bStaleFrame; private static int nDiffSaved;
+    // 구간 나누기(꼬리표 p): 캔버스 갱신 안에서 [모아 둔 알림 확인] [나머지 pre 이벤트] [UGUI 갱신(레이아웃 · 잘라내기 · 재구성)] [그 뒤 엔진 배치]
+    private static bool bInCanvas; private static long tPreEnd, tWillEnd, sDefer, sPre, sWill, sAfter; private static int q2 = -1, layQ = -1;
+    private static FieldInfo fLayoutQ; private static MethodInfo mProcDefer;
+    private static void OnPreEnd() { if (bInCanvas && 0 == tPreEnd) tPreEnd = Ts(); }
+    private static void OnWillEnd() { if (bInCanvas && 0 == tWillEnd) tWillEnd = Ts(); }
+
+    private static readonly List<KeyValuePair<string, ProfilerRecorder>> markRecs = new List<KeyValuePair<string, ProfilerRecorder>>();
+    private static readonly Dictionary<string, double[]> markAgg = new Dictionary<string, double[]>();
+
+    private static void NextPhase()
+    {
+        phaseIdx++;
+        if (phaseIdx >= plan.Count) { Finish(); return; }
+        string p = plan[phaseIdx];
+        int z = p[0] - '0';
+        phase = p.Substring(1);
+        if (z != zone)
+        {
+            zone = z;
+            float minZ = (float)mMinZoom.Invoke(comp, null);
+            zoneZoom = 0 == zone ? 1f : 1 == zone ? Mathf.Min(1f, Mathf.Round((minZ + 0.1f) * 10f) / 10f + 0.0f) : zone * 0.1f;
+            // 배율을 옮기고 자리 잡을 때까지 기다린다(이 동안은 기록하지만 단계 이름 '-')
+            fTarget.SetValue(comp, zoneZoom);
+            settleUntil = Time.realtimeSinceStartupAsDouble + 2.0;
+            Log("zone " + zone + " zoom -> " + zoneZoom + " (min " + minZ + ")");
+        }
+        phaseStart = Mathf.Max(0, 0) + System.Math.Max(Time.realtimeSinceStartupAsDouble, settleUntil);
+        zoomDir = -1; nextZoomStep = phaseStart; dirSign = 1f; nextFlip = phaseStart + 0.5;
+        carry = Vector2.zero; padV = Vector2.zero; nextPad = phaseStart; movedFrames = 0; phaseFrames = 0;
+        if (null != vpad) { UnityEngine.InputSystem.LowLevel.InputState.Change(vpad.leftStick, Vector2.zero); UnityEngine.InputSystem.LowLevel.InputState.Change(vpad.rightStick, Vector2.zero); }
+        nextShot = phaseStart + 0.3;
+        Log("phase " + p + " at frame " + Time.frameCount);
+    }
+
+    // S: F와 같은 소수 픽셀 이동을 정수 화면 픽셀로 잘라 넘기고 남은 소수는 다음 프레임으로(후보 흉내).
+    // P: 패드 시야 따라가기 끝 꼬리 흉내 - 0.6초마다 속도 PadV0(로컬/초)에서 시작해 목표 0으로 지수 감쇠(프리팹 padViewFollowSmoothTime 0.04), |v| <= 0.01이면 멈춤.
+    // Q: P와 같은 꼬리를 정수 화면 픽셀로 잘라 넘김.
+    private static Vector2 carry, padV; private static double nextPad; private static int movedFrames, phaseFrames;
+    private const float PadV0 = 400f, PadSmooth = 0.04f;
+    private static Vector2 SnapCarry(Vector2 _d)
+    {
+        carry += _d;
+        Vector2 whole = new Vector2((float)System.Math.Truncate(carry.x), (float)System.Math.Truncate(carry.y));
+        carry -= whole;
+        return whole;
+    }
+
+    private static void RemovePad()
+    {
+        if (null != vpad) { try { UnityEngine.InputSystem.InputSystem.RemoveDevice(vpad); } catch { } vpad = null; }
+    }
+
+    private static void Finish()
+    {
+        bArmed = false; Flush(); RemovePad();
+        if (stLogOff) { Debug.unityLogger.logEnabled = stLogWas; stLogOff = false; }
+        Log("half pixel guard during run " + PixelStableImage.halfPixelGuardPixels);
+        RestoreGuard();
+        if (null != fPsClr)
+        {
+            var hb = new StringBuilder("clearance hist (px from, checked, skip, FLIP, oldKeep) flipMaxClearance " + clrBadMax.ToString("G5") + " toleranceEdge " + clrEdge + " edgeMaxDiffPx " + clrEdgeMax.ToString("G5"));
+            for (int i = 0; i < 25; i++) if (clrHist[i, 0] > 0) hb.Append((char)10).Append("H\t").Append((i * 0.0005f).ToString("F4")).Append('\t').Append(clrHist[i, 0]).Append('\t').Append(clrHist[i, 1]).Append('\t').Append(clrHist[i, 2]).Append('\t').Append(clrHist[i, 3]);
+            Log(hb.ToString());
+        }
+        for (int zi = 0; zi < 10; zi += 5) if (shAcc[zi + 4] > 0)
+        {
+            double sk = 1000.0 / System.Diagnostics.Stopwatch.Frequency / shAcc[zi + 4];
+            Log("shake split zone " + (zi / 5) + " ms/frame: touchComp " + (shAcc[zi] * sk).ToString("F4") + " setOffsetRest " + (shAcc[zi + 1] * sk).ToString("F4") + " cull " + (shAcc[zi + 2] * sk).ToString("F4") + " tip " + (shAcc[zi + 3] * sk).ToString("F4") + " n " + shAcc[zi + 4]);
+        }
+        if (tag.Contains("R")) Log("raycast audit frames " + rcFrames + " graphics checked " + rcChecked + " BAD(raycast on) " + rcBad + " touch mismatch " + rcTouchBad);
+        if (tag.Contains("J")) Log("cull shake audit shots " + csShots + " diff shots " + csDiffShots + " node flips " + csFlips + " sens min " + (int.MaxValue == csSensMin ? -1 : csSensMin));
+        if (tag.Contains("T")) Log("stamps " + stCount + " master " + stMaster + " rejected " + stReject + " noCandidate " + stNone + " idxUpd " + idxUpd + " idxLate " + idxLate);
+        if (0 < swRows.Length)
+        {
+            System.IO.File.WriteAllText(Dir + "/sweep_" + tag + ".csv", "zone,zoom,axis,i,fx,fy,q,active,n2,n1,n0" + (char)10 + swRows.ToString());
+            var sl = new List<KeyValuePair<string, int>>(swNames); sl.Sort((a, b) => b.Value.CompareTo(a.Value));
+            var sn = new StringBuilder(); foreach (var kv in sl) sn.Append(kv.Value).Append('\t').Append(kv.Key).Append((char)10);
+            System.IO.File.WriteAllText(Dir + "/sweep_" + tag + "_names.txt", sn.ToString());
+            swRows.Length = 0; swNames.Clear();
+        }
+        UnwrapHandlers();
+        if (tag.Contains("y")) Log("vm audit frames " + vmAuditFrames + " checked " + vmAuditChecked + " BAD " + vmAuditBad);
+        foreach (var tdi in disabledTdi) if (null != tdi) tdi.enabled = true;
+        disabledTdi.Clear();
+        Canvas.preWillRenderCanvases -= OnPreEnd; Canvas.willRenderCanvases -= OnWillEnd;
+        if (recBatch.Valid) recBatch.Dispose();
+        var l = new List<KeyValuePair<string, int>>(tally); l.Sort((a, b) => b.Value.CompareTo(a.Value));
+        var sb = new StringBuilder(); sb.Append("idle tally over ").Append(tallyFrames).Append(" frames").Append((char)10);
+        foreach (var kv in l) sb.Append("Q\t").Append(kv.Value).Append('\t').Append(kv.Key).Append((char)10);
+        Log(sb.ToString());
+        if (markAgg.Count > 0)
+        {
+            var ml = new List<KeyValuePair<string, double[]>>(markAgg); ml.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
+            var mb = new StringBuilder();
+            foreach (var kv in ml) if (kv.Value[0] / System.Math.Max(1, kv.Value[1]) >= 0.005) mb.Append("M	").Append(kv.Key).Append('	').Append((kv.Value[0] / kv.Value[1]).ToString("F4")).Append((char)10);
+            Log(mb.ToString());
+        }
+        foreach (var mr in markRecs) if (mr.Value.Valid) mr.Value.Dispose();
+        markRecs.Clear();
+        if (tallyD > 0)
+        {
+            var dl = new List<KeyValuePair<string, int>>(tallyDDict); dl.Sort((a, b) => b.Value.CompareTo(a.Value));
+            var db = new StringBuilder(); db.Append("drag tally over ").Append(tallyD).Append(" frames").Append((char)10);
+            var byType = new Dictionary<string, double>();
+            foreach (var kv in dl) { string ty = kv.Key.Substring(0, kv.Key.IndexOf(" @ ")); byType.TryGetValue(ty, out double v); byType[ty] = v + (double)kv.Value / tallyD; }
+            foreach (var kv in byType) db.Append("T	").Append(kv.Key).Append('	').Append(kv.Value.ToString("F1")).Append((char)10);
+            foreach (var kv in dl) db.Append("D	").Append(((double)kv.Value / tallyD).ToString("F2")).Append('	').Append(kv.Key).Append((char)10);
+            Log(db.ToString());
+        }
+        if (audit.Count > 0)
+        {
+            var ab = new StringBuilder("audit (phase: frames deferred skip oldKeep BAD missed noPlacement maxSkipDiffPx)"); ab.Append((char)10);
+            foreach (var kv in audit) { var v = kv.Value; ab.Append("A\t").Append(kv.Key).Append('\t').Append(v[6]).Append('\t').Append(v[0]).Append('\t').Append(v[1]).Append('\t').Append(v[2]).Append('\t').Append(v[3]).Append('\t').Append(v[4]).Append('\t').Append(v[5]).Append('\t').Append(v[7].ToString("G4")).Append((char)10); }
+            Log(ab.ToString());
+        }
+        if (tag.Contains("l")) LogLineSplit();
+        Log("line shift frames " + laShiftFrames + " / " + laFrames + (tag.Contains("L") ? " | audit shots " + laShots + " shifted " + laShifted + " quads " + laQuadChecked + " BAD " + laQuadBad + " maxD " + laMaxDiff.ToString("G3") + " pixDiffShots " + laPixDiffShots + " sensMin " + laPixSensMin : ""));
+        laRenderer = null;
+        if (tag.Contains("s")) { Log("child fast audit checks " + cfAudit[0] + " exactInside " + cfAudit[1] + " byChild " + cfAudit[2] + " BAD " + cfAudit[3] + " brokenMismatch " + cfAudit[4] + " frames " + cfAudit[5]); LogSplit(); LogCullClass(); System.IO.File.WriteAllText(Dir + "/cull_" + tag + ".csv", "ph,ms,on,off,active" + (char)10 + cullRows.ToString()); cullRows.Length = 0; spawnedS = null; }
+        Log("done frames " + frames);
+        bDone = true;
+    }
+
+    private static long Ts() { return System.Diagnostics.Stopwatch.GetTimestamp(); }
+
+    // 핸들러 나누기(꼬리표 h): 캔버스 갱신 이벤트(preWillRenderCanvases · willRenderCanvases)에 걸린 핸들러를 하나씩 시간 재는 감싸개로 바꿨다가 끝나면 되돌린다.
+    private class TimedHandler
+    {
+        public Canvas.WillRenderCanvases inner; public string key;
+        public void Invoke()
+        {
+            long t0 = Ts();
+            inner();
+            long d = Ts() - t0;
+            if (false == InPhase()) return;
+            string k = zone + phase + "|" + key;
+            handAgg.TryGetValue(k, out long v); handAgg[k] = v + d;
+            string fk = zone + phase;
+            if (handLastFrame != Time.frameCount) { handLastFrame = Time.frameCount; handFrames.TryGetValue(fk, out int n); handFrames[fk] = n + 1; }
+        }
+    }
+    private static readonly Dictionary<string, long> handAgg = new Dictionary<string, long>();
+    private static readonly Dictionary<string, int> handFrames = new Dictionary<string, int>();
+    private static int handLastFrame = -1;
+    private static readonly List<TransparentDeferredImage> disabledTdi = new List<TransparentDeferredImage>();
+    private static bool handWrapped;
+    private static void WrapField(string _field)
+    {
+        var f = typeof(Canvas).GetField(_field, BindingFlags.Static | BindingFlags.NonPublic);
+        var cur = (Canvas.WillRenderCanvases)f.GetValue(null);
+        if (null == cur) return;
+        Canvas.WillRenderCanvases neu = null;
+        var names = new StringBuilder("wrap " + _field + ":");
+        foreach (var d in cur.GetInvocationList())
+        {
+            var w = (Canvas.WillRenderCanvases)d;
+            string key = _field.Substring(0, 3) + ":" + (null != d.Method.DeclaringType ? d.Method.DeclaringType.FullName : "?") + "." + d.Method.Name;
+            names.Append(' ').Append(key);
+            var th = new TimedHandler { inner = w, key = key };
+            neu += th.Invoke;
+        }
+        f.SetValue(null, neu);
+        Log(names.ToString());
+    }
+    private static void UnwrapField(string _field)
+    {
+        var f = typeof(Canvas).GetField(_field, BindingFlags.Static | BindingFlags.NonPublic);
+        var cur = (Canvas.WillRenderCanvases)f.GetValue(null);
+        if (null == cur) return;
+        Canvas.WillRenderCanvases neu = null;
+        foreach (var d in cur.GetInvocationList()) neu += d.Target is TimedHandler ? ((TimedHandler)d.Target).inner : (Canvas.WillRenderCanvases)d;
+        f.SetValue(null, neu);
+    }
+    private static void WrapHandlers() { if (handWrapped) return; handWrapped = true; handAgg.Clear(); handFrames.Clear(); WrapField("preWillRenderCanvases"); WrapField("willRenderCanvases"); }
+    private static void UnwrapHandlers()
+    {
+        if (false == handWrapped) return;
+        handWrapped = false;
+        UnwrapField("preWillRenderCanvases"); UnwrapField("willRenderCanvases");
+        var keys = new List<string>(handAgg.Keys); keys.Sort(string.CompareOrdinal);
+        var sb = new StringBuilder("handler split (ms/frame):");
+        double f2ms = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        foreach (var k in keys) { string ph = k.Substring(0, k.IndexOf('|')); handFrames.TryGetValue(ph, out int n); sb.Append((char)10).Append("  H ").Append(k).Append(" ").Append((handAgg[k] * f2ms / System.Math.Max(1, n)).ToString("F4")).Append(" n ").Append(n); }
+        Log(sb.ToString());
+    }
+    private static void Log(string _s) { System.IO.Directory.CreateDirectory(Dir); System.IO.File.AppendAllText(Dir + "/tent_" + tag + ".txt", _s + (char)10); }
+    private static void OnPlayMode(UnityEditor.PlayModeStateChange _s)
+    {
+        if (UnityEditor.PlayModeStateChange.ExitingPlayMode != _s) return;
+        if (bArmed) { Log("exit before done at phase " + phaseIdx); Flush(); }
+        UnwrapHandlers();
+        RemovePad();
+        RestoreGuard();
+        if (stLogOff) { Debug.unityLogger.logEnabled = stLogWas; stLogOff = false; }
+        bArmed = false; bDone = true; if (recBatch.Valid) recBatch.Dispose();
+    }
+    private static void OnBegin(ScriptableRenderContext _c, List<Camera> _cams)
+    {
+        bRenderScene = false;
+        for (int i = 0; i < _cams.Count; i++) if (null != _cams[i] && CameraType.SceneView == _cams[i].cameraType) bRenderScene = true;
+        tRender0 = Ts();
+    }
+    private static void OnEnd(ScriptableRenderContext _c, List<Camera> _cams) { if (false == bRenderScene) renderGame += Ts() - tRender0; }
+
+    private static bool InPhase() { return bArmed && Time.realtimeSinceStartupAsDouble >= phaseStart; }
+
+    private static void BeforeCanvas()
+    {
+        lastQ = -1;
+        if (bArmed)
+        {
+            if (InPhase() && (tag.Contains("d") || tag.Contains("A"))) Audit();
+            if (InPhase() && tag.Contains("R") && ("T" == phase || "M" == phase)) { try { RaycastAudit(); } catch (System.Exception e) { Log("EXCEPTION raycast audit " + e); } }
+            bStaleFrame = false;
+            if (InPhase() && tag.Contains("v") && "F" == phase && Time.realtimeSinceStartupAsDouble >= nextShot && 1 == nShots % 2) { DropDeferred(); bStaleFrame = true; }
+            object q = fGraphicQ.GetValue(CanvasUpdateRegistry.instance);
+            lastQ = (int)pCount.GetValue(q);
+            if (InPhase() && "W" == phase && 4 == swCur && null != swImages)
+            {
+                int n0 = 0, n1 = 0, n2 = 0, act = 0;
+                for (int i = 0; i < swImages.Length; i++)
+                {
+                    var im = swImages[i]; if (null == im || false == im.isActiveAndEnabled) continue;
+                    act++; byte st = (byte)fPsMargin.GetValue(im);
+                    if (2 == st) { n2++; string nk = zoneZoom.ToString("F1") + " " + im.name + " < " + im.transform.parent.name; swNames.TryGetValue(nk, out int c2); swNames[nk] = c2 + 1; }
+                    else if (1 == st) n1++; else n0++;
+                }
+                var ciw = System.Globalization.CultureInfo.InvariantCulture;
+                float sfw = comp.GetComponentInParent<Canvas>().rootCanvas.scaleFactor;
+                Vector2 apw = moveTarget.anchoredPosition * sfw;
+                swRows.Append(zoneZoom.ToString("F2", ciw)).Append(',').Append(((float)fCur.GetValue(comp)).ToString("R", ciw)).Append(',').Append(swCurStep / SwN).Append(',').Append(swCurStep % SwN).Append(',')
+                    .Append((apw.x - Mathf.Floor(apw.x)).ToString("F4", ciw)).Append(',').Append((apw.y - Mathf.Floor(apw.y)).ToString("F4", ciw)).Append(',')
+                    .Append(lastQ).Append(',').Append(act).Append(',').Append(n2).Append(',').Append(n1).Append(',').Append(n0).Append((char)10);
+            }
+            sDefer = 0; q2 = -1; layQ = -1;
+            if (tag.Contains("p"))
+            {
+                if (null == mProcDefer) { mProcDefer = typeof(PixelStableImage).GetMethod("ProcessDeferredMoveChecks", BindingFlags.Static | BindingFlags.NonPublic); fLayoutQ = typeof(CanvasUpdateRegistry).GetField("m_LayoutRebuildQueue", BindingFlags.Instance | BindingFlags.NonPublic); }
+                long d0 = Ts(); mProcDefer.Invoke(null, null); sDefer = Ts() - d0;
+                q2 = (int)pCount.GetValue(q);
+                object lq = fLayoutQ.GetValue(CanvasUpdateRegistry.instance); layQ = (int)lq.GetType().GetProperty("Count").GetValue(lq);
+            }
+            if (InPhase() && "D" == phase && tag.Contains("k"))
+            {
+                tallyD++;
+                for (int i = 0; i < lastQ; i++)
+                {
+                    var g = pItem.GetValue(q, new object[] { i }) as Graphic; if (null == g) continue;
+                    string key = zone + g.GetType().Name + " @ " + g.name;
+                    if (g is PixelStableImage)
+                    {
+                        string why = "snap" + ((bool)fPsSnap.GetValue(g) ? 1 : 0) + " other" + ((bool)fPsOther.GetValue(g) ? 1 : 0) + " modKnown" + ((bool)fPsModKnown.GetValue(g) ? 1 : 0) + " mod" + ((bool)fPsMod.GetValue(g) ? 1 : 0) + " place" + ((bool)fPsPlace.GetValue(g) ? 1 : 0);
+                        var img = (Image)g; Vector4 pad = null != img.overrideSprite ? UnityEngine.Sprites.DataUtility.GetPadding(img.overrideSprite) : Vector4.zero;
+                        why += " pad" + (pad == Vector4.zero ? 0 : 1);
+                        key += " | " + why;
+                    }
+                    tallyDDict.TryGetValue(key, out int cnt); tallyDDict[key] = cnt + 1;
+                }
+            }
+            if (InPhase() && "I" == phase && 0 == zone)
+            {
+                tallyFrames++;
+                for (int i = 0; i < lastQ; i++)
+                {
+                    var g = pItem.GetValue(q, new object[] { i }) as Graphic; if (null == g) continue;
+                    Transform tt = g.transform; string pth = tt.name; for (int k2 = 0; k2 < 3 && null != tt.parent; k2++) { tt = tt.parent; pth = tt.name + "/" + pth; }
+                    string key = g.GetType().Name + " @ " + pth;
+                    tally.TryGetValue(key, out int cnt); tally[key] = cnt + 1;
+                }
+            }
+        }
+        tCv = Ts();
+        preCv = tCv - tPrev;
+        bInCanvas = true; tPreEnd = 0; tWillEnd = 0;
+    }
+
+    private static void AfterCanvas()
+    {
+        long tA = Ts();
+        cv += tA - tCv;
+        bInCanvas = false;
+        if (0 != tPreEnd && 0 != tWillEnd) { sPre = tPreEnd - tCv; sWill = tWillEnd - tPreEnd; sAfter = tA - tWillEnd; } else { sPre = sWill = sAfter = 0; }
+        if (bArmed && tag.Contains("y") && InPhase()) { try { ViewMatrixAudit(); } catch (System.Exception e) { Log("EXCEPTION vm audit " + e); } }
+        if (bArmed && InPhase()) { laFrames++; if (LineShiftApplied()) laShiftFrames++; }
+        if (bArmed && tag.Contains("J") && InPhase() && ("M" == phase || "T" == phase)) { try { CullShakeAudit(); } catch (System.Exception e) { Log("EXCEPTION cull shake audit " + e); } }
+        if (bArmed && tag.Contains("L") && InPhase() && Time.realtimeSinceStartupAsDouble >= nextShot) { nextShot = Time.realtimeSinceStartupAsDouble + 0.23; try { LineAudit(); } catch (System.Exception e) { Log("EXCEPTION line audit " + e); } return; }
+        if (false == bArmed || (false == tag.Contains("v") && false == tag.Contains("w")) || false == InPhase()) return;
+        if (Time.realtimeSinceStartupAsDouble < nextShot) return;
+        nextShot = Time.realtimeSinceStartupAsDouble + 0.23;
+        try { PixelSample(); } catch (System.Exception e) { Log("EXCEPTION pixel " + e); }
+    }
+
+    // ---- 같은 프레임 그림 대조: A = 지금 화면(정수 픽셀), B = 예전 방식(넘겨 둔 몫까지 반영한 논리 위치), 민감도 X1 = A를 화면 1픽셀, X2 = 2픽셀 옮김 ----
+    private static Color32[] Shot(Camera _cam, int _w, int _h)
+    {
+        Canvas.ForceUpdateCanvases();
+        var rt = RenderTexture.GetTemporary(_w, _h, 24, RenderTextureFormat.ARGB32);
+        var d = _cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+        var prevType = d.renderType; var prevClear = _cam.clearFlags; var prevBg = _cam.backgroundColor;
+        d.renderType = UnityEngine.Rendering.Universal.CameraRenderType.Base; _cam.clearFlags = CameraClearFlags.SolidColor; _cam.backgroundColor = new Color(0, 0, 0, 0);
+        try
+        {
+            var req = new UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest { destination = rt };
+            if (false == RenderPipeline.SupportsRenderRequest(_cam, req)) { RenderTexture.ReleaseTemporary(rt); return null; }
+            RenderPipeline.SubmitRenderRequest(_cam, req);
+        }
+        finally { d.renderType = prevType; _cam.clearFlags = prevClear; _cam.backgroundColor = prevBg; }
+        var prev = RenderTexture.active; RenderTexture.active = rt;
+        var tex = new Texture2D(_w, _h, TextureFormat.RGBA32, false, false);
+        tex.ReadPixels(new Rect(0, 0, _w, _h), 0, 0, false);
+        RenderTexture.active = prev;
+        var px = tex.GetPixels32();
+        UnityEngine.Object.DestroyImmediate(tex); RenderTexture.ReleaseTemporary(rt);
+        return px;
+    }
+
+    private static bool Same(Color32 _a, Color32 _b) { return _a.r == _b.r && _a.g == _b.g && _a.b == _b.b && _a.a == _b.a; }
+
+    // 다른 픽셀 수, 그리고 1픽셀 이웃(3×3) 안에서도 같은 색을 못 찾는 픽셀 수(양방향)
+    private static void Compare(Color32[] _a, Color32[] _b, int _w, int _h, out int _diff, out int _far)
+    {
+        _diff = 0; _far = 0;
+        for (int y = 0; y < _h; y++)
+            for (int x = 0; x < _w; x++)
+            {
+                int i = y * _w + x;
+                if (Same(_a[i], _b[i])) continue;
+                _diff++;
+                bool foundAB = false, foundBA = false;
+                for (int dy = -1; dy <= 1 && (false == foundAB || false == foundBA); dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= _w || yy >= _h) continue;
+                        int j = yy * _w + xx;
+                        if (Same(_a[i], _b[j])) foundAB = true;
+                        if (Same(_b[i], _a[j])) foundBA = true;
+                    }
+                if (false == foundAB || false == foundBA) _far++;
+            }
+    }
+
+    private static void ApplyView(Vector2 _pos)
+    {
+        moveTarget.anchoredPosition = _pos;
+        mMark.Invoke(comp, null); mCull.Invoke(comp, null); mLines.Invoke(comp, null);
+    }
+
+    // 후보 B 대조: A = 지금 화면, A2 = 한 번 더(대조), F = PixelStableImage를 모두 새로 만든 화면(예전 방식이 그리는 것과 같음),
+    // X1 = F를 화면 1픽셀 옮김(민감도). F 단계 홀수 장은 이번 프레임과 직전 프레임의 이동 알림을 일부러 버린 A(낡은 메시, 민감도)를 F와 비교한다.
+    private static void FreshAll()
+    {
+        foreach (var g in comp.GetComponentsInChildren<PixelStableImage>(false)) if (g.isActiveAndEnabled) g.SetVerticesDirty();
+    }
+    private static void PixelSample()
+    {
+        Canvas root = comp.GetComponentInParent<Canvas>().rootCanvas;
+        Camera cam = root.worldCamera; if (null == cam) { Log("no ui camera"); return; }
+        int w = Screen.width, h = Screen.height;
+        float sf = root.scaleFactor;
+        Vector2 cur = moveTarget.anchoredPosition;
+        bool stale = bStaleFrame;
+        if (stale) DropDeferred();
+        var a = Shot(cam, w, h); if (null == a) { Log("render request not supported"); return; }
+        var a2 = Shot(cam, w, h);
+        FreshAll(); var f = Shot(cam, w, h);
+        ApplyView(cur + new Vector2(1f / sf, 0f)); FreshAll(); var x1 = Shot(cam, w, h);
+        ApplyView(cur); FreshAll(); Canvas.ForceUpdateCanvases();
+        Compare(a, a2, w, h, out int dAA, out int fAA);
+        Compare(a, f, w, h, out int dAF, out int fAF);
+        Compare(a, x1, w, h, out int d1, out int f1);
+        nShots++;
+        Log("shot " + nShots + " zone " + zone + " phase " + phase + (stale ? " STALE" : "") + " frame " + Time.frameCount + " zoom " + ((float)fCur.GetValue(comp)).ToString("F3") + " pos (" + cur.x.ToString("F3") + "," + cur.y.ToString("F3") + ")"
+            + " | A-A2 " + dAA + "/" + fAA + " | A-Fresh diff " + dAF + " far " + fAF + " | sens1px diff " + d1 + " far " + f1);
+        if (dAF > 0 && false == stale)
+        {
+            if (dAF < 2000 && nDiffSaved < 12) { nDiffSaved++; SavePng(a, w, h, "vb_" + tag + "_" + nShots + "_a.png"); SavePng(f, w, h, "vb_" + tag + "_" + nShots + "_f.png"); }
+            var sb = new StringBuilder("  diffpx");
+            int listed = 0;
+            for (int i = 0; i < a.Length && listed < 6; i++)
+            {
+                if (Same(a[i], f[i])) continue;
+                listed++;
+                int px = i % w, py = i / w;
+                sb.Append(" (").Append(px).Append(',').Append(py).Append(" a=").Append(a[i]).Append(" f=").Append(f[i]).Append(" on:");
+                foreach (var g in comp.GetComponentsInChildren<PixelStableImage>(false))
+                {
+                    if (false == g.isActiveAndEnabled) continue;
+                    Vector3[] c = new Vector3[4]; g.rectTransform.GetWorldCorners(c);
+                    Vector2 s0 = RectTransformUtility.WorldToScreenPoint(cam, c[0]), s2 = RectTransformUtility.WorldToScreenPoint(cam, c[2]);
+                    if (px >= Mathf.Min(s0.x, s2.x) - 3 && px <= Mathf.Max(s0.x, s2.x) + 3 && py >= Mathf.Min(s0.y, s2.y) - 3 && py <= Mathf.Max(s0.y, s2.y) + 3)
+                    {
+                        var fx = g.GetComponent<PixelStableUIEffect>();
+                        sb.Append(' ').Append(g.name).Append(null != fx && fx.isActiveAndEnabled ? "[FX]" : "");
+                    }
+                }
+                sb.Append(')');
+            }
+            Log(sb.ToString());
+        }
+    }
+
+    // ---- 선 옮기기 대조(꼬리표 L): A = 지금 화면(옮긴 사각형), 그 자리에서 강제로 다시 만든 사각형 · 화면 F와 맞댐, 민감도 X = F에서 선 그래픽을 화면 1픽셀 옮김 ----
+    private static int laShots, laShifted, laQuadBad, laQuadChecked, laPixDiffShots, laPixSensMin, laShiftFrames, laFrames, laSaved; private static double laMaxDiff;
+    private static FieldInfo laShiftF, laHasShiftF, laQuadsF, laGraphicMapF; private static MethodInfo laRefresh; private static object laRenderer;
+    private static bool LineShiftApplied()
+    {
+        if (null == laRenderer)
+        {
+            laRenderer = typeof(UI_TentAbilityComponent).GetField("lineRenderer", FL).GetValue(comp);
+            var lt = laRenderer.GetType();
+            laShiftF = lt.GetField("appliedViewShift", FL); laHasShiftF = lt.GetField("hasAppliedViewShift", FL); laGraphicMapF = lt.GetField("lineGraphicMap", FL);
+            laRefresh = lt.GetMethod("RefreshLines", FL);
+            laQuadsF = typeof(AbilityLineGraphic).GetField("quads", FL);
+        }
+        return null != laHasShiftF && (bool)laHasShiftF.GetValue(laRenderer);
+    }
+    private static void LineAudit()
+    {
+        Canvas root = comp.GetComponentInParent<Canvas>().rootCanvas;
+        Camera cam = root.worldCamera; if (null == cam) { Log("no ui camera"); return; }
+        int w = Screen.width, h = Screen.height; float sf = root.scaleFactor;
+        laShots++;
+        bool shifted = LineShiftApplied();
+        Vector2 shift = (Vector2)laShiftF.GetValue(laRenderer);
+        var gmap = laGraphicMapF.GetValue(laRenderer) as System.Collections.IDictionary;
+        var keys = new List<object>(); var before = new List<List<AbilityLineMeshQuad>>();
+        foreach (System.Collections.DictionaryEntry de in gmap) { keys.Add(de.Key); var g = de.Value as AbilityLineGraphic; before.Add(null != g ? new List<AbilityLineMeshQuad>((List<AbilityLineMeshQuad>)laQuadsF.GetValue(g)) : new List<AbilityLineMeshQuad>()); }
+        var a = Shot(cam, w, h); if (null == a) { Log("render request not supported"); return; }
+        // 강제로 처음부터 다시 만든다(원래 방식, 그래픽 위치 0)
+        bool prev = AbilityLineRenderer.bShiftOnViewTranslation;
+        AbilityLineRenderer.bShiftOnViewTranslation = false;
+        laRefresh.Invoke(laRenderer, new object[] { (float)fCur.GetValue(comp) });
+        AbilityLineRenderer.bShiftOnViewTranslation = prev;
+        var f = Shot(cam, w, h);
+        // 사각형 대조: 다시 만든 것 vs 지난 사각형 + 옮긴 양
+        int bad = 0, checkedQ = 0; double maxD = 0;
+        for (int k = 0; k < keys.Count; k++)
+        {
+            var g = gmap[keys[k]] as AbilityLineGraphic; if (null == g) continue;
+            var now = (List<AbilityLineMeshQuad>)laQuadsF.GetValue(g); var old = before[k];
+            Vector2 sh = shifted ? shift : Vector2.zero;
+            if (now.Count != old.Count) { bad++; if (laQuadBad < 5) Log("LA count " + keys[k] + " " + old.Count + " -> " + now.Count); continue; }
+            for (int i = 0; i < now.Count; i++)
+            {
+                checkedQ++;
+                var qa = old[i]; var qb = now[i];
+                double d = System.Math.Max(System.Math.Max(System.Math.Abs(qa.Rect.x + sh.x - qb.Rect.x), System.Math.Abs(qa.Rect.y + sh.y - qb.Rect.y)), System.Math.Max(System.Math.Abs(qa.Rect.width - qb.Rect.width), System.Math.Abs(qa.Rect.height - qb.Rect.height)));
+                bool same = d <= 0.01 && qa.Color.r == qb.Color.r && qa.Color.g == qb.Color.g && qa.Color.b == qb.Color.b && qa.Color.a == qb.Color.a
+                    && System.Math.Abs(qa.ShineProgress.x - qb.ShineProgress.x) <= 1e-5f && System.Math.Abs(qa.ShineProgress.y - qb.ShineProgress.y) <= 1e-5f && System.Math.Abs(qa.ShineProgress.z - qb.ShineProgress.z) <= 1e-5f && System.Math.Abs(qa.ShineProgress.w - qb.ShineProgress.w) <= 1e-5f
+                    && qa.ShineColorIndex == qb.ShineColorIndex;
+                if (d > maxD) maxD = d;
+                if (false == same) { bad++; if (laQuadBad + bad <= 5) Log("LA quad " + keys[k] + " i " + i + " d " + d + " shift " + sh); }
+            }
+        }
+        // 민감도: 다시 만든 상태에서 선 그래픽을 화면 1픽셀 옮긴 화면
+        foreach (System.Collections.DictionaryEntry de in gmap) { var g = de.Value as AbilityLineGraphic; if (null != g) g.rectTransform.anchoredPosition = new Vector2(1f / sf, 0f); }
+        var x = Shot(cam, w, h);
+        foreach (System.Collections.DictionaryEntry de in gmap) { var g = de.Value as AbilityLineGraphic; if (null != g) g.rectTransform.anchoredPosition = Vector2.zero; }
+        Canvas.ForceUpdateCanvases();
+        Compare(a, f, w, h, out int dAF, out int fAF);
+        Compare(f, x, w, h, out int dX, out int fX);
+        if (shifted) laShifted++;
+        laQuadBad += bad; laQuadChecked += checkedQ; if (maxD > laMaxDiff) laMaxDiff = maxD;
+        if (dAF > 0) laPixDiffShots++;
+        if (dX < laPixSensMin) laPixSensMin = dX;
+        Log("LA shot " + laShots + " " + zone + phase + " frame " + Time.frameCount + " shifted " + shifted + " shift " + shift.x.ToString("F4") + "," + shift.y.ToString("F4") + " quads " + checkedQ + " bad " + bad + " maxD " + maxD.ToString("G3") + " | A-F diff " + dAF + " far " + fAF + " | sens1px " + dX + "/" + fX);
+        if (dAF > 0 && laSaved < 8) { laSaved++; SavePng(a, w, h, "la_" + tag + "_" + laShots + "_a.png"); SavePng(f, w, h, "la_" + tag + "_" + laShots + "_f.png"); }
+    }
+
+    private static void SavePng(Color32[] _px, int _w, int _h, string _name)
+    {
+        var tex = new Texture2D(_w, _h, TextureFormat.RGBA32, false, false);
+        tex.SetPixels32(_px); tex.Apply();
+        System.IO.File.WriteAllBytes(Dir + "/" + _name, tex.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(tex);
+    }
+
+    // 시야 행렬 대조(꼬리표 y): 캔버스 단계가 끝난 뒤 켜진 효과마다 재질에 지금 들어 있는 행렬과, 원래 계산(UpdateViewMatrix)을 다시 해서 넣은 행렬을 비트로 비교한다.
+    // 민감도: 첫 단계에서 한 효과의 재질 행렬을 일부러 단위 행렬로 망가뜨리고(기억은 그대로), 다음 프레임 대조가 잡는지 본다.
+    private static int vmAuditFrames, vmAuditChecked, vmAuditBad; private static bool vmSensDone; private static PixelStableUIEffect vmSensTarget;
+    private static readonly string[] vmProps = { "_RootViewMatrix", "_GradViewMatrix", "_MirrorRootViewMatrix", "_MirrorGradViewMatrix", "_CanvasToWorldMatrix" };
+    private static void ViewMatrixAudit()
+    {
+        var mGet = typeof(Coffee.UIEffects.UIEffectBase).GetMethod("GetCurrentMaterial", BindingFlags.Instance | BindingFlags.NonPublic);
+        var pCanvas = typeof(Coffee.UIEffects.UIEffectBase).GetProperty("canvas", BindingFlags.Instance | BindingFlags.NonPublic);
+        vmAuditFrames++;
+        int bad = 0, sensHit = 0;
+        var before = new Matrix4x4[vmProps.Length];
+        foreach (var fx in comp.GetComponentsInChildren<PixelStableUIEffect>(false))
+        {
+            if (false == fx.isActiveAndEnabled || null == fx.effectMaterial || null == fx.context || false == fx.context.useViewMatrix) continue;
+            var mat = (Material)mGet.Invoke(fx, null); if (null == mat) continue;
+            var cv = (Canvas)pCanvas.GetValue(fx); if (null == cv) continue;
+            for (int i = 0; i < vmProps.Length; i++) before[i] = mat.GetMatrix(vmProps[i]);
+            fx.context.UpdateViewMatrix(mat, fx.transitionRoot, cv.rootCanvas);
+            bool diff = false;
+            for (int i = 0; i < vmProps.Length; i++) { var m2 = mat.GetMatrix(vmProps[i]); for (int k = 0; k < 16; k++) if (before[i][k] != m2[k]) diff = true; }
+            vmAuditChecked++;
+            if (diff) { bad++; if (ReferenceEquals(fx, vmSensTarget)) sensHit++; }
+        }
+        if (null != vmSensTarget) { Log("vm sensitivity: corrupted one material, audit caught " + sensHit + " (bad " + bad + ")"); vmSensTarget = null; bad -= sensHit; }
+        vmAuditBad += bad;
+        if (bad > 0) Log("vm audit BAD " + bad + " frame " + Time.frameCount + " phase " + zone + phase);
+        if (false == vmSensDone && vmAuditFrames > 30)
+        {
+            foreach (var fx in comp.GetComponentsInChildren<PixelStableUIEffect>(false))
+            {
+                if (false == fx.isActiveAndEnabled || null == fx.effectMaterial || null == fx.context || false == fx.context.useViewMatrix) continue;
+                var mat = (Material)mGet.Invoke(fx, null); if (null == mat) continue;
+                mat.SetMatrix("_RootViewMatrix", Matrix4x4.identity); vmSensTarget = fx; vmSensDone = true; break;
+            }
+        }
+    }
+
+    // 그래픽 집계(꼬리표 x): 루트 캔버스 아래 켜진 CanvasRenderer · Graphic을 종류 · 상태별로 센다. moveTarget 아래(끌 때 같이 움직임)와 밖을 나눈다.
+    private static int censusPhase = -1;
+    private static void Census()
+    {
+        Canvas root = comp.GetComponentInParent<Canvas>().rootCanvas;
+        Camera cam = root.worldCamera;
+        var scr = new Rect(0, 0, Screen.width, Screen.height);
+        int nCR = 0, nCRUnder = 0, nCRNoGraphic = 0, nT = 0, nTUnder = 0;
+        foreach (var t in root.GetComponentsInChildren<Transform>(false)) { nT++; if (t.IsChildOf(moveTarget)) nTUnder++; }
+        var byType = new Dictionary<string, int[]>();
+        int[] tot = new int[8];
+        // 0 켜진 그래픽, 1 moveTarget 아래, 2 알파 0(색 · 상속 알파), 3 컬링됨, 4 화면 밖, 5 넓이 0, 6 스프라이트 없는 Image, 7 아래이면서 2~5 중 하나
+        foreach (var cr in root.GetComponentsInChildren<CanvasRenderer>(false))
+        {
+            nCR++;
+            bool under = cr.transform.IsChildOf(moveTarget);
+            if (under) nCRUnder++;
+            var g = cr.GetComponent<Graphic>();
+            if (null == g || false == g.isActiveAndEnabled) { nCRNoGraphic++; continue; }
+            string ty = g.GetType().Name;
+            if (false == byType.TryGetValue(ty, out int[] c)) { c = new int[8]; byType[ty] = c; }
+            bool a0 = g.color.a <= 0f || cr.GetInheritedAlpha() <= 0f;
+            bool cull = cr.cull;
+            Vector3[] w = new Vector3[4]; g.rectTransform.GetWorldCorners(w);
+            Vector2 s0 = RectTransformUtility.WorldToScreenPoint(cam, w[0]), s2 = RectTransformUtility.WorldToScreenPoint(cam, w[2]);
+            var r = Rect.MinMaxRect(Mathf.Min(s0.x, s2.x), Mathf.Min(s0.y, s2.y), Mathf.Max(s0.x, s2.x), Mathf.Max(s0.y, s2.y));
+            bool off = false == r.Overlaps(scr);
+            bool zero = g.rectTransform.rect.width <= 0f || g.rectTransform.rect.height <= 0f;
+            bool noSprite = g is Image && null == ((Image)g).sprite && null == ((Image)g).overrideSprite;
+            bool[] f = { true, under, a0, cull, off, zero, noSprite, under && (a0 || cull || off || zero) };
+            for (int i = 0; i < 8; i++) if (f[i]) { c[i]++; tot[i]++; }
+        }
+        var sb = new StringBuilder("census phase " + zone + phase + " zoom " + ((float)fCur.GetValue(comp)).ToString("F2") + " transforms " + nT + " under " + nTUnder + " canvasRenderers " + nCR + " under " + nCRUnder + " noGraphic " + nCRNoGraphic);
+        sb.Append(" | total g ").Append(tot[0]).Append(" under ").Append(tot[1]).Append(" alpha0 ").Append(tot[2]).Append(" cull ").Append(tot[3]).Append(" off ").Append(tot[4]).Append(" zero ").Append(tot[5]).Append(" noSprite ").Append(tot[6]).Append(" underInvisible ").Append(tot[7]);
+        foreach (var kv in byType) sb.Append((char)10).Append("  C ").Append(kv.Key).Append(" g ").Append(kv.Value[0]).Append(" under ").Append(kv.Value[1]).Append(" alpha0 ").Append(kv.Value[2]).Append(" cull ").Append(kv.Value[3]).Append(" off ").Append(kv.Value[4]).Append(" zero ").Append(kv.Value[5]).Append(" noSprite ").Append(kv.Value[6]).Append(" underInvisible ").Append(kv.Value[7]);
+        // 이름별(노드 안 자식 이름) 보이지 않는 것
+        var byName = new Dictionary<string, int[]>();
+        foreach (var g in moveTarget.GetComponentsInChildren<Graphic>(false))
+        {
+            if (false == g.isActiveAndEnabled) continue;
+            var cr = g.canvasRenderer;
+            bool a0 = g.color.a <= 0f || cr.GetInheritedAlpha() <= 0f;
+            if (false == byName.TryGetValue(g.name, out int[] c)) { c = new int[3]; byName[g.name] = c; }
+            c[0]++; if (a0) c[1]++; if (cr.cull) c[2]++;
+        }
+        // 투명 그림 건너뛰기 대조: 기억해 둔 "레이아웃 표시가 아무 일도 안 함"(1)이 지금 실제 조건(부모 ILayoutGroup · 자신 ILayoutController가 켜진 채 있음)과 맞는지,
+        // 그리고 원래 처리라면 SetVerticesDirty가 미뤄지는지(CanDeferVertices).
+        {
+            var fState = typeof(TransparentDeferredImage).GetField("layoutMarkNoOpState", BindingFlags.Instance | BindingFlags.NonPublic);
+            var mCan = typeof(TransparentDeferredImage).GetMethod("CanDeferVertices", BindingFlags.Instance | BindingFlags.NonPublic);
+            int nTdi = 0, nState1 = 0, nState0 = 0, nState2 = 0, nBad = 0, nCan = 0; var buf = new List<Component>();
+            foreach (var tdi in root.GetComponentsInChildren<TransparentDeferredImage>(false))
+            {
+                if (false == tdi.isActiveAndEnabled) continue;
+                nTdi++;
+                int st = (int)fState.GetValue(tdi);
+                if (1 == st) nState1++; else if (2 == st) nState2++; else nState0++;
+                bool can = (bool)mCan.Invoke(tdi, null); if (can) nCan++;
+                bool activeLayout = false;
+                var pr = tdi.rectTransform.parent as RectTransform;
+                if (null != pr) { pr.GetComponents(typeof(ILayoutGroup), buf); foreach (var c in buf) if (c is Behaviour && ((Behaviour)c).isActiveAndEnabled) activeLayout = true; }
+                tdi.GetComponents(typeof(ILayoutController), buf); foreach (var c in buf) if (c is Behaviour && ((Behaviour)c).isActiveAndEnabled) activeLayout = true;
+                if (1 == st && activeLayout) nBad++;
+            }
+            sb.Append((char)10).Append("  TDI audit active ").Append(nTdi).Append(" state1 ").Append(nState1).Append(" state0 ").Append(nState0).Append(" state2 ").Append(nState2).Append(" canDefer ").Append(nCan).Append(" BAD ").Append(nBad);
+        }
+        var nl2 = new List<KeyValuePair<string, int[]>>(byName); nl2.Sort((x, y) => y.Value[0].CompareTo(x.Value[0]));
+        foreach (var kv in nl2) if (kv.Value[0] >= 5) sb.Append((char)10).Append("  N ").Append(kv.Key).Append(" ").Append(kv.Value[0]).Append(" alpha0 ").Append(kv.Value[1]).Append(" cull ").Append(kv.Value[2]);
+        Log(sb.ToString());
+    }
+
+    // 이번 프레임의 조작(Update 전에 넣어 키보드 · 드래그 입력과 같은 자리에서 뷰를 옮긴다)
+    // ---- 찍기(꼬리표 T, 대문자): 화면에 켜진 노드 하나를 StampGap초마다 에디터의 Ctrl+클릭과 같은 경로(TryRequestNodeLevelUpWithoutCost → PlayClickRequestMotion)로 찍는다 ----
+    private const float StampSec = 12f, StampGap = 0.17f;
+    private static double nextStamp; private static int stFrame, stCount, stReject, stNone, stMaster; private static long stTicks;
+    private static AbilityNode stNode; private static System.Collections.IList stSpawned;
+    private static System.Collections.IDictionary stSkillMap; private static FieldInfo fSkCur, fSkMax, fSkPre;
+    private static int idxUpd = -1, idxLate = -1; private static long frUpd, frLate;
+    private static bool stLogWas = true, stLogOff;
+    private static System.Action<Vector2> dShake; private static readonly long[] shAcc = new long[10];
+    private static readonly Vector2[] ShakeSeq = { new Vector2(4f, 2f), new Vector2(-3f, 1f), new Vector2(2f, -2f), new Vector2(-2f, 0f), new Vector2(1f, 1f), new Vector2(-1f, -1f) };
+
+    private static bool CanStamp(AbilityNode _n)
+    {
+        if (null == _n || false == _n.gameObject.activeInHierarchy) return false;
+        object key = _n.SkillType;
+        if (false == stSkillMap.Contains(key)) return false;
+        var sn = (SkillNode)stSkillMap[key];
+        if (sn.currentLevel >= sn.maxLevel) return false;
+        for (int i = 0; i < sn.prerequisiteNodes.Count; i++) if (false == sn.prerequisiteNodes[i].bApplied) return false;
+        return true;
+    }
+
+    private static void StampOne()
+    {
+        if (null == stSkillMap)
+        {
+            var skm = UnityEngine.Object.FindAnyObjectByType<SkillManager>();
+            stSkillMap = (System.Collections.IDictionary)typeof(SkillManager).GetField("skillNodeMap", FL).GetValue(skm);
+            stSpawned = (System.Collections.IList)typeof(UI_TentAbilityComponent).GetField("spawnedNodes", FL).GetValue(comp);
+        }
+        if (false == CanStamp(stNode))
+        {
+            stNode = null;
+            // 화면 가운데에 가장 가까운 찍을 수 있는 노드를 고른다(가장자리 노드는 컬링 여유로만 켜져 있을 수 있다)
+            var vp = moveTarget.parent as RectTransform;
+            float best = float.MaxValue; Vector3 center = null != vp ? vp.TransformPoint(vp.rect.center) : moveTarget.position;
+            for (int i = 0; i < stSpawned.Count; i++)
+            {
+                var n = stSpawned[i] as AbilityNode; if (false == CanStamp(n)) continue;
+                float d = (n.transform.position - center).sqrMagnitude; if (d < best) { best = d; stNode = n; }
+            }
+        }
+        if (null == stNode) { stNone++; return; }
+        var info = (SkillNode)stSkillMap[stNode.SkillType];
+        bool bMaster = info.currentLevel + 1 >= info.maxLevel;
+        long t0 = Ts();
+        bool ok = comp.TryRequestNodeLevelUpWithoutCost(stNode);
+        if (ok) stNode.PlayClickRequestMotion();
+        stTicks = Ts() - t0;
+        if (ok) { stFrame = bMaster ? 2 : 1; stCount++; if (bMaster) stMaster++; } else { stReject++; stNode = null; }
+    }
+
+    // ---- 찍기 이펙트 그리기 재기 · 대조(꼬리표 K, 대문자): 화면 가운데 노드의 이펙트를 일반 한 번 · 연타 다섯 번 · 마스터로 재생해 틱마다 Evaluate 시간을 재고, 쌓인 사각형 목록의 해시를 fxhash_<꼬리표>.txt에 적는다 ----
+    private static string QuadHash(object _g)
+    {
+        var gt = _g.GetType(); int n = (int)gt.GetField("quadCount", FL).GetValue(_g); var arr = (System.Array)gt.GetField("quads", FL).GetValue(_g);
+        ulong h = 1469598103934665603UL;
+        if (n > 0)
+        {
+            var fs = arr.GetType().GetElementType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            for (int i = 0; i < n; i++)
+            {
+                object q = arr.GetValue(i);
+                foreach (var f in fs)
+                {
+                    object v = f.GetValue(q);
+                    ulong x = v is int iv ? (ulong)(uint)iv : v is float fv ? (ulong)(uint)System.BitConverter.SingleToInt32Bits(fv) : v is Color32 c ? (ulong)((uint)c.r | (uint)c.g << 8 | (uint)c.b << 16 | (uint)c.a << 24) : 0UL;
+                    h = (h ^ x) * 1099511628211UL;
+                }
+            }
+        }
+        return n + ":" + h.ToString("X16");
+    }
+
+    private static void FxBench()
+    {
+        AbilityNode node = null; float best = float.MaxValue; var vp = moveTarget.parent as RectTransform; Vector3 center = null != vp ? vp.TransformPoint(vp.rect.center) : moveTarget.position;
+        foreach (var an in moveTarget.GetComponentsInChildren<AbilityNode>(false)) { float d = (an.transform.position - center).sqrMagnitude; if (d < best) { best = d; node = an; } }
+        if (null == node) { Log("fx bench: no node"); return; }
+        var fx = typeof(AbilityNode).GetField("traitImpactFx", FL).GetValue(node) as PresentationLayer.VFX.UI_TraitNodeImpactFx;
+        if (null == fx) { Log("fx bench: no fx"); return; }
+        var ft = typeof(PresentationLayer.VFX.UI_TraitNodeImpactFx);
+        var fElapsed = ft.GetField("elapsed", FL);
+        object parts = ft.GetField("particles", FL).GetValue(fx), glow = ft.GetField("glow", FL).GetValue(fx);
+        Color col = node.CurrentNodeFrameColor;
+        var sb = new StringBuilder();
+        double k = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        for (int sc = 0; sc < 3; sc++)
+        {
+            int ticks = 0 == sc ? 50 : 1 == sc ? 62 : 74; float tStart = 1 == sc ? 0.4f : 0f;
+            long bestTotal = long.MaxValue, bestMax = 0;
+            for (int rep = 0; rep < 4; rep++)
+            {
+                fx.Stop();
+                if (1 == sc) { for (int c = 0; c < 5; c++) { fElapsed.SetValue(fx, c * 0.1f); fx.Play(col, false); } }
+                else { fElapsed.SetValue(fx, 0f); fx.Play(col, 2 == sc); }
+                long total = 0, mx = 0;
+                for (int i = 0; i < ticks; i++)
+                {
+                    float tt = tStart + i / 30f + 0.004f;
+                    long a = Ts(); fx.Evaluate(tt); long d = Ts() - a; total += d; if (d > mx) mx = d;
+                    if (3 == rep) sb.Append(sc).Append(' ').Append(i).Append(' ').Append(QuadHash(parts)).Append(' ').Append(QuadHash(glow)).Append((char)10);
+                }
+                if (total < bestTotal) { bestTotal = total; bestMax = mx; }
+            }
+            Log("fx bench scenario " + sc + " ticks " + ticks + " total ms " + (bestTotal * k).ToString("F3") + " per tick " + (bestTotal * k / ticks).ToString("F4") + " max tick " + (bestMax * k).ToString("F3"));
+        }
+        // 호 그리기 대조: 무작위 인자로 본편 DrawArc(지금 코드)와 여기 옮겨 둔 원래 계산(정사각형 전체 훑기)의 사각형 목록 해시를 맞댄다. 민감도 = 원래 계산에 폭만 0.97배로 준 것과의 차이
+        var mArc = ft.GetMethod("DrawArc", FL);
+        object palBox = ft.GetField("palCyan", FL).GetValue(fx);
+        var pt = palBox.GetType();
+        Color32 pw = (Color32)pt.GetField("w").GetValue(palBox), ph = (Color32)pt.GetField("hi").GetValue(palBox), pm = (Color32)pt.GetField("mid").GetValue(palBox);
+        var lp = (PresentationLayer.VFX.UI_LootGlowParticles)parts;
+        var rnd = new System.Random(20261215);
+        int arcN = 6000, arcBad = 0, arcSens = 0, arcEmpty = 0; long tNew = 0, tRef = 0;
+        var args = new object[6];
+        for (int i = 0; i < arcN; i++)
+        {
+            float r = 6f + (float)rnd.NextDouble() * 58f; if (0 == i % 5) r = Mathf.Round(r);
+            int th = 1 + rnd.Next(3);
+            float ac = -8f + (float)rnd.NextDouble() * 48f;
+            int sk = rnd.Next(6);
+            float span = 0 == sk ? 6.2831853f : 1 == sk ? 6.2831853f * 0.8f : 2 == sk ? 0.021f + (float)rnd.NextDouble() * 0.05f : 3 == sk ? 1.2f + (float)rnd.NextDouble() * 5.2f : 0.02f + (float)rnd.NextDouble() * 1.2f;
+            int bk = rnd.Next(4); float broken = 0 == bk ? 0f : 1 == bk ? 0.12f : 2 == bk ? 0.25f : 0.35f;
+            lp.BeginQuads(); long a = Ts(); RefArc(lp, r, th, ac, span, pw, ph, pm, broken); tRef += Ts() - a; string hRef = QuadHash(parts);
+            lp.BeginQuads(); RefArc(lp, r, th, ac, span * 0.97f, pw, ph, pm, broken); string hSens = QuadHash(parts);
+            args[0] = r; args[1] = th; args[2] = ac; args[3] = span; args[4] = palBox; args[5] = broken;
+            lp.BeginQuads(); a = Ts(); mArc.Invoke(fx, args); tNew += Ts() - a; string hNew = QuadHash(parts);
+            if (hRef != hNew) { arcBad++; if (arcBad <= 6) Log("ARC MISMATCH r " + r.ToString("R") + " th " + th + " ac " + ac.ToString("R") + " span " + span.ToString("R") + " broken " + broken + " ref " + hRef + " new " + hNew); }
+            if (hRef != hSens) arcSens++;
+            if (hRef.StartsWith("0:")) arcEmpty++;
+        }
+        lp.BeginQuads();
+        Log("arc compare cases " + arcN + " MISMATCH " + arcBad + " empty " + arcEmpty + " sensitivity(span x0.97 differs) " + arcSens + " ref total ms " + (tRef * k).ToString("F1") + " new total ms " + (tNew * k).ToString("F1"));
+
+        fx.Stop();
+        System.IO.File.WriteAllText(Dir + "/fxhash_" + tag + ".txt", sb.ToString());
+    }
+
+    // 원래 DrawArc(고리를 감싸는 정사각형 전체를 훑는 계산)를 그대로 옮긴 것. 대조 기준으로만 쓴다.
+    private static bool rfRun; private static int rfY, rfX0, rfX1; private static Color32 rfC;
+    private static void RefRunPixel(PresentationLayer.VFX.UI_LootGlowParticles _p, int _x, int _y, Color32 _color)
+    {
+        if (true == rfRun && _y == rfY && _x == rfX1 && _color.r == rfC.r && _color.g == rfC.g && _color.b == rfC.b && _color.a == rfC.a) { rfX1++; return; }
+        RefFlush(_p); rfRun = true; rfY = _y; rfX0 = _x; rfX1 = _x + 1; rfC = _color;
+    }
+    private static void RefFlush(PresentationLayer.VFX.UI_LootGlowParticles _p) { if (false == rfRun) return; rfRun = false; _p.Rect(rfX0, -rfY - 1, rfX1, -rfY, rfC); }
+    private static float RefWrap(float _a) { float a = (_a + Mathf.PI) % 6.2831853f; if (0.0f > a) a += 6.2831853f; return a - Mathf.PI; }
+    private static float RefHash2(int _x, int _y) { double h = System.Math.Sin(_x * 127.1 + _y * 311.7) * 43758.5453; return (float)(h - System.Math.Floor(h)); }
+    private static void RefArc(PresentationLayer.VFX.UI_LootGlowParticles _p, float _r, int _th, float _ac, float _span, Color32 _w, Color32 _hi, Color32 _mid, float _broken)
+    {
+        if (0.02f >= _span) return;
+
+        float ro = _r + _th;
+        int lo = Mathf.FloorToInt(-ro - 1.0f);
+        int hi = Mathf.CeilToInt(ro + 1.0f);
+        for (int y = lo; y <= hi; y++)
+        {
+            for (int x = lo; x <= hi; x++)
+            {
+                float dx = x + 0.5f;
+                float dy = y + 0.5f;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                if (d < _r || d >= ro) continue;
+
+                float u = Mathf.Abs(RefWrap(Mathf.Atan2(dy, dx) - _ac)) / (_span * 0.5f);
+                if (1.0f < u) continue;
+                if (0.0f < _broken && RefHash2(x, y) < _broken) continue;
+
+                float j = (d - _r) / _th;
+                if (0.72f < u) RefRunPixel(_p, x, y, _mid);
+                else if (0.5f <= j || 1 == _th) RefRunPixel(_p, x, y, _w);
+                else RefRunPixel(_p, x, y, _hi);
+            }
+        }
+
+        RefFlush(_p);
+    }
+
+    // ---- 레이캐스트 대조(꼬리표 R, 대문자): 찍기 · 흔들림 단계의 매 프레임, 노드 그림(AbilityVisual 아래)에 레이캐스트가 켜진 그래픽이 있는지, 터치 영역 레이캐스트가 보임 상태와 맞는지 센다 ----
+    private static FieldInfo fVisRoot, fTouch, fVisHidden; private static readonly List<Graphic> rcBuf = new List<Graphic>(); private static long rcChecked, rcBad, rcTouchBad, rcFrames;
+    private static void RaycastAudit()
+    {
+        if (null == fVisRoot) { fVisRoot = typeof(AbilityNode).GetField("abilityVisualRoot", FL); fTouch = typeof(AbilityNode).GetField("abilityNodeTouchArea", FL); fVisHidden = typeof(AbilityNode).GetField("visualHidden", FL); }
+        if (null == stSpawned) stSpawned = (System.Collections.IList)typeof(UI_TentAbilityComponent).GetField("spawnedNodes", FL).GetValue(comp);
+        rcFrames++;
+        for (int i = 0; i < stSpawned.Count; i++)
+        {
+            var n = stSpawned[i] as AbilityNode; if (null == n) continue;
+            var vr = fVisRoot.GetValue(n) as RectTransform; var ta = fTouch.GetValue(n) as RectTransform;
+            if (null != vr)
+            {
+                vr.GetComponentsInChildren(true, rcBuf);
+                for (int j = 0; j < rcBuf.Count; j++) { rcChecked++; if (rcBuf[j].raycastTarget) { rcBad++; if (rcBad <= 8) Log("RAYCAST ON " + n.name + " / " + rcBuf[j].name + " frame " + Time.frameCount + " phase " + zone + phase); } }
+                rcBuf.Clear();
+            }
+            if (null != ta) { var img = ta.GetComponent<Image>(); if (null != img && img.raycastTarget != (false == (bool)fVisHidden.GetValue(n))) { rcTouchBad++; if (rcTouchBad <= 8) Log("TOUCH RAYCAST MISMATCH " + n.name + " frame " + Time.frameCount); } }
+        }
+    }
+
+    // ---- 흔들림 중 컬링 대조(꼬리표 J, 대문자): 흔들린 프레임에 A = 지금 화면, B = 그 자리에서 컬링을 다시 계산한 화면(예전 동작)을 같은 프레임에 그려 맞댄다. 민감도 = 화면 가운데 노드 하나를 끈 그림(흔들림만 단계에서만) ----
+    private static FieldInfo fShakeOff, fCullDirty; private static double nextCullShot; private static int csShots, csDiffShots, csSensMin = int.MaxValue; private static long csFlips; private static bool[] csActive = new bool[0];
+    private static void CullShakeAudit()
+    {
+        if (null == fShakeOff) { fShakeOff = typeof(UI_TentAbilityComponent).GetField("currentViewShakeOffset", FL); fCullDirty = typeof(UI_TentAbilityComponent).GetField("nodeViewportLayoutDirty", FL); }
+        Vector2 off = (Vector2)fShakeOff.GetValue(comp); if (0f == off.x && 0f == off.y) return;
+        if (Time.realtimeSinceStartupAsDouble < nextCullShot) return; nextCullShot = Time.realtimeSinceStartupAsDouble + 0.12;
+        Canvas root = comp.GetComponentInParent<Canvas>().rootCanvas; Camera cam = root.worldCamera; if (null == cam) return;
+        if (null == stSpawned) stSpawned = (System.Collections.IList)typeof(UI_TentAbilityComponent).GetField("spawnedNodes", FL).GetValue(comp);
+        int w = Screen.width, h = Screen.height;
+        var a = Shot(cam, w, h); if (null == a) return; var a2 = Shot(cam, w, h);
+        int n = stSpawned.Count; if (csActive.Length < n) csActive = new bool[n];
+        for (int i = 0; i < n; i++) { var nd = stSpawned[i] as AbilityNode; csActive[i] = null != nd && nd.IsViewportVisible; }
+        bool wasDirty = (bool)fCullDirty.GetValue(comp);
+        fCullDirty.SetValue(comp, true); dCull();
+        int flips = 0; AbilityNode victim = null; float best = float.MaxValue; var vp = moveTarget.parent as RectTransform; Vector3 center = null != vp ? vp.TransformPoint(vp.rect.center) : moveTarget.position;
+        for (int i = 0; i < n; i++)
+        {
+            var nd = stSpawned[i] as AbilityNode; if (null == nd) continue;
+            if (nd.IsViewportVisible != csActive[i]) flips++;
+            if (nd.gameObject.activeInHierarchy) { float d = (nd.transform.position - center).sqrMagnitude; if (d < best) { best = d; victim = nd; } }
+        }
+        var b = Shot(cam, w, h);
+        Compare(a, a2, w, h, out int dAA, out int fAA); Compare(a, b, w, h, out int dAB, out int fAB);
+        int dS = -1;
+        if ("M" == phase && null != victim) { victim.gameObject.SetActive(false); var x = Shot(cam, w, h); victim.gameObject.SetActive(true); Compare(b, x, w, h, out dS, out int fS); Canvas.ForceUpdateCanvases(); }
+        csShots++; csFlips += flips; if (dAB > 0) csDiffShots++; if (dS >= 0 && dS < csSensMin) csSensMin = dS;
+        if (dAB > 0 || csShots <= 4 || flips > 0) Log("cull shake shot " + csShots + " phase " + zone + phase + " off " + off + " wasDirty " + wasDirty + " flips " + flips + " A-A2 " + dAA + " A-B " + dAB + "/" + fAB + " sens " + dS);
+    }
+
+    private static void Drive()
+    {
+        double now = Time.realtimeSinceStartupAsDouble;
+        if (now < phaseStart) return;
+        if ("W" != phase && now >= phaseStart + ("T" == phase ? StampSec : PhaseSec)) { NextPhase(); return; }
+        if ("T" == phase)
+        {
+            // 에디터 전용 로그(특성 적용 Debug.Log)가 찍기 프레임에 끼지 않게 이 단계 동안만 끈다
+            if (false == stLogOff) { stLogWas = Debug.unityLogger.logEnabled; Debug.unityLogger.logEnabled = false; stLogOff = true; nextStamp = now + 0.5; }
+            if (now < nextStamp || now >= phaseStart + StampSec - 2.5) return;
+            nextStamp = now + StampGap;
+            StampOne();
+            return;
+        }
+        if (stLogOff) { Debug.unityLogger.logEnabled = stLogWas; stLogOff = false; }
+        if ("M" == phase)
+        {
+            // 흔들림만 흉내(찍기 · 이펙트 없음): 프레임마다 정수 흔들림 값을 넣고 조각별 시간을 잰다.
+            // [터치 영역 보정(노드마다 SetInteractionShakeCompensation - 미리 같은 값으로 불러 두면 SetViewShakeOffset 안에서는 건너뜀)] [SetViewShakeOffset 나머지] [컬링] [툴팁]
+            if (null == stSpawned) stSpawned = (System.Collections.IList)typeof(UI_TentAbilityComponent).GetField("spawnedNodes", FL).GetValue(comp);
+            // 꼬리표 J: 12프레임마다 흔들림을 0으로 돌리고 화면을 7픽셀씩 끌어(가로 · 세로 번갈아) 노드가 컬링 경계 띠를 지나가게 한다(흔들리는 동안 켜짐 상태가 갈리는 경우를 실제로 만든다)
+            if (tag.Contains("J") && 0 < phaseFrames && 0 == phaseFrames % 12) { dShake(Vector2.zero); mDrag.Invoke(comp, new object[] { 0 == (phaseFrames / 12) % 2 ? new Vector2(7f, 0f) : new Vector2(0f, 7f) }); }
+            Vector2 off = ShakeSeq[phaseFrames % ShakeSeq.Length]; phaseFrames++;
+            if (now >= phaseStart + PhaseSec - 0.3) off = Vector2.zero;
+            float zoomNow = (float)fCur.GetValue(comp);
+            Vector2 cmp = -off / Mathf.Max(zoomNow, 0.0001f);
+            long a0 = Ts();
+            for (int i = 0; i < stSpawned.Count; i++) { var n = stSpawned[i] as AbilityNode; if (null != n) n.SetInteractionShakeCompensation(cmp); }
+            long a1 = Ts(); dShake(off); long a2 = Ts(); dCull(); long a3 = Ts(); dTip(); long a4 = Ts();
+            int zi = 0 == zone ? 0 : 5;
+            shAcc[zi] += a1 - a0; shAcc[zi + 1] += a2 - a1; shAcc[zi + 2] += a3 - a2; shAcc[zi + 3] += a4 - a3; shAcc[zi + 4] += 1;
+            return;
+        }
+        if ("N" == phase || "H" == phase)
+        {
+            // 꼬리표 Q(대문자): 시야 소수부를 고정해 놓고 정수 픽셀 끌기. N = 걸리지 않는 소수부(0.23, 0.23), H = 반 픽셀 띠에 걸리는 소수부(축소 0.1 / 0.9, 배율 1은 0.5 / 0.5)
+            if (0 == movedFrames)
+            {
+                float sfq = comp.GetComponentInParent<Canvas>().rootCanvas.scaleFactor;
+                Vector2 tq = "N" == phase ? new Vector2(0.23f, 0.23f) : 0 == zone ? new Vector2(0.5f, 0.5f) : new Vector2(0.1f, 0.9f);
+                Vector2 apq = moveTarget.anchoredPosition * sfq;
+                Vector2 dq = new Vector2(Mathf.Repeat(tq.x - apq.x, 1f), Mathf.Repeat(tq.y - apq.y, 1f));
+                if (dq.sqrMagnitude <= 0.0004f) dq += Vector2.one;
+                mDrag.Invoke(comp, new object[] { dq }); movedFrames++;
+                return;
+            }
+            if (now >= nextFlip) { dirSign = -dirSign; nextFlip = now + 0.5; }
+            mDrag.Invoke(comp, new object[] { new Vector2(3f, 2f) * dirSign }); movedFrames++;
+            return;
+        }
+        if ("W" == phase)
+        {
+            // 소수부 훑기: 한 걸음 = [시야 소수부 맞추기 1프레임] + [정수 픽셀 끌기 4프레임(+ - + -)]. 넷째 끌기 프레임의 캔버스 갱신 직전에 센다.
+            if (null == swImages)
+            {
+                swImages = moveTarget.GetComponentsInChildren<PixelStableImage>(true); swStep = 0; swSub = 0;
+                if (null == fPsMargin) fPsMargin = typeof(PixelStableImage).GetField("builtMarginState", FL);
+            }
+            if (swStep >= 2 * SwN) { swImages = null; swCur = -1; NextPhase(); return; }
+            float sfw = comp.GetComponentInParent<Canvas>().rootCanvas.scaleFactor;
+            swCur = swSub; swCurStep = swStep;
+            if (0 == swSub)
+            {
+                int axis = swStep / SwN; float f = (swStep % SwN) / (float)SwN;
+                Vector2 target = 0 == axis ? new Vector2(f, SwFixed) : new Vector2(SwFixed, f);
+                Vector2 ap = moveTarget.anchoredPosition * sfw;
+                Vector2 d = new Vector2(Mathf.Repeat(target.x - ap.x, 1f), Mathf.Repeat(target.y - ap.y, 1f));
+                if (1 == swStep % 2) d -= Vector2.one;
+                if (d.sqrMagnitude <= 0.0004f) d += 0 == swStep % 2 ? Vector2.one : -Vector2.one;
+                mDrag.Invoke(comp, new object[] { d });
+            }
+            else mDrag.Invoke(comp, new object[] { new Vector2(3f, 2f) * (1 == swSub % 2 ? 1f : -1f) });
+            swSub++; if (swSub > 4) { swSub = 0; swStep++; }
+            return;
+        }
+        if (tag.Contains("x") && censusPhase != phaseIdx && now >= phaseStart + 1.0) { censusPhase = phaseIdx; try { Census(); } catch (System.Exception e) { Log("EXCEPTION census " + e); } }
+        if ("D" == phase || "F" == phase)
+        {
+            if (now >= nextFlip) { dirSign = -dirSign; nextFlip = now + 0.5; }
+            Vector2 d = "D" == phase ? new Vector2(3f, 2f) : new Vector2(2.7f, 1.3f);
+            if (tag.Contains("s")) SplitDrag(d * dirSign); else mDrag.Invoke(comp, new object[] { d * dirSign });
+        }
+        else if ("S" == phase)
+        {
+            if (now >= nextFlip) { dirSign = -dirSign; nextFlip = now + 0.5; }
+            Vector2 d = SnapCarry(new Vector2(2.7f, 1.3f) * dirSign);
+            if (d.sqrMagnitude > 0f) mDrag.Invoke(comp, new object[] { d });
+        }
+        else if ("P" == phase || "Q" == phase)
+        {
+            if (now >= nextPad) { nextPad = now + 0.6; dirSign = -dirSign; padV = new Vector2(PadV0, PadV0 * 0.5f) * dirSign; }
+            float dt = Time.unscaledDeltaTime;
+            padV = Vector2.Lerp(padV, Vector2.zero, 1f - Mathf.Exp(-dt / PadSmooth));
+            if (padV.sqrMagnitude <= 0.0001f) { padV = Vector2.zero; return; }
+            float sf = comp.GetComponentInParent<Canvas>().rootCanvas.scaleFactor;
+            Vector2 d = padV * dt * sf;
+            if ("Q" == phase) d = SnapCarry(d);
+            if (d.sqrMagnitude > 0f) { mDrag.Invoke(comp, new object[] { d }); movedFrames++; }
+        }
+        else if ("K" == phase)
+        {
+            // 키보드 이동 흉내: 실제 키보드 경로와 같은 함수 · 같은 속도(9칸/초 × 칸 32 × 배율), 0.5초마다 방향 반전
+            if (now >= nextFlip) { dirSign = -dirSign; nextFlip = now + 0.5; }
+            float zoom = (float)fCur.GetValue(comp);
+            Vector2 d = new Vector2(0.8f, 0.6f) * dirSign * (288f * zoom * Time.unscaledDeltaTime);
+            var args = new object[] { d, null };
+            if ((bool)mSnap.Invoke(comp, args)) mMark.Invoke(comp, null);
+        }
+        else if ("G" == phase || "R" == phase)
+        {
+            if (null == vpad) return;
+            double e = (now - phaseStart) % 1.6;
+            int cyc = (int)((now - phaseStart) / 1.6);
+            Vector2 stick = e < 0.8 ? (0 == cyc % 2 ? new Vector2(1f, 0.35f) : new Vector2(-0.9f, -0.45f)).normalized : Vector2.zero;
+            if ("G" == phase) { UnityEngine.InputSystem.LowLevel.InputState.Change(vpad.leftStick, stick); UnityEngine.InputSystem.LowLevel.InputState.Change(vpad.rightStick, Vector2.zero); }
+            else { UnityEngine.InputSystem.LowLevel.InputState.Change(vpad.rightStick, stick); UnityEngine.InputSystem.LowLevel.InputState.Change(vpad.leftStick, Vector2.zero); }
+        }
+        else if ("Z" == phase)
+        {
+            if (now >= nextZoomStep)
+            {
+                nextZoomStep = now + 0.5;
+                mZoomStep.Invoke(comp, new object[] { (float)zoomDir, new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) });
+                zoomDir = -zoomDir;
+            }
+        }
+    }
+
+    // ---- 끌기 쪼개기(꼬리표 s) ----
+    // 1) 끌기 흉내를 ApplyViewDragScreenDelta와 같은 순서로 직접 불러 조각마다 시간을 잰다:
+    //    [시야 옮기기(ApplyViewLogicalDelta)] [선(RefreshLinesIfNeeded)] [툴팁(UpdateToolTipPositionIfNeeded)] [컬링(RefreshNodeViewportCullingIfNeeded - 원래는 같은 프레임 Tick에서 부름, 앞당겨 불러도 결과 같음)]
+    // 2) 플레이어 루프 하위 단계마다 표식을 끼워 단계별 평균을 낸다(n91_phase와 같은 방식).
+    private struct Mk { }
+    private static MethodInfo mLogical, mTip; private static FieldInfo fRootCanvasS;
+    private static System.Action dLines, dTip, dCull, dMark; private static System.Func<Vector2, bool> dLogical;
+    private static readonly Dictionary<string, double[]> split = new Dictionary<string, double[]>();
+    private static string[] loopNames = new string[0]; private static long[] loopAcc = new long[0];
+    private static int loopPrev = -1; private static long loopPrevStamp;
+    private static readonly Dictionary<string, double[]> loopAgg = new Dictionary<string, double[]>();
+    private static readonly Dictionary<string, int> loopCnt = new Dictionary<string, int>();
+
+    private static System.Collections.IList spawnedS; private static bool[] activeS = new bool[0]; private static long cullStart, cullEnd;
+    private static readonly StringBuilder cullRows = new StringBuilder();
+    // 판정 경로별(꼬리표 s): [진행 숨김] [꺼짐 + 반경으로 밖] [꺼짐 + 정확 경계] [켜짐(빠른 안 + 정확 경계)] 개수 · 시간, 정확 경계 계산의 사각형 수
+    private static System.Func<RectTransform, Matrix4x4, Rect, float, bool> dOut;
+    private static System.Func<RectTransform, Matrix4x4, Rect, bool> dIn;
+    private static System.Func<RectTransform, Matrix4x4, Bounds> dBounds;
+    private static MethodInfo mRadius; private static FieldInfo fBg, fPad; private static PropertyInfo pProg;
+    private static readonly Dictionary<string, double[]> cullClass = new Dictionary<string, double[]>();
+    private static readonly List<RectTransform> rtBuf = new List<RectTransform>();
+    private static void CullClassBench()
+    {
+        var t = typeof(UI_TentAbilityComponent);
+        if (null == dOut)
+        {
+            var sf = BindingFlags.Static | BindingFlags.NonPublic;
+            dOut = (System.Func<RectTransform, Matrix4x4, Rect, float, bool>)System.Delegate.CreateDelegate(typeof(System.Func<RectTransform, Matrix4x4, Rect, float, bool>), t.GetMethod("IsNodeClearlyOutsideViewport", sf));
+            dIn = (System.Func<RectTransform, Matrix4x4, Rect, bool>)System.Delegate.CreateDelegate(typeof(System.Func<RectTransform, Matrix4x4, Rect, bool>), t.GetMethod("IsNodeInsideViewport", sf));
+            dBounds = (System.Func<RectTransform, Matrix4x4, Bounds>)System.Delegate.CreateDelegate(typeof(System.Func<RectTransform, Matrix4x4, Bounds>), t.GetMethod("CalculateRelativeNodeBounds", sf));
+            mRadius = t.GetMethod("GetNodeCullRadiusInViewport", FL); fBg = t.GetField("abilityBackground", FL); fPad = t.GetField("nodeViewportCullPadding", FL);
+            pProg = typeof(AbilityNode).GetProperty("IsProgressionVisible", FL);
+        }
+        var bg = fBg.GetValue(comp) as RectTransform; if (null == bg) return;
+        Rect vr = bg.rect; float pad = Mathf.Max(0f, (float)fPad.GetValue(comp)); vr.xMin -= pad; vr.xMax += pad; vr.yMin -= pad; vr.yMax += pad;
+        Matrix4x4 m = bg.worldToLocalMatrix;
+        float radius = (float)mRadius.Invoke(comp, new object[] { m });
+        string key = zone + phase;
+        if (false == cullClass.TryGetValue(key, out double[] a)) { a = new double[16]; cullClass[key] = a; }
+        a[15] += 1;
+        for (int i = 0; i < spawnedS.Count; i++)
+        {
+            var node = spawnedS[i] as AbilityNode; if (null == node) continue;
+            if (false == (bool)pProg.GetValue(node)) { a[0] += 1; continue; }
+            var rt = node.RectTransform; bool on = node.gameObject.activeSelf;
+            if (false == on)
+            {
+                long q0 = Ts(); bool outside = 0f < radius && dOut(rt, m, vr, radius); long q1 = Ts();
+                if (outside) { a[1] += 1; a[2] += q1 - q0; continue; }
+                long q2 = Ts(); bool inside = dIn(rt, m, vr); long q3 = Ts();
+                a[3] += 1; a[4] += q3 - q2 + q1 - q0; if (inside) a[5] += 1;
+                rt.GetComponentsInChildren(false, rtBuf); a[6] += rtBuf.Count; rtBuf.Clear();
+                long q4 = Ts(); dBounds(rt, m); long q5 = Ts(); a[7] += q5 - q4;
+            }
+            else
+            {
+                long q2 = Ts(); bool inside = dIn(rt, m, vr); long q3 = Ts();
+                a[8] += 1; a[9] += q3 - q2; if (false == inside) a[10] += 1;
+                rt.GetComponentsInChildren(false, rtBuf); a[11] += rtBuf.Count; rtBuf.Clear();
+                long q4 = Ts(); dBounds(rt, m); long q5 = Ts(); a[12] += q5 - q4;
+            }
+        }
+    }
+    // 판정 대조(꼬리표 s): 켜진 노드마다 화면 영역을 9가지로 옮겨(제자리 + 가로 · 세로 ±60, ±130) 새 판정(IsNodeInsideViewport)과
+    // 정확한 전체 경계 판정(CalculateRelativeNodeBounds + 같은 비교)을 맞댄다. 민감도: 자식 사각형 여유를 -20으로 틀리게 준 판정도 함께 맞댄다.
+    // [대조 수, 정확=안, 새 판정이 자식으로 끝난 수(자기 사각형 실패 + 새 판정 안), 어긋남, 틀린 판정 어긋남, 프레임]
+    private static long[] cfAudit = new long[6];
+    private static readonly Vector3[] cfCorners = new Vector3[4];
+    private static readonly float[] cfOffsets = { 0f, 60f, -60f, 130f, -130f };
+    private static bool CfRectInside(RectTransform _r, Matrix4x4 _m, Rect _v, float _margin)
+    {
+        _r.GetWorldCorners(cfCorners);
+        Vector3 mn = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue), mx = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+        for (int j = 0; j < 4; j++) { Vector3 v = _m.MultiplyPoint3x4(cfCorners[j]); mn = Vector3.Min(v, mn); mx = Vector3.Max(v, mx); }
+        return mx.x >= _v.xMin + _margin && mn.x <= _v.xMax - _margin && mx.y >= _v.yMin + _margin && mn.y <= _v.yMax - _margin;
+    }
+    private static void ChildFastAudit()
+    {
+        var bg = fBg.GetValue(comp) as RectTransform; if (null == bg) return;
+        Rect vr0 = bg.rect; float pad = Mathf.Max(0f, (float)fPad.GetValue(comp)); vr0.xMin -= pad; vr0.xMax += pad; vr0.yMin -= pad; vr0.yMax += pad;
+        Matrix4x4 m = bg.worldToLocalMatrix;
+        cfAudit[5]++;
+        for (int i = 0; i < spawnedS.Count; i++)
+        {
+            var node = spawnedS[i] as AbilityNode; if (null == node || false == node.gameObject.activeInHierarchy) continue;
+            var rt = node.RectTransform;
+            for (int k = 0; k < 9; k++)
+            {
+                Rect vr = vr0;
+                if (k > 0) { float o = cfOffsets[1 + (k - 1) % 4]; if (k <= 4) { vr.x += o; } else { vr.y += o; } }
+                bool fresh = dIn(rt, m, vr);
+                Bounds b = dBounds(rt, m);
+                bool exact = b.max.x >= vr.xMin && b.min.x <= vr.xMax && b.max.y >= vr.yMin && b.min.y <= vr.yMax;
+                bool own = CfRectInside(rt, m, vr, 1f);
+                bool broken = own;
+                if (false == broken) for (int c = rt.childCount - 1; c >= 0 && false == broken; c--) { var cr = rt.GetChild(c) as RectTransform; if (null != cr && cr.gameObject.activeInHierarchy && CfRectInside(cr, m, vr, -20f)) broken = true; }
+                if (false == broken) broken = exact;
+                cfAudit[0]++; if (exact) cfAudit[1]++; if (false == own && fresh) cfAudit[2]++;
+                if (fresh != exact) { cfAudit[3]++; if (cfAudit[3] <= 5) Log("CF BAD " + zone + phase + " " + node.name + " k " + k + " fresh " + fresh + " exact " + exact + " b " + b.min + ".." + b.max + " vr " + vr); }
+                if (broken != exact) cfAudit[4]++;
+            }
+        }
+    }
+    private static void LogCullClass()
+    {
+        double k = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        var sb = new StringBuilder("cull class per frame: hidden | offFast n ms | offFull n ms inside rects boundsMs | on n ms outside rects boundsMs | frames");
+        foreach (var kv in cullClass)
+        {
+            var a = kv.Value; double f = System.Math.Max(1, a[15]);
+            sb.Append((char)10).Append("C\t").Append(kv.Key).Append('\t').Append((a[0] / f).ToString("F1"))
+              .Append(" | ").Append((a[1] / f).ToString("F1")).Append(' ').Append((a[2] * k / f).ToString("F4"))
+              .Append(" | ").Append((a[3] / f).ToString("F1")).Append(' ').Append((a[4] * k / f).ToString("F4")).Append(' ').Append((a[5] / f).ToString("F1")).Append(' ').Append((a[6] / System.Math.Max(1, a[3])).ToString("F1")).Append(' ').Append((a[7] * k / f).ToString("F4"))
+              .Append(" | ").Append((a[8] / f).ToString("F1")).Append(' ').Append((a[9] * k / f).ToString("F4")).Append(' ').Append((a[10] / f).ToString("F1")).Append(' ').Append((a[11] / System.Math.Max(1, a[8])).ToString("F1")).Append(' ').Append((a[12] * k / f).ToString("F4"))
+              .Append(" | ").Append(a[15]);
+        }
+        Log(sb.ToString());
+        cullClass.Clear();
+    }
+    private delegate void BuildSegDel(AbilityLineConnection _c, int _p, int _ch, int _seg, Rect _r);
+    private static object lineR; private static System.Action lEnsureLayer, lEnsureGraphics, lClear, lBegin, lApply; private static System.Func<float, int> lSegSize;
+    private static System.Func<int, AbilityNode, Vector2> lCenter; private static BuildSegDel lBuild;
+    private static List<AbilityLineConnection> lConns; private static List<int> lPSlots, lCSlots; private static FieldInfo lBgF, lParentF, lDirtyF, lZoomF, lQuadMapF, lGraphicMapF;
+    // 구간 합: [준비, 노드 중심, 연결 조각, 그래픽에 넘기기, 그린 연결 수, 잘린 연결 수, 사각형 수, 프레임], 그래픽 다시 만들기(캔버스 쪽, 따로 한 번 더 불러 잼)
+    private static readonly Dictionary<string, double[]> lineSplit = new Dictionary<string, double[]>();
+    private static void SplitLines()
+    {
+        var t = typeof(UI_TentAbilityComponent);
+        if (null == lineR)
+        {
+            lineR = t.GetField("lineRenderer", FL).GetValue(comp);
+            var lt = lineR.GetType();
+            System.Func<string, System.Action> act = nm => (System.Action)System.Delegate.CreateDelegate(typeof(System.Action), lineR, lt.GetMethod(nm, FL));
+            lEnsureLayer = act("EnsureLineLayer"); lEnsureGraphics = act("EnsureLineGraphics"); lClear = act("ClearLineQuads"); lBegin = act("BeginRefreshCache"); lApply = act("ApplyLineQuads");
+            lSegSize = (System.Func<float, int>)System.Delegate.CreateDelegate(typeof(System.Func<float, int>), lineR, lt.GetMethod("GetActiveSegmentSize", FL));
+            lCenter = (System.Func<int, AbilityNode, Vector2>)System.Delegate.CreateDelegate(typeof(System.Func<int, AbilityNode, Vector2>), lineR, lt.GetMethod("GetCachedNodeCenter", FL));
+            lBuild = (BuildSegDel)System.Delegate.CreateDelegate(typeof(BuildSegDel), lineR, lt.GetMethod("BuildLineSegments", FL));
+            lConns = lt.GetField("lineConnections", FL).GetValue(lineR) as List<AbilityLineConnection>;
+            lPSlots = lt.GetField("connectionParentSlots", FL).GetValue(lineR) as List<int>;
+            lCSlots = lt.GetField("connectionChildSlots", FL).GetValue(lineR) as List<int>;
+            lBgF = lt.GetField("abilityBackground", FL); lParentF = lt.GetField("lineParent", FL);
+            lQuadMapF = lt.GetField("lineQuadMap", FL); lGraphicMapF = lt.GetField("lineGraphicMap", FL);
+            lDirtyF = t.GetField("lineLayoutDirty", FL); lZoomF = t.GetField("currentZoom", FL);
+        }
+        if (false == (bool)lDirtyF.GetValue(comp)) return;
+        // RefreshLines(currentZoom)와 같은 순서
+        long a0 = Ts();
+        lEnsureLayer(); lEnsureGraphics();
+        var bg = lBgF.GetValue(lineR) as RectTransform; var lp = lParentF.GetValue(lineR) as RectTransform;
+        if (null == bg || null == lp) { lDirtyF.SetValue(comp, false); return; }
+        lClear();
+        int seg = lSegSize((float)lZoomF.GetValue(comp));
+        Rect viewRect = bg.rect;
+        lBegin();
+        long a1 = Ts();
+        // 노드 중심을 미리 구해 둔다(같은 갱신 번호 안이라 아래 BuildLineSegments는 같은 값을 캐시에서 읽음)
+        for (int i = 0; i < lConns.Count; i++)
+        {
+            var c = lConns[i]; if (null == c.ParentNode || null == c.ChildNode) continue;
+            if (false == c.ParentNode.IsProgressionVisible || false == c.ChildNode.IsProgressionVisible) continue;
+            lCenter(lPSlots[i], c.ParentNode); lCenter(lCSlots[i], c.ChildNode);
+        }
+        long a2 = Ts();
+        int built = 0;
+        for (int i = 0; i < lConns.Count; i++)
+        {
+            var c = lConns[i]; if (null == c.ParentNode || null == c.ChildNode) continue;
+            if (false == c.ParentNode.IsProgressionVisible || false == c.ChildNode.IsProgressionVisible) continue;
+            lBuild(c, lPSlots[i], lCSlots[i], seg, viewRect); built++;
+        }
+        long a3 = Ts();
+        lApply();
+        long a4 = Ts();
+        lDirtyF.SetValue(comp, false);
+        if (Time.realtimeSinceStartupAsDouble < phaseStart + 0.5) return;
+        int quads = 0; var qm = lQuadMapF.GetValue(lineR) as System.Collections.IDictionary;
+        foreach (var v in qm.Values) quads += ((System.Collections.ICollection)v).Count;
+        string key = zone + phase;
+        if (false == lineSplit.TryGetValue(key, out double[] s)) { s = new double[10]; lineSplit[key] = s; }
+        s[0] += a1 - a0; s[1] += a2 - a1; s[2] += a3 - a2; s[3] += a4 - a3; s[4] += built; s[6] += quads; s[7] += 1;
+        // 캔버스 쪽 선 그래픽 다시 만들기 비용: 켜진 선 그래픽을 같은 입력으로 한 번 더 다시 만들어 잰다(결과 메시는 같다)
+        var gm = lGraphicMapF.GetValue(lineR) as System.Collections.IDictionary;
+        long r0 = Ts(); int ng = 0;
+        foreach (var v in gm.Values) { var g = v as Graphic; if (null != g && g.isActiveAndEnabled) { g.Rebuild(CanvasUpdate.PreRender); ng++; } }
+        s[8] += Ts() - r0; s[9] += ng;
+    }
+    private static void LogLineSplit()
+    {
+        double k = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        var sb = new StringBuilder("line split ms/frame (prep centers build apply | built quads | rebuildMs graphics | frames):");
+        foreach (var kv in lineSplit)
+        {
+            var a = kv.Value; double f = System.Math.Max(1, a[7]);
+            sb.Append((char)10).Append("LN\t").Append(kv.Key);
+            for (int i = 0; i < 4; i++) sb.Append('\t').Append((a[i] * k / f).ToString("F4"));
+            sb.Append("\t|\t").Append((a[4] / f).ToString("F1")).Append('\t').Append((a[6] / f).ToString("F1"))
+              .Append("\t|\t").Append((a[8] * k / f).ToString("F4")).Append('\t').Append((a[9] / f).ToString("F1")).Append("\t|\t").Append(a[7]);
+        }
+        Log(sb.ToString());
+        lineSplit.Clear(); lineR = null;
+    }
+    private static void SplitDrag(Vector2 _screenDelta)
+    {
+        long t0 = Ts();
+        var rc = fRootCanvasS.GetValue(comp) as Canvas;
+        float sf = 1f; if (null != rc) sf = Mathf.Max(rc.rootCanvas.scaleFactor, 0.0001f);
+        fCarry.SetValue(comp, Vector2.zero);
+        long t1 = Ts();
+        bool moved = dLogical(_screenDelta / sf);
+        long t2 = Ts(), t3 = t2, t4 = t2, t5 = t2;
+        if (moved)
+        {
+            dMark();
+            t3 = Ts(); if (tag.Contains("l")) SplitLines(); else dLines(); t4 = Ts(); dTip(); t5 = Ts();
+            if (null == spawnedS) spawnedS = typeof(UI_TentAbilityComponent).GetField("spawnedNodes", FL).GetValue(comp) as System.Collections.IList;
+            int nOn = 0, nOff = 0, nAct = 0, n = spawnedS.Count; if (activeS.Length < n) activeS = new bool[n];
+            for (int i = 0; i < n; i++) { var nd = spawnedS[i] as Component; activeS[i] = null != nd && nd.gameObject.activeSelf; }
+            cullStart = Ts(); dCull(); cullEnd = Ts();
+            for (int i = 0; i < n; i++) { var nd = spawnedS[i] as Component; bool on = null != nd && nd.gameObject.activeSelf; if (on && false == activeS[i]) nOn++; else if (false == on && activeS[i]) nOff++; if (on) nAct++; }
+            if (tag.Contains("C") && Time.realtimeSinceStartupAsDouble >= phaseStart + 0.5) { CullClassBench(); ChildFastAudit(); }
+            if (Time.realtimeSinceStartupAsDouble >= phaseStart + 0.5) cullRows.Append(zone).Append(phase).Append(',').Append(((cullEnd - cullStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("F4", System.Globalization.CultureInfo.InvariantCulture)).Append(',').Append(nOn).Append(',').Append(nOff).Append(',').Append(nAct).Append((char)10);
+        }
+        long t6 = Ts(); if (false == moved) { cullStart = cullEnd = t6; }
+        if (Time.realtimeSinceStartupAsDouble < phaseStart + 0.5) return;
+        string key = zone + phase;
+        if (false == split.TryGetValue(key, out double[] a)) { a = new double[7]; split[key] = a; }
+        a[0] += t1 - t0; a[1] += t2 - t1; a[2] += t4 - t3; a[3] += t5 - t4; a[4] += cullEnd - cullStart; a[5] += (t6 - t0) - (cullStart - t5) - (t6 - cullEnd); a[6] += 1;
+    }
+
+    private static void InstallLoopMarks()
+    {
+        PlayerLoopSystem loop = PlayerLoop.GetCurrentPlayerLoop();
+        var nameList = new List<string>();
+        for (int i = 0; i < loop.subSystemList.Length; i++)
+        {
+            PlayerLoopSystem ph = loop.subSystemList[i];
+            if (null == ph.subSystemList) continue;
+            var list = new List<PlayerLoopSystem>();
+            foreach (var sub in ph.subSystemList)
+            {
+                if (typeof(Mk) == sub.type) continue;
+                nameList.Add(ph.type.Name + "." + (null != sub.type ? sub.type.Name : "null"));
+                int idx = nameList.Count - 1;
+                list.Add(new PlayerLoopSystem { type = typeof(Mk), updateDelegate = () => LoopStamp(idx) });
+                list.Add(sub);
+            }
+            nameList.Add(ph.type.Name + ".<after>");
+            int last = nameList.Count - 1;
+            list.Add(new PlayerLoopSystem { type = typeof(Mk), updateDelegate = () => LoopStamp(last) });
+            ph.subSystemList = list.ToArray(); loop.subSystemList[i] = ph;
+        }
+        loopNames = nameList.ToArray(); loopAcc = new long[loopNames.Length]; loopPrev = -1;
+        idxUpd = System.Array.IndexOf(loopNames, "Update.ScriptRunBehaviourUpdate"); idxLate = System.Array.IndexOf(loopNames, "PreLateUpdate.ScriptRunBehaviourLateUpdate");
+        PlayerLoop.SetPlayerLoop(loop);
+        Log("loop marks " + loopNames.Length);
+    }
+
+    private static void LoopStamp(int _i)
+    {
+        long now = Ts();
+        if (loopPrev >= 0) loopAcc[loopPrev] += now - loopPrevStamp;
+        loopPrev = _i; loopPrevStamp = now;
+        if (0 != _i) return;
+        if (idxUpd >= 0) frUpd = loopAcc[idxUpd];
+        if (idxLate >= 0) frLate = loopAcc[idxLate];
+        if (bArmed && Time.realtimeSinceStartupAsDouble >= phaseStart + 0.5)
+        {
+            string key = zone + phase;
+            if (false == loopAgg.TryGetValue(key, out double[] a)) { a = new double[loopAcc.Length]; loopAgg[key] = a; }
+            for (int k = 0; k < loopAcc.Length; k++) a[k] += loopAcc[k];
+            loopCnt.TryGetValue(key, out int n); loopCnt[key] = n + 1;
+        }
+        System.Array.Clear(loopAcc, 0, loopAcc.Length);
+    }
+
+    private static void LogSplit()
+    {
+        double k = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        var sb = new StringBuilder("drag split ms/frame (prep logical lines tip cull total n):");
+        foreach (var kv in split) { var a = kv.Value; double n = System.Math.Max(1, a[6]); sb.Append((char)10).Append("S\t").Append(kv.Key); for (int i = 0; i < 6; i++) sb.Append('\t').Append((a[i] * k / n).ToString("F4")); sb.Append('\t').Append(a[6]); }
+        var keys = new List<string>(loopAgg.Keys); keys.Sort(string.CompareOrdinal);
+        sb.Append((char)10).Append("loop split ms/frame (>= 0.01 in any phase): name");
+        foreach (var key in keys) sb.Append('\t').Append(key).Append('(').Append(loopCnt[key]).Append(')');
+        for (int i = 0; i < loopNames.Length; i++)
+        {
+            bool any = false; foreach (var key in keys) if (loopAgg[key][i] * k / loopCnt[key] >= 0.01) any = true;
+            if (false == any) continue;
+            sb.Append((char)10).Append("L\t").Append(loopNames[i]);
+            foreach (var key in keys) sb.Append('\t').Append((loopAgg[key][i] * k / loopCnt[key]).ToString("F4"));
+        }
+        Log(sb.ToString());
+    }
+
+    private static void FrameStart()
+    {
+        if (false == bArmed) return;
+        long now = Ts();
+        double k = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        if (frames > 0)
+        {
+            string ph = Time.realtimeSinceStartupAsDouble - 0.0 >= phaseStart ? zone + phase : "-";
+            Vector2 ap = null != moveTarget ? moveTarget.anchoredPosition : Vector2.zero;
+            rows.Append(frames).Append(',').Append(Time.realtimeSinceStartupAsDouble.ToString("F3", ci)).Append(',').Append(ph).Append(',').Append(((now - tPrev) * k).ToString("F4", ci)).Append(',')
+                .Append((cv * k).ToString("F4", ci)).Append(',').Append(((recBatch.Valid ? recBatch.LastValue : 0) * 1e-6).ToString("F4", ci)).Append(',')
+                .Append((renderGame * k).ToString("F4", ci)).Append(',').Append(lastQ).Append(',').Append(((float)fCur.GetValue(comp)).ToString("F5", ci)).Append(',')
+                .Append(ap.x.ToString("F3", ci)).Append(',').Append(ap.y.ToString("F3", ci)).Append(',').Append((preCv * k).ToString("F4", ci));
+            FrameTimingManager.CaptureFrameTimings();
+            if (FrameTimingManager.GetLatestTimings(1, ftBuf) > 0) rows.Append(',').Append(ftBuf[0].cpuMainThreadFrameTime.ToString("F4", ci)).Append(',').Append(ftBuf[0].cpuMainThreadPresentWaitTime.ToString("F4", ci));
+            else rows.Append(",,");
+            Vector2 kc = (Vector2)fCarry.GetValue(comp);
+            var pcr = fPadCursor.GetValue(comp) as RectTransform;
+            Vector2 cp = null != pcr ? pcr.anchoredPosition : Vector2.zero;
+            Vector2 pv = (Vector2)fPadVel.GetValue(comp);
+            rows.Append(',').Append(kc.x.ToString("F4", ci)).Append(',').Append(kc.y.ToString("F4", ci)).Append(',').Append(cp.x.ToString("F3", ci)).Append(',').Append(cp.y.ToString("F3", ci))
+                .Append(',').Append(pv.x.ToString("F3", ci)).Append(',').Append(pv.y.ToString("F3", ci));
+            rows.Append(',').Append((sDefer * k).ToString("F4", ci)).Append(',').Append((sPre * k).ToString("F4", ci)).Append(',').Append((sWill * k).ToString("F4", ci)).Append(',').Append((sAfter * k).ToString("F4", ci)).Append(',').Append(q2).Append(',').Append(layQ);
+            rows.Append(',').Append(stFrame).Append(',').Append((stTicks * k).ToString("F4", ci)).Append(',').Append((frUpd * k).ToString("F4", ci)).Append(',').Append((frLate * k).ToString("F4", ci));
+            stFrame = 0; stTicks = 0;
+            rows.Append((char)10);
+        }
+        if (frames > 0 && markRecs.Count > 0 && Time.realtimeSinceStartupAsDouble >= phaseStart + 0.5)
+        {
+            string ph = zone + phase;
+            foreach (var mr in markRecs)
+            {
+                string key = ph + "	" + mr.Key;
+                if (false == markAgg.TryGetValue(key, out double[] a)) { a = new double[2]; markAgg[key] = a; }
+                a[0] += mr.Value.LastValue * 1e-6; a[1] += 1;
+            }
+        }
+        frames++;
+        tPrev = now; cv = renderGame = 0;
+        if (rows.Length > 200000) Flush();
+        try { Drive(); } catch (System.Exception e) { Log("EXCEPTION " + e); Finish(); }
+    }
+
+    // ---- 소수부 훑기(꼬리표 X · Y) ----
+    // 꼬리표 V(대문자) = 촘촘한 훑기: 축마다 1000걸음(0.001 간격), 축소 한 구역과 배율 1
+    private static int SwN = 100; private const float SwFixed = 0.23f;
+    private static PixelStableImage[] swImages; private static int swStep, swSub, swCur = -1, swCurStep;
+    private static FieldInfo fPsMargin;
+    private static readonly StringBuilder swRows = new StringBuilder();
+    private static readonly Dictionary<string, int> swNames = new Dictionary<string, int>();
+
+    private static void Flush()
+    {
+        try { if (0 < rows.Length && null != path) { System.IO.File.AppendAllText(path, rows.ToString()); rows.Length = 0; } } catch { }
+    }
+}
+#endif

@@ -1,0 +1,4 @@
+heavy: skills 845/845 lines 3 porters 0 pillars 4
+town->dungeon control 8145 ms (279 f)
+frame cap lifted
+real frame ms (mean / p50 / p95 / max, 1742 frames in 30.0 s = 58.1 fps) 17.24 / p50 16.63 / p95 25.41 / max 67.37 | gameView vSync was False now False refresh 60 | sceneViews 1 profilerOpen False profilerEnabled False vSync 0 targetFps -1
