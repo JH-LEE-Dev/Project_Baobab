@@ -301,8 +301,21 @@ public class HUD_BuffIcon : MonoBehaviour
             return;
         }
 
+        // 유지 시간이 있는 스택형은 같은 값으로 갱신돼도(최대 중첩 유지 타격) 남은 시간을 다시 채운다
+        bool _bKeepTime = BuffGaugeKind.StackHits == info.kind && 0f < info.duration && 0f < _clamped;
+
+        if (true == _bKeepTime)
+        {
+            remaining = info.duration;
+        }
+
         if (Mathf.Approximately(_clamped, value))
         {
+            if (true == _bKeepTime)
+            {
+                highlightAge = 0f;
+            }
+
             return;
         }
 
@@ -520,6 +533,12 @@ public class HUD_BuffIcon : MonoBehaviour
 
     private void TickHits(float _dt)
     {
+        // 스택 유지 시간 감소(0이 되어도 퇴장은 로직의 SetValue(0)로만 한다)
+        if (0f < info.duration)
+        {
+            remaining = Mathf.Max(0f, remaining - _dt);
+        }
+
         if (info.decayInterval <= 0f)
         {
             return;
@@ -872,9 +891,20 @@ public class HUD_BuffIcon : MonoBehaviour
         switch (info.kind)
         {
             case BuffGaugeKind.StackHits:
-                _ratio = value / info.maxValue;
-                _top = HitsTop;
-                _bottom = HitsBottom;
+                if (0f < info.duration)
+                {
+                    // 유지 시간이 있으면 게이지는 남은 유지 시간
+                    _ratio = remaining / info.duration;
+                    bool _bKeepWarn = _ratio < warnRatio;
+                    _top = true == _bKeepWarn ? WarnTop : HitsTop;
+                    _bottom = true == _bKeepWarn ? WarnBottom : HitsBottom;
+                }
+                else
+                {
+                    _ratio = value / info.maxValue;
+                    _top = HitsTop;
+                    _bottom = HitsBottom;
+                }
                 break;
 
             case BuffGaugeKind.StackThreshold:
@@ -1118,7 +1148,21 @@ public class HUD_BuffIcon : MonoBehaviour
             return;
         }
 
-        float _ratio = (BuffGaugeKind.StackThreshold == info.kind ? shownValue / info.thresholdValue : value / info.maxValue);
+        float _ratio;
+
+        if (BuffGaugeKind.StackThreshold == info.kind)
+        {
+            _ratio = shownValue / info.thresholdValue;
+        }
+        else if (BuffGaugeKind.StackHits == info.kind && 0f < info.duration)
+        {
+            _ratio = remaining / info.duration;
+        }
+        else
+        {
+            _ratio = value / info.maxValue;
+        }
+
         float _tipX = slotX + 2f + Mathf.Round(GaugeInnerWidth * Mathf.Clamp01(_ratio));
 
         for (int i = 0; i < _count; i++)

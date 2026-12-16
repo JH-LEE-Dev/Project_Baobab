@@ -1,0 +1,380 @@
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	private bool bPendingNewGamePlusStart = false;
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	else if (true == bPendingNewGamePlusStart && true == NewGamePlusMode.IsActive)
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	gameInstaller.ApplyNewGamePlusStart();
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	bPendingNewGamePlusStart = false;
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	// 메인 메뉴 표시(IsNewGamePlusUnlocked)는 에디터에서 늘 잠기므로, 처음 해금 여부는 실제 해금 기록으로 가린다.
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	bool wasUnlocked = saveManager.HasNewGamePlusUnlockRecordForBuild();
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	return !wasUnlocked && saveManager.HasNewGamePlusUnlockRecordForBuild();
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	NewGamePlusMode.SetActive(null != saveManager && saveManager.ReadNewGamePlusFromDisk());
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	bPendingNewGamePlusStart = false;
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	/// 모드는 GameInstaller가 만들어지기 전에 켜야 특성 데이터가 NGPlus 세트로 골라진다.
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	/// 시작 혜택(바람개비 씨앗)은 마을 GameInstaller를 만든 직후 SetupScene에서 준다(ApplyNewGamePlusStart).
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	public void GoToNewGamePlusFromMainMenu()
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	NewGamePlusMode.SetActive(true);
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	bPendingNewGamePlusStart = true;
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	// 새로하기는 본편 회차다(새 게임+는 GoToNewGamePlusFromMainMenu).
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	NewGamePlusMode.SetActive(false);
+Assets/Scripts/Application Layer/Bootstrap/Bootstrap.cs	bPendingNewGamePlusStart = false;
+Assets/Scripts/Application Layer/Bootstrap/Interface/IBootstrapProvider.cs	void GoToNewGamePlusFromMainMenu();
+Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs	/// 새 게임+(NGPlus)는 빌드 종류가 아니라 정식 빌드 안의 플레이 모드다. 정식 빌드에서 NewGamePlusMode가 켜져 있으면
+Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs	/// NGPlus 세트를 쓴다. 세트가 비어 있으면(아직 연결 전) 정식 세트로 돌아간다.
+Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs	[SerializeField] private TextAsset ngPlusAbilityNodeDatabase;
+Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs	[SerializeField] private SkillDataBase ngPlusSkillDataBase;
+Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs	private bool UsesNewGamePlusSet =>
+Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs	true == NewGamePlusMode.IsActive && null != ngPlusAbilityNodeDatabase && null != ngPlusSkillDataBase;
+Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs	BuildInfo.IsDemo ? demoAbilityNodeDatabase : (UsesNewGamePlusSet ? ngPlusAbilityNodeDatabase : fullAbilityNodeDatabase);
+Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs	BuildInfo.IsDemo ? demoSkillDataBase : (UsesNewGamePlusSet ? ngPlusSkillDataBase : fullSkillDataBase);
+Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs	public TextAsset NewGamePlusAbilityNodeDatabase => ngPlusAbilityNodeDatabase;
+Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs	public SkillDataBase NewGamePlusSkillDataBase => ngPlusSkillDataBase;
+Assets/Scripts/Application Layer/Common/AbilityBuildVariantData.cs	public string CurrentVariantLabel => BuildInfo.IsDemo ? "DEMO" : (UsesNewGamePlusSet ? "NGPLUS" : "FULL");
+Assets/Scripts/Application Layer/Common/BuildInfo.cs	/// BAOBAB_NGPLUS_LOCKED 는 새 게임+가 아직 공개 전일 때(예: 출시 전 지인 테스트 빌드) 빌드할 때만 켜는 디파인입니다.
+Assets/Scripts/Application Layer/Common/BuildInfo.cs	/// 켜면 메인 메뉴 버튼·엔딩 해금 안내가 뜨지 않아 새 게임+를 새로 시작할 수 없습니다(SaveManager.IsNewGamePlusUnlocked).
+Assets/Scripts/Application Layer/Common/BuildInfo.cs	/// 잠기지 않은 빌드에서 만든 새 게임+ 세이브는 이어하기로 그대로 열립니다(NewGamePlusMode).
+Assets/Scripts/Application Layer/Common/BuildInfo.cs	#if BAOBAB_NGPLUS_LOCKED
+Assets/Scripts/Application Layer/Common/BuildInfo.cs	public static bool IsNewGamePlusAvailable => false;
+Assets/Scripts/Application Layer/Common/BuildInfo.cs	public static bool IsNewGamePlusAvailable => IsFullRelease;
+Assets/Scripts/Application Layer/Common/GamePaths.cs	private const string NEW_GAME_PLUS_UNLOCK_FILE_NAME = "NewGamePlusUnlocked_Full.flag";
+Assets/Scripts/Application Layer/Common/GamePaths.cs	private const string NEW_GAME_PLUS_UNLOCK_FILE_NAME = "NewGamePlusUnlocked.flag";
+Assets/Scripts/Application Layer/Common/GamePaths.cs	public static string NewGamePlusUnlockFile => Path.Combine(SaveFolder, NEW_GAME_PLUS_UNLOCK_FILE_NAME);
+Assets/Scripts/Application Layer/EndingSystem/EndingDirector.cs	bool bNewGamePlusJustUnlocked = MarkEndingSeen();
+Assets/Scripts/Application Layer/EndingSystem/EndingDirector.cs	bNewGamePlusJustUnlocked = true;
+Assets/Scripts/Application Layer/EndingSystem/EndingDirector.cs	string unlockMessage = bNewGamePlusJustUnlocked ? EndingPlayStatsText.NewGamePlusUnlockedMessage(localization) : null;
+Assets/Scripts/Application Layer/EndingSystem/EndingForest.cs	[Tooltip("땅이 숲의 숨결을 직접 그리지 않는 스테이지에서 물결 빛을 바닥 위에 겹쳐 그리는 머티리얼(새 게임+ 별빛 물결과 같은 M_NGPlusStarWaveGround).")]
+Assets/Scripts/Application Layer/EndingSystem/EndingPlayStatsText.cs	public static string NewGamePlusUnlockedMessage(LocalizationManager _localization)
+Assets/Scripts/Application Layer/EndingSystem/EndingPlayStatsText.cs	string modeName = _localization?.GetText(LocKeys.MainMenuUI.newGamePlus);
+Assets/Scripts/Application Layer/EndingSystem/EndingPlayStatsText.cs	: _localization.GetFormatText(LocKeys.EndingUI.endingNewGamePlusAvailable, FormatTitle(modeName));
+Assets/Scripts/Application Layer/EndingSystem/EndingResultPanel.cs	section.name = "Section_NewGamePlus";
+Assets/Scripts/Application Layer/EndingSystem/EndingStageAmbience.cs	// 새 게임+ 별빛 물결(NGPlusStarWave)과 같이 화면을 덮는 사각형 하나에 땅 물결 머티리얼을 씌운다.
+Assets/Scripts/Application Layer/EnvironmentSystem/EnvironmentSystem.cs	bQuakeOverheat = NewGamePlusMode.IsActive;
+Assets/Scripts/Application Layer/EnvironmentSystem/EnvironmentSystem.cs	quakeRipple.SetOverheat(NewGamePlusMode.IsActive);
+Assets/Scripts/Application Layer/EnvironmentSystem/TileMapGenerator/StageForestBreath.cs	// [새 게임+ 유성우 물결] 유성우(NGPlusStarWave)가 도는 동안 물결 전역값을 넘겨받는다. 그동안 이 스테이지의 숨결 물결은 쉬고,
+Assets/Scripts/Application Layer/Installer/GameInstaller/GameInstaller.cs	/// 나머지 추가 능력은 새 게임+ 특성 데이터(SkillDataBase_NGPlus)로 해결한다.
+Assets/Scripts/Application Layer/Installer/GameInstaller/GameInstaller.cs	public void ApplyNewGamePlusStart()
+Assets/Scripts/Application Layer/Installer/UIInstaller/MainMenu/MainMenuUIInstaller.cs	mainMenuUIView.NewGamePlusButtonClickedEvent -= NewGamePlusStart;
+Assets/Scripts/Application Layer/Installer/UIInstaller/MainMenu/MainMenuUIInstaller.cs	mainMenuUIView.NewGamePlusButtonClickedEvent += NewGamePlusStart;
+Assets/Scripts/Application Layer/Installer/UIInstaller/MainMenu/MainMenuUIInstaller.cs	private void NewGamePlusStart()
+Assets/Scripts/Application Layer/Installer/UIInstaller/MainMenu/MainMenuUIInstaller.cs	bootStrapProvider.GoToNewGamePlusFromMainMenu();
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusOverheatBoostName = 4194665;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusDamage4Name = 4194666;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlus3Name = 4194669;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusAttackSpeed2Name = 4194670;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusCooldownReduction2Name = 4194671;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusDamage3Name = 4194676;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusRange3Name = 4194677;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlus2Name = 4194687;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusDamage2Name = 4194692;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusCooldownReductionName = 4194693;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusAttackSpeed1Name = 4194694;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusCriticalName = 4194695;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlus1Name = 4194705;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusDamage1Name = 4194706;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int boomerangPlusRange1Name = 4194707;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int abilityDescriptionBoomerangPlus = 4203506;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int abilityDescriptionBoomerangPlusDamage = 4203515;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int abilityDescriptionBoomerangPlusRange = 4203516;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int abilityDescriptionBoomerangPlusCooldownReduction = 4203517;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int abilityDescriptionBoomerangPlusAttackSpeed = 4203518;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int abilityDescriptionBoomerangPlusCritical = 4203519;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int abilityDescriptionBoomerangPlusOverheatBoost = 4203520;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int endingNewGamePlusAvailable = 37748744;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int newGamePlus = 16777224;
+Assets/Scripts/Application Layer/LocalizationSystem/LocKeys.cs	public const int newGamePlusWarning = 16777225;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	// (대폭발과 같은 단계 피해 + 피해 증폭, NGPlusMyceliumBuilder, VFX_NGPlusMycelium). 대폭발 범위 안 나무는 잇지 않는다(이미 맞았다).
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField, Range(1, NGPlusMycelium_MaxLinks), Tooltip("I단계 균사가 잇는 나무 수")]
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private int ngPlusMyceliumTier1Links = 6;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField, Range(1, NGPlusMycelium_MaxLinks)] private int ngPlusMyceliumTier2Links = 9;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField, Range(1, NGPlusMycelium_MaxLinks)] private int ngPlusMyceliumTier3Links = 12;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private float ngPlusMyceliumTier1Reach = 6f;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField] private float ngPlusMyceliumTier2Reach = 7f;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField] private float ngPlusMyceliumTier3Reach = 8f;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private float ngPlusMyceliumHopMax = 3f;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private float ngPlusMyceliumGrowSpeed = 6f;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private Material ngPlusMyceliumMaterial;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private const int NGPlusMycelium_MaxLinks = PresentationLayer.VFX.NGPlusMyceliumNetwork.MaxNodes - 4;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private const float NGPlusMyceliumTreeFlashDuration = 0.24f;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private static float NGPlusMyceliumRootStartTime => PresentationLayer.VFX.VFX_SporeBigExplosion.BurstDelay;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private const int NGPlusMyceliumRootBranches = 3;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private const int NGPlusMyceliumBranches = 2;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private readonly Stack<NGPlusMyceliumChain> spareMyceliumChains = new Stack<NGPlusMyceliumChain>();
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	// [새 게임+ 전용] 별빛 물결 유성우(NGPlusStarWave). 발동하면 숲의 숨결 물결이 화면을 한쪽에서 반대쪽으로 쓸고 지나가고,
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private float ngPlusMeteorShowerTier1Duration = 5f;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField, Range(PresentationLayer.VFX.VFX_StarRain.MinDuration, PresentationLayer.VFX.VFX_StarRain.MaxDuration)] private float ngPlusMeteorShowerTier2Duration = 5.5f;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField, Range(PresentationLayer.VFX.VFX_StarRain.MinDuration, PresentationLayer.VFX.VFX_StarRain.MaxDuration)] private float ngPlusMeteorShowerTier3Duration = 6f;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private int ngPlusMeteorShowerTier1Count = 80;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField, Range(1, PresentationLayer.VFX.VFX_StarRain.WaveMaxCount)] private int ngPlusMeteorShowerTier2Count = 100;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField, Range(1, PresentationLayer.VFX.VFX_StarRain.WaveMaxCount)] private int ngPlusMeteorShowerTier3Count = 120;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private ForestBreathSettings ngPlusMeteorWaveLook = new ForestBreathSettings
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField, Tooltip("땅이 숲의 숨결을 직접 그리지 않는 스테이지(1·2·4)에서 바닥 위에 겹쳐 그리는 머티리얼(NGPlusStarWaveGround)")]
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private Material ngPlusMeteorWaveGroundMaterial;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	// 새 게임+ 전용 나무 스탯(TreeStatDataBase_NGPlus.asset). NG+로 플레이할 때만 이걸 쓰고, 비어 있으면 위의 기본 값을 쓴다.
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField] private TreeStatDataBase ngPlusTreeStatDataBase;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	// 새 게임+ 전용 나무 등급 확률·등급 배율(TreeBalanceData_NGPlus). 새 게임+일 때만 위 두 목록을 이것의 사본으로 바꾼다. 비우면 일반 값.
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	[SerializeField] private TreeBalanceData ngPlusTreeBalanceData;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private bool bNewGamePlusBalanceApplied;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	ApplyNewGamePlusBalance();
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	if (NewGamePlusMode.IsActive && 0 < sporePotionTierThisRun) PresentationLayer.VFX.VFX_NGPlusMycelium.Prepare(ngPlusMyceliumMaterial);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	NGPlusStarWave.End();
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	PresentationLayer.VFX.VFX_NGPlusMycelium.StopAll();
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	TreeStatDataBase statDataBase = (NewGamePlusMode.IsActive && null != ngPlusTreeStatDataBase) ? ngPlusTreeStatDataBase : treeStatDataBase;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	if (NewGamePlusMode.IsActive) StartCoroutine(NGPlusMyceliumRoutine(_centerPos, _tier));
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	/// 이펙트와 같은 시각표(NGPlusMyceliumNetwork)를 쓴다. 이을 때 있던 나무가 그 사이 쓰러지거나 다른 자리에 다시 쓰였으면 건너뛴다.
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private IEnumerator NGPlusMyceliumRoutine(Vector3 _rootPos, int _tier)
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	int links = (3 == _tier) ? ngPlusMyceliumTier3Links : (2 == _tier) ? ngPlusMyceliumTier2Links : ngPlusMyceliumTier1Links;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	float reach = Mathf.Max(0f, (3 == _tier) ? ngPlusMyceliumTier3Reach : (2 == _tier) ? ngPlusMyceliumTier2Reach : ngPlusMyceliumTier1Reach);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	NGPlusMyceliumChain chain = 0 < spareMyceliumChains.Count ? spareMyceliumChains.Pop() : new NGPlusMyceliumChain();
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	NGPlusMyceliumBuilder.Build(chain, _rootPos, scanResults, links, sporeBigExplosionRange, reach, ngPlusMyceliumHopMax,
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	NGPlusMyceliumRootBranches, NGPlusMyceliumBranches, seed, NGPlusMyceliumRootStartTime, ngPlusMyceliumGrowSpeed,
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	PresentationLayer.VFX.NGPlusMyceliumNetwork network = chain.network;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	PresentationLayer.VFX.VFX_NGPlusMycelium.Play(network, _tier, seed);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	Color treeFlashColor = PresentationLayer.VFX.VFX_NGPlusMycelium.GetTreeFlashColor(_tier);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	if (false == NGPlusMyceliumBuilder.IsSameLiveTree(tree, chain.treePositions[i])) continue;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	if (NGPlusMyceliumBuilder.IsSameLiveTree(tree, chain.treePositions[i]) && null != tree.treeVisualComponent)
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	tree.treeVisualComponent.PlayTintFlash(treeFlashColor, NGPlusMyceliumTreeFlashDuration);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	StartCoroutine(NewGamePlusMode.IsActive ? NGPlusMeteorShowerRoutine(starCompassTierThisRun) : MeteorShowerRoutine(starCompassTierThisRun));
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	/// 유성이 그 앞머리를 따라 화면 전체에 떨어진다(NGPlusStarWave). 낙하 목록 하나를 이펙트와 판정이 같이 쓰고, 유성마다 착지 자리에서 피해를 준다.
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private IEnumerator NGPlusMeteorShowerRoutine(int _tier)
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	float duration = Mathf.Clamp((3 == _tier) ? ngPlusMeteorShowerTier3Duration : (2 == _tier) ? ngPlusMeteorShowerTier2Duration : ngPlusMeteorShowerTier1Duration,
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	int requestedCount = (3 == _tier) ? ngPlusMeteorShowerTier3Count : (2 == _tier) ? ngPlusMeteorShowerTier2Count : ngPlusMeteorShowerTier1Count;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	int impactCount = NGPlusStarWave.BuildImpacts(origin, duration, requestedCount, seed, ngPlusMeteorWaveLook, meteorImpacts);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	inDungeonVFXManager?.PlayStarRainWaveVFX(origin, meteorImpacts, impactCount, seed, _tier, NGPlusStarWave.WaveOrigin);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	int waveId = NGPlusStarWave.Begin(ngPlusMeteorWaveLook, ngPlusMeteorWaveGroundMaterial);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	NGPlusStarWave.Tick(waveId, elapsed);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	while (version == meteorShowerVersion && NGPlusStarWave.Tick(waveId, elapsed))
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	bool bOverheatQuake = NewGamePlusMode.IsActive;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	private void ApplyNewGamePlusBalance()
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	if (true == bNewGamePlusBalanceApplied) return;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	bNewGamePlusBalanceApplied = true;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	if (false == NewGamePlusMode.IsActive || null == ngPlusTreeBalanceData) return;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	if (null != ngPlusTreeBalanceData.treeGradeProbs) treeGradeProbs = new List<TreeGradeProb>(ngPlusTreeBalanceData.treeGradeProbs);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	if (null != ngPlusTreeBalanceData.treeGradeStatMultiplierDatas) treeGradeStatMultiplierDatas = new List<TreeGradeStatMultiplierData>(ngPlusTreeBalanceData.treeGradeStatMultiplierDatas);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonObjectManager.cs	ApplyNewGamePlusBalance();
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/InDungeonVFXManager.cs	/// 유성은 판정 쪽이 정한 낙하 목록(_impacts 앞 _count개, NGPlusStarWave.BuildImpacts) 그대로 떨어진다.
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/LogItemController.cs	// 새 게임+ 전용 드랍 수(TreeBalanceData_NGPlus). 새 게임+일 때만 Initialize에서 위 세 값을 이것으로 바꾼다. 비우면 일반 값.
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/LogItemController.cs	[SerializeField] private TreeBalanceData ngPlusTreeBalanceData;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/LogItemController.cs	if (true == NewGamePlusMode.IsActive && null != ngPlusTreeBalanceData)
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/LogItemController.cs	if (null != ngPlusTreeBalanceData.logDropCntDatas) logDropCntDatas = new List<LogDropCntData>(ngPlusTreeBalanceData.logDropCntDatas);
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/LogItemController.cs	highGradeDropCntMin = ngPlusTreeBalanceData.highGradeDropCntMin;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/LogItemController.cs	highGradeDropCntMax = ngPlusTreeBalanceData.highGradeDropCntMax;
+Assets/Scripts/Application Layer/ObjectSystem/Dungeon/TreeBalanceData.cs	/// 새 게임+에서만 두 컴포넌트가 이 에셋(TreeBalanceData_NGPlus)의 값으로 갈아 끼운다. 일반 모드는 읽지 않는다.
+Assets/Scripts/Application Layer/ObjectSystem/Item/LogDurabilityDataBase.cs	/// 새 게임+에서만 LogProcessingManager가 이 표(LogDurabilityDataBase_NGPlus)를 모든 커터에 넘긴다.
+Assets/Scripts/Application Layer/SaveSystem/Interface/IMainMenuSaveSystem.cs	bool IsNewGamePlusUnlocked();
+Assets/Scripts/Application Layer/SaveSystem/SaveData.cs	// 이 세이브가 새 게임+(NewGamePlusMode) 회차인지. 이 키가 없는 예전 세이브는 false(본편)로 읽힌다.
+Assets/Scripts/Application Layer/SaveSystem/SaveData.cs	// Clear()에서는 건드리지 않고, 저장 직전에 SaveManager가 항상 NewGamePlusMode.IsActive로 덮어쓴다.
+Assets/Scripts/Application Layer/SaveSystem/SaveData.cs	public bool bNewGamePlus;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	cachedSaveData.bNewGamePlus = NewGamePlusMode.IsActive;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	private bool bCachedDiskNewGamePlus;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	private void PeekSaveFlags(out bool _bEndingSeen, out bool _bNewGamePlus, int _maxAttempts = SafeFileIO.SINGLE_ATTEMPT)
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	_bNewGamePlus = bCachedDiskNewGamePlus;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	_bNewGamePlus = null != data && data.bNewGamePlus;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	bCachedDiskNewGamePlus = _bNewGamePlus;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	/// 새 게임+·새로하기는 세이브를 지우므로 세이브 밖 표식(GamePaths.NewGamePlusUnlockFile)도 함께 본다.
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	/// 에디터에서는 이 PC의 해금 기록과 상관없이 늘 잠겨 있고, Tools/새 게임+/에디터에서 해금 토글로만 열린다(NewGamePlusEditorUnlock).
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	public bool IsNewGamePlusUnlocked()
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	if (false == BuildInfo.IsNewGamePlusAvailable) return false;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	return NewGamePlusEditorUnlock.IsOn;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	return HasNewGamePlusUnlockRecord();
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	public bool HasNewGamePlusUnlockRecordForBuild()
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	if (false == BuildInfo.IsNewGamePlusAvailable) return false;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	return HasNewGamePlusUnlockRecord();
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	private bool HasNewGamePlusUnlockRecord()
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	if (true == HasNewGamePlusUnlockFile()) return true;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	PeekSaveFlags(out bool bEndingSeenOnDisk, out bool bNewGamePlusOnDisk);
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	return bEndingSeenOnDisk || bNewGamePlusOnDisk;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	/// 이어하기 직전, 디스크 세이브가 새 게임+ 회차인지. BootStrap이 GameInstaller를 만들기 전에 NewGamePlusMode를 맞추는 데 쓴다
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	public bool ReadNewGamePlusFromDisk()
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	PeekSaveFlags(out _, out bool bNewGamePlusOnDisk, SafeFileIO.MAX_ATTEMPTS_DEFAULT);
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	return bNewGamePlusOnDisk;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	// 새 게임+ 해금 표식(GamePaths.NewGamePlusUnlockFile). 본편 세이브 밖에 있어 새로하기·새 게임+가 지우지 않는다.
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	private static bool HasNewGamePlusUnlockFile()
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	return File.Exists(GamePaths.NewGamePlusUnlockFile);
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	private static void WriteNewGamePlusUnlockFile()
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	if (true == HasNewGamePlusUnlockFile()) return;
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	if (false == SafeFileIO.TryWriteAllText(GamePaths.NewGamePlusUnlockFile, "1", out Exception error))
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	if (false == BuildInfo.IsDemo && (true == bEndingSeen || true == HasNewGamePlusUnlockRecord())) WriteNewGamePlusUnlockFile();
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	WriteNewGamePlusUnlockFile();
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	if (true == _data.bEndingSeen) WriteNewGamePlusUnlockFile();
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	if (_data.bNewGamePlus != NewGamePlusMode.IsActive && false == BuildInfo.IsDemo)
+Assets/Scripts/Application Layer/SaveSystem/SaveManager.cs	Debug.LogError($"[SaveManager] 세이브의 새 게임+ 표시({_data.bNewGamePlus})가 출발 때 정한 모드({NewGamePlusMode.IsActive})와 다릅니다. 이 세션 동안 저장을 막습니다.");
+Assets/Scripts/Application Layer/SkillSystem/Interface/ICharacterStatCH.cs	public void IncreaseBoomerangPlusCount(int _amount);
+Assets/Scripts/Application Layer/SkillSystem/SkillManager/SkillManager.cs	if (NewGamePlusMode.IsActive && !skillNodeMap.ContainsKey(type))
+Assets/Scripts/Application Layer/SkillSystem/SkillManager/SkillManager.cs	type = NewGamePlusSkillTypes.UpgradeLegacyNode(type);
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusOverheatBoost,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusDamage4,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlus3,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusAttackSpeed2,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusCooldownReduction2,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusDamage3,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusRange3,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlus2,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusDamage2,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusCooldownReduction,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusAttackSpeed1,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusCritical,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlus1,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusDamage1,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlusRange1,
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	BoomerangPlus, // 부메랑+ (새 게임+, 캐릭터 둘레를 나선으로 1.5바퀴 도는 부메랑 N개)
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	public static class NewGamePlusSkillTypes
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangOverheatBoost: return SkillType.BoomerangPlusOverheatBoost;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangDamage4: return SkillType.BoomerangPlusDamage4;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.Boomerang3: return SkillType.BoomerangPlus3;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangAttackSpeed2: return SkillType.BoomerangPlusAttackSpeed2;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangCooldownReduction2: return SkillType.BoomerangPlusCooldownReduction2;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangDamage3: return SkillType.BoomerangPlusDamage3;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangRange3: return SkillType.BoomerangPlusRange3;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.Boomerang2: return SkillType.BoomerangPlus2;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangDamage2: return SkillType.BoomerangPlusDamage2;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangCooldownReduction: return SkillType.BoomerangPlusCooldownReduction;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangAttackSpeed1: return SkillType.BoomerangPlusAttackSpeed1;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangCritical: return SkillType.BoomerangPlusCritical;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.Boomerang1: return SkillType.BoomerangPlus1;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangDamage1: return SkillType.BoomerangPlusDamage1;
+Assets/Scripts/Application Layer/SkillSystem/SkillSystemUsingData.cs	case SkillType.BoomerangRange1: return SkillType.BoomerangPlusRange1;
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/Cutter/LogCutter.cs	private LogDurabilityDataBase ngPlusDurabilityDataBase;
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/Cutter/LogCutter.cs	public void UseNewGamePlusDurability(LogDurabilityDataBase _dataBase)
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/Cutter/LogCutter.cs	ngPlusDurabilityDataBase = _dataBase;
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/Cutter/LogCutter.cs	private float GetNewGamePlusDurability(LogItem _item)
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/Cutter/LogCutter.cs	if (false == ngPlusDurabilityDataBase.TryGetDurability(_item.treeType, out baseDurability))
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/Cutter/LogCutter.cs	if (false == ngPlusDurabilityDataBase.TryGetStateMultiplier(_item.logState, out multiplier))
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/Cutter/LogCutter.cs	if (ngPlusDurabilityDataBase != null)
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/Cutter/LogCutter.cs	cuttingItem.durability = GetNewGamePlusDurability(cuttingItem);
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/Cutter/LogCutter.cs	if (ngPlusDurabilityDataBase != null)
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/Cutter/LogCutter.cs	baseDurability = GetNewGamePlusDurability(cuttingItem);
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/LogEvaluator/LogEvaluator.cs	public void UseNewGamePlusValueDataBase(LogItemValueDataBase _dataBase)
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/LogProcessLine.cs	public void ApplyNewGamePlusBalance(LogItemValueDataBase _valueDataBase, LogDurabilityDataBase _durabilityDataBase)
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/LogProcessLine.cs	evaluator.UseNewGamePlusValueDataBase(_valueDataBase);
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/LogProcessLine.cs	cutter.UseNewGamePlusDurability(_durabilityDataBase);
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/LogProcessingManager.cs	[SerializeField] LogItemValueDataBase ngPlusLogItemValueDataBase;
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/LogProcessingManager.cs	[SerializeField] LogDurabilityDataBase ngPlusLogDurabilityDataBase;
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/LogProcessingManager.cs	if (true == NewGamePlusMode.IsActive)
+Assets/Scripts/Application Layer/TownSystem/LogProcessingSystem/LogProcessingManager.cs	for (int i = 0; i < allLines.Count; i++) allLines[i].ApplyNewGamePlusBalance(ngPlusLogItemValueDataBase, ngPlusLogDurabilityDataBase);
+Assets/Scripts/Application Layer/TutorialSystem/RegionGuideSystem.cs	// 새 게임+가 마을에서 시작해(GoToNewGamePlusFromMainMenu) 애초에 발동하지 않는다.
+Assets/Scripts/Application Layer/TutorialSystem/RegionGuideSystem.cs	if (true == NewGamePlusMode.IsActive)
+Assets/Scripts/Application Layer/UnitSystem/InventoryManager/InventoryManager.cs	// 새 게임+ 전용 가치 표(제재소 LogProcessingManager.ngPlusLogItemValueDataBase와 같은 에셋). 일반 모드는 읽지 않는다.
+Assets/Scripts/Application Layer/UnitSystem/InventoryManager/InventoryManager.cs	[SerializeField] private LogItemValueDataBase ngPlusLogItemValueDataBase;
+Assets/Scripts/Application Layer/UnitSystem/InventoryManager/InventoryManager.cs	LogValue.SetDataBase(true == NewGamePlusMode.IsActive && null != ngPlusLogItemValueDataBase ? ngPlusLogItemValueDataBase : logItemValueDataBase);
+Assets/Scripts/Editor/Build/AbilityBuildVariantStripper.cs	_serializedData.FindProperty("ngPlusAbilityNodeDatabase").objectReferenceValue = null;
+Assets/Scripts/Editor/Build/AbilityBuildVariantStripper.cs	_serializedData.FindProperty("ngPlusSkillDataBase").objectReferenceValue = null;
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	lockedPathKeywords.Add("NGPlus"); // 새 게임+ 전용 에셋(재질·셰이더·연출 묶음·나무 스펙) - 체험판에는 늘 없다
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	// 새 게임+ 전용 효과음(루미 발사·적중, 충격파+ 소형 폭발) - 체험판에는 새 게임+가 없다(lockedPathKeywords의 NGPlus와 같은 이유)
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	_n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeStatDataBase"));
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	// 새 게임+ 별빛 물결 유성우의 땅 겹쳐 그리기 머티리얼(NGPlusStarWaveGround). 비면 땅 겹쳐 그리기 없이 돈다.
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	_n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusMeteorWaveGroundMaterial"));
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	// 새 게임+ 균사망 연쇄 재질(M_NGPlusMycelium). 데모는 드라이버를 만들지 않는다.
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	_n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusMyceliumMaterial"));
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	_n += EditComponents(_root, "LogProcessingManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusLogItemValueDataBase") + ClearRef(_so, "ngPlusLogDurabilityDataBase"));
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	_n += EditComponents(_root, "InventoryManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusLogItemValueDataBase"));
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	_n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeBalanceData"));
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	_n += EditComponents(_root, "LogItemController", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeBalanceData"));
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	// 새 게임+ 전용 연출(충격파+ 소형 폭발·벌목 로봇+). 체험판에는 새 게임+가 없어(NewGamePlusMode.IsActive가 늘 false) 항상 끊는다.
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	_n += EditComponents(_root, "AxeExtraAttackCreator", CHARACTER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusVfx"));
+Assets/Scripts/Editor/Build/DemoContentStripper.cs	_n += EditComponents(_root, "Character", CHARACTER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusVfx"));
+Assets/Scripts/Editor/Localization/LocalizationQA/LocQAAbilityTooltip.cs	AddNodes(_nodes, _table, _variant.NewGamePlusAbilityNodeDatabase, _variant.NewGamePlusSkillDataBase);
+Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/AxeExtraAttackCreator.cs	[SerializeField] private NGPlusVfxSet ngPlusVfx;
+Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/AxeExtraAttackCreator.cs	private StatComponent ngPlusStat;
+Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/AxeExtraAttackCreator.cs	ngPlusStat = _ctx.characterStat;
+Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/AxeExtraAttackCreator.cs	if (NewGamePlusMode.IsActive && null != ngPlusStat && ngPlusStat.bShockWavePlus && ngPlusStat.bShockWavePlusExplosion)
+Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/AxeExtraAttackCreator.cs	ShockWavePlusExplosionSystem system = ShockWavePlusExplosionSystem.GetOrCreate(ngPlusVfx);
+Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/AxeExtraAttackCreator.cs	if (null != system) _shockWave.SetPlusExplosion(system, ngPlusStat.shockWavePlusExplosionDensity);
+Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/ShockWave.cs	private float plusExplosionDensity;      // 밀도 배율(1 = 타일당 NGPlusTuning.ExplosionsPerTile)
+Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/ShockWave.cs	float expected = area / NGPlusTuning.TileIsoArea * NGPlusTuning.ExplosionsPerTile * plusExplosionDensity + plusExplosionCarry;
+Assets/Scripts/Presentation Layer/ComponentSystem/ArmComponent/Axe/ShockWave.cs	float delay = Mathf.Lerp(NGPlusTuning.ExplosionDelayMin, NGPlusTuning.ExplosionDelayMax, system.NextRandom01());
+Assets/Scripts/Presentation Layer/ComponentSystem/AttackComponent/AttackComponent.cs	bool bShockWavePlus = NewGamePlusMode.IsActive && ctx.characterStat.bShockWavePlus && axeExtraAttackCreator != null;
+Assets/Scripts/Presentation Layer/ComponentSystem/BoomerangComponent/Boomerang.cs	float outTurns = Mathf.Min(NGPlusTuning.BoomerangOrbitOutTurns, orbitTurns * 0.5f);
+Assets/Scripts/Presentation Layer/ComponentSystem/BoomerangComponent/Boomerang.cs	float inTurns = Mathf.Min(NGPlusTuning.BoomerangOrbitInTurns, orbitTurns * 0.5f);
+Assets/Scripts/Presentation Layer/ComponentSystem/LumiComponent/LumiCompanion.cs	/// 바로 아래 땅에는 작은 타원 그림자(NGPlusLumiShadow)가 지고, 위아래로 흔들려도 땅 위 자리를 지킨다. 캐릭터 그림자가 보일 때만 보인다.
+Assets/Scripts/Presentation Layer/ComponentSystem/LumiComponent/LumiCompanion.cs	/// 쏠 때 도트가 번쩍이며 살짝 반동하고, 금빛 꼬리 화살(NGPlusLumiTracer)이 뒤로 빠져 휘었다가 직선으로 가속한다.
+Assets/Scripts/Presentation Layer/ComponentSystem/LumiComponent/LumiCompanion.cs	/// 화살이 나무 줄기에 꽂히는 순간 피해가 들어가며 별빛 섬광(NGPlusLumiSpark)이 터진다.
+Assets/Scripts/Presentation Layer/ComponentSystem/LumiComponent/LumiCompanion.cs	// NGPlusLumiTracer.shader의 FlightPoint·frag와 같은 곡선 값
+Assets/Scripts/Presentation Layer/ComponentSystem/LumiComponent/LumiCompanion.cs	public static LumiCompanion Create(Transform _owner, Transform _followTarget, StatComponent _stat, CharacterVisualComponent _characterVisual, Sprite _dotSprite, int _sortingLayerID, NGPlusVfxSet _vfx)
+Assets/Scripts/Presentation Layer/ComponentSystem/LumiComponent/LumiCompanion.cs	// NGPlusLumiTracer.shader frag와 같은 순서로 곡선 조절점을 만든다(픽셀 단위, 화살 좌표계).
+Assets/Scripts/Presentation Layer/ComponentSystem/LumiComponent/LumiCompanion.cs	// NGPlusLumiTracer.shader의 FlightPoint와 같은 식(루미 쪽에서 뒤로 빠져 한쪽으로 돈 뒤 나무로 가속한다).
+Assets/Scripts/Presentation Layer/ComponentSystem/LumiComponent/LumiCompanion.cs	// 그림자 셰이더(NGPlusLumiShadow)는 렌더러 색 r·g로 타원 반지름(픽셀 / 4)을 받는다.
+Assets/Scripts/Presentation Layer/ComponentSystem/StatComponent/StatComponent.cs	// 쓰는 쪽은 여기에 더해 NewGamePlusMode.IsActive도 확인한다(NGPlusWeapons). 고정 규칙 값은 NGPlusTuning.
+Assets/Scripts/Presentation Layer/ComponentSystem/StatComponent/StatComponent.cs	public int boomerangPlusCount { get; private set; } = 0;
+Assets/Scripts/Presentation Layer/ComponentSystem/StatComponent/StatComponent.cs	public void IncreaseBoomerangPlusCount(int _amount) { boomerangPlusCount = Mathf.Max(0, boomerangPlusCount + _amount); }
+Assets/Scripts/Presentation Layer/ObjectSystem/TreeObj.cs	public void TakeNGPlusSplashDamage(float _damage, bool _bCritical)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UIView_MainMenu.cs	public event Action NewGamePlusButtonClickedEvent;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UIView_MainMenu.cs	private TweenCallback invokeNewGamePlusEventCallback;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UIView_MainMenu.cs	public bool IsNewGamePlusUnlocked()
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UIView_MainMenu.cs	return null != saveSystem && true == saveSystem.IsNewGamePlusUnlocked();
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UIView_MainMenu.cs	public void OnNewGamePlusStartButton()
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UIView_MainMenu.cs	if (null == invokeNewGamePlusEventCallback) invokeNewGamePlusEventCallback = InvokeNewGamePlusEvent;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UIView_MainMenu.cs	PlayGameStartSequence(invokeNewGamePlusEventCallback);
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UIView_MainMenu.cs	private void InvokeNewGamePlusEvent()
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UIView_MainMenu.cs	NewGamePlusButtonClickedEvent?.Invoke();
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UIView_MainMenu.cs	NewGamePlusButtonClickedEvent = null;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	private UI_MainMenuButton newGamePlusButton;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	private bool newGamePlusComingSoon = true;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	[SerializeField] private CanvasGroup newGamePlusTooltip;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	[SerializeField] private TMP_Text newGamePlusTooltipText;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	private System.Action cachedExecuteNewGamePlus;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	private System.Action cachedCancelNewGamePlus;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	private System.Action cachedOnNewGamePlusDisappearComplete;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	private bool isNewGamePlusConfirmationOpen;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	cachedExecuteNewGamePlus = ExecuteNewGamePlus;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	cachedCancelNewGamePlus = CancelNewGamePlus;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	cachedOnNewGamePlusDisappearComplete = OnNewGamePlusDisappearComplete;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (null != newGamePlusButton)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusButton.Initialize(OnNewGamePlusClicked, null, _inputMgr);
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (newGamePlusTooltip != null)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	tooltipShow = newGamePlusTooltip.GetComponent<OMB_UIToolTipShow>();
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	tooltipHide = newGamePlusTooltip.GetComponent<OMB_UIToolTipHide>();
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	new MotionTarget { rectTransform = (RectTransform)newGamePlusTooltip.transform, canvasGroup = newGamePlusTooltip }
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusButton,
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (null != newGamePlusButton)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusButton.gameObject.SetActive(BuildInfo.IsFullRelease && (newGamePlusComingSoon || BuildInfo.IsNewGamePlusAvailable));
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusButton.SetLocked(false == IsNewGamePlusUnlocked());
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (!newGamePlusButton.IsLocked) ResetTooltip();
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (null != newGamePlusButton)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusButton.SetText(viewCtx.localizationManager.GetText(mainMenuUIJsonId, 8));
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusButton.SetDotText(_dotText);
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (newGamePlusTooltipText != null)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusTooltipText.text = viewCtx.localizationManager.GetText("NewGamePlusComingSoon");
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	private bool IsNewGamePlusUnlocked()
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (newGamePlusComingSoon) return false;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	return null != parentView && parentView.IsNewGamePlusUnlocked();
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	bool show = newGamePlusComingSoon && !isInputBlocked && newGamePlusButton.isActiveAndEnabled
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	&& newGamePlusButton.IsLocked && newGamePlusButton.IsHovered;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusTooltip.gameObject.SetActive(true);
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusTooltip.gameObject.SetActive(false);
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	private void OnNewGamePlusClicked()
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (false == IsNewGamePlusUnlocked()) return;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	ExecuteNewGamePlus();
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	isNewGamePlusConfirmationOpen = true;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	string _modeMsg = viewCtx.localizationManager.GetText("NewGamePlusWarning");
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	cachedExecuteNewGamePlus,
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	cachedCancelNewGamePlus,
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	private void ExecuteNewGamePlus()
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (true == isNewGamePlusConfirmationOpen)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	isNewGamePlusConfirmationOpen = false;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (null != newGamePlusButton)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusButton.PlayDisappearSequenceManually(cachedOnNewGamePlusDisappearComplete);
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	OnNewGamePlusDisappearComplete();
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	private void OnNewGamePlusDisappearComplete()
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	parentView.OnNewGamePlusStartButton();
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	private void CancelNewGamePlus()
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (true == isNewGamePlusConfirmationOpen)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	isNewGamePlusConfirmationOpen = false;
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (null != newGamePlusButton)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusButton.ResetButtonState();
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (null != newGamePlusButton && null != EventSystem.current)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	EventSystem.current.SetSelectedGameObject(newGamePlusButton.gameObject);
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusButton.ForceHover();
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	if (null != newGamePlusButton)
+Assets/Scripts/Presentation Layer/UISystem/UIView/MainMenu/UI_MainMenu.cs	newGamePlusButton.Release();
+Assets/Scripts/Presentation Layer/UISystem/UIView/TentUI/AbilityNode.cs	abilityPlusImage.gameObject.SetActive(NewGamePlusSkillTypes.ShowsPlus(skillType));
+Assets/Scripts/Presentation Layer/UnitSystem/Character/Character.cs	[SerializeField] private NGPlusVfxSet ngPlusVfx;
+Assets/Scripts/Presentation Layer/UnitSystem/Character/Character.cs	lumi = LumiCompanion.Create(transform, follow, statComponent, characterVisualComponent, dotSprite, sortingLayerID, ngPlusVfx);
+Assets/Scripts/Presentation Layer/UnitSystem/Character/Character.cs	// 감지 없이 statComponent.boomerangPlusCount개를 같은 간격 각도로 한꺼번에 띄워 캐릭터 둘레를 나선으로 돌린다.
+Assets/Scripts/Presentation Layer/UnitSystem/Character/Character.cs	if (false == NewGamePlusMode.IsActive) return;
+Assets/Scripts/Presentation Layer/UnitSystem/Character/Character.cs	int count = statComponent.boomerangPlusCount;
+Assets/Scripts/Presentation Layer/UnitSystem/Character/Character.cs	NGPlusTuning.BoomerangOrbitRadius, NGPlusTuning.BoomerangOrbitTurns, NGPlusTuning.BoomerangOrbitSecondsPerTurn,
+Assets/Scripts/Presentation Layer/UnitSystem/Character/Character.cs	if (NewGamePlusMode.IsActive) count += statComponent.dronePlusCount;
+Assets/Scripts/Presentation Layer/UnitSystem/Character/Character.cs	RobotPierceSystem system = RobotPierceSystem.GetOrCreate(ngPlusVfx);
+Assets/Scripts/Presentation Layer/UnitSystem/Character/Character.cs	float pulseRadius = NGPlusTuning.RobotPulseIsoRadius * statComponent.dronePlusShockPulseRange;
+Assets/Scripts/Presentation Layer/UnitSystem/Character/Character.cs	if (bIsOverheat) pulseRadius *= 1f + overheatLevel * NGPlusTuning.RobotPulseOverheatPerLevel;
+Assets/Scripts/Tools/AbilityTool/AbilityToolManager.cs	NewGamePlus
+Assets/Scripts/Tools/AbilityTool/AbilityToolManager.cs	_nodeDatabase = abilityBuildVariantData?.NewGamePlusAbilityNodeDatabase;
+Assets/Scripts/Tools/AbilityTool/AbilityToolManager.cs	_skillDatabase = abilityBuildVariantData?.NewGamePlusSkillDataBase;
+Assets/Scripts/Tools/AbilityTool/AbilityToolNode.cs	abilityPlusImage.gameObject.SetActive(NewGamePlusSkillTypes.ShowsPlus(skillType));

@@ -714,6 +714,9 @@ public class InDungeonSystem : MonoBehaviour
 
         // "예열" 특성 - 숲에 들어와 움직일 수 있게 된 순간 과열 수치를 올린다(불씨가 나오는 원정에서만, 원정당 한 번).
         inDungeonObjectManager.ApplyPreheat();
+
+        // "흑요 부적" 지진 - 입장 연출 중에 가득 차 기다리던 지진은 이 순간부터 발동할 수 있다.
+        inDungeonObjectManager.NotifyCharacterActivatedForQuake();
     }
 
     // MainMenu → Dungeon 튜토리얼: 이 경로엔 ActivateCharacterSignal이 없어 BGM 재생 지점도 없으므로,

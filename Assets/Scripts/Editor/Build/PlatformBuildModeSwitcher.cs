@@ -466,9 +466,14 @@ public static class PlatformBuildModeSwitcher
 
         // 버전은 데모·정식이 따로 매긴다(ReleaseVersions). 디파인을 쓰기 전에 넣어야
         // 디파인 저장과 함께 ProjectSettings.asset 에 기록된다.
-        PlayerSettings.bundleVersion = ReleaseVersions.For(_release);
+        string _version = ReleaseVersions.For(_release);
+        PlayerSettings.bundleVersion = _version;
 
         PlayerSettings.SetScriptingDefineSymbols(_target, _list.ToArray());
+
+        // 디파인이 그대로면(같은 배포를 다시 고르거나 ReleaseVersions 만 고친 경우) Unity 가 설정 파일을 쓰지 않는다.
+        // SaveAssetIfDirty 도 프로젝트 설정은 쓰지 않으므로, 파일의 버전 줄을 직접 맞춰 저장소와 에디터를 같게 둔다.
+        SyncBundleVersionFile(_version);
 
         string _appId = ExpectedSteamAppId(_store, _release);
         if (null != _appId) WriteAppIdFile(_appId);
@@ -583,6 +588,30 @@ public static class PlatformBuildModeSwitcher
         catch (System.Exception _e)
         {
             return "(읽기 실패: " + _e.Message + ")";
+        }
+    }
+
+    /// <summary>
+    /// ProjectSettings.asset 의 bundleVersion 줄만 _version 으로 바꿉니다. 이미 같으면 손대지 않습니다.
+    /// 에디터 메모리 값은 호출 전에 PlayerSettings.bundleVersion 으로 맞춰 두므로, 나중에 Unity 가 설정을
+    /// 저장해도 같은 값이 써집니다. 줄바꿈 형식(CRLF/LF)은 파일 것을 그대로 둡니다.
+    /// </summary>
+    private static void SyncBundleVersionFile(string _version)
+    {
+        try
+        {
+            string _path = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "ProjectSettings", "ProjectSettings.asset");
+            string _text = File.ReadAllText(_path);
+            string _next = System.Text.RegularExpressions.Regex.Replace(
+                _text, @"(?m)^(  bundleVersion: )[^\r\n]*", "${1}" + _version);
+
+            if (_next == _text) return;
+
+            File.WriteAllText(_path, _next, new System.Text.UTF8Encoding(false));
+        }
+        catch (System.Exception _e)
+        {
+            Debug.LogError("[BuildMode] ProjectSettings.asset 버전 기록 실패: " + _e.Message);
         }
     }
 

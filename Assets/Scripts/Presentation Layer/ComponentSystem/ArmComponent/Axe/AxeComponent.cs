@@ -36,7 +36,7 @@ public class AxeComponent : WeaponComponent, IAxeComponent
     // 공격 리듬 콤보
     private int attackComboStack = 0;
     private float comboResetTimer = 0f;
-    private const float COMBO_RESET_TIME = 3f;
+    public const float COMBO_RESET_TIME = 3f;
     public const int MAX_ATTACK_COMBO_STACK = 10;
 
     float IAxeComponent.durability => durability;
@@ -327,12 +327,11 @@ public class AxeComponent : WeaponComponent, IAxeComponent
         if (_bIncrementCombo)
         {
             // 공격 성공 시 콤보 누적 및 타이머 초기화 (최대 10중첩)
-            int prevStack = attackComboStack;
             attackComboStack = Mathf.Min(attackComboStack + 1, MAX_ATTACK_COMBO_STACK);
             comboResetTimer = COMBO_RESET_TIME;
 
-            if (prevStack != attackComboStack)
-                AttackComboChangedEvent?.Invoke(attackComboStack, false);
+            // 최대 중첩에서 유지 타격으로 시간만 갱신돼도 HUD가 유지 시간을 다시 채울 수 있게 매 타격 알린다
+            AttackComboChangedEvent?.Invoke(attackComboStack, false);
         }
     }
 

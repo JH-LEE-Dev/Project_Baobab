@@ -11,7 +11,7 @@ public enum EBuffHudOp
     ClearAll, // 전부 즉시 제거
 }
 
-// 버프 HUD 갱신 신호. 능력이 켜지고 꺼질 때와 중첩 수가 바뀔 때만 발행한다(매 프레임 X). 발행은 UnitSystem이 한다.
+// 버프 HUD 갱신 신호. 능력이 켜지고 꺼질 때와 스택형은 타격(갱신) 때만 발행한다(매 프레임 X). 발행은 UnitSystem이 한다.
 // 아이콘 스프라이트는 싣지 않는다 - UI 쪽이 id로 찾는다.
 public struct BuffHudSignal
 {
@@ -20,13 +20,14 @@ public struct BuffHudSignal
     public BuffGaugeKind kind;   // Add일 때
     public float value;          // SetValue 값 / Add일 때 시작 값(스택형)
     public float max;            // Add일 때(스택형)
-    public float duration;       // Add일 때(Duration)
+    public float duration;       // Add일 때(Duration: 지속 시간, StackHits: 스택 유지 시간)
     public float threshold;      // Add일 때(StackThreshold)
     public float decayDelay;
     public float decayInterval;
     public float decayPerSecond;
 
-    public static BuffHudSignal AddStackHits(EBuffHudId _id, float _value, float _max)
+    // _keepTime: 0보다 크면 스택 유지 시간(초). HUD 게이지가 중첩 비율 대신 남은 유지 시간을 그린다.
+    public static BuffHudSignal AddStackHits(EBuffHudId _id, float _value, float _max, float _keepTime = 0f)
     {
         BuffHudSignal _s = new BuffHudSignal();
         _s.id = _id;
@@ -34,6 +35,7 @@ public struct BuffHudSignal
         _s.kind = BuffGaugeKind.StackHits;
         _s.value = _value;
         _s.max = _max;
+        _s.duration = _keepTime;
         return _s;
     }
 

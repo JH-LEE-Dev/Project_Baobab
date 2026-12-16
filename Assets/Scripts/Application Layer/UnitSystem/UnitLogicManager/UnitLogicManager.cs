@@ -11,7 +11,7 @@ public class UnitLogicManager : MonoBehaviour, IUnitLogicProvider
     public event Action TreeDetectedEvent;
     public event Action TreeDetectionClearedEvent;
     public event Action<bool> RestAreaStateChangedEvent;
-    public event Action<int, int, bool> AttackRythmStackChangedEvent;
+    public event Action<int, int, float, bool> AttackRythmStackChangedEvent;
     public event Action<float> SourceOfSpeedActivatedEvent;
     public event Action SourceOfSpeedForceEndedEvent;
     public event Action<float> StarPathSpeedBoostActivatedEvent;
@@ -156,9 +156,9 @@ public class UnitLogicManager : MonoBehaviour, IUnitLogicProvider
         RestAreaStateChangedEvent?.Invoke(_bInRestArea);
     }
 
-    private void AttackRythmStackChanged(int _stack, int _maxStack, bool _bForcedReset)
+    private void AttackRythmStackChanged(int _stack, int _maxStack, float _keepTime, bool _bForcedReset)
     {
-        AttackRythmStackChangedEvent?.Invoke(_stack, _maxStack, _bForcedReset);
+        AttackRythmStackChangedEvent?.Invoke(_stack, _maxStack, _keepTime, _bForcedReset);
     }
 
     private void SourceOfSpeedActivated(float _duration)

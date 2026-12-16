@@ -320,6 +320,10 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // 이번 숲 방문에서 스택이 가득 찼는데 쿨타임이 남아 기다리는 중인지. 이때만 쿨타임이 끝나는 순간 저절로 발동한다(TickQuakeCooldown).
     // 지난 원정에서 가득 찬 채 넘어온 스택은 이 표시 없이 기다리다가 다음 불씨를 주울 때 발동한다(ChargeQuake).
     private bool bQuakeWaitingCooldown;
+    // 이번 숲 방문에서 캐릭터가 움직일 수 있게 됐는지(ActivateCharacterSignal - 입장 카메라 하강이 끝나고 HUD가 올라오는 순간).
+    // 그 전에 스택이 가득 차면 쿨타임 대기처럼 가득 찬 채 기다렸다가 이 순간 발동한다(ChargeQuake, TickQuakeCooldown).
+    // III(나무) 지진의 피해 범위는 발동 순간의 카메라 중심으로 정해지는데, 하강 중에는 카메라가 캐릭터보다 위에 있어 범위가 위로 밀렸다.
+    private bool bQuakeCharacterActivated;
     // 던전 정리 때 올라간다. 퍼지던 지진이 다음 맵의 나무를 때리지 않게 한다.
     private int quakeVersion = 0;
     // 지진에 쓰러진 나무가 공중으로 튀어 올랐다 터지는 연출(렌더링 전용 - QuakeTreeLaunch). 처음 쓸 때 만든다.
@@ -1324,6 +1328,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // 다음 숲에서 불씨를 주울 때 발동한다(BeginQuakeVisit, ChargeQuake).
         quakeCooldownRemaining = 0f;
         bQuakeWaitingCooldown = false;
+        // 다음 숲의 입장 연출이 끝날 때(NotifyCharacterActivatedForQuake)까지 지진은 발동하지 않는다.
+        bQuakeCharacterActivated = false;
 
         if (offroadVehicle != null)
         {
@@ -4165,7 +4171,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // 그때 바로 발동하면 경고창 뒤에서 물결이 돌고("예"면 충전이 통째로 사라짐, "아니오"면 막혀 있던 앞 구간 피해가 빠짐),
         // 쿨타임 대기와 똑같이 가득 찬 채 기다린다 - "아니오"로 풀리면 TickQuakeCooldown이 발동하고, "예"면 가득 찬 스택이
         // 저장돼 다음 숲의 첫 불씨에서 발동한다.
-        if (0f < quakeCooldownRemaining || bStarGazeSuspendedByGameEnd || character == null || character.bDead)
+        // 입장 연출 중(캐릭터 활성화 전)에도 같은 방법으로 기다린다. 흡입 범위가 넓으면 시작 지점 둘레 불씨가 카메라가 내려오는 동안
+        // 빨려 와 발동했는데, 그때 카메라가 캐릭터보다 위에 있어 III의 피해 범위가 위로 밀려 캐릭터 아래쪽 나무가 맞지 않았다.
+        if (0f < quakeCooldownRemaining || false == bQuakeCharacterActivated || bStarGazeSuspendedByGameEnd || character == null || character.bDead)
         {
             bQuakeWaitingCooldown = true;
             return;
@@ -4187,7 +4195,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
             quakeCooldownRemaining = 0f;
         }
 
-        if (false == bQuakeWaitingCooldown) return;
+        if (false == bQuakeWaitingCooldown || false == bQuakeCharacterActivated) return;
         if (0 >= obsidianCharmTierThisRun || quakeStack < GetQuakeMaxStack()) return;
         if (bStarGazeSuspendedByGameEnd || character == null || character.bDead) return;
 
@@ -4211,7 +4219,17 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         quakeStack = Mathf.Clamp(quakeStack, 0, GetQuakeMaxStack());
         quakeCooldownRemaining = 0f;
         bQuakeWaitingCooldown = false;
+        bQuakeCharacterActivated = false;
         QuakeChargeChangedEvent?.Invoke(quakeStack, GetQuakeMaxStack());
+    }
+
+    /// <summary>
+    /// 숲에서 캐릭터가 움직일 수 있게 된 순간(InDungeonSystem의 ActivateCharacterSignal). 입장 연출 중에 가득 차 기다리던 지진은
+    /// 다음 Update의 TickQuakeCooldown이 발동한다(카메라가 캐릭터 자리로 내려온 뒤라 III 피해 범위가 화면과 맞는다).
+    /// </summary>
+    public void NotifyCharacterActivatedForQuake()
+    {
+        bQuakeCharacterActivated = true;
     }
 
     // 지진이 발동하는 스택. 버프 HUD 숫자·게이지 기준이다.

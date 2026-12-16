@@ -1,0 +1,263 @@
+heavy: skills 845/845 lines 3 porters 0 pillars 4
+frame cap lifted
+imp1: shiny by material True, strips active True
+label nv_lift_max_townonly_imp1_P6 frames 1281 wall 14844 ms
+PlayerLoop ms mean 7.818 p50 7.729 p95 9.212 p99 11.906 max 35.590 sum 10015 | GC B/f 8946 total GC KB 11192
+render per frame: batches 0 setpass 605 drawcalls 1383 tris 19705
+groups ms/f: render(PlayModeView) 3.679 | Update 1.143 | LateUpdate 0.663 | FixedUpdate 0.009 | Coroutines 0.117 | Physics2D 0.011 | Canvas 0.962 | UGUI batches 0.917 | Layout 0.004
+== frame timing ms (mean / p50 / p95 / max, 1285 samples) device NVIDIA GeForce RTX 3060 [Direct3D11] screen 1920x1080
+  camera speed u/s (mean / p50 / p95 / max) 0.75 / p50 0.56 / p95 1.60 / max 6.54
+  gpu frame      3.54 / p50 3.18 / p95 5.07 / max 28.47
+  cpu frame      11.73 / p50 11.34 / p95 13.37 / max 292.47
+  cpu main       7.83 / p50 7.74 / p95 9.21 / max 37.16
+  cpu render thr 2.35 / p50 2.35 / p95 2.75 / max 18.99
+  present wait   0.00 / p50 0.00 / p95 0.00 / max 0.01
+== top self time (self ms/f, total ms/f, calls/f, own GC B/f, max self ms)
+   0.554    0.580    452.2       0    1.41  SRPBRender.ApplyShader
+   0.535    0.535      1.0       2    0.93  CanvasUpdate.PreRender
+   0.505    0.505    452.2       0    1.24  SRPBatcher.Flush
+   0.472    0.783     28.8       0    0.14  WaitForJobGroupID
+   0.325    0.356      1.0     205    1.02  Assembly-CSharp.dll!::LogContainer.Update() [Invoke]
+   0.202    0.214    125.2       0    0.42  StdRender.ApplyShader
+   0.165    0.521     28.1       0    0.39  RenderLoop.Draw
+   0.142    0.145      1.0       0    0.34  DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke]
+   0.128    0.137      2.0       0    0.19  Inl_On Record Render Graph
+   0.128    0.917      1.0       0    0.80  UGUI.Rendering.UpdateBatches
+   0.123    0.130      3.0       0    0.24  Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke]
+   0.112    0.112      2.1       0    0.21  Idle
+   0.108    0.108      1.0       0    0.23  UnityEngine.UIModule.dll!UnityEngine::Canvas.SendPreWillRenderCanvases() [Invoke]
+   0.103    0.103      2.0       0    0.38  UGUI.Rendering.EmitWorldScreenspaceCameraGeometry
+   0.100    1.143      1.0       0    0.53  BehaviourUpdate
+   0.097    1.181     28.3       0    0.28  RenderLoop.DrawSRPBatcher
+   0.091    0.091     51.5       0    0.23  AudioSource.Update
+   0.077    0.127      1.0    4160    0.93  Assembly-CSharp.dll!::ShopNPC.Update() [Invoke]
+   0.077    0.118     14.6       0    0.21  GameObject.ActivateAwakeRecursively
+   0.067    0.218      1.0       0    0.16  AudioManager.Update
+   0.065    0.078      1.0       0    8.89  GarbageCollector.CollectIncremental
+   0.064    0.064      1.3       0    0.21  SpriteRenderer.PrepareNode
+   0.064    0.086      6.0     168    0.27  Assembly-CSharp.dll!::LogInBelt.Update() [Invoke]
+   0.064    0.064     26.0       0    0.16  SpriteRenderer.OnChangeSprite
+   0.063    0.069      3.0       0    0.16  Assembly-CSharp.dll!::TopgradeAssessmentPresenter.LateUpdate() [Invoke]
+   0.062    0.062     25.5       0    0.17  Batch.DrawInstanced
+   0.062    0.663      1.0       0    0.35  LateBehaviourUpdate
+   0.060    3.396      2.0       0    0.16  Inl_RenderCameraStack
+   0.059    0.069      1.0      30    0.29  Assembly-CSharp.dll!::AudioManager.LateUpdate() [Invoke]
+   0.055    0.103     86.2       0    0.08  TransformChangeSystem
+   0.052    0.217      2.0       0    0.14  DrawScreenSpaceUI
+   0.052    0.131      2.0       0    0.11  QueuePrepareIntegrateMainThreadObjects
+   0.050    4.139      1.0       0    0.11  UpdateScene
+   0.049    3.679      1.0       0    0.18  RenderPlayModeViewCameras
+   0.048    0.048      1.0       0    0.13  EarlyUpdate.UpdateCanvasRectTransform
+   0.047    0.051      1.0       0    0.12  Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TownMoney.LateUpdate() [Invoke]
+   0.045    0.045     42.0       0    0.11  AssetDatabase.GetAssetPathToGUIDV2
+   0.045    0.045      9.0       0    0.16  RenderLoop.CleanupNodeQueue
+   0.045    0.104     20.0    3683    0.19  UnityEngine.IMGUIModule.dll!UnityEngine::GUIUtility.BeginGUI() [Invoke]
+   0.042    0.071      0.8     248    0.37  Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke]
+   0.042    0.042      1.0       0    0.12  UIEvents.UpdateCanvasRectTransform
+   0.041    0.625      1.0       0    0.10  Inl_UniversalRenderPipeline.RenderSingleCameraInternal: PP Main Camera
+   0.039    0.039    147.2       0    0.14  Canvas.RenderSubBatch
+   0.038    0.038    586.7       0    0.08  ApplyPass.PrepareKeywords
+   0.038    0.038      1.0       0    0.12  Assembly-CSharp.dll!PresentationLayer.UISystem.CustomNumber::CurrencyCounterShadow.LateUpdate() [Invoke]
+   0.037    0.069      1.0       0    0.13  ParticleSystem.Update
+   0.037    0.037      1.0       0    0.08  Unity.Cinemachine.dll!Unity.Cinemachine::CinemachineBrain.LateUpdate() [Invoke]
+   0.037    0.369      1.0       0    0.10  Inl_UniversalRenderPipeline.RenderSingleCameraInternal: PP UI Camera
+   0.036    0.036      5.0       0    0.09  Assembly-CSharp.dll!::CroppedAreaFitter.LateUpdate() [Invoke]
+   0.036    2.236      2.0       0    0.12  Inl_ScriptableRenderContext.Submit
+   0.035    0.035      4.7       0    0.18  Canvas.BuildBatch
+   0.033    0.040      2.0       0    0.12  VolumeManager.Update
+   0.033    0.060      1.0       0    0.11  Audio.FMODSystemUpdate
+   0.031    0.032      4.0       0    0.11  Assembly-CSharp.dll!PresentationLayer.VFX::VFX_LootPillarGlow.LateUpdate() [Invoke]
+   0.031    0.155      1.0       0    0.18  GUI.Repaint
+   0.030    0.030      0.6       0    0.14  AudioManager.FixedUpdate
+   0.030    0.030      2.8       0    0.26  RenderLoop.Sort
+   0.027    0.027     25.8       0    0.06  UnityEngine.UI.dll!UnityEngine.UI::Graphic.OnRectTransformDimensionsChange() [Invoke]
+   0.027    0.072     21.0       0    0.08  EditorResources.Load
+   0.027    0.043      1.0       0    0.11  SortingGroupManager.Update
+   0.027    0.027      1.0       0    0.12  Assembly-CSharp.dll!::SteamManager.Update() [Invoke]
+   0.026    0.540      2.0       0    0.08  CullScriptable
+   0.025    0.568      1.0       0    0.08  UnityEngine.UIModule.dll!UnityEngine::Canvas.SendWillRenderCanvases() [Invoke]
+   0.025    0.026      9.4       0    0.10  Material.SetPassFast
+   0.025    0.027      1.0       0    0.11  Audibility computation
+   0.023    0.023      1.0       0   11.65  UpdateScreenManagerAndInput
+   0.023    0.023      4.0       0    0.07  Inl_NRPRGComp_ExecuteBeginRenderpassCommand
+   0.022    0.052      3.0      38    0.23  Assembly-CSharp.dll!::LogCutter.Update() [Invoke]
+   0.022    0.022      1.0       0    0.10  Inl_ColorGradingLUT
+   0.022    0.022      1.0       0    0.13  Assembly-CSharp.dll!::Character.Update() [Invoke]
+   0.022    0.117      4.6       0    0.15  CoroutinesDelayedCalls
+   0.021    3.453      1.0       0    0.08  UnityEngine.CoreModule.dll!UnityEngine.Rendering::RenderPipelineManager.DoRenderLoop_Internal() [Invoke]
+   0.021    0.021      1.0       0    0.19  Assembly-CSharp.dll!::StageCloudRain.LateUpdate() [Invoke]
+   0.020    3.682      4.0       0    0.14  RenderLoop.ScheduleDraw
+   0.020    2.184      2.0       0    0.05  ExecuteRenderGraph
+   0.018    0.018      3.0       0    0.08  Inl_UniversalRenderPipeline.InitializeAdditionalCameraData
+   0.018    0.072      1.0       0    0.09  TilemapRenderer.ScheduleIndividual
+   0.018    0.018      1.0       0    0.25  Assembly-CSharp.dll!::EnvironmentObjManager.Update() [Invoke]
+   0.018    0.018      1.0       0    0.05  Assembly-CSharp.dll!::UI_TreeCutter.Update() [Invoke]
+   0.018    0.175      2.0       0    0.08  Inl_ExecuteRenderGraph
+   0.018    0.019      1.0       0    0.06  RG_BloomDownsample
+   0.017    0.020      1.0       0    0.07  Assembly-CSharp.dll!Project_Baobab.Presentation.EnvironmentSystem::EnvironmentParticleSystem.LateUpdate() [Invoke]
+   0.017    0.019      1.0       0    0.06  ParticleSystem.ScheduleGeometryJobs
+   0.016    0.027      2.0       0    0.13  Inl_UniversalRenderPipeline.CreateCameraData
+   0.016    0.023      1.0       0    0.07  DeformationManager.LateUpdate
+   0.016    3.432      1.0       0    0.17  Inl_UniversalRenderTotal
+   0.015    0.015      2.0       0    0.07  Inl_ScriptableRenderer.SetPerCameraShaderVariables
+   0.015    0.015      1.0       0    0.07  Animators.PrepareFirstPass
+   0.015    0.015      1.0       0    0.31  Assembly-CSharp.dll!::EnvironmentInteractionManager.Update() [Invoke]
+   0.014    0.014      3.0       0    0.09  TilemapRenderer.Render
+   0.014    0.014      1.5       0    0.08  SortingGroup.SortChildren
+   0.014    0.019      1.0     107    0.31  Assembly-CSharp.dll!::LogProcessingManager.Update() [Invoke]
+   0.014    0.014     17.0       0    0.07  Inl_NRPRGComp_ExecuteDestroyResources
+   0.014    0.101     41.7       0    0.03  BatchRenderer.Flush
+   0.014    0.037      4.0       0    0.08  TilemapRenderer.CheckDirtyChunks
+   0.014    0.014      2.0       0    0.08  Inl_RenderPipeline.BeginCameraRendering
+   0.013    0.014      2.0       0    0.06  afterCullingOutputReady.Invoke
+   0.013    0.014     29.2       0    0.06  ParticleSystem.Update2
+   0.013    0.013      0.0       0   16.84  GC.Collect
+   0.013    0.013     17.0       0    0.04  Inl_NRPRGComp_ExecuteInitializeResources
+== script items by total (Assembly-CSharp)
+   0.356 self    0.325 calls     1.0 ownGC    205 maxself   1.02  Assembly-CSharp.dll!::LogContainer.Update() [Invoke]
+   0.130 self    0.123 calls     3.0 ownGC      0 maxself   0.24  Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke]
+   0.127 self    0.077 calls     1.0 ownGC   4160 maxself   0.93  Assembly-CSharp.dll!::ShopNPC.Update() [Invoke]
+   0.086 self    0.064 calls     6.0 ownGC    168 maxself   0.27  Assembly-CSharp.dll!::LogInBelt.Update() [Invoke]
+   0.071 self    0.042 calls     0.8 ownGC    248 maxself   0.37  Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke]
+   0.069 self    0.063 calls     3.0 ownGC      0 maxself   0.16  Assembly-CSharp.dll!::TopgradeAssessmentPresenter.LateUpdate() [Invoke]
+   0.069 self    0.059 calls     1.0 ownGC     30 maxself   0.29  Assembly-CSharp.dll!::AudioManager.LateUpdate() [Invoke]
+   0.052 self    0.022 calls     3.0 ownGC     38 maxself   0.23  Assembly-CSharp.dll!::LogCutter.Update() [Invoke]
+   0.051 self    0.047 calls     1.0 ownGC      0 maxself   0.12  Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TownMoney.LateUpdate() [Invoke]
+   0.038 self    0.038 calls     1.0 ownGC      0 maxself   0.12  Assembly-CSharp.dll!PresentationLayer.UISystem.CustomNumber::CurrencyCounterShadow.LateUpdate() [Invoke]
+   0.036 self    0.036 calls     5.0 ownGC      0 maxself   0.09  Assembly-CSharp.dll!::CroppedAreaFitter.LateUpdate() [Invoke]
+   0.032 self    0.031 calls     4.0 ownGC      0 maxself   0.11  Assembly-CSharp.dll!PresentationLayer.VFX::VFX_LootPillarGlow.LateUpdate() [Invoke]
+   0.027 self    0.027 calls     1.0 ownGC      0 maxself   0.12  Assembly-CSharp.dll!::SteamManager.Update() [Invoke]
+   0.022 self    0.022 calls     1.0 ownGC      0 maxself   0.13  Assembly-CSharp.dll!::Character.Update() [Invoke]
+   0.021 self    0.021 calls     1.0 ownGC      0 maxself   0.19  Assembly-CSharp.dll!::StageCloudRain.LateUpdate() [Invoke]
+   0.020 self    0.017 calls     1.0 ownGC      0 maxself   0.07  Assembly-CSharp.dll!Project_Baobab.Presentation.EnvironmentSystem::EnvironmentParticleSystem.LateUpdate() [Invoke]
+   0.019 self    0.014 calls     1.0 ownGC    107 maxself   0.31  Assembly-CSharp.dll!::LogProcessingManager.Update() [Invoke]
+   0.018 self    0.018 calls     1.0 ownGC      0 maxself   0.25  Assembly-CSharp.dll!::EnvironmentObjManager.Update() [Invoke]
+   0.018 self    0.018 calls     1.0 ownGC      0 maxself   0.05  Assembly-CSharp.dll!::UI_TreeCutter.Update() [Invoke]
+   0.015 self    0.015 calls     1.0 ownGC      0 maxself   0.31  Assembly-CSharp.dll!::EnvironmentInteractionManager.Update() [Invoke]
+   0.013 self    0.013 calls    22.0 ownGC      0 maxself   0.08  Assembly-CSharp.dll!::BeltObj.LateUpdate() [Invoke]
+   0.013 self    0.013 calls     1.0 ownGC      0 maxself   0.05  Assembly-CSharp.dll!::UI_MainMenuBackground.Update() [Invoke]
+   0.011 self    0.010 calls     1.0 ownGC      0 maxself   0.08  Assembly-CSharp.dll!PresentationLayer.VFX::VFX_SawmillCombo.LateUpdate() [Invoke]
+   0.010 self    0.004 calls     1.0 ownGC      0 maxself   0.08  Assembly-CSharp.dll!::PuppyManager.Update() [Invoke]
+   0.008 self    0.008 calls     1.0 ownGC      0 maxself   0.07  Assembly-CSharp.dll!::TownObjectManager.Update() [Invoke]
+   0.007 self    0.005 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::OffroadVehicleObj.Update() [Invoke]
+   0.006 self    0.006 calls     1.0 ownGC      0 maxself   0.07  Assembly-CSharp.dll!::SpriteUvBoundarySetter.LateUpdate() [Invoke]
+   0.006 self    0.006 calls     1.0 ownGC      0 maxself   0.05  Assembly-CSharp.dll!::BlastFurnaceManager.Update() [Invoke]
+   0.006 self    0.006 calls    19.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::Coin.Update() [Invoke]
+   0.006 self    0.006 calls     0.6 ownGC      0 maxself   0.06  Assembly-CSharp.dll!::Character.FixedUpdate() [Invoke]
+   0.005 self    0.005 calls     1.0 ownGC      0 maxself   0.02  Assembly-CSharp.dll!::StageWindPetals.LateUpdate() [Invoke]
+   0.005 self    0.003 calls     1.0 ownGC      0 maxself   0.37  Assembly-CSharp.dll!::Puppy.Update() [Invoke]
+   0.005 self    0.005 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::InputManager.Update() [Invoke]
+   0.005 self    0.004 calls     3.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::LogStorage.Update() [Invoke]
+   0.005 self    0.005 calls     1.0 ownGC      0 maxself   0.02  Assembly-CSharp.dll!PresentationLayer.VFX::VFX_RestAreaPlus.Update() [Invoke]
+   0.005 self    0.005 calls     1.0 ownGC      0 maxself   0.05  Assembly-CSharp.dll!::SawmillComboPresenter.Update() [Invoke]
+   0.004 self    0.003 calls     1.0 ownGC      2 maxself   0.17  Assembly-CSharp.dll!::OffroadContainer.Update() [Invoke]
+   0.004 self    0.004 calls     1.0 ownGC      0 maxself   0.07  Assembly-CSharp.dll!::UI_TentAbilityComponent.Update() [Invoke]
+   0.004 self    0.004 calls     1.0 ownGC      0 maxself   0.04  Assembly-CSharp.dll!::UIView_HUD.Update() [Invoke]
+   0.004 self    0.002 calls     0.8 ownGC      1 maxself   0.02  Assembly-CSharp.dll!::OffroadContainer.RemoteTransferRoutine() [Coroutine: MoveNext] [Invoke]
+   0.004 self    0.003 calls     4.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!PresentationLayer.Environment::LootDisplayObject.Update() [Invoke]
+   0.003 self    0.003 calls     2.2 ownGC      0 maxself   0.06  Assembly-CSharp.dll!::AudioManager.FadeOutRoutine() [Coroutine: MoveNext] [Invoke]
+   0.003 self    0.001 calls     1.2 ownGC      0 maxself   0.02  Assembly-CSharp.dll!::DecoSpritePatternAnimator.PatternPlayback() [Coroutine: MoveNext] [Invoke]
+   0.003 self    0.003 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::Character.LateUpdate() [Invoke]
+   0.003 self    0.000 calls     0.1 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::VFXPoolInstanceHelper.OnParticleSystemStopped() [Invoke]
+   0.003 self    0.002 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::OffroadVehicleObj.LateUpdate() [Invoke]
+   0.003 self    0.003 calls     1.0 ownGC      0 maxself   0.02  Assembly-CSharp.dll!::ArmComponent.Update() [Invoke]
+   0.003 self    0.002 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::Puppy.LateUpdate() [Invoke]
+   0.002 self    0.002 calls     2.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::UI_Storage.Update() [Invoke]
+   0.002 self    0.002 calls     1.0 ownGC      0 maxself   0.04  Assembly-CSharp.dll!::ShopNPC.LateUpdate() [Invoke]
+   0.002 self    0.002 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::UI_InitialSetupPopup.Update() [Invoke]
+   0.002 self    0.002 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::StageCloudShadows.LateUpdate() [Invoke]
+   0.002 self    0.002 calls     1.9 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::CustomSortable.OnDisable() [Invoke]
+   0.002 self    0.002 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::AttackComponent.Update() [Invoke]
+   0.002 self    0.002 calls     3.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::LogCutter.LateUpdate() [Invoke]
+   0.002 self    0.002 calls     1.0 ownGC      0 maxself   0.00  Assembly-CSharp.dll!::EnvironmentSystem.Update() [Invoke]
+   0.002 self    0.002 calls     1.0 ownGC      0 maxself   0.07  Assembly-CSharp.dll!::StaminaRecoverCircle.Update() [Invoke]
+   0.002 self    0.002 calls     1.0 ownGC      0 maxself   0.04  Assembly-CSharp.dll!::UI_TentAbilityComponent.LateUpdate() [Invoke]
+   0.002 self    0.002 calls     1.0 ownGC      0 maxself   0.00  Assembly-CSharp.dll!::FrameRateLimiter.Start() [Coroutine: MoveNext] [Invoke]
+   0.002 self    0.002 calls     5.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::PixelPerfectCanvasScaleApplier.Update() [Invoke]
+   0.002 self    0.001 calls     1.0 ownGC      0 maxself   0.00  Assembly-CSharp.dll!::InventoryManager.Update() [Invoke]
+   0.002 self    0.002 calls     1.0 ownGC      0 maxself   0.00  Assembly-CSharp.dll!::UIView_Tent.Update() [Invoke]
+   0.002 self    0.002 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::OffroadContainerVComponent.LateUpdate() [Invoke]
+   0.002 self    0.002 calls     2.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::SaveManager.Update() [Invoke]
+   0.002 self    0.001 calls     0.4 ownGC      1 maxself   0.01  Assembly-CSharp.dll!::HomeWaterGrassSway.SwayLoop() [Coroutine: MoveNext] [Invoke]
+   0.002 self    0.002 calls     3.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::LogStorage.LateUpdate() [Invoke]
+   0.002 self    0.002 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::UI_Inventory.LateUpdate() [Invoke]
+   0.001 self    0.001 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::AudioManager.VolumeSyncDriverRoutine() [Coroutine: MoveNext] [Invoke]
+   0.001 self    0.001 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::GemLightSource.LateUpdate() [Invoke]
+   0.001 self    0.001 calls     1.9 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::LogItem.OnDisable() [Invoke]
+   0.001 self    0.001 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::StageTileFrameAnimationClock.Update() [Invoke]
+   0.001 self    0.001 calls     2.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::BenchmarkHarness.OnGUI() [Invoke]
+   0.001 self    0.001 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::UI_InteractionUnit.LateUpdate() [Invoke]
+   0.001 self    0.001 calls     1.8 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::LogItem.OnEnable() [Invoke]
+   0.001 self    0.001 calls     1.0 ownGC      0 maxself   0.07  Assembly-CSharp.dll!::Tent.LateUpdate() [Invoke]
+   0.001 self    0.001 calls     1.0 ownGC      0 maxself   0.00  Assembly-CSharp.dll!::CameraMoveController.Update() [Invoke]
+   0.001 self    0.001 calls     1.0 ownGC      0 maxself   0.00  Assembly-CSharp.dll!::UIView_WorldPopup.LateUpdate() [Invoke]
+   0.001 self    0.001 calls     1.0 ownGC      0 maxself   0.01  Assembly-CSharp.dll!::PuppyHeartEffect.LateUpdate() [Invoke]
+   0.001 self    0.001 calls     8.0 ownGC      0 maxself   0.00  Assembly-CSharp.dll!::ItemAuraOrbitController.OnGUI() [Invoke]
+   0.001 self    0.001 calls     9.0 ownGC      0 maxself   0.05  Assembly-CSharp.dll!::UIView.Update() [Invoke]
+== own GC by item (B/f)
+    4160  Assembly-CSharp.dll!::ShopNPC.Update() [Invoke]
+    3683  UnityEngine.IMGUIModule.dll!UnityEngine::GUIUtility.BeginGUI() [Invoke]
+     248  Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke]
+     205  Assembly-CSharp.dll!::LogContainer.Update() [Invoke]
+     168  Assembly-CSharp.dll!::LogInBelt.Update() [Invoke]
+     107  Assembly-CSharp.dll!::LogProcessingManager.Update() [Invoke]
+     104  UnityEngine.CoreModule.dll!UnityEngine::StackTraceUtility.ExtractStackTrace() [Invoke]
+      80  LogStringToConsole
+      46  UnityEngine.UI.dll!UnityEngine.UI::Slider.OnEnable() [Invoke]
+      38  Assembly-CSharp.dll!::LogCutter.Update() [Invoke]
+      35  UnityEngine.UI.dll!UnityEngine.UI::Slider.OnDisable() [Invoke]
+      30  Assembly-CSharp.dll!::AudioManager.LateUpdate() [Invoke]
+       6  Instantiate.Copy
+       6  UnityEngine.UI.dll!UnityEngine.UI::MaskableGraphic.OnEnable() [Invoke]
+       5  UnityEngine.UI.dll!UnityEngine.UI::CanvasScaler.OnDisable() [Invoke]
+       4  Instantiate.Produce
+       4  UnityEngine.UI.dll!UnityEngine.UI::CanvasScaler.OnEnable() [Invoke]
+       2  Assembly-CSharp.dll!::DecoSpritePatternAnimator.AnimationLoop() [Coroutine: MoveNext] [Invoke]
+       2  CanvasUpdate.PreRender
+       2  Assembly-CSharp.dll!::OffroadContainer.Update() [Invoke]
+       2  Assembly-CSharp.dll!PresentationLayer.DOTweenAnimationSystem::OMB_UIClickTwist..ctor() [Invoke]
+       2  UnityEngine.UI.dll!UnityEngine.UI::Image.OnEnable() [Invoke]
+       1  Assembly-CSharp.dll!::OffroadContainer.RemoteTransferRoutine() [Coroutine: MoveNext] [Invoke]
+       1  Assembly-CSharp.dll!::HomeWaterGrassSway.SwayLoop() [Coroutine: MoveNext] [Invoke]
+       1  UnityEngine.CoreModule.dll!UnityEngine::RectTransform.SendReapplyDrivenProperties() [Invoke]
+       1  Assembly-CSharp.dll!::LogItem.Awake() [Invoke]
+       1  Assembly-CSharp.dll!::OffroadContainerVComponent.CloseSequence() [Coroutine: MoveNext] [Invoke]
+       1  GetComponentNullErrorWrapper
+       0  GameObject.ActivateAwakeRecursively
+       0  Assembly-CSharp.dll!::TopgradeAssessmentPresenter.LateUpdate() [Invoke]
+       0  Assembly-CSharp.dll!::CustomSortable..ctor() [Invoke]
+       0  Assembly-CSharp.dll!PresentationLayer.DOTweenAnimationSystem::OMB_AbsoluteMove..ctor() [Invoke]
+       0  DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke]
+       0  Mono.JIT
+== windows (300 frames: mean / p95 / max ms)
+  f    0 mean 7.99 p95 8.95 max 22.96
+  f  300 mean 7.99 p95 8.87 max 21.92
+  f  600 mean 8.58 p95 11.54 max 35.59
+  f  900 mean 7.07 p95 8.14 max 9.43
+  f 1200 mean 6.51 p95 7.53 max 7.92
+== spike frames
+35.59 : GC.Collect 16.84 | GarbageCollector.CollectIncremental 8.89 | CanvasUpdate.PreRender 0.57 | SRPBRender.ApplyShader 0.57 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.52 | SRPBatcher.Flush 0.51 | UGUI.Rendering.UpdateBatches 0.51 | Assembly-CSharp.dll!::ShopNPC.Update() [Invoke] 0.28 | StdRender.ApplyShader 0.17 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.16 | 
+22.96 : SRPBRender.ApplyShader 1.41 | SRPBatcher.Flush 1.24 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 1.02 | CanvasUpdate.PreRender 0.93 | Mono.JIT 0.63 | UGUI.Rendering.UpdateBatches 0.62 | Mono.JIT 0.60 | BehaviourUpdate 0.53 | StdRender.ApplyShader 0.42 | RenderLoop.Draw 0.39 | 
+21.92 : UpdateScreenManagerAndInput 11.65 | UGUI.Rendering.UpdateBatches 0.80 | CanvasUpdate.PreRender 0.62 | SRPBRender.ApplyShader 0.58 | SRPBatcher.Flush 0.57 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.39 | Assembly-CSharp.dll!::ShopNPC.Update() [Invoke] 0.23 | StdRender.ApplyShader 0.19 | RenderLoop.Draw 0.16 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.16 | 
+13.28 : GarbageCollector.CollectIncremental 3.02 | SRPBRender.ApplyShader 0.71 | SRPBatcher.Flush 0.68 | CanvasUpdate.PreRender 0.64 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.49 | StdRender.ApplyShader 0.18 | Idle 0.17 | RenderLoop.Draw 0.17 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.16 | Inl_On Record Render Graph 0.15 | 
+13.16 : GarbageCollector.CollectIncremental 3.01 | Assembly-CSharp.dll!::ShopNPC.Update() [Invoke] 0.71 | SRPBRender.ApplyShader 0.62 | CanvasUpdate.PreRender 0.56 | SRPBatcher.Flush 0.54 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.52 | UGUI.Rendering.UpdateBatches 0.51 | StdRender.ApplyShader 0.17 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.15 | RenderLoop.Draw 0.15 | 
+13.10 : GarbageCollector.CollectIncremental 3.01 | SRPBRender.ApplyShader 0.93 | SRPBatcher.Flush 0.81 | CanvasUpdate.PreRender 0.57 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.36 | StdRender.ApplyShader 0.26 | RenderLoop.Draw 0.26 | RenderLoop.DrawSRPBatcher 0.18 | Batch.DrawInstanced 0.17 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.15 | 
+13.02 : GarbageCollector.CollectIncremental 3.67 | SRPBRender.ApplyShader 0.71 | SRPBatcher.Flush 0.61 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.61 | CanvasUpdate.PreRender 0.59 | StdRender.ApplyShader 0.21 | Idle 0.16 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.15 | RenderLoop.Draw 0.15 | Assembly-CSharp.dll!::LogInBelt.Update() [Invoke] 0.14 | 
+12.71 : GarbageCollector.CollectIncremental 3.01 | SRPBatcher.Flush 0.67 | SRPBRender.ApplyShader 0.66 | CanvasUpdate.PreRender 0.59 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.36 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.18 | StdRender.ApplyShader 0.18 | Assembly-CSharp.dll!::LogCutter.Update() [Invoke] 0.15 | RenderLoop.Draw 0.15 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.14 | 
+12.38 : GarbageCollector.CollectIncremental 3.04 | Assembly-CSharp.dll!::ShopNPC.Update() [Invoke] 0.93 | SRPBRender.ApplyShader 0.59 | CanvasUpdate.PreRender 0.54 | SRPBatcher.Flush 0.52 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.35 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.16 | StdRender.ApplyShader 0.16 | UnityEngine.IMGUIModule.dll!UnityEngine::GUIUtility.BeginGUI() [Invoke] 0.14 | RenderLoop.Draw 0.13 | 
+12.24 : GarbageCollector.CollectIncremental 3.02 | SRPBRender.ApplyShader 0.61 | CanvasUpdate.PreRender 0.56 | SRPBatcher.Flush 0.55 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.49 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.21 | UnityEngine.IMGUIModule.dll!UnityEngine::GUIUtility.BeginGUI() [Invoke] 0.19 | StdRender.ApplyShader 0.17 | RenderLoop.Draw 0.15 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.14 | 
+12.18 : GarbageCollector.CollectIncremental 3.02 | UGUI.Rendering.UpdateBatches 0.60 | CanvasUpdate.PreRender 0.59 | SRPBRender.ApplyShader 0.56 | SRPBatcher.Flush 0.51 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.38 | StdRender.ApplyShader 0.17 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.15 | RenderLoop.Draw 0.13 | UGUI.Rendering.EmitWorldScreenspaceCameraGeometry 0.12 | 
+11.98 : GarbageCollector.CollectIncremental 3.02 | SRPBRender.ApplyShader 0.59 | SRPBatcher.Flush 0.54 | CanvasUpdate.PreRender 0.53 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.39 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.25 | StdRender.ApplyShader 0.16 | Assembly-CSharp.dll!::AudioManager.LateUpdate() [Invoke] 0.15 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.15 | Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke] 0.14 | 
+11.91 : GarbageCollector.CollectIncremental 3.01 | SRPBRender.ApplyShader 0.60 | CanvasUpdate.PreRender 0.57 | SRPBatcher.Flush 0.52 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.35 | Assembly-CSharp.dll!::AudioManager.LateUpdate() [Invoke] 0.19 | Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke] 0.18 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.17 | StdRender.ApplyShader 0.16 | Assembly-CSharp.dll!::LogCutter.Update() [Invoke] 0.15 | 
+11.85 : GarbageCollector.CollectIncremental 3.03 | SRPBRender.ApplyShader 0.58 | CanvasUpdate.PreRender 0.57 | SRPBatcher.Flush 0.55 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.51 | StdRender.ApplyShader 0.18 | RenderLoop.Draw 0.16 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.16 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.14 | UnityEngine.UIModule.dll!UnityEngine::Canvas.SendPreWillRenderCanvases() [Invoke] 0.13 | 
+11.70 : GarbageCollector.CollectIncremental 3.01 | CanvasUpdate.PreRender 0.62 | SRPBRender.ApplyShader 0.59 | SRPBatcher.Flush 0.52 | UGUI.Rendering.UpdateBatches 0.47 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.35 | StdRender.ApplyShader 0.16 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.15 | RenderLoop.Draw 0.13 | Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke] 0.12 | 
+11.56 : GarbageCollector.CollectIncremental 3.00 | SRPBRender.ApplyShader 0.57 | CanvasUpdate.PreRender 0.57 | SRPBatcher.Flush 0.51 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.50 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.17 | StdRender.ApplyShader 0.16 | Assembly-CSharp.dll!::LogProcessingManager.Update() [Invoke] 0.15 | RenderLoop.Draw 0.14 | Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke] 0.13 | 
+11.54 : GarbageCollector.CollectIncremental 3.03 | SRPBRender.ApplyShader 0.57 | CanvasUpdate.PreRender 0.54 | SRPBatcher.Flush 0.51 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.49 | StdRender.ApplyShader 0.16 | Assembly-CSharp.dll!::LogProcessingManager.Update() [Invoke] 0.14 | RenderLoop.Draw 0.14 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.14 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.13 | 
+11.49 : GarbageCollector.CollectIncremental 3.02 | SRPBRender.ApplyShader 0.60 | CanvasUpdate.PreRender 0.57 | SRPBatcher.Flush 0.53 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.36 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.20 | StdRender.ApplyShader 0.16 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.15 | Idle 0.15 | Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke] 0.15 | 
+11.48 : GarbageCollector.CollectIncremental 3.02 | CanvasUpdate.PreRender 0.61 | SRPBRender.ApplyShader 0.58 | SRPBatcher.Flush 0.53 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.51 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.16 | StdRender.ApplyShader 0.16 | Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke] 0.13 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.13 | UnityEngine.IMGUIModule.dll!UnityEngine::GUIUtility.BeginGUI() [Invoke] 0.13 | 
+11.26 : CanvasUpdate.PreRender 0.77 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.76 | SRPBRender.ApplyShader 0.73 | SRPBatcher.Flush 0.66 | Assembly-CSharp.dll!::ShopNPC.Update() [Invoke] 0.29 | StdRender.ApplyShader 0.21 | RenderLoop.Draw 0.19 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.19 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.19 | Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke] 0.17 | 
+11.19 : GarbageCollector.CollectIncremental 3.01 | SRPBRender.ApplyShader 0.56 | CanvasUpdate.PreRender 0.54 | SRPBatcher.Flush 0.50 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.45 | StdRender.ApplyShader 0.16 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.14 | RenderLoop.Draw 0.14 | Assembly-CSharp.dll!::LogProcessingManager.Update() [Invoke] 0.13 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.12 | 
+11.16 : GarbageCollector.CollectIncremental 3.02 | SRPBRender.ApplyShader 0.58 | SRPBatcher.Flush 0.52 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.52 | CanvasUpdate.PreRender 0.50 | StdRender.ApplyShader 0.16 | Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke] 0.14 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.13 | RenderLoop.Draw 0.13 | UnityEngine.IMGUIModule.dll!UnityEngine::GUIUtility.BeginGUI() [Invoke] 0.12 | 
+11.14 : GarbageCollector.CollectIncremental 3.03 | SRPBRender.ApplyShader 0.56 | CanvasUpdate.PreRender 0.55 | SRPBatcher.Flush 0.51 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.47 | StdRender.ApplyShader 0.16 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.14 | RenderLoop.Draw 0.13 | Assembly-CSharp.dll!::OffroadContainer.TransferOneSlotVisualRoutine() [Coroutine: MoveNext] [Invoke] 0.13 | Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke] 0.12 | 
+11.05 : GarbageCollector.CollectIncremental 3.04 | SRPBRender.ApplyShader 0.58 | SRPBatcher.Flush 0.53 | CanvasUpdate.PreRender 0.51 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.34 | StdRender.ApplyShader 0.17 | RenderLoop.Draw 0.14 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.14 | Idle 0.13 | UnityEngine.UIModule.dll!UnityEngine::Canvas.SendPreWillRenderCanvases() [Invoke] 0.12 | 
+11.04 : GarbageCollector.CollectIncremental 3.04 | SRPBRender.ApplyShader 0.58 | SRPBatcher.Flush 0.52 | CanvasUpdate.PreRender 0.52 | Assembly-CSharp.dll!::LogContainer.Update() [Invoke] 0.38 | StdRender.ApplyShader 0.16 | DOTween.dll!DG.Tweening.Core::DOTweenComponent.Update() [Invoke] 0.15 | Assembly-CSharp.dll!PresentationLayer.VFX::VFX_TopgradeAssessment.LateUpdate() [Invoke] 0.13 | RenderLoop.Draw 0.13 | Idle 0.11 | 
