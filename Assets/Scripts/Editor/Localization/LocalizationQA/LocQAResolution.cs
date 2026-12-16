@@ -152,6 +152,14 @@ namespace LocalizationQA
             ("UI_Option", "FitToVisibleWidth"),
         };
 
+        // 문구를 인자로 받아 크기를 맞추는 메서드. 게임은 문구를 넣는 순간 그 문구로 부르므로, 툴은 칸에 들어간 문구로 부른다.
+        // (컴포넌트, 메서드(string 하나), 문구를 꺼낼 TMP_Text 필드)
+        private static readonly (string type, string method, string textField)[] TextHooks =
+        {
+            // 경고 팝업: 메시지 칸 폭을 "한 줄 폭"과 maxMessageWidth(280) 중 작은 값으로 묶어, 넘으면 280에서 줄을 바꾼다. (UI_WarningPopup.ShowWarning)
+            ("UI_WarningPopup", "ApplyMessageWidth", "messageText"),
+        };
+
         // 화면을 띄운 직후 한 번만 실행해, 등장 연출이 끝난 상태로 맞춘다. (순서대로 실행)
         // 프리팹에는 연출용 가림막이 켜진 채로 저장되어 있어서, 그대로 그리면 실제 화면과 다르다.
         private static readonly (string type, string method)[] SetupHooks =
@@ -301,7 +309,44 @@ namespace LocalizationQA
         /// <returns>훅을 하나라도 실행했으면 true (레이아웃을 한 번 더 계산해야 한다)</returns>
         public static bool Run(GameObject _root)
         {
-            return RunList(_root, Hooks);
+            bool _ran = RunList(_root, Hooks);
+            if (true == RunTextHooks(_root)) _ran = true;
+            return _ran;
+        }
+
+        private static bool RunTextHooks(GameObject _root)
+        {
+            bool _ran = false;
+            MonoBehaviour[] _behaviours = _root.GetComponentsInChildren<MonoBehaviour>(true);
+            for (int i = 0; i < _behaviours.Length; i++)
+            {
+                MonoBehaviour _b = _behaviours[i];
+                if (null == _b) continue;
+
+                string _typeName = _b.GetType().Name;
+                for (int h = 0; h < TextHooks.Length; h++)
+                {
+                    if (TextHooks[h].type != _typeName) continue;
+
+                    FieldInfo _field = _b.GetType().GetField(TextHooks[h].textField, FLAGS);
+                    MethodInfo _method = _b.GetType().GetMethod(TextHooks[h].method, FLAGS, null, new[] { typeof(string) }, null);
+                    if (null == _field || null == _method) continue;
+
+                    TMPro.TMP_Text _text = _field.GetValue(_b) as TMPro.TMP_Text;
+                    if (null == _text || true == string.IsNullOrEmpty(_text.text)) continue;
+
+                    try
+                    {
+                        _method.Invoke(_b, new object[] { _text.text });
+                        _ran = true;
+                    }
+                    catch (Exception _e)
+                    {
+                        Debug.LogWarning($"[LocalizationQA] {_typeName}.{TextHooks[h].method} 실행 실패: {_e.InnerException?.Message ?? _e.Message}");
+                    }
+                }
+            }
+            return _ran;
         }
 
         private static bool RunList(GameObject _root, (string type, string method)[] _hooks)
