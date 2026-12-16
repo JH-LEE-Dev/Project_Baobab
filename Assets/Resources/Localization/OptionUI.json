@@ -1918,6 +1918,30 @@
       "vi": "Cả hai",
       "enumType": "",
       "enumValue": ""
+    },
+    {
+      "id": 324,
+      "key": "dash",
+      "kr": "대시",
+      "en": "Dash",
+      "zhHans": "冲刺",
+      "zhHant": "衝刺",
+      "ja": "ダッシュ",
+      "de": "Dash",
+      "fr": "Ruée",
+      "pt": "Arrancada",
+      "es": "Impulso",
+      "ru": "Рывок",
+      "pl": "Zryw",
+      "tr": "Atıl",
+      "esLatam": "Impulso",
+      "it": "Scatto",
+      "uk": "Ривок",
+      "cs": "Výpad",
+      "ind": "Melesat",
+      "vi": "Lướt",
+      "enumType": "",
+      "enumValue": ""
     }
   ]
 }

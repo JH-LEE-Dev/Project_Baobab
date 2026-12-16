@@ -4373,6 +4373,17 @@
             "contextGuid": "28f9903af375d014baa13e3c51fbc1d3",
             "contextPath": "Visuals/NameGroup/TMP_Title",
             "contextDepth": 1000,
+            "entryId": "OptionUI/dash",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "28f9903af375d014baa13e3c51fbc1d3",
+            "slotPath": "Visuals/NameGroup/TMP_Title",
+            "contextGuid": "28f9903af375d014baa13e3c51fbc1d3",
+            "contextPath": "Visuals/NameGroup/TMP_Title",
+            "contextDepth": 1000,
             "entryId": "OptionUI/interaction",
             "source": "코드분석",
             "template": "",
@@ -6948,6 +6959,17 @@
             "contextPath": "Visuals/TMP_Title",
             "contextDepth": 1000,
             "entryId": "OptionUI/attack",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fe8baa3bc073aaa459f4d803c40ee997",
+            "slotPath": "Visuals/TMP_Title",
+            "contextGuid": "fe8baa3bc073aaa459f4d803c40ee997",
+            "contextPath": "Visuals/TMP_Title",
+            "contextDepth": 1000,
+            "entryId": "OptionUI/dash",
             "source": "코드분석",
             "template": "",
             "samples": ""
