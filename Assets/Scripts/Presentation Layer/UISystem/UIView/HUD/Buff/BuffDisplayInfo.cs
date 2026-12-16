@@ -6,6 +6,7 @@ public enum BuffGaugeKind
     // 시간이 지나며 줄어드는 지속형. 갱신하면 가득 찬다.
     Duration = 0,
     // 타수 스택형. 값은 정수이고 게이지는 값/최대값 비율(한 번 맞을 때마다 계단식으로 오른다).
+    // duration이 0보다 크면 게이지는 중첩 비율 대신 남은 스택 유지 시간(타격마다 가득 참)을 그린다.
     StackHits = 1,
     // 임계 수치형. 값이 연속적으로 차오르고 thresholdValue를 넘으면 발동 연출이 나온다.
     StackThreshold = 2,
@@ -26,7 +27,7 @@ public struct BuffDisplayInfo
     // 프레임 윗줄 강조색. 알파 0이면 종류별 기본색.
     public Color accentColor;
 
-    // Duration: 지속 시간(초)
+    // Duration: 지속 시간(초). StackHits: 0보다 크면 스택 유지 시간(초), 게이지는 남은 유지 시간
     public float duration;
 
     // 스택형: 게이지가 가득 차는 값 / 시작 값

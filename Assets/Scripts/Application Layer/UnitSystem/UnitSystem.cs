@@ -427,9 +427,10 @@ public class UnitSystem
         }
     }
 
-    // 벌목 리듬: 타수 중첩(StackHits). 3초간 공격이 없으면 한 번에 0이 되므로 HUD 자동 감소는 쓰지 않고 값을 그대로 내린다.
+    // 벌목 리듬: 타수 중첩(StackHits). _keepTime초간 공격이 없으면 한 번에 0이 되므로 HUD 자동 감소는 쓰지 않고 값을 그대로 내린다.
+    // 타격마다(같은 중첩이어도) 호출되며 HUD 게이지는 _keepTime 기준의 남은 유지 시간을 그린다.
     // 0이 되면 SetValue(0)로 퇴장 연출, 무기가 꺼지며 정리된 경우(사망·전환)는 연출 없이 지운다.
-    private void AttackRythmStackChanged(int _stack, int _maxStack, bool _bForcedReset)
+    private void AttackRythmStackChanged(int _stack, int _maxStack, float _keepTime, bool _bForcedReset)
     {
         if (_bForcedReset)
         {
@@ -443,7 +444,7 @@ public class UnitSystem
             return;
         }
 
-        signalHub.Publish(BuffHudSignal.AddStackHits(EBuffHudId.AttackRythm, _stack, _maxStack));
+        signalHub.Publish(BuffHudSignal.AddStackHits(EBuffHudId.AttackRythm, _stack, _maxStack, _keepTime));
     }
 
     // 속도의 원천: 지속형(Duration). 다시 걸리면 같은 Add로 시간이 처음부터. 시간이 다 되면 HUD가 스스로 내린다.

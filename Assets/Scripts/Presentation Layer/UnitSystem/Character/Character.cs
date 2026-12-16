@@ -11,8 +11,8 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
     public event Action TreeDetectedEvent;
     public event Action TreeDetectionClearedEvent;
     public event Action<bool> RestAreaStateChangedEvent;
-    // 벌목 리듬 콤보(현재 중첩, 최대 중첩, 강제 초기화 여부). 특성이 없으면 쌓이는 쪽은 알리지 않는다.
-    public event Action<int, int, bool> AttackRythmStackChangedEvent;
+    // 벌목 리듬 콤보(현재 중첩, 최대 중첩, 스택 유지 시간, 강제 초기화 여부). 타격마다 알리며, 특성이 없으면 쌓이는 쪽은 알리지 않는다.
+    public event Action<int, int, float, bool> AttackRythmStackChangedEvent;
     // 속도의 원천이 걸림(지속 시간) / 강제로 풀림
     public event Action<float> SourceOfSpeedActivatedEvent;
     public event Action SourceOfSpeedForceEndedEvent;
@@ -2588,6 +2588,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         // 콤보 자체는 특성과 무관하게 쌓이므로, 벌목 리듬이 없으면 쌓이는 쪽은 알리지 않는다. 0으로 돌아가는 건 늘 알린다.
         if (_stack > 0 && statComponent.attackRythmSpeedMul <= 0f) return;
 
-        AttackRythmStackChangedEvent?.Invoke(_stack, AxeComponent.MAX_ATTACK_COMBO_STACK, _bForcedReset);
+        AttackRythmStackChangedEvent?.Invoke(_stack, AxeComponent.MAX_ATTACK_COMBO_STACK, AxeComponent.COMBO_RESET_TIME, _bForcedReset);
     }
 }
