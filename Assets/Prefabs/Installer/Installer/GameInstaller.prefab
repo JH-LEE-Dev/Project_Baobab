@@ -4080,15 +4080,15 @@ MonoBehaviour:
   meteorShowerStackPerKillMin: 6
   meteorShowerStackPerKillMax: 12
   meteorImpactRange: 1
-  meteorShowerTier1Damage: 500
+  meteorShowerTier1Damage: 750
   meteorShowerTier1FallRange: 5
   meteorShowerTier1Duration: 4
   meteorShowerTier1Count: 30
-  meteorShowerTier2Damage: 1500
+  meteorShowerTier2Damage: 2250
   meteorShowerTier2FallRange: 5
   meteorShowerTier2Duration: 5
   meteorShowerTier2Count: 45
-  meteorShowerTier3Damage: 10000
+  meteorShowerTier3Damage: 15000
   meteorShowerTier3FallRange: 6
   meteorShowerTier3Duration: 5
   meteorShowerTier3Count: 55
