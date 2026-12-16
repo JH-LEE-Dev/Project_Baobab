@@ -6597,7 +6597,7 @@
             "contextDepth": 2,
             "entryId": "OptionUI/GamepadIconAuto",
             "source": "코드분석",
-            "template": "{text} ({key:OptionUI/GamepadIconGeneric})",
+            "template": "{text} (Xbox)",
             "samples": ""
         },
         {

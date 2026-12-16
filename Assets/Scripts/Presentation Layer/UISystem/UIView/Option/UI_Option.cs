@@ -2045,7 +2045,6 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         {
             case EGamepadIconSet.Xbox: return "Xbox";
             case EGamepadIconSet.PlayStation: return "PS";
-            case EGamepadIconSet.Generic: return GetText(LocKeys.OptionUI.gamepadIconGeneric, "Generic");
         }
         return _iconSet.ToString();
     }
@@ -2056,7 +2055,8 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         {
             case EGamepadIconPreference.Auto:
                 string _autoText = GetText(LocKeys.OptionUI.gamepadIconAuto, "자동");
-                if (null != inputManager)
+                // 판별 결과가 "일반"이면 괄호 없이 "자동"만 쓴다. (괄호까지 붙이면 유럽어·베트남어에서 값 칸 100px을 넘는다)
+                if (null != inputManager && EGamepadIconSet.Generic != inputManager.DetectedGamepadIconSet)
                 {
                     return $"{_autoText} ({GetGamepadIconSetShortName(inputManager.DetectedGamepadIconSet)})";
                 }
