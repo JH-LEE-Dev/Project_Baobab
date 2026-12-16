@@ -22,7 +22,7 @@ public static class ReleaseVersions
     public const string DEMO = "1.0.5";
 
     /// <summary>정식 빌드 버전입니다. 지인 플레이 테스트·촬영용 정식 빌드도 이 값을 씁니다.</summary>
-    public const string FULL = "0.9.0";
+    public const string FULL = "0.9.2";
 
     public static string For(BuildRelease _release)
     {
