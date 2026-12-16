@@ -148,7 +148,7 @@ public class HUD_LootReveal : MonoBehaviour
     [SerializeField] private float growthHeadPaddingPreview = 5f;
     [Tooltip("증가량 줄의 기준선 위치(성장 마스크 중심 기준 Y). 글자 칸은 기준선 정렬이라 칸 중심이 곧 기준선이다.")]
     [SerializeField] private float growthChangeTopRowY = 3f;
-    [SerializeField] private float growthChangeBottomRowY = -11f;
+    [SerializeField] private float growthChangeBottomRowY = -14f;
     [SerializeField] private float growthChangeSingleRowY = 3f;
     [Tooltip("평소 ↔ 미리보기 전환: 이전 줄이 사라지는 시간(초). 새 줄은 알파 1로 바로 두고 글자 등장 연출(PlayRevealBounce)로 나타난다.")]
     [SerializeField] private float growthFadeOutDuration = 0.1f;

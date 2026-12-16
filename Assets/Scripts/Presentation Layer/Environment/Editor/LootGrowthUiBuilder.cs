@@ -164,15 +164,15 @@ public static class LootGrowthUiBuilder
     private const float TextShiftUp = 20f;
     private const float GrowthLineHeight = 16f;
 
-    // 성장 줄 마스크: 높이 34, 중심은 화면 y 230(띠 중심 180 기준 -50). 증가량 2줄(기준선 227 / 241)과 1줄·평소 줄(위 줄과 같은 기준선)이 이 안에 들어간다.
+    // 성장 줄 마스크: 높이 34, 중심은 화면 y 230(띠 중심 180 기준 -50). 증가량 2줄(기준선 227 / 244)과 1줄·평소 줄(위 줄과 같은 기준선)이 이 안에 들어간다.
     // 글자 칸 4개는 세로 정렬을 Baseline으로 고정해 칸 세로 중심이 곧 글자 기준선이다(언어·줄 내용에 따라 기준선이 흔들리지 않는다).
-    // 마스크 중심 기준 기준선 Y: 위 줄 +3, 아래 줄 -11(Lorem 폰트 12개 언어의 종전 Middle 정렬 화면 위치 유지, 종전 Y 9 / -5에 Lorem 기준선 오프셋 -6을 더한 값).
+    // 마스크 중심 기준 기준선 Y: 위 줄 +3, 아래 줄 -14(Lorem 폰트 12개 언어의 종전 Middle 정렬 화면 위치 유지, 종전 Y 9 / -5에 Lorem 기준선 오프셋 -6을 더한 값). 아래 줄은 2026-12-16 -11 → -14: 간격 17이라야 윗줄 아래 꼬리(g p y ç ş)와 아랫줄 위 부호(ż š ě â)·숫자 머리 사이에 1px이 남는다.
     // 평소 줄·1줄 미리보기·2줄 미리보기 첫 줄을 같은 높이 3으로 맞춰 교차 페이드 때 꽃+숫자 머리표가 위아래로 움직이지 않게 한다.
     private const float GrowthMaskHeight = 34f;
     private const float GrowthMaskY = -50f;
     private const float GrowthNormalLineY = 3f;
     private const float GrowthChangeTopRowY = 3f;
-    private const float GrowthChangeBottomRowY = -11f;
+    private const float GrowthChangeBottomRowY = -14f;
     private const float GrowthChangeSingleRowY = 3f;
     private const float GrowthHeadWidthPreview = 36f;
     private const float GrowthHeadWidthJustGrown = 20f;
