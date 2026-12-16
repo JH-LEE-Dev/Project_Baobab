@@ -59,7 +59,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     [SerializeField] private UI_OptionSlider brightnessSlider;
     [SerializeField] private UI_OptionSlider saturationSlider;
 
-    [Tooltip("블룸(빛 번짐) 세기 항목입니다. 화면 전체 블룸 세기에 배율로 곱해져 모든 이펙트의 빛 번짐이 함께 조절됩니다(0%는 원래 세기의 70%).")]
+    [Tooltip("블룸(빛 번짐) 세기 항목입니다. 화면 전체 블룸 세기에 배율로 곱해져 모든 이펙트의 빛 번짐이 함께 조절됩니다(0%는 원래 세기의 50%).")]
     [SerializeField] private UI_OptionSlider bloomSlider;
 
     [Header("Sound Options")]
