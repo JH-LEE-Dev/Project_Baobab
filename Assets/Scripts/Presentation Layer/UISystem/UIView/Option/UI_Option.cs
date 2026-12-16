@@ -1978,6 +1978,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             case ERebindableAction.Inventory:     return GetText(LocKeys.OptionUI.inventory, "인벤토리");
             case ERebindableAction.Interaction:   return GetText(LocKeys.OptionUI.interaction, "상호작용");
             case ERebindableAction.Attack:        return GetText(LocKeys.OptionUI.attack, "공격");
+            case ERebindableAction.Dash:          return GetText(LocKeys.OptionUI.dash, "대시");
             case ERebindableAction.LogSwap:       return GetText(LocKeys.OptionUI.logSwap, "원목 교체");
             default:                              return _action.ToString();
         }
@@ -2493,7 +2494,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         {
             string _txt = string.Empty;
             if (null != locManager) _txt = locManager.GetText(LocKeys.OptionUI.resetToDefault);
-            if (true == string.IsNullOrEmpty(_txt)) _txt = "기본 값으로 초기화";
+            if (true == string.IsNullOrEmpty(_txt)) _txt = "기본값으로 초기화";
             resetAllBindingsButton.SetText(_txt);
         }
 

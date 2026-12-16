@@ -4373,6 +4373,17 @@
             "contextGuid": "28f9903af375d014baa13e3c51fbc1d3",
             "contextPath": "Visuals/NameGroup/TMP_Title",
             "contextDepth": 1000,
+            "entryId": "OptionUI/dash",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "28f9903af375d014baa13e3c51fbc1d3",
+            "slotPath": "Visuals/NameGroup/TMP_Title",
+            "contextGuid": "28f9903af375d014baa13e3c51fbc1d3",
+            "contextPath": "Visuals/NameGroup/TMP_Title",
+            "contextDepth": 1000,
             "entryId": "OptionUI/interaction",
             "source": "코드분석",
             "template": "",
@@ -6958,6 +6969,17 @@
             "contextGuid": "fe8baa3bc073aaa459f4d803c40ee997",
             "contextPath": "Visuals/TMP_Title",
             "contextDepth": 1000,
+            "entryId": "OptionUI/dash",
+            "source": "코드분석",
+            "template": "",
+            "samples": ""
+        },
+        {
+            "slotGuid": "fe8baa3bc073aaa459f4d803c40ee997",
+            "slotPath": "Visuals/TMP_Title",
+            "contextGuid": "fe8baa3bc073aaa459f4d803c40ee997",
+            "contextPath": "Visuals/TMP_Title",
+            "contextDepth": 1000,
             "entryId": "OptionUI/interaction",
             "source": "코드분석",
             "template": "",
@@ -7894,7 +7916,7 @@
             "contextGuid": "9ebf378887fd90d49a073c3a90cce74c",
             "contextPath": "UI_Credits/ContentRoot/Core Team/Detail",
             "contextDepth": 1,
-            "defaultText": "HiddenStage Games",
+            "defaultText": "HiddenStageGames",
             "ignored": true
         },
         {
@@ -7957,7 +7979,7 @@
             "contextGuid": "9ebf378887fd90d49a073c3a90cce74c",
             "contextPath": "UI_Credits/ContentRoot/Special Thanks/Title",
             "contextDepth": 1,
-            "defaultText": "SpecialThanks",
+            "defaultText": "Special Thanks",
             "ignored": true
         },
         {

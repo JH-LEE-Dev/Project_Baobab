@@ -388,7 +388,7 @@
     {
       "id": 103,
       "key": "dungeonStateStage1Idle1SubText",
-      "kr": "숲바람이 살랑살랑 불어요.",
+      "kr": "숲 바람이 살랑살랑 불어요.",
       "en": "A gentle breeze is blowing through the woods.",
       "zhHans": "森林里微风轻轻吹拂。",
       "zhHant": "森林裡微風輕輕吹拂。",
@@ -460,7 +460,7 @@
     {
       "id": 106,
       "key": "dungeonStateStage2Idle0SubText",
-      "kr": "말랑한 숲향기가 코끝을 간질여요.",
+      "kr": "말랑한 숲 향기가 코끝을 간질여요.",
       "en": "A sweet woodland scent tickles my nose.",
       "zhHans": "林间香气清甜，鼻尖都痒痒的。",
       "zhHant": "林間的清甜香氣，讓鼻尖有點癢。",
@@ -652,7 +652,7 @@
     {
       "id": 114,
       "key": "dungeonStateStage4Idle2SubText",
-      "kr": "용암빛이 나무 그림자를 흔들고있어요.",
+      "kr": "용암빛이 나무 그림자를 흔들고 있어요.",
       "en": "The glow from the lava makes tree shadows dance.",
       "zhHans": "在熔岩的光里，树影轻轻晃动。",
       "zhHant": "熔岩的光映得樹影搖搖晃晃。",
@@ -663,7 +663,7 @@
       "es": "El resplandor de la lava hace bailar las sombras de los árboles.",
       "ru": "В отблесках лавы пляшут тени деревьев.",
       "pl": "Blask lawy sprawia, że cienie drzew tańczą.",
-      "tr": "Lavanın ışığında ağaçların gölgeleri dans ediyor.",
+      "tr": "Lavın ışığında ağaçların gölgeleri dans ediyor.",
       "esLatam": "El brillo de la lava hace bailar las sombras de los árboles.",
       "it": "Il bagliore della lava fa danzare le ombre degli alberi.",
       "uk": "У світлі лави танцюють тіні дерев.",
