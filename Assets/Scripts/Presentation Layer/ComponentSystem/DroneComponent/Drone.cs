@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 던전 입장 시 소환되어 캐릭터를 계속 따라다니는 드론. 평소에는 그냥 따라다니기만 하다가,
-/// 캐릭터가 공격 키를 누르는 순간(Character.SetbCanAction) Activate가 호출되어 일정 시간(지속시간)
+/// 캐릭터의 도끼가 나무를 맞혀 내구도가 깎이는 순간(Character.ActivateDrones) Activate가 호출되어 일정 시간(지속시간)
 /// 동안 활성화된다. 활성화된 동안에는 Character가 지정해준 나무 하나(다른 드론과 겹치지 않도록
 /// Character가 미리 배정한다)를 일정 주기로 계속 공격한다. 부메랑과 달리 투사체로 날아가지 않고
 /// 제자리(캐릭터를 따라다니는 위치)에서 사거리 내의 목표를 원거리로 타격하는 방식이다.
@@ -186,7 +186,7 @@ public class Drone : MonoBehaviour
     private bool isOverheat; // "과열 드론" 특성 보유 여부(과열 수치와 무관). Character가 매 프레임 갱신해준다 - true면 6~10행(Overheat 세트)을 사용한다.
     private PresentationLayer.VFX.EDroneLaserTint laserTint = PresentationLayer.VFX.EDroneLaserTint.Default; // 스텔라 + 드론 조합 색. SetLaserTint로 바뀌고 피격 이펙트 재생 때마다 전달된다
 
-    private bool isActive; // 공격 키로 활성화되어 지속시간 동안 대상을 계속 노리는 상태
+    private bool isActive; // 도끼(또는 충격파)가 나무를 맞혀 활성화되어 지속시간 동안 대상을 계속 노리는 상태
     private bool isSwinging; // damageInterval마다 한 번씩, 공격 모션이 재생되는 짧은 구간
     private bool prevIsSwinging;
     private bool damageAppliedThisSwing;
@@ -492,7 +492,7 @@ public class Drone : MonoBehaviour
     }
 
     /// <summary>
-    /// 공격 키가 눌렸을 때 Character가 호출한다. 지속시간은 매번 새로 갱신되지만, _target이 지금
+    /// 도끼가 나무를 맞혀 내구도가 깎일 때 Character가 호출한다. 지속시간은 매번 새로 갱신되지만, _target이 지금
     /// 물고 있는 타겟과 같으면(=Character가 살아있는 기존 타겟을 그대로 넘겨준 경우) 진행 중인 공격
     /// 모션이나 다음 타격까지 남은 시간은 건드리지 않는다 - 그래야 스윙 도중 다른 나무로 튀거나
     /// 판정 주기가 끊기지 않는다. _target이 이전과 다를 때(=새로 타겟팅됨)만 그 상태를 초기화한다.
@@ -508,7 +508,7 @@ public class Drone : MonoBehaviour
         currentTarget = _target;
 
         isActive = true;
-        activeTimer = 0f; // 공격 키를 누를 때마다 지속시간은 항상 갱신된다
+        activeTimer = 0f; // 나무를 맞힐 때마다 지속시간은 항상 갱신된다
 
         if (isNewTarget)
         {
@@ -565,14 +565,14 @@ public class Drone : MonoBehaviour
 
     /// <summary>
     /// 활성화 구간(지속시간) 안에 있는지. Character가 타겟을 잃은 드론에게 자동으로 새 타겟을
-    /// 다시 채워줄지 판단하는 데 쓴다(지속시간이 끝난 드론은 다음 공격 키 입력을 기다려야 한다).
+    /// 다시 채워줄지 판단하는 데 쓴다(지속시간이 끝난 드론은 다음 타격을 기다려야 한다).
     /// </summary>
     public bool IsActive => isActive;
 
     /// <summary>
     /// Activate()와 달리 지속시간(activeTimer/activeDuration)을 건드리지 않고 타겟만 채워준다.
     /// 원래 타겟이 범위를 벗어나거나 죽어서 currentTarget이 비었을 때, Character가 주변에 다른
-    /// 나무를 찾아 여기로 넘겨주면 공격 키를 다시 누르지 않아도 물 흐르듯 다음 나무로 이어서
+    /// 나무를 찾아 여기로 넘겨주면 다시 나무를 맞히지 않아도 물 흐르듯 다음 나무로 이어서
     /// 공격한다. 이미 타겟이 있는 상태에서는 아무 효과가 없다(원래 타겟을 절대 뺏기지 않는다).
     /// </summary>
     public void AssignTarget(ITreeObj _target)

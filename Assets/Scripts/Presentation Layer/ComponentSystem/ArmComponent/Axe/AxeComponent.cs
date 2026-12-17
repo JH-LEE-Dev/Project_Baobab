@@ -4,6 +4,9 @@ using UnityEngine;
 public class AxeComponent : WeaponComponent, IAxeComponent
 {
     public event Action AxeAttackedEvent;
+    // 나무를 맞혀 내구도 감소 처리가 일어난 순간(도끼 타격·충격파 단독 타격 모두). 수리로 부르는 AxeAttackedEvent와 달리
+    // 타격 때만 온다. 내구도 감소 무시 확률이 터져 실제 수치가 그대로여도 맞힌 것이므로 똑같이 부른다. 드론 활성화용이다.
+    public event Action DurabilityConsumedEvent;
     public event Action<bool> DeclareCanSwapEvent;
     public event Action<bool> DeclareAttackStateEvent;
     public event Action AttackEvent;
@@ -323,6 +326,7 @@ public class AxeComponent : WeaponComponent, IAxeComponent
             DurabilityEmptyEvent?.Invoke();
 
         AxeAttackedEvent?.Invoke();
+        DurabilityConsumedEvent?.Invoke();
 
         if (_bIncrementCombo)
         {
