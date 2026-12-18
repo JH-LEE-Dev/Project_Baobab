@@ -60,7 +60,7 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
     private const float MaxPitch = 1.15f;
     private const string SortingLayerName = "Objects";
     private const float DebrisDuration = 0.46f; // 바닥 효과 층 길이(셰이더 _Duration과 같게, 폭발 시트 11프레임 / 24fps와 비슷하게)
-    private const float DebrisSize = 1.5f;      // 바닥 효과 층 쿼드 한 변(48픽셀 - 가장 멀리 튀는 불티·흙덩이까지)
+    private const float DebrisSize = 56f / 32f; // 흙덩이 가장자리까지 포함. NGPlusBlastDebris의 기준 폭과 동일
     private const float PixelsPerUnit = 32f;
 
     private static ShockWavePlusExplosionSystem instance;
@@ -252,11 +252,15 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
         Transform tr = sr.transform;
         Vector2 pixelPosition = new Vector2(Mathf.Round(_position.x * PixelsPerUnit), Mathf.Round(_position.y * PixelsPerUnit)) / PixelsPerUnit;
         tr.position = pixelPosition;
-        // 32PPU 시트는 원본 배율로 재생하고, 폭발마다 고른 회전과 뒤집기를 끝까지 유지한다.
-        uint r = (uint)(NextRandom01() * 8f);
-        tr.localRotation = Quaternion.Euler(0f, 0f, 90f * (r & 3));
-        sr.flipX = (r & 4) != 0;
-        tr.localScale = Vector3.one;
+        // 기존 난수 한 번을 각도·반전·크기로 나눠 다음 폭발 위치와 지연 난수 순서를 유지한다.
+        uint r = (uint)(NextRandom01() * 16777216f);
+        float angle = (r & 0x7fff) * (360f / 32768f);
+        float scale = Mathf.Lerp(NGPlusTuning.ExplosionScaleMin, NGPlusTuning.ExplosionScaleMax, (r >> 16) / 255f);
+        tr.localRotation = Quaternion.Euler(0f, 0f, angle);
+        sr.flipX = (r & 0x8000) != 0;
+        // 회전한 메시 경계에서 월드 픽셀 일부가 잘리지 않도록 사방 1칸 여백. 셰이더에서 여백을 제외한다.
+        float paddedScale = scale * (18f / 16f);
+        tr.localScale = new Vector3(paddedScale, paddedScale, 1f);
 
         sr.sprite = frames[0];
         sr.color = new Color(0f, 0f, 1f, 1f); // r = 0 → 흰 섬광으로 시작, g = 나이 0
@@ -264,13 +268,13 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
         sr.enabled = true;
 
         float seed = NextRandom01();
-        SpriteRenderer debris = SpawnDebris(pixelPosition, _bOverheat, sr.sortingOrder + 1, seed);
+        SpriteRenderer debris = SpawnDebris(pixelPosition, _bOverheat, sr.sortingOrder + 1, seed, scale);
 
         activeFx.Add(new ActiveFx { renderer = sr, debris = debris, startTime = Time.time, shownFrame = 0, seed = seed });
     }
 
     // 폭발 그림 위에 겹치는 바닥 고리·흙덩이·불티 층. 셰이더가 월드 픽셀 격자에 찍도록 중심을 1/32 격자에 둔다.
-    private SpriteRenderer SpawnDebris(Vector2 _pixelPosition, bool _bOverheat, int _sortingOrder, float _seed)
+    private SpriteRenderer SpawnDebris(Vector2 _pixelPosition, bool _bOverheat, int _sortingOrder, float _seed, float _scale)
     {
         Material mat = _bOverheat && null != vfx.debrisOverheatMaterial ? vfx.debrisOverheatMaterial : vfx.debrisMaterial;
         if (null == mat || null == vfx.quadSprite) return null;
@@ -282,7 +286,8 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
         Transform tr = sr.transform;
         tr.position = _pixelPosition;
         tr.localRotation = Quaternion.identity;
-        tr.localScale = new Vector3(DebrisSize / Mathf.Max(size.x, 0.0001f), DebrisSize / Mathf.Max(size.y, 0.0001f), 1f);
+        float extent = DebrisSize * _scale;
+        tr.localScale = new Vector3(extent / Mathf.Max(size.x, 0.0001f), extent / Mathf.Max(size.y, 0.0001f), 1f);
         sr.flipX = false;
         sr.color = new Color(0f, _seed, 0f, 1f);
         sr.sortingOrder = _sortingOrder;

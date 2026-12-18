@@ -433,6 +433,10 @@ public enum SkillType
     BoomerangPlusRange1,
     ShockWavePlusExplosion,
     ShockWavePlusExplosionDensity,
+    BoomerangPlusOrbitSpeed1,
+    BoomerangPlusOrbitDuration1,
+    BoomerangPlusPermanentOrbit,
+    BoomerangPlusOrbitSpeed2,
     MAX
 }
 
@@ -617,58 +621,6 @@ public static class NewGamePlusSkillTypes
     {
         // Keep the range bounded to the NG+ node declarations.
         return type == SkillType.BaseAttackIncrease || type == SkillType.Lumi ||
-            ((int)type >= (int)SkillType.ShockWavePlusDamage4 && (int)type <= (int)SkillType.ShockWavePlusExplosionDensity);
-    }
-
-    public static SkillType UpgradeLegacyNode(SkillType type)
-    {
-        switch (type)
-        {
-            case SkillType.ShockwaveDamage4: return SkillType.ShockWavePlusDamage4;
-            case SkillType.BoomerangOverheatBoost: return SkillType.BoomerangPlusOverheatBoost;
-            case SkillType.BoomerangDamage4: return SkillType.BoomerangPlusDamage4;
-            case SkillType.DroneOverheatBoost: return SkillType.DronePlusOverheatBoost;
-            case SkillType.DroneDamage4: return SkillType.DronePlusDamage4;
-            case SkillType.Boomerang3: return SkillType.BoomerangPlus3;
-            case SkillType.BoomerangAttackSpeed2: return SkillType.BoomerangPlusAttackSpeed2;
-            case SkillType.BoomerangCooldownReduction2: return SkillType.BoomerangPlusCooldownReduction2;
-            case SkillType.DroneChainAttack2: return SkillType.DronePlusShockPulse2;
-            case SkillType.DroneChainAttackRange1: return SkillType.DronePlusShockPulseRange1;
-            case SkillType.Drone3: return SkillType.DronePlus3;
-            case SkillType.ShockWaveOverheatBoost: return SkillType.ShockWavePlusOverheatBoost;
-            case SkillType.BoomerangDamage3: return SkillType.BoomerangPlusDamage3;
-            case SkillType.BoomerangRange3: return SkillType.BoomerangPlusRange3;
-            case SkillType.DroneAttackRange2: return SkillType.DronePlusDetectionRange2;
-            case SkillType.DroneDamage3: return SkillType.DronePlusDamage3;
-            case SkillType.DroneAttackSpeed3: return SkillType.DronePlusAttackSpeed3;
-            case SkillType.Drone2: return SkillType.DronePlus2;
-            case SkillType.DroneDamage2: return SkillType.DronePlusDamage2;
-            case SkillType.DroneCritical: return SkillType.DronePlusCritical;
-            case SkillType.DroneAttackSpeed2: return SkillType.DronePlusAttackSpeed2;
-            case SkillType.DroneChainAttack1: return SkillType.DronePlusShockPulse1;
-            case SkillType.ShockwaveDamage3: return SkillType.ShockWavePlusDamage3;
-            case SkillType.Boomerang2: return SkillType.BoomerangPlus2;
-            case SkillType.Drone1: return SkillType.DronePlus1;
-            case SkillType.DroneDamage1: return SkillType.DronePlusDamage1;
-            case SkillType.DroneAttackRange1: return SkillType.DronePlusDetectionRange1;
-            case SkillType.DroneAttackSpeed1: return SkillType.DronePlusAttackSpeed1;
-            case SkillType.BoomerangDamage2: return SkillType.BoomerangPlusDamage2;
-            case SkillType.BoomerangCooldownReduction: return SkillType.BoomerangPlusCooldownReduction;
-            case SkillType.BoomerangAttackSpeed1: return SkillType.BoomerangPlusAttackSpeed1;
-            case SkillType.BoomerangCritical: return SkillType.BoomerangPlusCritical;
-            case SkillType.Shockwave1: return SkillType.ShockWavePlus1;
-            case SkillType.ShockwaveDamage1: return SkillType.ShockWavePlusDamage1;
-            case SkillType.ShockwaveRange1: return SkillType.ShockWavePlusRange1;
-            case SkillType.Shockwave2: return SkillType.ShockWavePlus2;
-            case SkillType.ShockwaveDamage2: return SkillType.ShockWavePlusDamage2;
-            case SkillType.ShockwaveRange2: return SkillType.ShockWavePlusRange2;
-            case SkillType.ShockWaveEnforcement: return SkillType.ShockWavePlusEnforcement;
-            case SkillType.ShockWaveCritical: return SkillType.ShockWavePlusCritical;
-            case SkillType.Shockwave3: return SkillType.ShockWavePlus3;
-            case SkillType.Boomerang1: return SkillType.BoomerangPlus1;
-            case SkillType.BoomerangDamage1: return SkillType.BoomerangPlusDamage1;
-            case SkillType.BoomerangRange1: return SkillType.BoomerangPlusRange1;
-            default: return type;
-        }
+            ((int)type >= (int)SkillType.ShockWavePlusDamage4 && (int)type <= (int)SkillType.BoomerangPlusOrbitSpeed2);
     }
 }

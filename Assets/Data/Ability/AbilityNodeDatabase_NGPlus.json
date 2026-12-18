@@ -153,7 +153,7 @@
                     "pivotY": 0
                 },
                 {
-                    "skillType": "BoomerangPlusAttackSpeed2",
+                    "skillType": "BoomerangPlusOrbitSpeed2",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -576,9 +576,9 @@
             ]
         },
         {
-            "skillType": "BoomerangPlusAttackSpeed2",
-            "nameLocId": 366,
-            "descriptionLocId": 9214,
+            "skillType": "BoomerangPlusOrbitSpeed2",
+            "nameLocId": 9010,
+            "descriptionLocId": 9227,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
             "gridX": -10,
@@ -1816,9 +1816,9 @@
             ]
         },
         {
-            "skillType": "BoomerangPlusAttackSpeed1",
-            "nameLocId": 390,
-            "descriptionLocId": 9214,
+            "skillType": "BoomerangPlusOrbitSpeed1",
+            "nameLocId": 407,
+            "descriptionLocId": 9227,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -4,

@@ -5,4 +5,7 @@ using UnityEngine;
 public class SkillDataBase : ScriptableObject
 {
     public List<Skill> skills;
+
+    [SerializeField] private NGPlusAbilityPictures ngPlusPictures;
+    public NGPlusAbilityPictures NewGamePlusPictures => ngPlusPictures;
 }
