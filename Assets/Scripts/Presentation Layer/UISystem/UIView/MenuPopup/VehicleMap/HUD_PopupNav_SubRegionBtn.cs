@@ -63,18 +63,8 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
     [SerializeField] private float lockHoverPunchElasticity = 1f;
 
     [Header("Unlock Animation Settings")]
-    [Tooltip("해금 연출 중 자물쇠 파괴(스케일 0) 시 재생할 파티클 시스템")]
-    [SerializeField] private ParticleSystem unlockDestructionParticle;
-    [Tooltip("해금 파티클에 적용할 HDR 색상")]
-    [ColorUsage(true, true)] [SerializeField] private Color unlockParticleColor = Color.white;
-    [Tooltip("자물쇠가 흔들리는 연출 시간")]
-    [SerializeField] private float unlockShakeDuration = 0.8f;
-    [Tooltip("자물쇠가 흔들리는 강도 (지진 느낌)")]
-    [SerializeField] private float unlockShakeStrength = 15f;
-    [Tooltip("자물쇠가 줄어드는 시간")]
-    [SerializeField] private float unlockShrinkDuration = 0.2f;
-    [Tooltip("파티클 재생 후 다음 연출까지의 대기 시간")]
-    [SerializeField] private float unlockParticleDelay = 0.3f;
+    [Tooltip("해금 연출 오버레이 (충전 → 펑 → 조각 흡수 → 디졸브 → 통통 튐). 비어 있으면 색 트윈만 하는 예비 연출로 진행")]
+    [SerializeField] private HUD_PopupNav_SubRegionUnlockFx unlockFx;
 
     [Header("DOTween Settings")]
     [Tooltip("나무 불 켜짐 / 실루엣 해제 시간")]
@@ -166,8 +156,17 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
     private TweenCallback cachedUnlockStep2;
     private TweenCallback cachedUnlockMotionComplete;
     private TweenCallback cachedClearNewTweenComplete;
-    private TweenCallback cachedUnlockPlayParticle;
-    
+    private TweenCallback cachedUnlockSound;
+    private TweenCallback cachedUnlockHideLock;
+
+    // 해금 연출이 나무 모양(알파)을 읽을 스프라이트. treeProps와 같은 순서(최대 2개)
+    private readonly Sprite[] treeTopSprites = new Sprite[2];
+    private readonly Sprite[] treeBottomSprites = new Sprite[2];
+    private readonly Sprite[] treeShieldTopSprites = new Sprite[2];
+    private readonly Sprite[] treeShieldBottomSprites = new Sprite[2];
+    private readonly Sprite[] treeHighlightTopSprites = new Sprite[2];
+    private readonly Sprite[] treeHighlightBottomSprites = new Sprite[2];
+
     private Action cachedOnHoverClearNewComplete;
     private Action pendingDisappearCompleteAction;
     private Action pendingUnlockCompleteAction;
@@ -175,7 +174,6 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
 
     private bool isPointerOver = false;
     private bool isSelected = false;
-    private bool hasInstantiatedParticleMat = false;
 
     public ForestType GetForestType() => myInfo.forestType;
     public ForestEnvironmentInfo GetInfo() => myInfo;
@@ -224,14 +222,33 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
         CollectVisualChildren();
         CacheDelegates();
 
-        NavParticleHelper.ApplyInstancedColor(unlockDestructionParticle, unlockParticleColor, ref hasInstantiatedParticleMat);
-
         isPointerOver = false; // 풀링 재사용 시 이전 포인터 오버 상태 잔재 초기화
         SetSelectedState(false);
     }
 
     private void SetupTreeProps(System.Collections.Generic.List<TreeVisualData> _visualDatas, bool _isLocked)
     {
+        for (int i = 0; i < treeTopSprites.Length; i++)
+        {
+            treeTopSprites[i] = null;
+            treeBottomSprites[i] = null;
+            treeShieldTopSprites[i] = null;
+            treeShieldBottomSprites[i] = null;
+            treeHighlightTopSprites[i] = null;
+            treeHighlightBottomSprites[i] = null;
+
+            if (null != _visualDatas && i < _visualDatas.Count)
+            {
+                TreeVisualData _data = _visualDatas[i];
+                treeTopSprites[i] = (null != _data.topSprites && 0 < _data.topSprites.Count) ? _data.topSprites[0] : null;
+                treeBottomSprites[i] = (null != _data.bottomSprites && 0 < _data.bottomSprites.Count) ? _data.bottomSprites[0] : null;
+                treeShieldTopSprites[i] = (null != _data.shieldTopSprites && 0 < _data.shieldTopSprites.Count) ? _data.shieldTopSprites[0] : null;
+                treeShieldBottomSprites[i] = (null != _data.shieldBottomSprites && 0 < _data.shieldBottomSprites.Count) ? _data.shieldBottomSprites[0] : null;
+                treeHighlightTopSprites[i] = (null != _data.highlightTopSprites && 0 < _data.highlightTopSprites.Count) ? _data.highlightTopSprites[0] : null;
+                treeHighlightBottomSprites[i] = (null != _data.highlightBottomSprites && 0 < _data.highlightBottomSprites.Count) ? _data.highlightBottomSprites[0] : null;
+            }
+        }
+
         if (null != treeProps)
         {
             for (int i = 0; i < treeProps.Count; i++)
@@ -318,7 +335,8 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
         cachedUnlockMotionComplete = OnUnlockMotionComplete;
         cachedClearNewTweenComplete = OnClearNewTweenComplete;
         cachedOnHoverClearNewComplete = OnHoverClearNewComplete;
-        if (null == cachedUnlockPlayParticle) cachedUnlockPlayParticle = PlayUnlockParticle;
+        cachedUnlockSound = PlayUnlockSound;
+        cachedUnlockHideLock = HideLockIcon;
     }
 
     private void ActivateObject()
@@ -692,12 +710,14 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
         if (null != selectTween && true == selectTween.IsActive()) { selectTween.Kill(); selectTween = null; }
         if (null != lockIconTween && true == lockIconTween.IsActive()) { lockIconTween.Kill(); lockIconTween = null; }
 
+        if (null != unlockFx) unlockFx.Stop();
+
         if (null != lockIconObj)
         {
             lockIconObj.transform.localScale = Vector3.one;
             lockIconObj.transform.localRotation = Quaternion.identity;
             lockIconObj.transform.localPosition = lockIconOriginalLocalPos;
-            if (null != lockIconImage) 
+            if (null != lockIconImage)
             {
                 lockIconImage.enabled = true;
             }
@@ -781,34 +801,41 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
             mainController.PlayUnlockStartSoundIfNeeded();
         }
 
-        Sequence _seq = DOTween.Sequence();
-
-        if (null != lockIconObj && true == lockIconObj.activeSelf)
+        if (null != unlockFx)
         {
-            // 1. 자물쇠 지진 난 것처럼 엄청 흔들림
-            _seq.Append(lockIconObj.transform.DOShakePosition(unlockShakeDuration, new Vector3(unlockShakeStrength, unlockShakeStrength, 0f), 30, 90f));
-            _seq.Join(lockIconObj.transform.DOShakeRotation(unlockShakeDuration, new Vector3(0f, 0f, unlockShakeStrength * 2f), 30, 90f));
-            
-            // 2. 스케일 0으로 수렴
-            _seq.Append(lockIconObj.transform.DOScale(Vector3.zero, unlockShrinkDuration).SetEase(Ease.InBack));
-            
-            // 3. 파티클 재생
-            float _waitTime = unlockParticleDelay;
-            if (null != unlockDestructionParticle)
-            {
-                _waitTime = unlockDestructionParticle.main.duration + unlockDestructionParticle.main.startLifetime.constantMax;
-            }
-
-            _seq.AppendCallback(cachedUnlockPlayParticle);
-            
-            // 파티클 터지는 시간 대기 (파티클 재생 시간만큼 동적 대기)
-            _seq.AppendInterval(_waitTime);
+            unlockFx.Stop();
         }
 
-        // 4. 자물쇠 비활성화 및 나무 실루엣 해제
-        _seq.AppendCallback(cachedUnlockStep1);
+        Sequence _seq = DOTween.Sequence();
 
-        _seq.AppendInterval(unlockDuration);
+        bool _hasLock = null != lockIconObj && true == lockIconObj.activeSelf;
+        bool _fxStarted = false;
+
+        if (null != unlockFx && true == _hasLock && null != lockIconImage)
+        {
+            _fxStarted = unlockFx.Play(parentMapType, myInfo.forestType, lockIconObj.transform as RectTransform, lockIconImage, treeProps, treeTopSprites, treeBottomSprites, treeShieldTopSprites, treeShieldBottomSprites, treeHighlightTopSprites, treeHighlightBottomSprites);
+        }
+
+        if (true == _fxStarted)
+        {
+            // 1~3. 오버레이가 충전·펑(효과음)·흡수·디졸브·통통 튐·30% 가라앉음까지 처리한다. 그 끝까지 대기
+            _seq.AppendInterval(unlockFx.GetEndTime());
+
+            // 4. 자물쇠 그림 정리(나무 색은 오버레이가 이미 되돌림)
+            _seq.AppendCallback(cachedUnlockHideLock);
+        }
+        else
+        {
+            // 예비 경로(오버레이 없음·나무 픽셀 읽기 불가): 효과음 후 자물쇠 숨김 + 나무 실루엣 해제
+            if (true == _hasLock)
+            {
+                _seq.AppendCallback(cachedUnlockSound);
+            }
+
+            _seq.AppendCallback(cachedUnlockStep1);
+
+            _seq.AppendInterval(unlockDuration);
+        }
 
         // 5. NEW 뱃지 등장
         _seq.AppendCallback(cachedUnlockStep2);
@@ -824,7 +851,7 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
         unlockTween = _seq;
     }
 
-    private void OnUnlockStep1()
+    private void HideLockIcon()
     {
         if (null != lockIconObj)
         {
@@ -838,7 +865,12 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
                 lockIconObj.SetActive(false);
             }
         }
-        
+    }
+
+    private void OnUnlockStep1()
+    {
+        HideLockIcon();
+
         // 나무 실루엣(검은색) 서서히 벗겨지며 Dim 상태로 돌아오기
         for (int i = 0; i < treeProps.Count; i++)
         {
@@ -954,15 +986,10 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
         }
     }
 
-    private void PlayUnlockParticle()
+    private void PlayUnlockSound()
     {
         Sound.PlayUI(SoundID.NaviUnLock);
         Sound.PlayUI(SoundID.NaviUnLockEX);
-
-        if (null != unlockDestructionParticle)
-        {
-            unlockDestructionParticle.Play();
-        }
     }
 
     private void OnClearNewComplete()
@@ -983,5 +1010,7 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
         if (null != hoverTween && true == hoverTween.IsActive()) { hoverTween.Kill(); hoverTween = null; }
         if (null != clearNewTween && true == clearNewTween.IsActive()) { clearNewTween.Kill(); clearNewTween = null; }
         if (null != lockIconTween && true == lockIconTween.IsActive()) { lockIconTween.Kill(); lockIconTween = null; }
+
+        if (null != unlockFx) unlockFx.Stop();
     }
 }
