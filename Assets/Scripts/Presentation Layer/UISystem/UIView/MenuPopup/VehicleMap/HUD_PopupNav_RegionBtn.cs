@@ -70,19 +70,7 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
     [SerializeField] private float selectPunchStrength = 1.1f;
 
     [Header("Unlock Animation Settings")]
-    [Tooltip("해금 연출 중 자물쇠 파괴(스케일 0) 시 재생할 파티클 시스템")]
-    [SerializeField] private ParticleSystem unlockDestructionParticle;
-    [Tooltip("해금 파티클에 적용할 HDR 색상")]
-    [ColorUsage(true, true)] [SerializeField] private Color unlockParticleColor = Color.white;
-    [Tooltip("자물쇠가 흔들리는 연출 시간")]
-    [SerializeField] private float unlockShakeDuration = 0.8f;
-    [Tooltip("자물쇠가 흔들리는 강도 (지진 느낌)")]
-    [SerializeField] private float unlockShakeStrength = 15f;
-    [Tooltip("자물쇠가 줄어드는 시간")]
-    [SerializeField] private float unlockShrinkDuration = 0.2f;
-    [Tooltip("파티클 재생 후 다음 연출까지의 대기 시간")]
-    [SerializeField] private float unlockParticleDelay = 0.3f;
-    [Tooltip("버튼 비주얼 최종 연출(색상 복구 등) 시간")]
+    [Tooltip("버튼 비주얼 최종 연출(색상 복구 등) 시간. 해금 오버레이가 없을 때만 쓰인다.")]
     [SerializeField] private float unlockDuration = 0.5f;
 
     [Header("Hover Animation (Region)")]
@@ -137,6 +125,7 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
     
     // 런타임 캐싱 데이터
     private ParticleSystem newIndicatorParticle;
+    private HUD_PopupNav_RegionUnlockFx playingUnlockFx;
     private Sprite unlockedBgSprite;
     public TweenCallback CachedActivate { get; private set; }
     private TweenCallback cachedPlayParticle;
@@ -144,7 +133,7 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
     private TweenCallback cachedUnlockStep1;
     private TweenCallback cachedUnlockStep2;
     private TweenCallback cachedUnlockMotionComplete;
-    private TweenCallback cachedUnlockPlayParticle;
+    private TweenCallback cachedUnlockSound;
     private TweenCallback cachedDisableUIEffectIfUnlocked;
     private DOGetter<Color> cachedGetShadowColor;
     private DOSetter<Color> cachedSetShadowColor;
@@ -152,12 +141,21 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
     private Action pendingClearNewCompleteAction;
     private bool isPointerOver = false;
     private bool isInitialized = false;
-    private bool hasInstantiatedParticleMat = false;
 
     public MapType GetMapType() => (true == isInitialized ? myInfo.mapType : MapType.None);
     public bool IsUnlocked => (true == isInitialized && true == myInfo.isUnlocked);
     public bool IsSelected => isSelected;
     public bool IsPointerOver => isPointerOver;
+
+    /// <summary>해금 연출 오버레이가 대상 버튼을 그릴 때 필요한 정보</summary>
+    public struct UnlockFxContext
+    {
+        public MapType mapType;
+        public RectTransform buttonRect;
+        public HUD_PopupNav_RegionLockFx lockFx;
+        public Color lockedBgColor;
+        public Color normalBgColor;
+    }
 
     private void Awake()
     {
@@ -175,7 +173,7 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
         if (null == cachedGetShadowColor) cachedGetShadowColor = GetShadowColor;
         if (null == cachedSetShadowColor) cachedSetShadowColor = SetShadowColor;
         if (null == cachedDisableUIEffectIfUnlocked) cachedDisableUIEffectIfUnlocked = DisableUIEffectIfUnlocked;
-        if (null == cachedUnlockPlayParticle) cachedUnlockPlayParticle = PlayUnlockParticle;
+        if (null == cachedUnlockSound) cachedUnlockSound = PlayUnlockSound;
 
         CacheVisualChildren();
     }
@@ -217,13 +215,11 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
         if (null == cachedGetShadowColor) cachedGetShadowColor = GetShadowColor;
         if (null == cachedSetShadowColor) cachedSetShadowColor = SetShadowColor;
         if (null == cachedDisableUIEffectIfUnlocked) cachedDisableUIEffectIfUnlocked = DisableUIEffectIfUnlocked;
-        if (null == cachedUnlockPlayParticle) cachedUnlockPlayParticle = PlayUnlockParticle;
+        if (null == cachedUnlockSound) cachedUnlockSound = PlayUnlockSound;
 
         bool _isLocked = (false == _info.isUnlocked);
 
         SetupVisualState(_isLocked, _info);
-
-        NavParticleHelper.ApplyInstancedColor(unlockDestructionParticle, unlockParticleColor, ref hasInstantiatedParticleMat);
 
         isPointerOver = false; // 초기화 시 포인터 오버 상태 리셋
         SetSelectedState(false);
@@ -636,7 +632,11 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
 
     private Action pendingUnlockCompleteAction;
 
-    public void PlayUnlockMotion(Action _onComplete, float _speedRate = 1.0f)
+    /// <summary>
+    /// 해금 연출. _unlockFx(공용 오버레이)가 있고 자물쇠가 켜져 있으면 떨림 → 펑 → 흡수 → 번짐 연출을 쓰고,
+    /// 없으면 연출 없이 바로 전환한다. 전환(Step1)은 오버레이의 지역 드러남이 끝나는 시점(τ=2.12)에 호출된다.
+    /// </summary>
+    public void PlayUnlockMotion(Action _onComplete, float _speedRate = 1.0f, HUD_PopupNav_RegionUnlockFx _unlockFx = null)
     {
         pendingUnlockCompleteAction = _onComplete;
 
@@ -646,41 +646,53 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
             unlockTween = null;
         }
 
+        StopUnlockFx();
+
         if (null != mainController)
         {
             mainController.PlayUnlockStartSoundIfNeeded();
         }
 
         Sequence _seq = DOTween.Sequence();
-        bool _isFastMode = 1.0f < _speedRate;
         float _timeScale = 1.0f / _speedRate;
+        bool _hasLock = (null != lockVisualObj && true == lockVisualObj.activeSelf);
+        bool _useFx = (null != _unlockFx && true == _hasLock && null != lockFx);
 
-        if (null != lockVisualObj && true == lockVisualObj.activeSelf)
+        if (true == _useFx)
         {
-            if (false == _isFastMode)
+            Image _bgTarget = (null != bgImage) ? bgImage : clickImage;
+
+            UnlockFxContext _ctx = new UnlockFxContext();
+            _ctx.mapType = myInfo.mapType;
+            _ctx.buttonRect = _bgTarget.rectTransform;
+            _ctx.lockFx = lockFx;
+            _ctx.lockedBgColor = _bgTarget.color;
+            _ctx.normalBgColor = normalBgColor;
+
+            float _popTime = _unlockFx.GetRealDuration(_speedRate, HUD_PopupNav_RegionUnlockFx.PopTau);
+            float _revealTime = _unlockFx.GetRealDuration(_speedRate, HUD_PopupNav_RegionUnlockFx.RevealTau);
+            float _endTime = _unlockFx.GetRealDuration(_speedRate, HUD_PopupNav_RegionUnlockFx.EndTau);
+
+            playingUnlockFx = _unlockFx;
+            _unlockFx.Play(_ctx, _speedRate);
+
+            _seq.AppendInterval(_popTime);
+            _seq.AppendCallback(cachedUnlockSound);
+            _seq.AppendInterval(_revealTime - _popTime);
+            _seq.AppendCallback(cachedUnlockStep1);
+            _seq.AppendInterval(_endTime - _revealTime);
+        }
+        else
+        {
+            if (true == _hasLock)
             {
-                _seq.Append(lockVisualObj.transform.DOShakePosition(unlockShakeDuration, new Vector3(unlockShakeStrength, unlockShakeStrength, 0f), 30, 90f));
-                _seq.Join(lockVisualObj.transform.DOShakeRotation(unlockShakeDuration, new Vector3(0f, 0f, unlockShakeStrength * 2f), 30, 90f));
-                _seq.Append(lockVisualObj.transform.DOScale(Vector3.zero, unlockShrinkDuration).SetEase(Ease.InBack));
-            }
-            else
-            {
-                _seq.Append(lockVisualObj.transform.DOScale(Vector3.zero, unlockShrinkDuration * _timeScale).SetEase(Ease.InBack));
-            }
-            
-            float _waitTime = unlockParticleDelay;
-            if (null != unlockDestructionParticle)
-            {
-                _waitTime = unlockDestructionParticle.main.duration + unlockDestructionParticle.main.startLifetime.constantMax;
+                _seq.AppendCallback(cachedUnlockSound);
             }
 
-            _seq.AppendCallback(cachedUnlockPlayParticle);
-            
-            _seq.AppendInterval(_waitTime * _timeScale);
+            _seq.AppendCallback(cachedUnlockStep1);
+            _seq.AppendInterval(unlockDuration * _timeScale);
         }
 
-        _seq.AppendCallback(cachedUnlockStep1);
-        _seq.AppendInterval(unlockDuration * _timeScale);
         _seq.AppendCallback(cachedUnlockStep2);
 
         if (null != newIndicatorObj)
@@ -690,6 +702,15 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
 
         _seq.OnComplete(cachedUnlockMotionComplete);
         unlockTween = _seq;
+    }
+
+    private void StopUnlockFx()
+    {
+        if (null != playingUnlockFx)
+        {
+            playingUnlockFx.Stop();
+            playingUnlockFx = null;
+        }
     }
 
     private void OnUnlockStep1()
@@ -715,6 +736,12 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
             _targetImage.sprite = unlockedBgSprite;
         }
 
+        // 오버레이가 드러낸 칸은 일반 배경색으로 가라앉는 중이므로 Background도 같은 색으로 즉시 맞춘다.
+        if (null != playingUnlockFx && null != _targetImage)
+        {
+            _targetImage.color = normalBgColor;
+        }
+
         Color _targetNormalShadow = normalShadowColor;
         Color _targetNormalBg = normalBgColor;
         TweenColors(_targetNormalShadow, _targetNormalBg, true);
@@ -732,6 +759,7 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
     private void OnUnlockMotionComplete()
     {
         myInfo.isUnlocked = true;
+        playingUnlockFx = null;
 
         if (null != lockVisualObj)
         {
@@ -939,15 +967,10 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
         }
     }
 
-    private void PlayUnlockParticle()
+    private void PlayUnlockSound()
     {
         Sound.PlayUI(SoundID.NaviUnLock);
         Sound.PlayUI(SoundID.NaviUnLockEX);
-
-        if (null != unlockDestructionParticle)
-        {
-            unlockDestructionParticle.Play();
-        }
     }
 
     private void OnClearNewComplete()
@@ -981,6 +1004,7 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
 
     private void OnDestroy()
     {
+        StopUnlockFx();
         if (null != colorTween && true == colorTween.IsActive()) { colorTween.Kill(); colorTween = null; }
         if (null != hoverTween && true == hoverTween.IsActive()) { hoverTween.Kill(); hoverTween = null; }
         if (null != unlockTween && true == unlockTween.IsActive()) { unlockTween.Kill(); unlockTween = null; }

@@ -19,6 +19,15 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
         Lava,
     }
 
+    /// <summary>해금 연출용 자물쇠 조각 한 칸(자물쇠 로컬 좌표, 왼쪽 위가 (0,0), 고리 들림으로 y가 음수일 수 있음).</summary>
+    public struct UnlockPix
+    {
+        public int x;
+        public int y;
+        public Color32 color;
+        public bool isDark;
+    }
+
     private const int TexWidth = 21;
     private const int TexHeight = 27;
     private const int LockOffsetX = 4;
@@ -102,6 +111,20 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
     private Color32 shackleShine;
     private int stepCount = 0;
     private float stepAccumulator = 0f;
+
+    // 해금 연출 충전 상태(켜져 있으면 내부 시간 대신 연출이 준 시간으로 그린다)
+    private bool chargeActive = false;
+    private float chargeBoost = 0f;
+    private int chargeLift = 0;
+    private bool chargeSilhouette = false;
+    private Color32 chargeSilColor;
+    private float chargeTime = 0f;
+
+    // 그리기 대상 전환(버퍼 / 목록)
+    private UnlockPix[] emitList;
+    private int emitCount = 0;
+    private bool emitSilhouette = false;
+    private Color32 emitSilColor;
 
     static HUD_PopupNav_RegionLockFx()
     {
@@ -251,7 +274,48 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
 
         stepCount = 0;
         stepAccumulator = 0f;
+        chargeActive = false;
         Redraw();
+    }
+
+    /// <summary>
+    /// 해금 연출 충전 중의 자물쇠를 그린다. 시안 lockPix(reg, warp(τ), s, boost, lift)와 같다.
+    /// _boost 0~1 빛 차오름, _lift 고리 들림(px, 왼쪽 다리는 몸통에 남음), _useSilhouette 모든 칸 단색(바깥 입자 없음).
+    /// </summary>
+    public void SetUnlockCharge(float _boost, int _lift, bool _useSilhouette, Color32 _silhouetteColor, float _tau)
+    {
+        EnsureTexture();
+        chargeActive = true;
+        chargeBoost = _boost;
+        chargeLift = _lift;
+        chargeSilhouette = _useSilhouette;
+        chargeSilColor = _silhouetteColor;
+        chargeTime = (float)(_tau + 1.6 * (double)_tau * _tau);
+        Redraw();
+    }
+
+    /// <summary>충전 상태를 끄고 평소 재생으로 돌아간다.</summary>
+    public void ClearUnlockCharge()
+    {
+        if (false == chargeActive)
+            return;
+
+        chargeActive = false;
+        Redraw();
+    }
+
+    /// <summary>
+    /// 시안 lockPix(reg, warp(τ), s, boost 1, lift 2, withOut false)가 내는 칸 목록을 같은 순서로 _dst에 채우고 개수를 돌려준다.
+    /// 화면 버퍼·텍스처는 건드리지 않는다. _dst 용량은 256 이상으로 잡을 것.
+    /// </summary>
+    public int BuildUnlockSnapshot(double _tau, UnlockPix[] _dst)
+    {
+        if (null == _dst || RegionStyle.None == style)
+            return 0;
+
+        EnsureTexture();
+        float _t = (float)(_tau + 1.6 * _tau * _tau);
+        return DrawLock(_t, 1f, 2, false, default(Color32), false, _dst);
     }
 
     //일반 비즈니스 로직 및 내부 메서드
@@ -643,33 +707,55 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
         }
     }
 
-    private void Redraw()
+    // 한 칸을 낸다. 목록 모드면 목록에, 아니면 자물쇠 텍스처 버퍼에 찍는다(나중에 쓴 것이 이긴다).
+    private void Emit(int _x, int _y, Color32 _c, bool _dark)
     {
-        if (null == texture || RegionStyle.None == style)
+        if (null != emitList)
         {
-            if (null != texture)
+            if (emitCount < emitList.Length)
             {
-                System.Array.Clear(buffer, 0, buffer.Length);
-                texture.SetPixelData(buffer, 0);
-                texture.Apply(false);
+                emitList[emitCount].x = _x;
+                emitList[emitCount].y = _y;
+                emitList[emitCount].color = _c;
+                emitList[emitCount].isDark = _dark;
             }
+
+            emitCount++;
             return;
         }
 
-        float _t = stepCount / 30f;
+        int _tx = LockOffsetX + _x;
+        int _ty = LockOffsetY + _y;
+
+        if (0 > _tx || TexWidth <= _tx || 0 > _ty || TexHeight <= _ty)
+            return;
+
+        buffer[(TexHeight - 1 - _ty) * TexWidth + _tx] = true == emitSilhouette ? emitSilColor : _c;
+    }
+
+    // 자물쇠를 그린다. _list가 있으면 버퍼 대신 목록으로 낸다(개수 반환).
+    private int DrawLock(float _t, float _boost, int _lift, bool _silhouette, Color32 _silColor, bool _withOuter, UnlockPix[] _list)
+    {
         float _s = (float)seed;
         int _bw = bodyWidth;
         int _last = palette.Length - 1;
 
-        System.Array.Clear(buffer, 0, buffer.Length);
+        emitList = _list;
+        emitCount = 0;
+        emitSilhouette = _silhouette;
+        emitSilColor = _silColor;
+
+        if (null == _list)
+            System.Array.Clear(buffer, 0, buffer.Length);
+
         System.Array.Clear(overlayMask, 0, overlayMask.Length);
         BuildInnerParticles(_t);
 
         int _shineI = Mathf.FloorToInt(Fract(_t / 2.0f + _s) * shackleCount * 1.6f);
 
         // 열쇠 구멍 빛 반경·세기(스텝당 한 번)
-        float _r0 = 2.8f + 0.6f * Mathf.Sin(_t * 1.7f + _s * 4f);
-        float _pulse = 0.88f + 0.12f * Mathf.Sin(_t * 2.4f + _s * 6f);
+        float _r0 = 2.8f + 0.6f * Mathf.Sin(_t * 1.7f + _s * 4f) + _boost * 9f;
+        float _pulse = Mathf.Min(1f, 0.88f + 0.12f * Mathf.Sin(_t * 2.4f + _s * 6f) + _boost);
 
         for (int y = 0; y < LockHeight; y++)
         {
@@ -681,24 +767,44 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
                 if (KindEmpty == _kind)
                     continue;
 
-                Color32 _out;
+                // 몸통 위(고리·윗 외곽선)만 고리 들림만큼 올라간다.
+                int _sy = (bodyTop - 1 > y) ? y - _lift : y;
 
                 if (KindOutline == _kind || KindKeyhole == _kind)
                 {
-                    _out = outlineColor;
+                    Emit(x, _sy, outlineColor, true);
+
+                    if (0 < _lift && bodyTop - 1 > y && bodyTop - 1 - _lift <= y && 4 >= x)
+                    {
+                        for (int k = 1; k <= _lift; k++)
+                        {
+                            Emit(x, y - _lift + k, outlineColor, true);
+                        }
+                    }
                 }
                 else if (KindShackle == _kind)
                 {
-                    _out = shackleBase;
+                    Color32 _out = shackleBase;
 
-                    if (_shineI == shackleOrder[_cell])
+                    if (_shineI == shackleOrder[_cell] || 0.85f < _boost)
                         _out = shackleShine;
 
                     if (RegionStyle.Lava == style && bodyTop - 2 <= y && 0.2f < Mathf.Sin(_t * 4f + x))
                         _out = bodyTop - 1 <= y ? lavaShackleHot : lavaShackleWarm;
+
+                    Emit(x, _sy, _out, false);
+
+                    if (0 < _lift && bodyTop - 1 - _lift <= y && 4 >= x)
+                    {
+                        for (int k = 1; k <= _lift; k++)
+                        {
+                            Emit(x, y - _lift + k, _out, false);
+                        }
+                    }
                 }
                 else
                 {
+                    Color32 _out;
                     int _bx = x - bodyMinX;
                     int _byy = y - bodyTop;
                     float _d = keyDistance[_cell];
@@ -726,13 +832,39 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
 
                         _out = palette[_i];
                     }
-                }
 
-                buffer[(TexHeight - 1 - (LockOffsetY + y)) * TexWidth + (LockOffsetX + x)] = _out;
+                    Emit(x, y, _out, false);
+                }
             }
         }
 
-        BuildOuterParticles(_t);
+        if (null == _list && true == _withOuter)
+            BuildOuterParticles(_t);
+
+        int _count = emitCount;
+        emitList = null;
+        emitCount = 0;
+        emitSilhouette = false;
+        return _count;
+    }
+
+    private void Redraw()
+    {
+        if (null == texture || RegionStyle.None == style)
+        {
+            if (null != texture)
+            {
+                System.Array.Clear(buffer, 0, buffer.Length);
+                texture.SetPixelData(buffer, 0);
+                texture.Apply(false);
+            }
+            return;
+        }
+
+        if (true == chargeActive)
+            DrawLock(chargeTime, chargeBoost, chargeLift, chargeSilhouette, chargeSilColor, false == chargeSilhouette, null);
+        else
+            DrawLock(stepCount / 30f, 0f, 0, false, default(Color32), true, null);
 
         texture.SetPixelData(buffer, 0);
         texture.Apply(false);
@@ -747,7 +879,7 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
 
     private void Update()
     {
-        if (null == texture || RegionStyle.None == style)
+        if (null == texture || RegionStyle.None == style || true == chargeActive)
             return;
 
         stepAccumulator = Mathf.Min(stepAccumulator + Time.deltaTime, MaxCatchUpSeconds);

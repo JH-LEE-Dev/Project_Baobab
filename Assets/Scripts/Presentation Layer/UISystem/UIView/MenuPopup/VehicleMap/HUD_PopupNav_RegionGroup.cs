@@ -28,6 +28,10 @@ public class HUD_PopupNav_RegionGroup : MonoBehaviour
     [Tooltip("버튼 등장 시 초기 Y축 스케일")]
     [SerializeField] private float startScaleY = 1.0f;
     
+    [Header("Unlock Effect")]
+    [Tooltip("대지역 해금 연출 공용 오버레이 (Container의 마지막 자식)")]
+    [SerializeField] private HUD_PopupNav_RegionUnlockFx unlockFx;
+
     [Header("Region Button Appear Animation")]
     [Tooltip("쫙 펼쳐지는 연출 시간")]
     [SerializeField] private float appearDuration = 0.35f;
@@ -177,7 +181,7 @@ public class HUD_PopupNav_RegionGroup : MonoBehaviour
             if (null == regionButtons[i]) continue;
             if (_mapType == regionButtons[i].GetMapType())
             {
-                regionButtons[i].PlayUnlockMotion(_onComplete, _speedRate);
+                regionButtons[i].PlayUnlockMotion(_onComplete, _speedRate, unlockFx);
                 return;
             }
         }
@@ -300,6 +304,11 @@ public class HUD_PopupNav_RegionGroup : MonoBehaviour
 
     public void StopAllAnimations()
     {
+        if (null != unlockFx)
+        {
+            unlockFx.Stop();
+        }
+
         if (null != appearSeq && appearSeq.IsActive())
         {
             appearSeq.Kill();
