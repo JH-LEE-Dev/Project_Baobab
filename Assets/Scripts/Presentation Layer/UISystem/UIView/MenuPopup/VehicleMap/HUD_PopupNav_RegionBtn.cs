@@ -20,6 +20,8 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
     [SerializeField] private GameObject newIndicatorObj;
     [Tooltip("잠금(Lock) 아이콘 등 상태 비주얼 오브젝트")]
     [SerializeField] private GameObject lockVisualObj;
+    [Tooltip("잠금 자물쇠 픽셀 애니메이션")]
+    [SerializeField] private HUD_PopupNav_RegionLockFx lockFx;
 
     [Header("Additional Image Settings")]
     [Tooltip("추가 이미지 (버튼과 동기화됨)")]
@@ -241,6 +243,18 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
         if (null != lockVisualObj)
         {
             lockVisualObj.SetActive(_isLocked);
+
+            if (true == _isLocked)
+            {
+                // 해금 연출이 중간에 끊겨도 자물쇠가 크기 0·회전 상태로 남지 않게 되돌린다.
+                lockVisualObj.transform.localScale = Vector3.one;
+                lockVisualObj.transform.localRotation = Quaternion.identity;
+
+                if (null != lockFx)
+                {
+                    lockFx.Setup(_info.mapType);
+                }
+            }
         }
 
         if (null != newIndicatorObj)
