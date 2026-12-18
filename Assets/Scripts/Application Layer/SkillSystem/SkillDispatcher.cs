@@ -99,6 +99,8 @@ public class SkillDispatcher : MonoBehaviour, ICommandHandleSystem
             }
         }
 
+        if (NewGamePlusMode.IsActive) NGPlusSkillCommands.Register(skillDic, accumulatedAmounts);
+
         SubscribeSignals();
     }
 

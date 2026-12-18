@@ -62,6 +62,10 @@ public interface ICharacterStatCH
     public void IncreaseDronePlusCount(int _amount);
     public void ActivateDronePlusShockPulse(bool _boolean);
     public void IncreaseDronePlusShockPulseRange(float _amount);
+    // 새 게임+ 부메랑+ 궤도(SkillCommandType 142~144)
+    public void IncreaseBoomerangPlusOrbitDuration(float _amount);
+    public void IncreaseBoomerangPlusOrbitSpeed(float _amount);
+    public void ActivateBoomerangPlusPermanentOrbit(bool _boolean);
     public void IncreaseDroneRange(float _amount);
     public void IncreaseDroneAttackSpeed(float _amount);
     public void IncreaseDroneChainCount(int _amount);

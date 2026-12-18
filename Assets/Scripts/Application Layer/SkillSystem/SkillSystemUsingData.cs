@@ -582,6 +582,9 @@ public enum SkillCommandType
     DronePlus, // 벌목 로봇+ (새 게임+, 화면 끝까지 관통하는 투사체를 쏘는 드론 N기)
     DronePlusShockPulse, // 벌목 로봇+ 감전 파동 (새 게임+, 관통으로 맞은 나무 주변에 감전 파동)
     DronePlusShockPulseRange, // 벌목 로봇+ 감전 파동 범위 (새 게임+, 감전 파동 범위 N% 증가)
+    BoomerangPlusOrbitDuration, // 부메랑+ 지속 시간 증가 (새 게임+, 몸에서 나와 다시 몸으로 들어가기까지 시간 N% 증가)
+    BoomerangPlusOrbitSpeed, // 부메랑+ 회전 속도 증가 (새 게임+, 회전 속도 N% 증가)
+    BoomerangPlusPermanentOrbit, // 부메랑+ 상시 회전 (새 게임+, 처음 한 번 나와 몸으로 들어가지 않고 계속 돈다)
 }
 
 public enum AbilityLevelUpRejectReason
