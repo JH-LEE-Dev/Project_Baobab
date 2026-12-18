@@ -5,6 +5,7 @@ using UnityEngine.UI;
 /// 대지역 버튼의 잠금 자물쇠(13x17) 픽셀 애니메이션.
 /// 지역마다 몸통 안 셰이딩·열쇠 구멍 맥동 빛·고리 빛 순환·바깥 입자('.' '+')를 다르게 그린다.
 /// 21x27 CPU 텍스처(RawImage)에 직접 찍으며, 자물쇠는 텍스처의 (4, 9)부터(위 기준) 놓인다.
+/// 어두운 외곽선 바깥에는 밝은 지역색 1칸 바깥 선을 두른다(고리 안쪽 빈칸 제외).
 /// 시안(Docs/Roguelike/_Work/NavLockMockup/index.html)의 drawLock을 1:1로 옮긴 것이고, 30fps 고정 스텝·scaled 시간이다.
 /// </summary>
 [RequireComponent(typeof(RawImage))]
@@ -101,6 +102,9 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
     private Color32[] buffer;
     private Color32[] overlayColor;
     private bool[] overlayMask;
+    private bool[] outerVisited;
+    private int[] outerQueue;
+    private int[] outerLine;
 
     //상태 변수
     private RegionStyle style = RegionStyle.None;
@@ -109,6 +113,7 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
     private float[] cuts;
     private Color32 shackleBase;
     private Color32 shackleShine;
+    private Color32 outerLineColor;
     private int stepCount = 0;
     private float stepAccumulator = 0f;
 
@@ -386,6 +391,9 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
         buffer = new Color32[TexWidth * TexHeight];
         overlayColor = new Color32[bodyWidth * bodyHeight];
         overlayMask = new bool[bodyWidth * bodyHeight];
+        outerVisited = new bool[TexWidth * TexHeight];
+        outerQueue = new int[TexWidth * TexHeight];
+        outerLine = new int[TexWidth * TexHeight];
         texture.SetPixelData(buffer, 0);
         texture.Apply(false);
 
@@ -406,24 +414,28 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
                 cuts = null;
                 shackleBase = grassPalette[2];
                 shackleShine = grassPalette[5];
+                outerLineColor = grassPalette[5];
                 break;
             case RegionStyle.Spore:
                 palette = sporePalette;
                 cuts = sporeCuts;
                 shackleBase = sporePalette[2];
                 shackleShine = sporePalette[5];
+                outerLineColor = sporePalette[4];
                 break;
             case RegionStyle.Star:
                 palette = starPalette;
                 cuts = starCuts;
                 shackleBase = starPalette[3];
                 shackleShine = starPalette[6];
+                outerLineColor = starPalette[5];
                 break;
             default:
                 palette = lavaPalette;
                 cuts = lavaCuts;
                 shackleBase = lavaShackleBase;
                 shackleShine = lavaPalette[3];
+                outerLineColor = lavaPalette[4];
                 break;
         }
     }
@@ -830,13 +842,17 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
                             _i = Mathf.Max(_i, Mathf.Min(_last, Mathf.FloorToInt(_g * _last + _j)));
                         }
 
-                        _out = palette[_i];
+                        // 몸통은 음영 결과보다 팔레트 한 단계 밝게 그려 잠금 붉은 바탕과의 대비를 확보한다.
+                        _out = palette[Mathf.Min(_i + 1, _last)];
                     }
 
                     Emit(x, y, _out, false);
                 }
             }
         }
+
+        if (null == _list)
+            DrawOuterLine();
 
         if (null == _list && true == _withOuter)
             BuildOuterParticles(_t);
@@ -846,6 +862,113 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
         emitCount = 0;
         emitSilhouette = false;
         return _count;
+    }
+
+    // 자물쇠 바깥 1칸 선: 텍스처 가장자리에서 빈칸을 상하좌우로 따라 퍼져 닿는 칸 중 8방향(대각선 포함) 이웃에 자물쇠 칸이 있는 칸을 칠한다(모서리가 이어지고, 고리 안쪽 빈칸은 퍼짐이 닿지 않아 제외).
+    private void DrawOuterLine()
+    {
+        int _total = TexWidth * TexHeight;
+        int _head = 0;
+        int _tail = 0;
+        int _lineCount = 0;
+
+        System.Array.Clear(outerVisited, 0, _total);
+
+        // 텍스처 테두리의 빈칸을 시작점으로 넣는다.
+        for (int y = 0; y < TexHeight; y++)
+        {
+            for (int x = 0; x < TexWidth; x++)
+            {
+                if (0 != y && TexHeight - 1 != y && 0 != x && TexWidth - 1 != x)
+                    continue;
+
+                int _idx = y * TexWidth + x;
+
+                if (0 != buffer[_idx].a)
+                    continue;
+
+                outerVisited[_idx] = true;
+                outerQueue[_tail++] = _idx;
+            }
+        }
+
+        // 상하좌우로 빈칸을 따라 퍼진다.
+        while (_head < _tail)
+        {
+            int _cur = outerQueue[_head++];
+            int _cx = _cur % TexWidth;
+            int _cy = _cur / TexWidth;
+
+            if (0 < _cx)
+            {
+                int _n = _cur - 1;
+
+                if (false == outerVisited[_n] && 0 == buffer[_n].a)
+                {
+                    outerVisited[_n] = true;
+                    outerQueue[_tail++] = _n;
+                }
+            }
+
+            if (TexWidth - 1 > _cx)
+            {
+                int _n = _cur + 1;
+
+                if (false == outerVisited[_n] && 0 == buffer[_n].a)
+                {
+                    outerVisited[_n] = true;
+                    outerQueue[_tail++] = _n;
+                }
+            }
+
+            if (0 < _cy)
+            {
+                int _n = _cur - TexWidth;
+
+                if (false == outerVisited[_n] && 0 == buffer[_n].a)
+                {
+                    outerVisited[_n] = true;
+                    outerQueue[_tail++] = _n;
+                }
+            }
+
+            if (TexHeight - 1 > _cy)
+            {
+                int _n = _cur + TexWidth;
+
+                if (false == outerVisited[_n] && 0 == buffer[_n].a)
+                {
+                    outerVisited[_n] = true;
+                    outerQueue[_tail++] = _n;
+                }
+            }
+        }
+
+        // 방문한 칸 중 8방향 이웃에 자물쇠 칸이 있는 칸을 먼저 모은다(칠하기가 판정에 섞이지 않게).
+        for (int i = 0; i < _tail; i++)
+        {
+            int _cur = outerQueue[i];
+            int _cx = _cur % TexWidth;
+            int _cy = _cur / TexWidth;
+            bool _touch = (0 < _cx && 0 != buffer[_cur - 1].a)
+                       || (TexWidth - 1 > _cx && 0 != buffer[_cur + 1].a)
+                       || (0 < _cy && 0 != buffer[_cur - TexWidth].a)
+                       || (TexHeight - 1 > _cy && 0 != buffer[_cur + TexWidth].a)
+                       || (0 < _cx && 0 < _cy && 0 != buffer[_cur - TexWidth - 1].a)
+                       || (TexWidth - 1 > _cx && 0 < _cy && 0 != buffer[_cur - TexWidth + 1].a)
+                       || (0 < _cx && TexHeight - 1 > _cy && 0 != buffer[_cur + TexWidth - 1].a)
+                       || (TexWidth - 1 > _cx && TexHeight - 1 > _cy && 0 != buffer[_cur + TexWidth + 1].a);
+
+            if (true == _touch)
+                outerLine[_lineCount++] = _cur;
+        }
+
+        Color32 _paint = true == emitSilhouette ? emitSilColor : outerLineColor;
+
+        for (int i = 0; i < _lineCount; i++)
+        {
+            buffer[outerLine[i]] = _paint;
+        }
     }
 
     private void Redraw()

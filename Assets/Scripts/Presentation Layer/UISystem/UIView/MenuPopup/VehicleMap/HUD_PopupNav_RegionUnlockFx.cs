@@ -7,6 +7,8 @@ using UnityEngine.UI;
 /// 시안(Docs/Roguelike/_Work/NavLockMockup/unlock/index.html v1.3)의 simulate/render를 옮긴 것으로,
 /// 내부 계산은 시안 패널 좌표(200x130)를 그대로 쓰고 그릴 때만 오버레이 좌표로 옮긴다(버튼 왼쪽 위가 (28, 32)).
 /// 30fps 고정 스텝·scaled 시간이며, 입자 시뮬레이션은 스텝마다 이어서 계산한다(시안은 매 프레임 처음부터 재계산).
+/// 움직이는 입자(조각·불티·꼬리·마무리 입자)는 텍스처가 아니라 자식 그래픽(HUD_PopupNav_RegionUnlockParticles)이 매 프레임 소수 위치로 그리고,
+/// 자물쇠 충전 떨림과 펑 직후 버튼 흔들림도 매 프레임 연속 시간으로 계산한다(스냅 없음).
 /// 사용한 텍스처 픽셀은 처음 재생할 때 한 번만 읽어 정적으로 캐시한다. 해당 png를 아틀라스에 넣으면 읽기가 깨진다.
 /// </summary>
 [RequireComponent(typeof(RawImage))]
@@ -29,9 +31,13 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
     private const int RegionCount = 4;
     private const int SrcCapacity = 256;
     private const int ParticleCapacity = 320;
-    private const int PathCapacity = 1024;
 
     private const float StepSeconds = 1f / 30f;
+
+    // 충전 떨림(DOShakePosition/Rotation과 같은 방식): 위치 세기(아트 px)·회전 세기(도)·초당 진동 수
+    private const float ChargeShakeStrength = 7f;
+    private const float ChargeShakeRotation = 14f;
+    private const double ChargeShakeVibrato = 30.0;
 
     // 타임라인(연출 시간 τ, 1배 기준)
     private const double TP = 0.70;
@@ -136,6 +142,8 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
     [SerializeField] private Texture2D buttonShapeTexture;
     [Tooltip("버튼 테두리(ButtonOutline.png, Read/Write 켬)")]
     [SerializeField] private Texture2D buttonOutlineTexture;
+    [Tooltip("움직이는 입자를 매 프레임 소수 위치로 그리는 그래픽(RegionUnlockFx 자식, 200x90·피벗 (0,1))")]
+    [SerializeField] private HUD_PopupNav_RegionUnlockParticles particleGraphic;
 
     //내부 의존성
     private Texture2D texture;
@@ -158,10 +166,6 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
     private Seed[] seeds;
     private Seed[] pops;
     private HUD_PopupNav_RegionLockFx.UnlockPix[] srcPix;
-    private int[] lineX;
-    private int[] lineY;
-    private int[] cleanX;
-    private int[] cleanY;
 
     //상태 변수
     private bool playing = false;
@@ -182,6 +186,8 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
     private Color lockedTint;
     private Color normalTint;
     private Vector2 lockBasePos;
+    private Quaternion lockBaseRot;
+    private bool particleShown = false;
     private Vector3 shakeBasePos;
     private bool lockHidden = false;
     private bool shakeApplied = false;
@@ -225,6 +231,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         shakeBasePos = null != shakeTarget ? shakeTarget.localPosition : Vector3.zero;
         shakeApplied = false;
         lockBasePos = null != lockRect ? lockRect.anchoredPosition : Vector2.zero;
+        lockBaseRot = null != lockRect ? lockRect.localRotation : Quaternion.identity;
         lockHidden = false;
 
         double _lockR = TintFactor(lockedTint.r);
@@ -482,10 +489,6 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
             seeds = new Seed[ParticleCapacity];
             pops = new Seed[ParticleCapacity];
             srcPix = new HUD_PopupNav_RegionLockFx.UnlockPix[SrcCapacity];
-            lineX = new int[PathCapacity];
-            lineY = new int[PathCapacity];
-            cleanX = new int[PathCapacity];
-            cleanY = new int[PathCapacity];
 
             texture.SetPixelData(pixels, 0);
             texture.Apply(false);
@@ -941,7 +944,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
             EndPlay(true);
     }
 
-    // ----- 그리기 도구(모든 점은 아트 1px 격자 정수 좌표, 패널 좌표 입력) -----
+    // ----- 그리기 도구(텍스처에 찍는 점은 아트 1px 격자 정수 좌표, 패널 좌표 입력. G로 시작하는 것은 입자 그래픽용 소수 좌표) -----
 
     private int PixelIndex(int _ox, int _oy)
     {
@@ -974,6 +977,68 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
     private void SPutInt(int _x, int _y, Color32 _c)
     {
         PutPanel(_x, _y, _c, -ColorId(_c));
+    }
+
+    // 입자 그래픽용 칸: 패널 좌표를 PutPanel과 같은 식으로 오버레이 좌표로 옮기되 반올림하지 않는다. 오버레이 밖이면 건너뛴다.
+    private void GCell(double _x, double _y, Color32 _c)
+    {
+        float _ox = (float)(_x - region.x0 + PadX);
+        float _oy = (float)(_y - region.y0 + PadY);
+
+        if (-1f >= _ox || OverWidth <= _ox || -1f >= _oy || OverHeight <= _oy)
+            return;
+
+        particleGraphic.AddCell(_ox, _oy, new Color32(_c.r, _c.g, _c.b, 255));
+    }
+
+    // Shape와 같은 모양·칸 오프셋을 소수 중심에서 그대로 낸다(중심 반올림 없음).
+    private void GShape(double _x, double _y, byte _s, Color32 _c)
+    {
+        if (ShapeDiamond == _s)
+        {
+            for (int dy = -2; dy <= 2; dy++)
+            {
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    if (2 >= Math.Abs(dx) + Math.Abs(dy))
+                        GCell(_x + dx, _y + dy, _c);
+                }
+            }
+
+            return;
+        }
+
+        if (ShapeCircle == _s)
+        {
+            for (int dy = -1; dy <= 2; dy++)
+            {
+                for (int dx = -1; dx <= 2; dx++)
+                {
+                    if (false == ((-1 == dx || 2 == dx) && (-1 == dy || 2 == dy)))
+                        GCell(_x + dx, _y + dy, _c);
+                }
+            }
+
+            return;
+        }
+
+        if (ShapeHollow != _s)
+            GCell(_x, _y, _c);
+
+        if (ShapePlus == _s || ShapeHollow == _s)
+        {
+            GCell(_x + 1, _y, _c);
+            GCell(_x - 1, _y, _c);
+            GCell(_x, _y + 1, _c);
+            GCell(_x, _y - 1, _c);
+        }
+        else if (ShapeCross == _s)
+        {
+            GCell(_x + 1, _y + 1, _c);
+            GCell(_x - 1, _y - 1, _c);
+            GCell(_x + 1, _y - 1, _c);
+            GCell(_x - 1, _y + 1, _c);
+        }
     }
 
     private void Shape(double _x, double _y, byte _s, Color32 _c)
@@ -1028,111 +1093,16 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         }
     }
 
-    // Bresenham 직선(시안 linePts). 결과는 lineX/lineY, 개수 반환.
-    private int LinePts(double _fx0, double _fy0, double _fx1, double _fy1)
-    {
-        int _x0 = RoundJs(_fx0);
-        int _y0 = RoundJs(_fy0);
-        int _x1 = RoundJs(_fx1);
-        int _y1 = RoundJs(_fy1);
-        int _n = 0;
-        int _dx = Math.Abs(_x1 - _x0);
-        int _dy = -Math.Abs(_y1 - _y0);
-        int _sx = _x0 < _x1 ? 1 : -1;
-        int _sy = _y0 < _y1 ? 1 : -1;
-        int _e = _dx + _dy;
-
-        for (;;)
-        {
-            if (PathCapacity > _n)
-            {
-                lineX[_n] = _x0;
-                lineY[_n] = _y0;
-                _n++;
-            }
-
-            if (_x0 == _x1 && _y0 == _y1)
-                break;
-
-            int _e2 = 2 * _e;
-
-            if (_e2 >= _dy)
-            {
-                _e += _dy;
-                _x0 += _sx;
-            }
-
-            if (_e2 <= _dx)
-            {
-                _e += _dx;
-                _y0 += _sy;
-            }
-
-            if (PathCapacity <= _n)
-                break;
-        }
-
-        return _n;
-    }
-
-    // L자 꺾임 모서리 점을 빼 1px 선으로 만든다(시안 cleanPath, 열린 경로).
-    private int CleanPath(int _n)
-    {
-        int _count = 0;
-
-        for (int i = 0; i < _n; i++)
-        {
-            if (0 < i && i < _n - 1)
-            {
-                int _ax = lineX[i - 1];
-                int _ay = lineY[i - 1];
-                int _bx = lineX[i];
-                int _by = lineY[i];
-                int _cx = lineX[i + 1];
-                int _cy = lineY[i + 1];
-
-                if (1 == Math.Abs(_ax - _cx) && 1 == Math.Abs(_ay - _cy) && (_ax == _bx || _ay == _by) && (_cx == _bx || _cy == _by))
-                {
-                    lineX[i] = _ax;
-                    lineY[i] = _ay;
-                    continue;
-                }
-            }
-
-            cleanX[_count] = lineX[i];
-            cleanY[_count] = lineY[i];
-            _count++;
-        }
-
-        return _count;
-    }
-
     // ----- 그리기 -----
 
     private void DrawCharge(double _t)
     {
         double _boost = Sst(0.08, TP - 0.1, _t);
         int _lift = TP - Snap <= _t ? 2 : (TP - 0.16 <= _t ? 1 : 0);
-        bool _amp = 0.12 <= _t;
-        int _f = stepCount;
-        int _fq = 0.4 > _t ? _f / 2 : _f;
-        int _jx = 0;
-        int _jy = 0;
-
-        if (true == _amp)
-        {
-            _jx = Math.Max(-1, Math.Min(1, RoundJs((H2(_fq, 1.0) - 0.5) * 2.6)));
-
-            if (0.4 < _t)
-                _jy = Math.Max(-1, Math.Min(1, RoundJs((H2(_fq, 2.0) - 0.5) * 2.2)));
-        }
 
         double _rf = 1.0 == rate ? 1.0 : 0.5;
         bool _sil = TP - 2.0 / 30.0 * _rf <= _t;
         Color32 _silColor = TP - 1.0 / 30.0 * _rf <= _t ? rimColors[regionIndex] : whiteColor;
-
-        if (null != lockRect)
-            lockRect.anchoredPosition = lockBasePos + new Vector2(_jx, -_jy);
 
         lockFx.SetUnlockCharge((float)_boost, _lift, _sil, _silColor, (float)_t);
     }
@@ -1334,7 +1304,8 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         }
     }
 
-    private void DrawParticles(double _t)
+    // 움직이는 입자를 particleGraphic에 소수 위치로 쏟는다. 머리 위치는 직전 스텝(px,py)과 현재 스텝(x,y)을 _alpha로 보간한다.
+    private void DrawParticles(double _t, double _alpha)
     {
         double _a = _t - TP;
         bool _twinkle = 2 == regionIndex;
@@ -1374,21 +1345,25 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
             if (true == particles[k].dark)
                 _s = ShapeDot;
 
-            bool _tail = false == particles[k].dark && false == particles[k].burst && true == particles[k].absorbing
-                && 1.5 < Hypot(particles[k].x - particles[k].px, particles[k].y - particles[k].py);
+            double _mx = particles[k].x - particles[k].px;
+            double _my = particles[k].y - particles[k].py;
+            double _len = Hypot(_mx, _my);
+            double _hx = particles[k].px + _mx * _alpha;
+            double _hy = particles[k].py + _my * _alpha;
+            bool _tail = false == particles[k].dark && false == particles[k].burst && true == particles[k].absorbing && 1.5 < _len;
 
             if (true == _tail)
             {
-                int _n = LinePts(particles[k].px, particles[k].py, particles[k].x, particles[k].y);
-                int _cn = CleanPath(_n);
+                double _ux = _mx / _len;
+                double _uy = _my / _len;
 
-                for (int i = Math.Max(0, _cn - 3); i < _cn; i++)
+                for (int i = 1; i <= 3; i++)
                 {
-                    FPutInt(cleanX[i], cleanY[i], particles[k].c);
+                    GCell(_hx - _ux * i, _hy - _uy * i, particles[k].c);
                 }
             }
 
-            Shape(particles[k].x, particles[k].y, _s, particles[k].c);
+            GShape(_hx, _hy, _s, particles[k].c);
         }
     }
 
@@ -1410,7 +1385,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         }
     }
 
-    // 지역 마무리 입자(시안 finish)
+    // 지역 마무리 입자(시안 finish). _a는 연속 시간 기준이라 움직임이 매 프레임 부드럽고, 모양 단계 판정은 그대로다.
     private void DrawFinish(double _a)
     {
         int _x0 = region.x0;
@@ -1428,7 +1403,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
                         continue;
 
                     double _sx = _x0 + 20 + H2(i, 4.0) * 100.0;
-                    Shape(_sx + Math.Sin(_u * 7.0 + i) * 3.0 + _u * 8.0 * (0 != i % 2 ? 1 : -1), _y0 + 3 - _u * 14.0, 0.5 > _u ? ShapePlus : ShapeDot, grassLeafColor);
+                    GShape(_sx + Math.Sin(_u * 7.0 + i) * 3.0 + _u * 8.0 * (0 != i % 2 ? 1 : -1), _y0 + 3 - _u * 14.0, 0.5 > _u ? ShapePlus : ShapeDot, grassLeafColor);
                 }
                 break;
             case 1:
@@ -1440,7 +1415,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
                         continue;
 
                     double _sx = _x0 + 14 + H2(i, 9.0) * 112.0;
-                    Shape(_sx + Math.Sin(_u * 9.0 + i * 2) * 2.0, _y0 + 20 - H2(i, 5.0) * 10.0 - _u * 18.0, 0.4 > _u ? ShapeHollow : ShapeDot, sporeColor);
+                    GShape(_sx + Math.Sin(_u * 9.0 + i * 2) * 2.0, _y0 + 20 - H2(i, 5.0) * 10.0 - _u * 18.0, 0.4 > _u ? ShapeHollow : ShapeDot, sporeColor);
                 }
                 break;
             case 2:
@@ -1452,7 +1427,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
                         continue;
 
                     byte _shape = 2 > _s ? ShapeDiamond : (4 > _s ? ShapePlus : (5 > _s ? ShapeCross : ShapeDot));
-                    Shape(_x0 + 14 + i * 19 + H2(i, 8.0) * 6.0, _y0 + 4 + H2(i, 9.0) * 17.0, _shape, starColor);
+                    GShape(_x0 + 14 + i * 19 + H2(i, 8.0) * 6.0, _y0 + 4 + H2(i, 9.0) * 17.0, _shape, starColor);
                 }
 
                 for (int i = 0; i < 4; i++)
@@ -1465,7 +1440,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
                     double _sx = _x0 + 18 + i * 30 + H2(i, 2.0) * 10.0;
                     double _sy = _y0 + 5 + H2(i, 3.0) * 14.0;
                     byte _shape = 3 > _s ? ShapePlus : (5 > _s ? ShapeCross : ShapeDot);
-                    Shape(_sx, _sy, _shape, starColor);
+                    GShape(_sx, _sy, _shape, starColor);
                 }
                 break;
             default:
@@ -1480,7 +1455,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
                         continue;
 
                     double _sx = _x0 + 16 + H2(i, 7.0) * 110.0;
-                    Shape(_sx + Math.Sin(_u * 5.0 + i) * 1.5, _y0 + 22 - _u * 22.0, 0.35 > _u ? ShapePlus : ShapeDot, lavaEmberColor);
+                    GShape(_sx + Math.Sin(_u * 5.0 + i) * 1.5, _y0 + 22 - _u * 22.0, 0.35 > _u ? ShapePlus : ShapeDot, lavaEmberColor);
                 }
                 break;
         }
@@ -1526,16 +1501,28 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         selfRect.localPosition = new Vector3(Mathf.Round(_tl.x) - PadX, Mathf.Round(_tl.y) + PadY, _pos.z);
     }
 
+    // 펑 직후 흔들림 표의 _i번 값(표 밖은 0이라 마지막 값 뒤에서 원래 자리로 부드럽게 돌아온다)
+    private static float ShakeEntry(int[] _table, int _i)
+    {
+        return 0 <= _i && _i < _table.Length ? _table[_i] : 0f;
+    }
+
+    // 연속 스텝 위치(stepCount + 남은 비율)로 표의 이웃 두 값을 선형 보간한다. 매 프레임 호출된다.
     private void UpdateShake()
     {
         if (null == shakeTarget)
             return;
 
-        int _k = stepCount - (popFrame + 2);
+        double _s = stepCount + stepAccumulator / StepSeconds - (popFrame + 2);
 
-        if (0 <= _k && _k < shakeX.Length)
+        if (-1.0 < _s && _s < shakeX.Length)
         {
-            shakeTarget.localPosition = shakeBasePos + new Vector3(shakeX[_k], -shakeY[_k], 0f);
+            int _k = (int)Math.Floor(_s);
+            float _f = (float)(_s - _k);
+            float _sx = ShakeEntry(shakeX, _k) + (ShakeEntry(shakeX, _k + 1) - ShakeEntry(shakeX, _k)) * _f;
+            float _sy = ShakeEntry(shakeY, _k) + (ShakeEntry(shakeY, _k + 1) - ShakeEntry(shakeY, _k)) * _f;
+
+            shakeTarget.localPosition = shakeBasePos + new Vector3(_sx, -_sy, 0f);
             shakeApplied = true;
         }
         else if (true == shakeApplied)
@@ -1545,6 +1532,85 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         }
     }
 
+    // 지역·구간 번호·채널로 정한 -1~1 값(결정적, 할당 없음)
+    private double ShakeNoise(int _segment, double _channel)
+    {
+        return H2(_segment + regionIndex * 131, _channel) * 2.0 - 1.0;
+    }
+
+    // 구간 _segment와 다음 구간의 목표값을 smoothstep으로 이은 값(-1~1)
+    private double ShakeValue(int _segment, double _fraction, double _channel)
+    {
+        double _a = ShakeNoise(_segment, _channel);
+        double _b = ShakeNoise(_segment + 1, _channel);
+        double _e = _fraction * _fraction * (3.0 - 2.0 * _fraction);
+
+        return _a + (_b - _a) * _e;
+    }
+
+    // 충전 떨림: 매 프레임 연속 시간 _t(τ)로 자물쇠를 소수 위치·회전으로 흔든다. 세기는 펑 직전까지 점점 세진다.
+    private void UpdateChargeShake(double _t)
+    {
+        if (null == lockRect || true == lockHidden || TP <= _t)
+            return;
+
+        double _amp = 0.12 <= _t ? Sst(0.08, TP - 0.1, _t) : 0.0;
+        double _u = _t * ChargeShakeVibrato;
+        int _seg = (int)Math.Floor(_u);
+        double _fr = _u - _seg;
+        float _ox = (float)(ShakeValue(_seg, _fr, 1.0) * ChargeShakeStrength * _amp);
+        float _oy = (float)(ShakeValue(_seg, _fr, 2.0) * ChargeShakeStrength * _amp);
+        float _rot = (float)(ShakeValue(_seg, _fr, 3.0) * ChargeShakeRotation * _amp);
+
+        lockRect.anchoredPosition = lockBasePos + new Vector2(_ox, _oy);
+        lockRect.localRotation = lockBaseRot * Quaternion.Euler(0f, 0f, _rot);
+    }
+
+    // 입자 메시를 비운다(그려 둔 것이 있을 때만 갱신 요청).
+    private void ClearParticleMesh()
+    {
+        if (false == particleShown || null == particleGraphic)
+            return;
+
+        particleGraphic.Clear();
+        particleGraphic.Commit();
+        particleShown = false;
+    }
+
+    // 입자 메시를 다시 만든다. 모양 판정은 스텝 시간(_tStep), 마무리 입자는 연속 시간(_tCont), 위치는 _alpha로 보간.
+    private void RebuildParticles(double _tStep, double _tCont, double _alpha)
+    {
+        if (null == particleGraphic)
+            return;
+
+        if (TP > _tStep)
+        {
+            ClearParticleMesh();
+            return;
+        }
+
+        particleGraphic.Clear();
+        DrawParticles(_tStep, _alpha);
+
+        if (TF <= _tCont)
+            DrawFinish(_tCont - TF);
+
+        particleGraphic.Commit();
+        particleShown = true;
+    }
+
+    // 스텝과 무관하게 매 표시 프레임 갱신하는 것: 충전 떨림·펑 직후 흔들림·입자 메시.
+    private void UpdateSmooth()
+    {
+        double _alpha = Math.Min(1.0, Math.Max(0.0, stepAccumulator / StepSeconds));
+        double _tStep = TauOf(stepCount / 30.0, rate);
+        double _tCont = TauOf((stepCount + _alpha) / 30.0, rate);
+
+        UpdateChargeShake(_tCont);
+        UpdateShake();
+        RebuildParticles(_tStep, _tCont, _alpha);
+    }
+
     private void Redraw()
     {
         double _t = TauOf(stepCount / 30.0, rate);
@@ -1552,7 +1618,6 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         Array.Clear(pixels, 0, pixels.Length);
         Array.Clear(fxm, 0, fxm.Length);
 
-        UpdateShake();
         UpdatePlacement();
 
         if (TP > _t)
@@ -1566,7 +1631,10 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
                 lockHidden = true;
 
                 if (null != lockRect)
+                {
                     lockRect.anchoredPosition = lockBasePos;
+                    lockRect.localRotation = lockBaseRot;
+                }
 
                 lockFx.gameObject.SetActive(false);
             }
@@ -1593,11 +1661,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
             if (TP + 0.5 > _t)
                 DrawPop(_t);
 
-            DrawParticles(_t);
             DrawPopFlashes(_t);
-
-            if (TF <= _t)
-                DrawFinish(_t - TF);
 
             Declump();
         }
@@ -1615,10 +1679,15 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         enabled = false;
 
         if (null != lockRect)
+        {
             lockRect.anchoredPosition = lockBasePos;
+            lockRect.localRotation = lockBaseRot;
+        }
 
         if (null != lockFx)
             lockFx.ClearUnlockCharge();
+
+        ClearParticleMesh();
 
         // 멈춘 그림이 남지 않도록 투명으로 한 번 올린다(OnDisable 경로로 끝나도 다시 켤 때 깨끗하다).
         if (null != pixels)
@@ -1658,25 +1727,31 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
 
         stepAccumulator += Time.deltaTime;
 
-        if (StepSeconds > stepAccumulator)
-            return;
-
-        int _steps = 0;
-
-        while (StepSeconds <= stepAccumulator)
+        if (StepSeconds <= stepAccumulator)
         {
-            stepAccumulator -= StepSeconds;
-            _steps++;
+            int _steps = 0;
+
+            while (StepSeconds <= stepAccumulator)
+            {
+                stepAccumulator -= StepSeconds;
+                _steps++;
+            }
+
+            // 밀린 스텝은 시뮬레이션만 진행하고 마지막 한 번만 그린다(endFrame을 넘는 스텝은 진행하지 않는다).
+            for (int i = 1; i < _steps && stepCount + 1 < endFrame; i++)
+            {
+                stepCount++;
+                SimStep();
+            }
+
+            StepOnce();
+
+            if (false == playing)
+                return;
         }
 
-        // 밀린 스텝은 시뮬레이션만 진행하고 마지막 한 번만 그린다(endFrame을 넘는 스텝은 진행하지 않는다).
-        for (int i = 1; i < _steps && stepCount + 1 < endFrame; i++)
-        {
-            stepCount++;
-            SimStep();
-        }
-
-        StepOnce();
+        // 스텝 사이 매 프레임: 떨림·입자를 연속 시간으로 갱신한다.
+        UpdateSmooth();
     }
 
     private void OnDisable()
