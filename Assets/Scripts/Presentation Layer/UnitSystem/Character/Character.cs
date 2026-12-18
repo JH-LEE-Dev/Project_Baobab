@@ -797,9 +797,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             attackComponent.ShockWaveOnlyHitEvent -= armComponent.axeComponent.DecreaseDurabilityWithoutCombo;
             attackComponent.ShockWaveOnlyHitEvent += armComponent.axeComponent.DecreaseDurabilityWithoutCombo;
 
-            armComponent.axeComponent.DurabilityConsumedEvent -= ActivateDrones;
-            armComponent.axeComponent.DurabilityConsumedEvent += ActivateDrones;
-
             healthComponent.StaminaIsEmptyEvent -= StaminaIsEmpty;
             healthComponent.StaminaIsEmptyEvent += StaminaIsEmpty;
 
@@ -840,7 +837,6 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             armComponent.axeComponent.DeclareAttackStateEvent -= SetbCanAction;
             attackComponent.AttackSuccessEvent -= armComponent.axeComponent.DecreaseDurability;
             attackComponent.ShockWaveOnlyHitEvent -= armComponent.axeComponent.DecreaseDurabilityWithoutCombo;
-            armComponent.axeComponent.DurabilityConsumedEvent -= ActivateDrones;
             armComponent.axeComponent.AttackEvent -= attackComponent.Attack;
             armComponent.axeComponent.SwingStartedEvent -= attackComponent.PlaySwingPunch;
             healthComponent.StaminaIsEmptyEvent -= StaminaIsEmpty;
@@ -975,8 +971,13 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         bWhileSwing = _isAttacking; // 도끼질 등 액션 중일 때 true
         attackComponent.SetbAttack(_isAttacking);
         UpdateFacingByAttackPoint();
-        // 드론 활성화는 스윙 시작이 아니라 나무를 맞혀 도끼 내구도가 깎이는 순간(AxeComponent.DurabilityConsumedEvent)에 한다.
-        // 허공에 휘두른 스윙으로는 드론이 켜지지 않는다.
+
+        // 공격 키(도끼 스윙 시작)를 감지한 시점에 드론을 활성화한다. 스윙이 연속되면 그때마다
+        // 지속시간이 다시 갱신된다.
+        if (_isAttacking)
+        {
+            ActivateDrones();
+        }
     }
 
     private void SetbCanRotate(bool _bCanRotate)
@@ -1900,16 +1901,14 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         activeDrones.Clear();
     }
 
-    // 도끼(또는 충격파)가 나무를 맞혀 내구도가 깎이는 순간(AxeComponent.DurabilityConsumedEvent) 현재 소환된 드론을 전부 지속시간만큼 활성화한다.
+    // 공격 키를 누른 순간(SetbCanAction에서 호출) 현재 소환된 드론을 전부 지속시간만큼 활성화한다.
     // 이미 살아있는 나무를 물고 있는 드론은 그 나무를 그대로 유지한다(스윙 도중 더 가까운 나무가
     // 나타나도 타겟을 바꾸지 않는다) - 첫 타겟이 죽어야 비로소 다음 활성화 때 새 나무를 고른다.
     // 아직 타겟이 없는 드론끼리만 서로 다른 나무를 새로 나눠 갖도록, 이번 호출 안에서 이미
     // 배정(또는 유지)된 나무는 다른 드론이 고르지 못하게 막는다.
-    // 도끼를 모루에 맡긴 동안(bAxeDeposited)은 부메랑만 공격한다. 맡기기 직전에 쏜 충격파가 맡긴 뒤에 나무를 맞혀도
-    // 드론이 다시 켜지지 않게 막는다.
     private void ActivateDrones()
     {
-        if (bInDungeon == false || bDead || bWhileReset || bAxeDeposited || activeDrones.Count == 0) return;
+        if (bInDungeon == false || bDead || bWhileReset || activeDrones.Count == 0) return;
 
         droneClaimedTargets.Clear();
 
@@ -1964,12 +1963,12 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         return FindNearestTreeForDrone(_drone.transform.position);
     }
 
-    // 스윙 도중 타겟이 범위를 벗어나거나 죽어서 Drone이 스스로 타겟을 비웠을 때, 다시 나무를
-    // 맞히지 않아도 짧은 주기로 주변에 다른 나무가 있는지 확인해 있으면 바로 이어서 공격하게 한다
+    // 스윙 도중 타겟이 범위를 벗어나거나 죽어서 Drone이 스스로 타겟을 비웠을 때, 공격 키를 다시
+    // 누르지 않아도 짧은 주기로 주변에 다른 나무가 있는지 확인해 있으면 바로 이어서 공격하게 한다
     // (공격이 물 흐르듯 끊기지 않도록). RequestDroneRetarget(즉시 콜백)이 대체 타겟을 못 찾았을 때를
     // 대비한 안전망으로, 이후에 주변에 새 나무가 생기면(캐릭터/드론 이동 등) 여기서 뒤늦게라도
     // 이어 붙여준다. Activate가 아니라 AssignTarget을 쓰므로 지속시간(activeDuration)은 갱신되지
-    // 않는다 - 원래 정해진 지속시간이 끝나면 여전히 다음 타격(도끼·충격파가 나무를 맞혀 내구도가 깎이는 순간)을 기다려야 한다. 원래 타겟이
+    // 않는다 - 원래 정해진 지속시간이 끝나면 여전히 다음 공격 키 입력을 기다려야 한다. 원래 타겟이
     // 아직 범위 안에 살아있는 드론은 CurrentTarget이 비어있지 않으므로 여기서 건드릴 일이 없다.
     private void UpdateDroneRetargeting()
     {
