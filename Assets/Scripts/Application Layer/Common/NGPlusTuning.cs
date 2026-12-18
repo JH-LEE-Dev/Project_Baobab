@@ -16,6 +16,8 @@ public static class NGPlusTuning
     // 충격파 앞머리가 지나간 뒤 폭발이 터지기까지의 지연(초). 앞머리 뒤로 폭발이 차례로 남는 모습을 만든다.
     public const float ExplosionDelayMin = 0.15f;
     public const float ExplosionDelayMax = 0.25f;
+    public const float ExplosionScaleMin = 0.9f;
+    public const float ExplosionScaleMax = 1.1f;
     // 폭발 소리(전용 소형 폭발음 ShockWaveSmallExplosion_00/01을 조금 작게. DB 기본 음량은 예전 포자 폭발음과 같은 0.13).
     public const float ExplosionSoundVolume = 0.55f;
 

@@ -1096,6 +1096,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
         if (pictureSpriteMap.TryGetValue(_skillType, out Sprite sprite))
             return sprite;
 
+        if (NewGamePlusMode.IsActive) return abilityBuildVariantData?.NewGamePlusSkillDataBase?.NewGamePlusPictures?.Resolve(_skillType);
+
         return null;
     }
 
@@ -2031,6 +2033,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
     private bool ShouldUseUnlockToolTipValueText(SkillCommandType _type)
     {
+        if (NewGamePlusMode.IsActive && NGPlusSkillCommands.ShowsUnlockValue(_type)) return true;
+
         switch (_type)
         {
             case SkillCommandType.DroneCritical:

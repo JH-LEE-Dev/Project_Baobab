@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e9374a58acba8014c9fbbe9b619708df, type: 3}
   m_Name: SkillDataBase_NGPlus
   m_EditorClassIdentifier: Assembly-CSharp::SkillDataBase
+  ngPlusPictures: {fileID: 11400000, guid: f963f872a9f24da0814bf30bfb6eb168, type: 2}
   skills:
   - skillType: 216
     maxLevel: 1
@@ -156,7 +157,7 @@ MonoBehaviour:
         type: 3
         baseValue: 1500
         manualValues: []
-    prerequisiteSkills: dd000000e2000000
+    prerequisiteSkills: dd0000000d010000
   - skillType: 223
     maxLevel: 1
     cost:
@@ -571,7 +572,7 @@ MonoBehaviour:
         baseValue: 1
         manualValues: []
     prerequisiteSkills: e8000000
-  - skillType: 226
+  - skillType: 269
     maxLevel: 5
     cost:
       moneyCurve:
@@ -583,7 +584,7 @@ MonoBehaviour:
         baseValue: 0
         manualValues: []
     skillTypes:
-    - skillCommandType: 78
+    - skillCommandType: 143
       amountCurve:
         type: 3
         baseValue: 10
@@ -1810,7 +1811,7 @@ MonoBehaviour:
         baseValue: 5
         manualValues: []
     prerequisiteSkills: f8000000
-  - skillType: 250
+  - skillType: 266
     maxLevel: 5
     cost:
       moneyCurve:
@@ -1822,7 +1823,7 @@ MonoBehaviour:
         baseValue: 0
         manualValues: []
     skillTypes:
-    - skillCommandType: 78
+    - skillCommandType: 143
       amountCurve:
         type: 3
         baseValue: 6

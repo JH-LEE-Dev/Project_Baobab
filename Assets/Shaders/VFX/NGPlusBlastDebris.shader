@@ -74,6 +74,7 @@ Shader "Custom/VFX/NGPlusBlastDebris"
             float2 axisU, axisV;
             NGPlusQuadAxes(input.uv, input.worldPos, axisU, axisV);
             float ppu = _Ppu;
+            float blastScale = length(axisU) * ppu / 56.0;
             float2 cpx = NGPlusCenterPx(input.uv, input.worldPos, axisU, axisV, ppu);
             float2 rel = floor(input.worldPos * ppu) - cpx;
             float2 pc = rel + 0.5;
@@ -99,7 +100,7 @@ Shader "Custom/VFX/NGPlusBlastDebris"
                 float2 dirE = float2(cos(ang), sin(ang));
                 float speed = 60.0 + 60.0 * h2;
                 float dist = speed * (1.0 - exp(-6.0 * a)) / 6.0;
-                float2 p = floor(dirE * dist * float2(1.0, 0.8) + float2(0.0, 3.0 + 6.0 * a));
+                float2 p = floor((dirE * dist * float2(1.0, 0.8) + float2(0.0, 3.0 + 6.0 * a)) * blastScale);
                 float2 d = abs(rel - p);
                 float u = a / life;
                 if (u < 0.3 && h3 > 0.4)
@@ -130,7 +131,7 @@ Shader "Custom/VFX/NGPlusBlastDebris"
                 // 첫 포물선(높이 0이 되는 시각 T1) 뒤에는 높이 30%로 한 번 더 튄다.
                 float T1 = up / 352.0;
                 float height = a < T1 ? up * a - 176.0 * a * a : max(0.0, 0.3 * up * (a - T1) - 176.0 * (a - T1) * (a - T1));
-                float2 p = floor(outD * (6.0 + speed * min(a, 0.3)) + float2(0.0, height));
+                float2 p = floor((outD * (6.0 + speed * min(a, 0.3)) + float2(0.0, height)) * blastScale);
                 float2 d = rel - p;
                 if (d.x < 0.0 || d.y < 0.0 || d.x > 1.0 || d.y > 1.0) continue;
                 float u = a / life;
@@ -142,7 +143,7 @@ Shader "Custom/VFX/NGPlusBlastDebris"
             if (t < 0.22)
             {
                 float u = saturate(t / 0.12);
-                float ringR = 4.0 + 12.0 * (1.0 - (1.0 - u) * (1.0 - u));
+                float ringR = (4.0 + 12.0 * (1.0 - (1.0 - u) * (1.0 - u))) * blastScale;
                 float2 g = float2(pc.x, pc.y * 2.0);
                 float rho = length(g);
                 bool bStepX = abs(g.x) >= abs(g.y * 2.0);

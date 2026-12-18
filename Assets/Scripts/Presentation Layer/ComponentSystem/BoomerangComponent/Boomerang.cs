@@ -103,6 +103,7 @@ public class Boomerang : MonoBehaviour
     private float orbitTurns;
     private float orbitSecondsPerTurn;
     private float orbitTimer;
+    private NGPlusBoomerangContact ngPlusContact; // 닿는 순간 1회 타격 판정. LaunchOrbit에서만 만든다(일반 모드는 늘 null)
 
     // 발사자(Character)가 기록해 두는 추적 문맥. 완료 콜백(Action<Boomerang>)에서 클로저 없이 읽는다.
     public ITreeObj TargetTree { get; set; }
@@ -356,6 +357,8 @@ public class Boomerang : MonoBehaviour
         orbitSecondsPerTurn = Mathf.Max(0.05f, _secondsPerTurn);
         orbitTimer = 0f;
         phase = Phase.Orbit;
+        ngPlusContact = NGPlusBoomerangContact.Begin(ngPlusContact, _center.position, hitRadius, targetLayer.value, damage,
+            bCriticalEnabled, criticalChance, criticalDamageMul, finalAttackHealthRatio, burnStat, overheatSource, bPlayHaptic, GetHashCode());
     }
 
     // 나선 궤도: 바퀴 진행 0 → orbitTurns. 처음 OutTurns 동안 반지름 0 → R(작은 고리를 그리며 퍼짐), 마지막 InTurns 동안 R → 0(몸으로 들어옴).
@@ -369,6 +372,7 @@ public class Boomerang : MonoBehaviour
         }
 
         orbitTimer += Time.deltaTime;
+        orbitTimer = NGPlusBoomerangOrbit.WrapInfiniteTimer(orbitTimer, orbitTurns, orbitSecondsPerTurn);
         float turnPos = orbitTimer / orbitSecondsPerTurn;
         if (turnPos >= orbitTurns)
         {
@@ -377,6 +381,7 @@ public class Boomerang : MonoBehaviour
         }
 
         transform.position = orbitCenter.position + GetOrbitOffset(turnPos);
+        ngPlusContact.Tick(transform.position);
     }
 
     private Vector3 GetOrbitOffset(float _turnPos)
