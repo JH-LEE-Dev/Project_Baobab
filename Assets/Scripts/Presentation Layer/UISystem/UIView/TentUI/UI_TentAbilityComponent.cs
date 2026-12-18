@@ -2031,6 +2031,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
 
     private bool ShouldUseUnlockToolTipValueText(SkillCommandType _type)
     {
+        if (NewGamePlusMode.IsActive && NGPlusSkillCommands.ShowsUnlockValue(_type)) return true;
+
         switch (_type)
         {
             case SkillCommandType.DroneCritical:

@@ -167,6 +167,13 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public bool bDronePlusShockPulse { get; private set; } = false;
     public float dronePlusShockPulseRange { get; private set; } = 1.0f;
     private PercentAccumulator dronePlusShockPulseRangeAccum;
+    // 부메랑+ 궤도(SkillCommandType 142~144). 지속 시간·회전 속도는 배율(% 누적, 100 = 2배), 상시 회전은 켜짐 여부.
+    // 계산은 NGPlusBoomerangOrbit.
+    public float boomerangPlusOrbitDuration { get; private set; } = 1.0f;
+    private PercentAccumulator boomerangPlusOrbitDurationAccum;
+    public float boomerangPlusOrbitSpeed { get; private set; } = 1.0f;
+    private PercentAccumulator boomerangPlusOrbitSpeedAccum;
+    public bool bBoomerangPlusPermanentOrbit { get; private set; } = false;
 
     [Header("Axe - Drone")]
     public int droneCount = 0; // "드론" 스킬 레벨 = 던전 입장 시 캐릭터를 따라다니는 드론 개수 (0이면 미해금 상태로 소환되지 않음)
@@ -903,6 +910,18 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     {
         dronePlusShockPulseRange = dronePlusShockPulseRangeAccum.Add(dronePlusShockPulseRange, _amount);
     }
+
+    public void IncreaseBoomerangPlusOrbitDuration(float _amount)
+    {
+        boomerangPlusOrbitDuration = boomerangPlusOrbitDurationAccum.Add(boomerangPlusOrbitDuration, _amount);
+    }
+
+    public void IncreaseBoomerangPlusOrbitSpeed(float _amount)
+    {
+        boomerangPlusOrbitSpeed = boomerangPlusOrbitSpeedAccum.Add(boomerangPlusOrbitSpeed, _amount);
+    }
+
+    public void ActivateBoomerangPlusPermanentOrbit(bool _boolean) { bBoomerangPlusPermanentOrbit = _boolean; }
 
     public void IncreaseDroneRange(float _amount)
     {

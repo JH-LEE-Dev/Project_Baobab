@@ -1592,11 +1592,14 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         // 매번 같은 자리에서 나오지 않게 시작 각도를 황금각만큼 돌린다.
         orbitBoomerangPhase = Mathf.Repeat(orbitBoomerangPhase + 2.399963f, Mathf.PI * 2f);
         float step = Mathf.PI * 2f / _count;
+        // 지속 시간·회전 속도·상시 회전 특성 반영(상시 회전이면 바퀴 수가 무한이라 돌아오지 않는다).
+        float secondsPerTurn = NGPlusBoomerangOrbit.GetSecondsPerTurn(statComponent);
+        float turns = NGPlusBoomerangOrbit.GetTurns(statComponent, secondsPerTurn);
 
         for (int i = 0; i < _count; i++)
         {
             Boomerang b = boomerangCreator.ThrowOrbitBoomerang(transform, orbitBoomerangPhase + step * i,
-                NGPlusTuning.BoomerangOrbitRadius, NGPlusTuning.BoomerangOrbitTurns, NGPlusTuning.BoomerangOrbitSecondsPerTurn,
+                NGPlusTuning.BoomerangOrbitRadius, turns, secondsPerTurn,
                 onOrbitBoomerangFinishedHandler, bIsOverheat, overheatComponent);
             if (b == null) continue;
 
