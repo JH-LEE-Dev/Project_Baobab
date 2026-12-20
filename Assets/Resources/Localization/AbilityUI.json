@@ -9814,8 +9814,8 @@
             "cs": "",
             "ind": "",
             "vi": "",
-            "enumType": "",
-            "enumValue": ""
+            "enumType": "SkillCommandType",
+            "enumValue": "BoomerangPlusOrbitSpeed"
         }
     ]
 }

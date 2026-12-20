@@ -32,13 +32,27 @@ public class UI_ResultLogRow : MonoBehaviour
     [SerializeField] private List<LogSpriteMapping> logSpriteMappings = new List<LogSpriteMapping>();
     [SerializeField] private List<LootSpriteMapping> lootSpriteMappings = new List<LootSpriteMapping>();
 
-    public void Initialize()
+    private Image renderedIcon;
+    private CanvasGroup rowFade;
+    private CanvasGroup iconFade;
+
+    public void Initialize(Transform iconLayer)
     {
         if (logImage == null)
             logImage = GetComponentInChildren<Image>(true);
 
         if (countFont == null)
             countFont = GetComponentInChildren<CurrencyFontHUD>(true);
+
+        if (logImage != null && iconLayer != null)
+        {
+            renderedIcon = Instantiate(logImage, iconLayer);
+            renderedIcon.raycastTarget = false;
+            renderedIcon.gameObject.SetActive(false);
+            logImage.enabled = false;
+            rowFade = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
+            iconFade = renderedIcon.gameObject.AddComponent<CanvasGroup>();
+        }
 
         if (countFont != null)
         {
@@ -47,6 +61,29 @@ public class UI_ResultLogRow : MonoBehaviour
         }
 
         gameObject.SetActive(false);
+    }
+
+    private void LateUpdate()
+    {
+        if (renderedIcon == null || !renderedIcon.enabled)
+            return;
+
+        renderedIcon.rectTransform.position = logImage.rectTransform.position;
+        renderedIcon.rectTransform.rotation = logImage.rectTransform.rotation;
+        iconFade.alpha = rowFade.alpha;
+        renderedIcon.gameObject.SetActive(true);
+    }
+
+    private void OnDisable()
+    {
+        if (renderedIcon != null)
+            renderedIcon.gameObject.SetActive(false);
+    }
+
+    private void OnDestroy()
+    {
+        if (renderedIcon != null)
+            Destroy(renderedIcon.gameObject);
     }
 
     public void SetData(TreeType treeType, LogState logState, int count)
@@ -74,11 +111,12 @@ public class UI_ResultLogRow : MonoBehaviour
 
     private void SetItemData(Sprite sprite, long count, bool showCount, Vector2 iconSize)
     {
-        if (logImage != null)
+        Image icon = renderedIcon != null ? renderedIcon : logImage;
+        if (icon != null)
         {
-            logImage.sprite = sprite;
-            logImage.enabled = sprite != null;
-            logImage.rectTransform.sizeDelta = iconSize;
+            icon.sprite = sprite;
+            icon.enabled = sprite != null;
+            icon.rectTransform.sizeDelta = iconSize;
         }
 
         if (countFont != null)

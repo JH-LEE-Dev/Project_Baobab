@@ -12,7 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e9374a58acba8014c9fbbe9b619708df, type: 3}
   m_Name: SkillDataBase_NGPlus
   m_EditorClassIdentifier: Assembly-CSharp::SkillDataBase
-  ngPlusPictures: {fileID: 11400000, guid: f963f872a9f24da0814bf30bfb6eb168, type: 2}
   skills:
   - skillType: 216
     maxLevel: 1
@@ -2322,7 +2321,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 2000
+        baseValue: 5000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2422,7 +2421,7 @@ MonoBehaviour:
     - skillCommandType: 4
       amountCurve:
         type: 3
-        baseValue: 300
+        baseValue: 500
         manualValues: []
     prerequisiteSkills: 08000000
   - skillType: 12
@@ -2574,7 +2573,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 6000
+        baseValue: 15000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2650,7 +2649,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 1500
+        baseValue: 2000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2668,7 +2667,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 40000
+        baseValue: 50000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2794,7 +2793,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 15000
+        baseValue: 30000
         manualValues:
         - 30000
         - 50000
@@ -2979,7 +2978,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 12000
+        baseValue: 25000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2997,7 +2996,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 250000
+        baseValue: 500000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3022,11 +3021,11 @@ MonoBehaviour:
         - 10000
         - 12500
         - 15000
-        - 17500
         - 20000
-        - 22500
         - 25000
         - 30000
+        - 35000
+        - 40000
       carrotCurve:
         type: 3
         baseValue: 0
@@ -3061,7 +3060,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 6000
+        baseValue: 15000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3071,7 +3070,7 @@ MonoBehaviour:
     - skillCommandType: 4
       amountCurve:
         type: 3
-        baseValue: 800
+        baseValue: 1500
         manualValues: []
     prerequisiteSkills: 09000000
   - skillType: 64
@@ -3133,7 +3132,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 15000
+        baseValue: 20000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3151,7 +3150,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 15000
+        baseValue: 25000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3169,7 +3168,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 70000
+        baseValue: 100000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3187,7 +3186,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 20000
+        baseValue: 30000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3205,7 +3204,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 25000
+        baseValue: 30000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3390,7 +3389,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 750000
+        baseValue: 1000000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3400,7 +3399,7 @@ MonoBehaviour:
     - skillCommandType: 9
       amountCurve:
         type: 3
-        baseValue: 200
+        baseValue: 300
         manualValues: []
     prerequisiteSkills: 3b0000003a000000
   - skillType: 97
@@ -3408,7 +3407,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 15000000
+        baseValue: 20000000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3418,7 +3417,7 @@ MonoBehaviour:
     - skillCommandType: 9
       amountCurve:
         type: 3
-        baseValue: 2000
+        baseValue: 3000
         manualValues: []
     prerequisiteSkills: 60000000
   - skillType: 98
@@ -3580,7 +3579,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 600000
+        baseValue: 500000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3724,7 +3723,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 2000
+        baseValue: 3000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3788,3 +3787,4 @@ MonoBehaviour:
         baseValue: 50
         manualValues: []
     prerequisiteSkills: 
+  ngPlusPictures: {fileID: 11400000, guid: f963f872a9f24da0814bf30bfb6eb168, type: 2}
