@@ -33,8 +33,9 @@ public class UI_ResultLogRow : MonoBehaviour
     [SerializeField] private List<LootSpriteMapping> lootSpriteMappings = new List<LootSpriteMapping>();
 
     private Image renderedIcon;
-    private CanvasGroup rowFade;
     private CanvasGroup iconFade;
+
+    public CanvasGroup FadeGroup { get; private set; }
 
     public void Initialize(Transform iconLayer)
     {
@@ -44,13 +45,16 @@ public class UI_ResultLogRow : MonoBehaviour
         if (countFont == null)
             countFont = GetComponentInChildren<CurrencyFontHUD>(true);
 
+        FadeGroup = GetComponent<CanvasGroup>();
+        if (FadeGroup == null)
+            FadeGroup = gameObject.AddComponent<CanvasGroup>();
+
         if (logImage != null && iconLayer != null)
         {
             renderedIcon = Instantiate(logImage, iconLayer);
             renderedIcon.raycastTarget = false;
             renderedIcon.gameObject.SetActive(false);
             logImage.enabled = false;
-            rowFade = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
             iconFade = renderedIcon.gameObject.AddComponent<CanvasGroup>();
         }
 
@@ -63,14 +67,14 @@ public class UI_ResultLogRow : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    private void LateUpdate()
+    public void SyncIcon()
     {
-        if (renderedIcon == null || !renderedIcon.enabled)
+        if (renderedIcon == null || !renderedIcon.enabled || !isActiveAndEnabled)
             return;
 
         renderedIcon.rectTransform.position = logImage.rectTransform.position;
         renderedIcon.rectTransform.rotation = logImage.rectTransform.rotation;
-        iconFade.alpha = rowFade.alpha;
+        iconFade.alpha = FadeGroup.alpha;
         renderedIcon.gameObject.SetActive(true);
     }
 
@@ -117,6 +121,7 @@ public class UI_ResultLogRow : MonoBehaviour
             icon.sprite = sprite;
             icon.enabled = sprite != null;
             icon.rectTransform.sizeDelta = iconSize;
+            SyncIcon();
         }
 
         if (countFont != null)
