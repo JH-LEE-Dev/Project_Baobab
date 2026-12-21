@@ -78,6 +78,8 @@ public class UI_TentAbilityComponent : MonoBehaviour
     private int pendingWheelNotchFrame = -1;
 
     private float viewShakeElapsed;
+    // 흔들림을 걸 때 읽은 옵션 카메라 흔들림 비율(0~1). 흔들리는 도중 옵션이 바뀌어도 이번 흔들림은 같은 비율로 끝낸다.
+    private float viewShakeOptionScale = 1f;
     private float closeFadeElapsed;
     private float openingZoomElapsed;
     private float circleRevealElapsed;
@@ -3791,6 +3793,16 @@ public class UI_TentAbilityComponent : MonoBehaviour
             return;
 
         StopViewShake();
+
+        // 게임 카메라 흔들림(CameraMoveController.ShakeCamera)과 같이 옵션의 카메라 흔들림 비율을 곱한다.
+        // 기본값이 SLIDER_MAX라 옵션을 건드리지 않은 유저에게는 기존과 같은 세기로 보인다.
+        // 0%면 흔들림을 아예 걸지 않는다(0 세기로 돌리면 매 프레임 컬링 재계산·노드 보정만 돈다).
+        viewShakeOptionScale = SettingsManager.HasInstance
+            ? SettingsManager.Instance.Current.cameraShake / SettingsData.SLIDER_MAX
+            : 1f;
+        if (viewShakeOptionScale <= 0f)
+            return;
+
         isViewShaking = true;
         viewShakeElapsed = 0f;
     }
@@ -3803,7 +3815,7 @@ public class UI_TentAbilityComponent : MonoBehaviour
         viewShakeElapsed += Time.unscaledDeltaTime;
         float duration = Mathf.Max(viewShakeDuration, 0.0001f);
         float progress = Mathf.Clamp01(viewShakeElapsed / duration);
-        float strength = viewShakeStrength * (1f - progress);
+        float strength = viewShakeStrength * viewShakeOptionScale * (1f - progress);
         float time = viewShakeElapsed * viewShakeFrequency;
         float x = Mathf.Sin(time) * strength;
         float y = Mathf.Sin(time * 1.7f + 0.8f) * strength * viewShakeVerticalRatio;
