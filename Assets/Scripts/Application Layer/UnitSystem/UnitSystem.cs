@@ -260,7 +260,14 @@ public class UnitSystem
     {
         using var _profile = PickupProfilerMarkers.UnitItemAcquired.Auto();
 
-        inventoryManager.ItemAcquired(itemAcquiredSignal.item);
+        // 자동 적재 2로 보내는 중 가방이 막혀 상자로 바로 보내기로 한 원목(OffroadContainer.TryReserveDirectPickup)은 가방에 넣지 않고
+        // 상자가 맡는다(가방 -> 상자 전송과 같은 간격으로 날아간다). 그 밖의 원목은 예전처럼 가방에 담는다. 줍는 소리·튕김·번쩍임은 어느 쪽이든 같다.
+        bool bSentToContainer = itemAcquiredSignal.item is LogItem logItem && offroadContainer.TryHoldDirectPickup(logItem);
+        if (!bSentToContainer)
+        {
+            inventoryManager.ItemAcquired(itemAcquiredSignal.item);
+        }
+
         Sound.PlayUI(SoundID.GetItem);
         unitSpawner.character.PlayItemAcquireBounce();
         unitSpawner.character.PlayItemAcquireFlash();
@@ -596,6 +603,10 @@ public class UnitSystem
 
     private void GameEnd()
     {
+        // 쓰러진 뒤에도 마저 상자로 보내는 직행 줍기 원목(OffroadContainer.TryHoldDirectPickup)이 아직 손이나 공중에 있으면,
+        // 결과창이 상자 내용을 읽기 전에 데이터를 먼저 넣는다. 직행 원목이 없었으면 아무 일도 하지 않는다.
+        offroadContainer.CommitDirectPickupsForResult();
+
         signalHub.Publish(new GameEndSignal());
     }
 

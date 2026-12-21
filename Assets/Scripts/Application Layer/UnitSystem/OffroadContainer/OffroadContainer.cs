@@ -176,6 +176,9 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
 
         // 인벤토리 교체가 "지금 상자로 꺼내 옮기는 중인 가방 슬롯"을 버리지 않도록 같은 집합을 보게 한다.
         characterInventoryManager?.RegisterExternallyLockedSlots(transferringSlots);
+
+        // 자동 적재 2로 보내는 중 가방이 막혔을 때, 상자에 자리가 있는 원목은 가방을 거치지 않고 받는다(직행 줍기).
+        characterInventoryManager?.RegisterDirectPickupReserver(TryReserveDirectPickup);
         inputManager = _inputManager;
 
         logItemPoolManager = GetComponent<LogItemPoolingManager>();
@@ -235,6 +238,7 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
         UpdateContainerState(Time.deltaTime);
         UpdateLogSwapState(Time.deltaTime);
         UpdateAutoLoad(Time.deltaTime);
+        PruneDirectPickups();
         UpdateRemoteLogTransport(Time.deltaTime);
     }
 
@@ -459,6 +463,9 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
             CommitFlyingItemData(flyingData);
             committedFlyingItems.Add(flyingData);
         }
+
+        // 직행 줍기로 손에 들고 아직 쏘지 못한 원목도 같은 이유로 데이터만 먼저 넣는다(연출은 간격대로 이어진다).
+        CommitDirectHandNow();
     }
 
     /// <summary>
@@ -598,6 +605,8 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
         transferringSlots.Clear();
         bIsInteracting = false;
         autoLoadCheckTimer = 0f;
+        directPickups.Clear();
+        ClearDirectHand();
         SetAutoLoadAreaActive(false);
         StopRemoteTransfer();
         remoteTransportCheckTimer = 0f;
@@ -682,8 +691,9 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
                 yield return null;
             }
 
-            // 한 슬롯이 비워진 시점에 키 입력을 뗀 상태라면 중단(자동 적재 중이면 계속 담는다)
-            if (!bIsInteracting && !IsAutoLoading())
+            // 한 슬롯이 비워진 시점에 키 입력을 뗀 상태라면 중단(자동 적재 중이면 계속 담는다).
+            // 직행 줍기로 손에 든 원목이 남아 있으면 자동 적재가 꺼진 뒤(쓰러짐·귀환 확정)에도 그것은 마저 보낸다.
+            if (!bIsInteracting && !IsAutoLoading() && !HasDirectHandSlotToSend())
             {
                 break;
             }
@@ -693,6 +703,15 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
 
     private bool TryTransferOneSlot()
     {
+        // 직행 줍기로 손에 든 원목(directHandSlots)을 가방 칸과 같은 루틴으로 먼저 보낸다. 상자 자리를 약속받고 주운 것이라
+        // 가방 칸보다 앞서고, 캐릭터가 쓰러진 뒤에도 보낸다(아래 CanTransferWithCharacter를 거치지 않는다). 손이 비어 있으면 예전과 같다.
+        if (TryFindDirectHandSlotToSend(out InventorySlot handSlot))
+        {
+            StartCoroutine(TransferOneSlotVisualRoutine(handSlot, false));
+            lastTransferTime = Time.time;
+            return true;
+        }
+
         if (!CanTransferWithCharacter() || characterInventory == null) return false;
 
         if (bInTown)
@@ -859,12 +878,15 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
         // 이 상자의 슬롯을 비우는 방향인지(꺼내기·원격 운반). 아니면 가방 -> 상자 넣기다.
         bool bFromContainer = _toCharacter || null != _toRemoteTarget;
 
+        // 직행 줍기로 주워 손에 든 칸(directHandSlots)인지. 가방 칸과 같은 간격·묶음·비행으로 나가고, 가방 UI에 얽힌 알림만 뺀다.
+        bool bDirectHand = !bFromContainer && IsDirectHandSlot(_sourceSlot);
+
         try
         {
             LogItemData sourceData = _sourceSlot.itemData as LogItemData;
             int countToTransfer = _sourceSlot.count;
 
-            if (!bFromContainer && countToTransfer > 0)
+            if (!bFromContainer && !bDirectHand && countToTransfer > 0)
             {
                 ItemTransferToContainerEvent?.Invoke();
             }
@@ -914,7 +936,11 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
                     // 남고, 이미 발사된 것은 그대로 착지한다. (E 전송은 이 모드에서 없으므로 일반 E 전송 동작은 바뀌지 않는다)
                     // 자동 적재 2는 휴식 범위가 없어도(IsInteractionDisabled가 false) 상자 사정권 밖에서 돌므로, 사정권 밖이면 같은 판정으로
                     // 멈춘다(사망·탈진·귀환 경고). 상자 사정권 안이면 E 전송과 같이 둔다.
-                    if (!bFromContainer && !IsAutoLoading() && (IsInteractionDisabled || (bAutoLoadAnywhere && !bCanInteract))) { bStopTransfer = bLead; break; }
+                    if (!bFromContainer && !bDirectHand && !IsAutoLoading() && (IsInteractionDisabled || (bAutoLoadAnywhere && !bCanInteract))) { bStopTransfer = bLead; break; }
+
+                    // 손에 든 칸은 이미 주워 상자 자리까지 약속받은 원목이라, 캐릭터가 쓰러지거나 귀환이 확정돼도 끝까지 보낸다.
+                    // 귀환 경고창이 떠 있는 동안만 쉰다(날아가던 원목도 멈춰 있다 - PauseAllFlyingItems).
+                    if (bDirectHand && bFlyingPaused) { bStopTransfer = bLead; break; }
 
                     if (null != _toRemoteTarget)
                     {
@@ -948,10 +974,12 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
                     }
                     else
                     {
-                        if (!CanAddItemByData(sourceData)) { bStopTransfer = bLead; break; }
+                        // 손에 든 칸의 데이터를 이미 상자에 넣었으면(결과창 직전 - CommitDirectHandNow) 남은 것은 연출뿐이라 자리를 묻지 않는다.
+                        bool bVisualOnly = bDirectHand && bDirectHandCommitted;
+                        if (!bVisualOnly && !CanAddItemByData(sourceData)) { bStopTransfer = bLead; break; }
                     }
 
-                    LaunchSlotItem(_sourceSlot, sourceData, _toCharacter, burstIndex, burstCount);
+                    LaunchSlotItem(_sourceSlot, sourceData, _toCharacter, burstIndex, burstCount, bDirectHand);
                 }
 
                 if (bStopTransfer) break;
@@ -965,6 +993,11 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
                 {
                     ItemDeleted(_sourceSlot);
                     ContainerUpdatedEvent?.Invoke();
+                }
+                else if (bDirectHand)
+                {
+                    // 손에 든 칸은 가방 칸이 아니다 - 가방 쪽 정리(ItemDeleted) 없이 칸만 비운다.
+                    _sourceSlot.Setup(null, 0);
                 }
                 else
                 {
@@ -991,12 +1024,20 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
     /// 궤적 무작위 값(옆으로 휘는 정도, 높이)은 범위를 묶음 개수만큼 나눠 원목끼리 겹쳐 보이지 않게 한다.
     /// 묶음이 1개면 예전 한 개 발사와 같은 순서로 같은 무작위 함수를 부른다.
     /// </summary>
-    private void LaunchSlotItem(InventorySlot _sourceSlot, LogItemData _sourceData, bool _toCharacter, int _burstIndex, int _burstCount)
+    /// <param name="_bDirectHand">직행 줍기로 손에 든 칸(directHandSlots)에서 나가는 원목인지. 가방 칸이 아니라 가방 UI 알림을 내지 않는다.</param>
+    private void LaunchSlotItem(InventorySlot _sourceSlot, LogItemData _sourceData, bool _toCharacter, int _burstIndex, int _burstCount,
+        bool _bDirectHand = false)
     {
         bool bLead = _burstIndex == 0;
         // 자동 적재 2로 휴식 범위·상자 사정권 밖에서, 화면 밖 상자로 보내는 원목. 줍는 소리 바로 뒤에 발사 소리가 겹치지 않게 발사 효과음을 내지 않고,
         // 착지 때 흔들림·진동도 내지 않는다(PlayArrivalFeedback).
-        bool bFarAutoLoad = !_toCharacter && IsFarAutoLoading();
+        // 손에 든 칸은 캐릭터가 쓰러진 뒤에도 나가는데, 그때는 자동 적재가 꺼져 IsFarAutoLoading이 false다 - 같은 기준을 따로 본다.
+        bool bFarAutoLoad = !_toCharacter && (IsFarAutoLoading() || (_bDirectHand && IsFarDirectHandLaunch()));
+
+        if (_bDirectHand && !IsAutoLoading())
+        {
+            bDirectHandSentAfterRunEnd = true;
+        }
 
         LogState takenState = _sourceSlot.TakeOneItem();
         if (bLead && !bFarAutoLoad)
@@ -1006,7 +1047,7 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
 
         if (!_toCharacter)
         {
-            if (characterInventoryManager != null)
+            if (!_bDirectHand && characterInventoryManager != null)
             {
                 characterInventoryManager.ItemRemoved();
             }
@@ -1016,8 +1057,21 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
             // 같은 빈 슬롯을 이중으로 예약하는 것을 막아준다.
         }
 
+        // 손에 든 칸의 데이터를 이미 상자에 넣었으면(결과창 직전 - CommitDirectHandNow) 이 원목은 연출만 한다.
+        LaunchLogFlight(_sourceData.treeType, takenState, _toCharacter, _burstIndex, _burstCount, !bLead, bFarAutoLoad,
+            _bDirectHand && bDirectHandCommitted);
+    }
+
+    /// <summary>
+    /// 원목 한 개를 캐릭터와 상자 사이로 날려 보낸다(비행 연출 + flyingItems 등록). 슬롯에서 꺼내는 일과 발사 효과음은 부른 쪽이 한다.
+    /// _burstIndex/_burstCount는 궤적 무작위 값을 묶음 안에서 나누는 데만 쓴다(1개면 예전 한 개 발사와 같은 무작위 값이다).
+    /// _bAlreadyCommitted면 데이터는 이미 목적지에 들어간 것이라 착지 때 피드백만 낸다(committedFlyingItems).
+    /// </summary>
+    private void LaunchLogFlight(TreeType _treeType, LogState _logState, bool _toCharacter, int _burstIndex, int _burstCount,
+        bool _bMuteFeedback, bool _bFarAutoLoad, bool _bAlreadyCommitted = false)
+    {
         // GetLogItem(LogItemData)는 treeType/logState만 읽으므로 임시 LogItemData를 만들지 않고 값 오버로드를 쓴다.
-        LogItem flyingItem = logItemPoolManager.GetLogItem(_sourceData.treeType, takenState);
+        LogItem flyingItem = logItemPoolManager.GetLogItem(_treeType, _logState);
         flyingItem.SetFlyingItemSortingLayer();
         flyingItem.IsDropItem(false);
         flyingItem.spriteRenderer.sortingOrder = 100;
@@ -1057,7 +1111,16 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
             flyingItem.ContainerTransferLaunch(start, end, TransferBurstPacer.Range(0.8f, 1.2f, heightIndex, _burstCount), UnityEngine.Random.Range(0.5f, 0.5f), trajectoryJitter, rotationSpeed);
         }
 
-        flyingItems.Add(new FlyingTransferItem { item = flyingItem, toCharacter = _toCharacter, fromCharacter = !_toCharacter, bMuteFeedback = !bLead, bFarAutoLoad = bFarAutoLoad });
+        FlyingTransferItem flyingData = new FlyingTransferItem { item = flyingItem, toCharacter = _toCharacter, fromCharacter = !_toCharacter, bMuteFeedback = _bMuteFeedback, bFarAutoLoad = _bFarAutoLoad };
+
+        if (_bAlreadyCommitted)
+        {
+            committedFlyingItems.Add(flyingData);
+        }
+        else
+        {
+            flyingItems.Add(flyingData);
+        }
     }
 
     // 컨테이너/캐릭터 슬롯과 마찬가지로, 캐릭터의 인벤토리도 착지 시점 커밋이라 "빈 슬롯 쟁탈전"
@@ -1695,6 +1758,11 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
         bRemoteWasParked = false;
         bAutoLoadStarted = false;
 
+        // 맵이 바뀌면 이전 맵에서 빨려오던 원목은 사라진다 - 직행 줍기 예약이 남아 상자 여유를 잡아먹지 않게 비운다.
+        // 손에 든 원목은 결과창 직전에 이미 상자에 들어갔다(CommitDirectHandNow) - 남은 연출분만 치운다.
+        directPickups.Clear();
+        ClearDirectHand();
+
         // 자동 적재 모드(던전 전용) 여부가 바뀌었을 수 있다 - E 상호작용 가능 여부를 다시 맞춘다.
         UpdateInteractState();
     }
@@ -2012,6 +2080,10 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
     public bool CanAddItemByData(ItemData _sourceData)
     {
         if (!(_sourceData is LogItemData logSource)) return false;
+
+        // 직행 줍기로 캐릭터에게 빨려오는 중이거나 주워서 손에 든 원목이 있으면 그 몫까지 센다. 없으면(특성이 없거나
+        // 가방이 막히지 않은 평소) 아래 계산 그대로다.
+        if (directPickups.Count > 0 || HasUncommittedDirectHand()) return CanAddItemByDataWithDirectPickups(logSource);
 
         int matchingExistingSpace = 0;
         int emptySlotCount = 0;
@@ -2493,6 +2565,10 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
         // 제안은 최대 1초쯤 늦게 뜰 뿐 사라지지 않는다.
         if (HasItemsFlyingIntoContainer()) return false;
 
+        // 직행 줍기로 캐릭터에게 빨려오는 중이거나 주워서 손에 든 원목도 곧 상자로 날아온다 - 위와 같은 이유로 그동안은
+        // 제안하지 않는다. (발사된 뒤로는 flyingItems에 들어가 위 판정이 맡는다. 직행 원목이 없으면 이전과 같다)
+        if (HasLiveDirectPickup() || HasUncommittedDirectHand()) return false;
+
         var charSlots = characterInventory.inventorySlots;
         int charSlotCount = Mathf.Min(characterInventory.currentSlotCnt, charSlots.Count);
 
@@ -2771,6 +2847,9 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
 
     private bool HasAnyItemToTransfer()
     {
+        // TryTransferOneSlot과 같은 순서: 직행 줍기로 손에 든 원목이 먼저다.
+        if (HasDirectHandSlotToSend()) return true;
+
         if (!CanTransferWithCharacter() || characterInventory == null) return false;
 
         if (bInTown)
@@ -3056,6 +3135,12 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
     {
         if (!bAutoLoadAnywhere || bCanInteract || IsInAutoLoadRestArea() || !IsAutoLoading()) return false;
 
+        return IsContainerOffScreen();
+    }
+
+    /// <summary>상자가 화면 밖에 있는지(IsFarAutoLoading의 화면 판정).</summary>
+    private bool IsContainerOffScreen()
+    {
         if (cachedViewCamera == null || !cachedViewCamera.isActiveAndEnabled) cachedViewCamera = Camera.main;
         if (cachedViewCamera == null) return false;
 
@@ -3102,7 +3187,8 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
         // 상자 UI·가방은 휴식 범위에서만 연다(자동 적재 2로 전송이 어디서든 돌아도 같다).
         SetAutoLoadAreaActive(IsInAutoLoadRestArea());
 
-        if (transferCoroutine != null || !IsAutoLoading())
+        // 직행 줍기로 손에 든 원목이 남아 있으면 자동 적재가 꺼진 뒤(쓰러짐·귀환 확정)에도 그것을 마저 보내도록 전송을 다시 건다.
+        if (transferCoroutine != null || !(IsAutoLoading() || HasDirectHandSlotToSend()))
         {
             autoLoadCheckTimer = 0f;
             return;
@@ -3116,6 +3202,452 @@ public class OffroadContainer : MonoBehaviour, IInventory, IOffroadContainerCH, 
         {
             transferCoroutine = StartCoroutine(TransferAllItemsRoutine());
         }
+    }
+
+    // ── 자동 적재 2: 가방을 거치지 않는 직행 줍기 ──
+    //
+    // 자동 적재는 바닥 -> 가방 -> 상자로만 흐른다. 가방의 모든 칸이 상자가 더 받지 못하는 원목으로 차면 그 통로가 막혀,
+    // 상자에 자리가 있는 원목도 줍지 못한다(상자의 황금 칸은 덜 찼는데 가방은 일반 원목으로 가득 찬 경우). 손해인 교체는
+    // 제안되지 않고 가방의 원목은 상자에 갈 곳이 없어, 유저가 풀 방법이 없다.
+    //
+    // 그때만 가방이 거절한 원목을 대신 받아 준다(TryReserveDirectPickup - InventoryManager.CanAcquired의 거절 갈래에서 묻는다).
+    // 원목은 평소와 똑같이 캐릭터에게 빨려오고, 닿는 순간 가방 칸 대신 "손에 든 칸"(directHandSlots)에 담긴다
+    // (TryHoldDirectPickup - UnitSystem.ItemAcquired가 부른다). 손에 든 칸은 가방 칸과 같은 전송 루틴이 비운다
+    // (TryTransferOneSlot -> TransferOneSlotVisualRoutine) - 그래서 발사 간격·묶음·효과음·비행이 가방 -> 상자 전송과 같다.
+    // 가방 UI에는 보이지 않고, 상자 자리를 약속받고 주운 것이라 캐릭터가 쓰러지거나 귀환이 확정돼도 유실되지 않고 끝까지 간다.
+    //
+    // 조건이 "가방에 상자로 넘길 수 있는 칸이 하나도 없다"라서, 가방이 차례로 비워지는 평소 흐름에서는 열리지 않는다
+    // (전송 간격·가방 칸 수가 뜻을 잃지 않는다). 자동 적재 2(bAutoLoadAnywhere)가 있을 때만 연다 - 특성이 없거나
+    // 자동 적재 1만 있으면 아무 일도 하지 않는다.
+
+    // 직행 줍기를 약속받고 캐릭터에게 빨려오는 중인 원목. 이 원목들의 자리는 상자 여유 계산에서 미리 뺀다
+    // (CanAddItemByDataWithDirectPickups) - 안 빼면 68자리에 100개가 달려들고, 가방 전송이 같은 자리를 또 약속받는다.
+    private readonly List<LogItem> directPickups = new List<LogItem>(32);
+
+    // 직행 줍기로 주워 상자로 쏘기를 기다리는 원목(종류마다 한 칸, 개수 제한 없음). 가방 칸이 아니며 빈 칸은 다시 쓴다.
+    // 이 원목들의 자리도 상자 여유 계산에서 미리 뺀다.
+    private readonly List<InventorySlot> directHandSlots = new List<InventorySlot>(4);
+
+    // 손에 든 원목의 데이터를 이미 상자에 넣었는지(결과창 직전 - CommitDirectHandNow). 그 뒤로 손에 남은 것은 연출분이다.
+    private bool bDirectHandCommitted = false;
+
+    // 자동 적재가 꺼진 뒤(쓰러짐·귀환 확정)에 손에 든 원목을 쏜 적이 있는지. 그 원목은 결과창이 뜰 때 아직 날고 있을 수 있다.
+    private bool bDirectHandSentAfterRunEnd = false;
+
+    // 감지 틱 묶음(LogAcquireBatch) 하나가 도는 동안은 가방·상자 슬롯과 전송 상태가 바뀌지 않으므로, 가방이 막혔는지는
+    // 묶음마다 한 번만 따진다. 흡입 반경이 화면 전체면 한 틱에 거절된 원목 수백 개가 차례로 묻는다.
+    private int directGateBatchId = -1;
+    private bool bDirectGateOpen = false;
+
+    // 이 묶음에서 "상자에 자리 없음"으로 답한 종류(LogKind 인덱스 -> 묶음 번호). 묶음 안에서 상자 여유는 예약이 늘어
+    // 줄기만 하므로, 한 번 거절한 종류는 그 묶음이 끝날 때까지 다시 계산하지 않는다.
+    private readonly int[] directRefusedBatchId = new int[LogKind.COUNT];
+
+    // CanAddItemByData에 종류를 넘기기 위한 재사용 버퍼.
+    private readonly LogItemData directPickupProbe = new LogItemData();
+
+    // CanAddItemByDataWithDirectPickups의 재사용 버퍼(LogKind 인덱스 기준).
+    private readonly int[] pendingDepositByKind = new int[LogKind.COUNT];
+    private readonly int[] slotSpaceByKind = new int[LogKind.COUNT];
+
+    /// <summary>
+    /// 가방이 받지 못한 이 원목을 가방을 거치지 않고 상자로 받아 줄 수 있는지. true면 자리를 예약하고, 원목이 캐릭터에
+    /// 닿을 때 TryHoldDirectPickup이 손에 든 칸에 담아 상자로 보낸다.
+    /// </summary>
+    private bool TryReserveDirectPickup(LogItem _item)
+    {
+        if (_item == null || _item.itemType != ItemType.Log) return false;
+        // 자동 적재 2(던전 어디서든)에서만 연다. 자동 적재 1만 있으면 휴식 범위 안에서도 열지 않는다.
+        if (bInTown || characterInventory == null || !bAutoLoadAnywhere || !IsAutoLoading()) return false;
+
+        int kind = LogKind.Index(_item.treeType, _item.logState);
+        if (kind < 0) return false;
+
+        bool bInBatch = LogAcquireBatch.IsActive;
+        int batchId = LogAcquireBatch.Id;
+
+        if (!bInBatch || directGateBatchId != batchId)
+        {
+            directGateBatchId = bInBatch ? batchId : -1;
+            bDirectGateOpen = IsCharacterInventoryJammed();
+        }
+
+        if (!bDirectGateOpen) return false;
+        if (bInBatch && directRefusedBatchId[kind] == batchId) return false;
+
+        directPickupProbe.itemType = ItemType.Log;
+        directPickupProbe.treeType = _item.treeType;
+        directPickupProbe.logState = _item.logState;
+
+        if (!CanAddItemByData(directPickupProbe))
+        {
+            if (bInBatch) directRefusedBatchId[kind] = batchId;
+            return false;
+        }
+
+        directPickups.Add(_item);
+        return true;
+    }
+
+    /// <summary>
+    /// 가방이 상자로 가는 통로를 막고 있는지 - 빈 칸이 없고, 옮기는 중인 칸도 없고, 든 원목 중 상자가 받아 줄 것이 하나도 없다.
+    /// 하나라도 넘어갈 수 있으면 그 칸이 곧 비워져 평소 줍기가 이어지므로 막힌 것이 아니다.
+    /// 옮기는 중인지는 가방 칸만 본다 - 손에 든 칸(직행 원목)을 보내는 중인 것은 가방이 풀리는 것이 아니다.
+    /// </summary>
+    private bool IsCharacterInventoryJammed()
+    {
+        var charSlots = characterInventory.inventorySlots;
+        int slotCount = characterInventory.currentSlotCnt;
+        if (slotCount <= 0) return false;
+
+        for (int i = 0; i < slotCount; i++)
+        {
+            if (!(charSlots[i] is InventorySlot charSlot)) return false;
+            if (charSlot.itemData == null || charSlot.count <= 0) return false;
+            if (transferringSlots.Contains(charSlot)) return false;
+
+            // 원목이 아닌 것은 상자로 넘어가지 않는다 - 계속 칸을 차지한다.
+            if (!(charSlot.itemData is LogItemData logData)) continue;
+
+            if (CanAddItemByData(logData)) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// 캐릭터에 닿은 이 원목이 직행 줍기로 약속받은 것이면 가방에 넣지 않고 손에 든 칸에 담는다. 아니면 false(평소 줍기).
+    /// 담긴 원목은 가방 -> 상자 전송 루틴이 같은 간격으로 하나씩 쏜다. 줍는 순간의 소리·튕김·번쩍임은 부른 쪽이 평소대로 낸다.
+    /// </summary>
+    public bool TryHoldDirectPickup(LogItem _item)
+    {
+        if (directPickups.Count == 0 || _item == null) return false;
+
+        int index = -1;
+        for (int i = 0; i < directPickups.Count; i++)
+        {
+            if (ReferenceEquals(directPickups[i], _item))
+            {
+                index = i;
+                break;
+            }
+        }
+
+        if (index < 0) return false;
+
+        // 예약을 먼저 푼다 - 아래 여유 판정에서 이 원목 자신의 몫이 빠져야 한다.
+        directPickups.RemoveAt(index);
+
+        directPickupProbe.itemType = ItemType.Log;
+        directPickupProbe.treeType = _item.treeType;
+        directPickupProbe.logState = _item.logState;
+
+        // 예약해 둔 자리는 여유 계산에서 빠져 있었으므로 여기서 막히는 일은 없어야 한다. 그래도 막히면 평소 줍기로 돌려보낸다.
+        if (!bDirectHandCommitted && !CanAddItemByData(directPickupProbe)) return false;
+
+        InventorySlot handSlot = null;
+        for (int i = 0; i < directHandSlots.Count; i++)
+        {
+            if (directHandSlots[i].itemData is LogItemData heldData && heldData.treeType == _item.treeType && heldData.logState == _item.logState)
+            {
+                handSlot = directHandSlots[i];
+                break;
+            }
+        }
+
+        if (handSlot == null)
+        {
+            // 비어 있고 전송 루틴도 끝난 칸을 다시 쓴다(끝나는 중인 루틴이 붙든 칸에 다른 종류를 넣지 않는다).
+            for (int i = 0; i < directHandSlots.Count; i++)
+            {
+                if (directHandSlots[i].itemData == null && !transferringSlots.Contains(directHandSlots[i]))
+                {
+                    handSlot = directHandSlots[i];
+                    break;
+                }
+            }
+
+            if (handSlot == null)
+            {
+                handSlot = new InventorySlot();
+                directHandSlots.Add(handSlot);
+            }
+
+            LogItemData newData = new LogItemData();
+            newData.CopyFrom(_item);
+            handSlot.Setup(newData, 0);
+        }
+
+        handSlot.AddCountByState(_item.logState, _item.treeType);
+
+        // 결과창 직전 확정(CommitDirectHandNow)이 지난 뒤에 닿은 원목은 데이터를 바로 넣고 연출만 줄에 세운다.
+        if (bDirectHandCommitted)
+        {
+            CommitDirectHandLog(handSlot.itemData as LogItemData);
+        }
+
+        return true;
+    }
+
+    private bool IsDirectHandSlot(InventorySlot _slot)
+    {
+        return directHandSlots.Count > 0 && directHandSlots.Contains(_slot);
+    }
+
+    /// <summary>손에 든 원목 중 아직 상자에 데이터가 들어가지 않은 것이 있는지(상자 여유 계산·교체 제안이 그 자리를 비워 둔다).</summary>
+    private bool HasUncommittedDirectHand()
+    {
+        if (bDirectHandCommitted) return false;
+
+        for (int i = 0; i < directHandSlots.Count; i++)
+        {
+            if (directHandSlots[i].totalCount > 0) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 지금 쏠 수 있는 손에 든 칸을 고른다. 순서는 가방 칸과 같다(IsTransferredBefore: 보석 -> 개당 가치 -> 많이 쌓인 순).
+    /// 자동 적재가 꺼진 뒤(쓰러짐·귀환 확정)에도 고른다 - 귀환 경고창이 떠 있는 동안과 마을에서만 쉰다.
+    /// </summary>
+    private bool TryFindDirectHandSlotToSend(out InventorySlot _slot)
+    {
+        _slot = null;
+
+        if (directHandSlots.Count == 0 || bInTown || bFlyingPaused) return false;
+
+        LogItemData bestData = null;
+        long bestUnitValue = LogValue.NONE;
+        int bestCount = 0;
+
+        for (int i = 0; i < directHandSlots.Count; i++)
+        {
+            InventorySlot handSlot = directHandSlots[i];
+            if (!(handSlot.itemData is LogItemData handData) || handSlot.count <= 0) continue;
+            if (transferringSlots.Contains(handSlot)) continue;
+            if (!bDirectHandCommitted && !CanAddItemByData(handData)) continue;
+
+            long unitValue = LogValue.GetUnitValue(handData.treeType, handData.logState);
+
+            if (IsTransferredBefore(handData, unitValue, handSlot.count, bestData, bestUnitValue, bestCount))
+            {
+                _slot = handSlot;
+                bestData = handData;
+                bestUnitValue = unitValue;
+                bestCount = handSlot.count;
+            }
+        }
+
+        return _slot != null;
+    }
+
+    private bool HasDirectHandSlotToSend()
+    {
+        return TryFindDirectHandSlotToSend(out _);
+    }
+
+    /// <summary>
+    /// 손에 든 칸에서 나가는 원목이 "화면 밖 상자로 가는 먼 전송"인지. IsFarAutoLoading과 같은 기준인데 자동 적재가 켜져 있는지는
+    /// 보지 않는다 - 캐릭터가 쓰러진 뒤에 나가는 원목도 같은 연출(발사 효과음·착지 흔들림 없음)을 따르게 한다.
+    /// </summary>
+    private bool IsFarDirectHandLaunch()
+    {
+        if (bCanInteract) return false;
+        if (character != null && character.pHealthComponent != null && character.pHealthComponent.IsInRestArea) return false;
+
+        return IsContainerOffScreen();
+    }
+
+    /// <summary>
+    /// 손에 든 원목의 데이터를 지금 전부 상자에 넣는다(결과창이 상자 내용을 읽기 직전 - CommitAllFlyingItemsNow).
+    /// 원목은 손에 그대로 남아 같은 간격으로 날아가지만, 그 뒤로는 연출만 한다(committedFlyingItems).
+    /// </summary>
+    private void CommitDirectHandNow()
+    {
+        if (bDirectHandCommitted) return;
+
+        bool bAny = false;
+        for (int i = 0; i < directHandSlots.Count; i++)
+        {
+            InventorySlot handSlot = directHandSlots[i];
+            if (!(handSlot.itemData is LogItemData handData) || handSlot.totalCount <= 0) continue;
+
+            bAny = true;
+            int count = handSlot.totalCount;
+            for (int c = 0; c < count; c++)
+            {
+                CommitDirectHandLog(handData);
+            }
+        }
+
+        if (bAny) bDirectHandCommitted = true;
+    }
+
+    /// <summary>
+    /// 쓰러져서 뜨는 결과창 직전에 부른다. 귀환과 달리 이 경로는 날아가는 원목을 미리 확정하지 않는데(보통 다 착지해 있다),
+    /// 손에 든 원목은 쓰러진 뒤에도 간격대로 나가므로 결과창이 뜰 때 손이나 공중에 남아 있을 수 있다. 그때만 귀환과 같은
+    /// 확정(CommitAllFlyingItemsNow)을 해 결과창이 상자 내용을 빠짐없이 읽게 한다. 직행 원목이 없었으면 아무 일도 하지 않는다.
+    /// </summary>
+    public void CommitDirectPickupsForResult()
+    {
+        if (!HasUncommittedDirectHand() && !bDirectHandSentAfterRunEnd) return;
+
+        CommitAllFlyingItemsNow();
+    }
+
+    /// <summary>손에 든 원목 한 개의 데이터를 상자에 넣는다. 착지 커밋(CommitFlyingItemData의 납품 갈래)과 같은 처리다.</summary>
+    private void CommitDirectHandLog(LogItemData _data)
+    {
+        if (_data == null) return;
+
+        if (AddItemByData(_data, _data.logState))
+        {
+            ItemStoredFromCharacterEvent?.Invoke(_data.itemType, 1);
+        }
+    }
+
+    /// <summary>손에 든 칸을 전부 비운다(던전 재진입·맵 전환). 데이터는 결과창 직전에 이미 상자에 들어가 있다.</summary>
+    private void ClearDirectHand()
+    {
+        for (int i = 0; i < directHandSlots.Count; i++)
+        {
+            directHandSlots[i].Setup(null, 0);
+        }
+
+        // 칸 객체도 버린다. ResetState는 transferringSlots를 비우므로, 아직 한 간격을 기다리며 끝나는 중인 전송 루틴이 붙든 칸을
+        // 다음 원정의 직행 원목이 다시 쓰면 그 루틴이 이전 종류로 쏠 수 있다. 버려 두면 그 루틴은 빈 칸을 보고 끝난다.
+        directHandSlots.Clear();
+
+        bDirectHandCommitted = false;
+        bDirectHandSentAfterRunEnd = false;
+    }
+
+    /// <summary>
+    /// 직행 줍기 예약을 목록에 남겨 둘지 - 캐릭터에게 빨려오는 상태이고 풀로 돌아가지 않았어야 한다. 풀로 돌아간 원목은
+    /// 다시 꺼내질 때까지 빨려오는 상태 값을 그대로 들고 있으므로(귀환 확정의 CancelActiveSucking, 맵 정리) 따로 거른다.
+    /// </summary>
+    private static bool IsLiveDirectPickup(LogItem _item)
+    {
+        return _item != null && !_item.IsPooled && _item.MoveState == ItemMoveState.Sucking;
+    }
+
+    /// <summary>직행 줍기를 약속받고 아직 캐릭터에게 빨려오는 중인 원목이 있는지.</summary>
+    private bool HasLiveDirectPickup()
+    {
+        for (int i = 0; i < directPickups.Count; i++)
+        {
+            if (IsLiveDirectPickup(directPickups[i])) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>빨려오다 멈춘(캐릭터 사망 등) 원목이나 풀로 돌아간 원목의 예약을 치운다. 예약이 없으면 아무 일도 하지 않는다.</summary>
+    private void PruneDirectPickups()
+    {
+        for (int i = directPickups.Count - 1; i >= 0; i--)
+        {
+            if (!IsLiveDirectPickup(directPickups[i]))
+            {
+                directPickups.RemoveAt(i);
+            }
+        }
+    }
+
+    /// <summary>
+    /// CanAddItemByData와 같은 판정이되, 상자로 날아오는 중인 원목(flyingItems)에 더해 직행 줍기로 빨려오는 중인 원목
+    /// (directPickups)과 주워서 손에 든 원목(directHandSlots)도 "곧 들어올 물량"으로 센다. 규칙은 같다: 같은 종류는 내 대기
+    /// 물량이고, 다른 종류는 자기 종류 칸의 여유를 넘치는 만큼 빈 칸을 미리 차지한다. 직행 원목이 있을 때만 이 경로를 탄다.
+    /// </summary>
+    private bool CanAddItemByDataWithDirectPickups(LogItemData _logSource)
+    {
+        int sourceKind = LogKind.Index(_logSource.treeType, _logSource.logState);
+        if (sourceKind < 0) return false;
+
+        Array.Clear(pendingDepositByKind, 0, pendingDepositByKind.Length);
+        Array.Clear(slotSpaceByKind, 0, slotSpaceByKind.Length);
+
+        for (int i = 0; i < flyingItems.Count; i++)
+        {
+            if (flyingItems[i].toCharacter || flyingItems[i].item.itemType != ItemType.Log) continue;
+
+            int kind = LogKind.Index(flyingItems[i].item.treeType, flyingItems[i].item.logState);
+            if (kind >= 0) pendingDepositByKind[kind]++;
+        }
+
+        for (int i = 0; i < directPickups.Count; i++)
+        {
+            LogItem pickup = directPickups[i];
+            if (!IsLiveDirectPickup(pickup)) continue;
+
+            int kind = LogKind.Index(pickup.treeType, pickup.logState);
+            if (kind >= 0) pendingDepositByKind[kind]++;
+        }
+
+        // 주워서 손에 든 원목도 곧 들어올 물량이다. 손에 든 칸 자신이 "하나 쏴도 되는가"를 물을 때는(전송 루틴이 그 칸의
+        // itemData를 그대로 넘긴다) 지금 쏘려는 한 개를 빼고 센다 - 안 빼면 마지막 한 자리에 자기 자신이 막힌다.
+        if (!bDirectHandCommitted)
+        {
+            for (int i = 0; i < directHandSlots.Count; i++)
+            {
+                InventorySlot handSlot = directHandSlots[i];
+                if (!(handSlot.itemData is LogItemData handData) || handSlot.totalCount <= 0) continue;
+
+                int kind = LogKind.Index(handData.treeType, handData.logState);
+                if (kind < 0) continue;
+
+                pendingDepositByKind[kind] += handSlot.totalCount;
+                if (ReferenceEquals(handData, _logSource)) pendingDepositByKind[kind]--;
+            }
+        }
+
+        // 내 종류 칸의 여유(matchingExistingSpace)는 CanAddItemByData와 같은 판정(IsSameItemByData)으로 따로 센다.
+        int matchingExistingSpace = 0;
+        int emptySlotCount = 0;
+        for (int i = 0; i < currentSlotCount; i++)
+        {
+            if (inventorySlots[i].itemData == null)
+            {
+                emptySlotCount++;
+                continue;
+            }
+
+            int remaining = maxItemsPerSlot - inventorySlots[i].totalCount;
+            if (remaining <= 0) continue;
+
+            if (IsSameItemByData(_logSource, inventorySlots[i].itemData))
+            {
+                matchingExistingSpace += remaining;
+            }
+
+            if (inventorySlots[i].itemData is LogItemData slotData)
+            {
+                int kind = LogKind.Index(slotData.treeType, slotData.logState);
+                if (kind >= 0) slotSpaceByKind[kind] += remaining;
+            }
+        }
+
+        int emptySlotsReservedByOthers = 0;
+        for (int kind = 0; kind < pendingDepositByKind.Length; kind++)
+        {
+            if (kind == sourceKind || pendingDepositByKind[kind] <= 0) continue;
+
+            int overflow = pendingDepositByKind[kind] - slotSpaceByKind[kind];
+            if (overflow > 0)
+            {
+                emptySlotsReservedByOthers += (overflow + maxItemsPerSlot - 1) / maxItemsPerSlot;
+            }
+        }
+
+        int emptySlotsAvailableToMe = emptySlotCount - emptySlotsReservedByOthers;
+        int totalCapacity = matchingExistingSpace;
+        if (emptySlotsAvailableToMe > 0)
+        {
+            totalCapacity += maxItemsPerSlot * emptySlotsAvailableToMe;
+        }
+
+        return pendingDepositByKind[sourceKind] < totalCapacity;
     }
 
     // ── 원격 운반 서비스 ──

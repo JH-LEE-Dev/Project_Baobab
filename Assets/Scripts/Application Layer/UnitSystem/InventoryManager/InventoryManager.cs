@@ -666,6 +666,9 @@ public class InventoryManager : MonoBehaviour, IInventory, IInventoryForSkill, I
             return true;
         }
 
+        // 가방은 못 받지만 자동 적재 2가 상자로 바로 보낼 수 있는 원목이면 줍는다(RegisterDirectPickupReserver 참고).
+        if (TryReserveDirectPickup(_item)) return true;
+
         // 5. 들어올 수 없을 때 인벤토리 공간 상태 분석 및 이벤트 호출
         bool hasSpaceRemaining = HandleAcquireRejected(_item, virtualSlots);
 
@@ -725,6 +728,9 @@ public class InventoryManager : MonoBehaviour, IInventory, IInventoryForSkill, I
             reservedItems.Add(_item);
             return true;
         }
+
+        // 단건 경로와 같은 자리에서 같은 판정을 한다(가방은 못 받지만 상자로 바로 보낼 수 있는 원목).
+        if (TryReserveDirectPickup(_item)) return true;
 
         bool hasSpaceRemaining = HandleAcquireRejected(_item, virtualSlots);
 
@@ -979,6 +985,24 @@ public class InventoryManager : MonoBehaviour, IInventory, IInventoryForSkill, I
     public void RegisterExternallyLockedSlots(HashSet<InventorySlot> _slots)
     {
         externallyLockedSlots = _slots;
+    }
+
+    /// <summary>
+    /// 가방이 받지 못한 원목을 가방을 거치지 않고 받아 줄 곳(자동 적재 2로 보내는 중인 운반 상자 - OffroadContainer.TryReserveDirectPickup).
+    /// true를 돌려주면 그 원목은 평소처럼 캐릭터에게 빨려오고, 닿는 순간 가방 칸 대신 상자로 날아간다
+    /// (UnitSystem.ItemAcquired → OffroadContainer.TryHoldDirectPickup). 자리 예약은 상자가 맡으므로 가방의 예약 목록
+    /// (reservedItems)에는 넣지 않는다. 등록한 곳이 없거나 false면 예전처럼 거절한다.
+    /// </summary>
+    private Func<LogItem, bool> directPickupReserver;
+
+    public void RegisterDirectPickupReserver(Func<LogItem, bool> _reserver)
+    {
+        directPickupReserver = _reserver;
+    }
+
+    private bool TryReserveDirectPickup(LogItem _item)
+    {
+        return directPickupReserver != null && directPickupReserver(_item);
     }
 
     /// <summary>마지막으로 알린 내용. 같은 내용을 거듭 알리지 않기 위한 것이다.</summary>
