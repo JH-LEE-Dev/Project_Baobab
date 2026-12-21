@@ -4136,6 +4136,12 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
                     float dy = (targetPos.y - _landingPos.y) * 2f; // 등각 타원 보정
                     if (dx * dx + dy * dy > rangeSq) continue;
 
+                    // 맞은 나무의 2스테이지 포자막·3스테이지 배리어를 먼저 걷어, 아래 같은 타격의 피해가 막에 흡수되거나 막히지 않고 체력에 들어가게 한다
+                    // (별자리 발현 ApplyConstellationHit과 같은 순서). 막이 없는 나무(다른 숲)는 둘 다 아무 일도 하지 않는다.
+                    // 포자막이 깨지면 타격으로 깨질 때와 같이 깨짐 연출과 포자 대폭발(해금 시)이 이어진다.
+                    tree.BreakSporeShield();
+                    tree.BreakBarrier(_landingPos);
+
                     // 진동은 이펙트와 함께 따로 붙인다(유성이 연달아 떨어져 매번 울리면 과하다).
                     tree.TakeDamage(_damage, false);
                 }

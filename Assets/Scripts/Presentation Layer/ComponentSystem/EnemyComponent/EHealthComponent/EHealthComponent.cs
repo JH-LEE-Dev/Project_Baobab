@@ -131,6 +131,22 @@ public class EHealthComponent : EComponent, IHealthComponent
         enabled = (!isShieldBroken && currentSP < maxSP && spRegen > 0f && regenStrategy != null);
     }
 
+    /// <summary>
+    /// 피해 없이 포자막을 바로 깬다(유성우 착지). 타격으로 막이 0이 될 때와 같이 깨진 채로 남아 다시 차오르지 않고,
+    /// ShieldBrokenEvent로 깨짐 연출·소리·포자 대폭발이 똑같이 이어진다. 막이 없거나 이미 깨졌으면 false.
+    /// </summary>
+    public bool BreakShield()
+    {
+        if (isShieldBroken || currentSP <= 0f) return false;
+
+        prevSP = currentSP;
+        currentSP = 0f;
+        isShieldBroken = true;
+        enabled = false; // 깨진 막은 회복하지 않으므로 Update도 끈다(DecreaseHealth 뒤의 조건과 같은 결과)
+        ShieldBrokenEvent?.Invoke();
+        return true;
+    }
+
     public void DecreaseHealth(float _damage)
     {
         if (bFirstDamage == false)

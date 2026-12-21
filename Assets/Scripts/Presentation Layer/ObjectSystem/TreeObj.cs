@@ -110,6 +110,17 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
         return true;
     }
 
+    /// <summary>
+    /// 유성우 착지가 2스테이지 포자막을 피해 없이 깬다. 깨짐 연출·소리·포자 대폭발은 타격으로 깨질 때와 같은 경로(OnShieldBroken)로 나온다.
+    /// 호출부가 이어서 같은 타격의 피해를 준다. 포자막이 없거나 이미 깨졌거나 죽은/풀 나무면 false.
+    /// </summary>
+    public bool BreakSporeShield()
+    {
+        if (bDead || IsPooled || false == gameObject.activeInHierarchy || null == healthComponent) return false;
+
+        return healthComponent.BreakShield();
+    }
+
     // 배리어 관통력으로 배리어가 남은 채 쓰러지거나 희귀나무(보석 단계)로 변하는 나무 - 그 순간 배리어를 깬다.
     // 맞은 자리는 이번 타격에서 매니저가 정한 껍질 위 자리(PlayBarrierHit)이고, 없으면(화상 틱 등) 껍질 맨 위다.
     // 쓰러질 때는 사망 이벤트(풀 반환) 전에 부르고, 나무가 곧바로 풀로 돌아가 껍질은 바로 꺼지므로 보이는 것은 깨짐 소리와 파편 이펙트다.
