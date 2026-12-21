@@ -31,6 +31,8 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
     private const int RegionCount = 4;
     private const int SrcCapacity = 256;
     private const int ParticleCapacity = 320;
+    private const int LavaLatticeW = 40;
+    private const int LavaLatticeH = 16;
 
     private const float StepSeconds = 1f / 30f;
 
@@ -90,6 +92,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         public Color32[] bodyColor;
         public Color32[] buttonColor;
         public double[] staticNz;
+        public double[] sweepDist;
         public int[] idx;
         public int outlineCount;
         public int[] outlineX;
@@ -162,6 +165,19 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
     private bool[] revealed;
     private double[] revealValue;
     private double[] lavaNz;
+    // 다 자란(반지름 12) 씨앗의 기여를 칸마다 접어 둔 최댓값(12 - 거리). 노이즈는 매 스텝 빼서 비교한다.
+    private double[] seedFoldMax;
+    private bool[] seedFolded;
+    // 용암 노이즈의 격자점 해시(스텝마다 다시 채움)
+    private double[] lavaLattice;
+    // 몸통이 가라앉는 구간의 색 곱 결과(채널 3 × 256, 스텝마다 새로 채움)
+    private byte[] tintCache;
+    private int[] tintStampOf;
+    private int tintStamp = 0;
+    private double lavaLatticeX0;
+    private double lavaLatticeY0;
+    private int lavaLatticeCols;
+    private int lavaLatticeRows;
     private Particle[] particles;
     private Seed[] seeds;
     private Seed[] pops;
@@ -256,6 +272,8 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         firstFrame = 0;
         particleCount = 0;
         seedCount = 0;
+        ResetSeedFold();
+
         popCount = 0;
         stepCount = 0;
         stepAccumulator = 0f;
@@ -485,6 +503,11 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
             revealed = new bool[BtnWidth * BtnHeight];
             revealValue = new double[BtnWidth * BtnHeight];
             lavaNz = new double[BtnWidth * BtnHeight];
+            seedFoldMax = new double[BtnWidth * BtnHeight];
+            seedFolded = new bool[ParticleCapacity];
+            lavaLattice = new double[LavaLatticeW * LavaLatticeH];
+            tintCache = new byte[3 * 256];
+            tintStampOf = new int[3 * 256];
             particles = new Particle[ParticleCapacity];
             seeds = new Seed[ParticleCapacity];
             pops = new Seed[ParticleCapacity];
@@ -549,6 +572,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
             _d.bodyColor = new Color32[_max];
             _d.buttonColor = new Color32[_max];
             _d.staticNz = new double[_max];
+            _d.sweepDist = new double[_max];
             _d.idx = new int[_max];
             _d.outlineX = new int[_max];
             _d.outlineY = new int[_max];
@@ -584,6 +608,8 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
                         _d.bodyColor[_j] = _ar[_k];
                         _d.buttonColor[_j] = _bt[_k];
                         _d.idx[y * BtnWidth + x] = _j;
+                        // 마무리 쓸기의 중심 거리(DrawBody에서 매 스텝 같은 값을 다시 구하지 않게 미리 둔다)
+                        _d.sweepDist[_j] = Hypot((_px - (_d.x0 + 72)) * 0.9, _py - (_d.y0 + 13));
 
                         switch (r)
                         {
@@ -697,11 +723,23 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         }
     }
 
+    // 씨앗 목록을 비울 때 접어 둔 값도 같이 비운다.
+    private void ResetSeedFold()
+    {
+        Array.Clear(seedFolded, 0, seedFolded.Length);
+
+        for (int j = 0; j < seedFoldMax.Length; j++)
+        {
+            seedFoldMax[j] = double.NegativeInfinity;
+        }
+    }
+
     // 펑 프레임에 입자를 만든다. 자물쇠 조각 → 지역 대표 입자 → 불티 순서, rnd 호출 순서는 시안과 같다.
     private void CreateParticles()
     {
         particleCount = 0;
         seedCount = 0;
+        ResetSeedFold();
         popCount = 0;
         rndState = (uint)(1234 + regionIndex * 77);
 
@@ -1120,10 +1158,11 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         if (true == _lava)
         {
             double _lt = _t * 2.0;
+            FillLavaLattice(_lt);
 
             for (int j = 0; j < _n; j++)
             {
-                _nz[j] = (Vn(region.bodyX[j] * 0.2 - _lt, region.bodyY[j] * 0.3 + _lt * 0.4) - 0.5) * 7.0;
+                _nz[j] = (VnLattice(region.bodyX[j] * 0.2 - _lt, region.bodyY[j] * 0.3 + _lt * 0.4) - 0.5) * 7.0;
             }
         }
 
@@ -1133,12 +1172,19 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         }
 
         // 씨앗마다 반지름 상자 안의 칸만 돌아 칸별 최댓값을 갱신한다(결과는 전체 순회와 같다).
+        // 다 자란 씨앗(반지름 12)은 이후 스텝에서도 반지름·상자·거리가 그대로라(_t는 줄지 않음) 처음 한 번만 돌아
+        // 칸별 (12 - 거리) 최댓값에 접어 두고, 아래에서 노이즈를 빼 비교한다. 반올림은 단조라 max(a - nz) = max(a) - nz로 값이 같다.
         for (int k = 0; k < seedCount; k++)
         {
+            if (true == seedFolded[k])
+                continue;
+
             double _r = Math.Min(12.0, 40.0 * (_t - seeds[k].b));
 
             if (0.0 >= _r)
                 continue;
+
+            bool _full = 12.0 == _r;
 
             int _hx = (int)Math.Ceiling((_r + 4.0) / (_lava ? 0.8 : 1.0)) + 1;
             int _hy = (int)Math.Ceiling((_r + 4.0) / (_grass ? 0.55 : 1.0)) + 1;
@@ -1161,12 +1207,39 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
                     double _dx = region.bodyX[_j] - seeds[k].x;
                     double _dy = region.bodyY[_j] - seeds[k].y;
                     double _d = _grass ? Hypot(_dx, _dy * 0.55) : (_lava ? Hypot(_dx * 0.8, _dy) : Hypot(_dx, _dy));
+
+                    if (true == _full)
+                    {
+                        double _a = _r - _d;
+
+                        if (_a > seedFoldMax[_j])
+                            seedFoldMax[_j] = _a;
+
+                        continue;
+                    }
+
                     double _v = _r - _d - _nz[_j];
 
                     if (_v > revealValue[_j])
                         revealValue[_j] = _v;
                 }
             }
+
+            if (true == _full)
+                seedFolded[k] = true;
+        }
+
+        for (int j = 0; j < _n; j++)
+        {
+            double _a = seedFoldMax[j];
+
+            if (double.NegativeInfinity == _a)
+                continue;
+
+            double _v = _a - _nz[j];
+
+            if (_v > revealValue[j])
+                revealValue[j] = _v;
         }
 
         if (TFB < _t)
@@ -1175,7 +1248,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
 
             for (int j = 0; j < _n; j++)
             {
-                double _v = _sweep - Hypot((region.bodyX[j] - (_x0 + 72)) * 0.9, region.bodyY[j] - (_y0 + 13)) - _nz[j];
+                double _v = _sweep - region.sweepDist[j] - _nz[j];
 
                 if (_v > revealValue[j])
                     revealValue[j] = _v;
@@ -1193,6 +1266,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
         double _fg = TintFactor(1.0 - (1.0 - normalTint.g) * _bsh);
         double _fb = TintFactor(1.0 - (1.0 - normalTint.b) * _bsh);
         bool _edgePhase = TF + 0.3 > _t;
+        tintStamp++;
 
         for (int j = 0; j < _n; j++)
         {
@@ -1200,9 +1274,9 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
                 continue;
 
             Color32 _c0 = region.bodyColor[j];
-            double _r = 0.0 < _bsh ? TintChannel(_c0.r, _fr) : _c0.r;
-            double _g = 0.0 < _bsh ? TintChannel(_c0.g, _fg) : _c0.g;
-            double _b = 0.0 < _bsh ? TintChannel(_c0.b, _fb) : _c0.b;
+            double _r = 0.0 < _bsh ? TintCached(0, _c0.r, _fr) : _c0.r;
+            double _g = 0.0 < _bsh ? TintCached(1, _c0.g, _fg) : _c0.g;
+            double _b = 0.0 < _bsh ? TintCached(2, _c0.b, _fb) : _c0.b;
 
             if (true == _edgePhase)
             {
@@ -1227,6 +1301,75 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
             int _i = PixelIndex(region.bodyX[j] - _x0 + PadX, region.bodyY[j] - _y0 + PadY);
             pixels[_i] = new Color32(ToByte(_r), ToByte(_g), ToByte(_b), 255);
         }
+    }
+
+    // TintChannel 결과를 이번 스텝 안에서 채널·입력값별로 한 번만 구한다(같은 입력이면 같은 값).
+    private byte TintCached(int _ch, byte _c, double _f)
+    {
+        int _k = _ch * 256 + _c;
+
+        if (tintStamp != tintStampOf[_k])
+        {
+            tintStampOf[_k] = tintStamp;
+            tintCache[_k] = TintChannel(_c, _f);
+        }
+
+        return tintCache[_k];
+    }
+
+    // 이번 스텝 용암 노이즈가 닿는 격자점의 H2를 미리 구한다. 격자 원점은 lavaLatticeX0·Y0(정수 double).
+    private void FillLavaLattice(double _lt)
+    {
+        int _bx0 = region.x0;
+        int _by0 = region.y0;
+        double _x0 = Math.Floor(_bx0 * 0.2 - _lt);
+        double _x1 = Math.Floor((_bx0 + BtnWidth - 1) * 0.2 - _lt) + 1.0;
+        double _y0 = Math.Floor(_by0 * 0.3 + _lt * 0.4);
+        double _y1 = Math.Floor((_by0 + BtnHeight - 1) * 0.3 + _lt * 0.4) + 1.0;
+
+        lavaLatticeX0 = _x0;
+        lavaLatticeY0 = _y0;
+        lavaLatticeCols = (int)(_x1 - _x0) + 1;
+        lavaLatticeRows = (int)(_y1 - _y0) + 1;
+
+        if (LavaLatticeW < lavaLatticeCols || LavaLatticeH < lavaLatticeRows)
+        {
+            lavaLatticeCols = 0;
+            lavaLatticeRows = 0;
+            return;
+        }
+
+        for (int iy = 0; iy < lavaLatticeRows; iy++)
+        {
+            for (int ix = 0; ix < lavaLatticeCols; ix++)
+            {
+                lavaLattice[iy * LavaLatticeW + ix] = H2(_x0 + ix, _y0 + iy);
+            }
+        }
+    }
+
+    // Vn과 같은 식. 격자점 해시는 FillLavaLattice가 채운 값을 쓴다(범위 밖이면 직접 구한다).
+    private double VnLattice(double _x, double _y)
+    {
+        double _xi = Math.Floor(_x);
+        double _yi = Math.Floor(_y);
+        int _ix = (int)(_xi - lavaLatticeX0);
+        int _iy = (int)(_yi - lavaLatticeY0);
+
+        if (0 > _ix || 0 > _iy || lavaLatticeCols <= _ix + 1 || lavaLatticeRows <= _iy + 1)
+            return Vn(_x, _y);
+
+        double _xf = _x - _xi;
+        double _yf = _y - _yi;
+        double _sx = _xf * _xf * (3.0 - 2.0 * _xf);
+        double _sy = _yf * _yf * (3.0 - 2.0 * _yf);
+        int _o = _iy * LavaLatticeW + _ix;
+        double _a = lavaLattice[_o];
+        double _b = lavaLattice[_o + 1];
+        double _c = lavaLattice[_o + LavaLatticeW];
+        double _d = lavaLattice[_o + LavaLatticeW + 1];
+
+        return _a + (_b - _a) * _sx + (_c - _a) * _sy + (_a - _b - _c + _d) * _sx * _sy;
     }
 
     // 이웃 칸이 몸통이면서 아직 드러나지 않았는가

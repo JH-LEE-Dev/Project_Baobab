@@ -11,6 +11,17 @@ public class HUD_PopupNav_RegionUnlockParticles : MaskableGraphic
 {
     private const int QuadCapacity = 4096;
 
+    // 메시 채우기용 공용 버퍼(모든 인스턴스가 주 스레드에서 하나씩 쓴다). 필요한 정점 수까지만 키운다.
+    private static Vector3[] meshPositions;
+    private static Color32[] meshColors;
+    private static Vector4[] meshUv0;
+    private static Vector4[] meshUv1;
+    private static Vector4[] meshUv2;
+    private static Vector4[] meshUv3;
+    private static Vector3[] meshNormals;
+    private static Vector4[] meshTangents;
+    private static int[] meshIndices;
+
     //내부 의존성
     private readonly float[] quadX = new float[QuadCapacity];
     private readonly float[] quadY = new float[QuadCapacity];
@@ -91,6 +102,124 @@ public class HUD_PopupNav_RegionUnlockParticles : MaskableGraphic
     }
 
     //일반 비즈니스 로직 및 내부 메서드
+
+    /// <summary>
+    /// 칸이 수천 개라 정점 목록(VertexHelper)에 하나씩 넣는 기본 경로 대신 배열에 바로 채워 메시에 올린다.
+    /// 채널·값·순서는 OnPopulateMesh + VertexHelper.FillMesh와 같다. 메시 수정 컴포넌트가 붙어 있으면 기본 경로를 쓴다.
+    /// </summary>
+    protected override void UpdateGeometry()
+    {
+        if (null != GetComponent<IMeshModifier>())
+        {
+            base.UpdateGeometry();
+            return;
+        }
+
+        RectTransform _rt = rectTransform;
+        int _n = (null != _rt && 0f <= _rt.rect.width && 0f <= _rt.rect.height) ? quadCount : 0;
+        int _vc = _n * 4;
+
+        EnsureMeshBuffers(_vc);
+
+        Vector3[] _pos = meshPositions;
+        Color32[] _col = meshColors;
+
+        for (int i = 0; i < _n; i++)
+        {
+            float _x = quadX[i];
+            float _y = -quadY[i];
+            float _w = quadW[i];
+            float _h = quadH[i];
+            int _b = i * 4;
+            Color32 _c32 = quadColor[i];
+
+            _col[_b] = _c32;
+            _col[_b + 1] = _c32;
+            _col[_b + 2] = _c32;
+            _col[_b + 3] = _c32;
+
+            if (true == quadRotated[i])
+            {
+                // OnPopulateMesh와 같은 식(꼭짓점 순서·계산 순서 그대로)
+                float _cy = quadY[i];
+                float _hw = _w * 0.5f;
+                float _hh = _h * 0.5f;
+                float _c = quadCos[i];
+                float _s = quadSin[i];
+
+                _pos[_b] = new Vector3(_x - _hw * _c - _hh * _s, -(_cy - _hw * _s + _hh * _c), 0f);
+                _pos[_b + 1] = new Vector3(_x - _hw * _c + _hh * _s, -(_cy - _hw * _s - _hh * _c), 0f);
+                _pos[_b + 2] = new Vector3(_x + _hw * _c + _hh * _s, -(_cy + _hw * _s - _hh * _c), 0f);
+                _pos[_b + 3] = new Vector3(_x + _hw * _c - _hh * _s, -(_cy + _hw * _s + _hh * _c), 0f);
+            }
+            else
+            {
+                _pos[_b] = new Vector3(_x, _y - _h, 0f);
+                _pos[_b + 1] = new Vector3(_x, _y, 0f);
+                _pos[_b + 2] = new Vector3(_x + _w, _y, 0f);
+                _pos[_b + 3] = new Vector3(_x + _w, _y - _h, 0f);
+            }
+        }
+
+        Mesh _mesh = workerMesh;
+        _mesh.Clear();
+        _mesh.SetVertices(_pos, 0, _vc);
+        _mesh.SetColors(_col, 0, _vc);
+        _mesh.SetUVs(0, meshUv0, 0, _vc);
+        _mesh.SetUVs(1, meshUv1, 0, _vc);
+        _mesh.SetUVs(2, meshUv2, 0, _vc);
+        _mesh.SetUVs(3, meshUv3, 0, _vc);
+        _mesh.SetNormals(meshNormals, 0, _vc);
+        _mesh.SetTangents(meshTangents, 0, _vc);
+        _mesh.SetTriangles(meshIndices, 0, _n * 6, 0);
+        _mesh.RecalculateBounds();
+        canvasRenderer.SetMesh(_mesh);
+    }
+
+    // 공용 버퍼를 _vertexCount 이상으로 키운다. 정점마다 같은 값(UV·법선·접선, OnPopulateMesh의 vertex 기본값)과 삼각형 순서는 키울 때 한 번 채운다.
+    private void EnsureMeshBuffers(int _vertexCount)
+    {
+        int _need = Mathf.Max(4, _vertexCount);
+
+        if (null != meshPositions && meshPositions.Length >= _need)
+            return;
+
+        int _cap = Mathf.Min(QuadCapacity * 4, Mathf.NextPowerOfTwo(_need));
+        UIVertex _v = UIVertex.simpleVert;
+        Vector4 _uv0 = Vector2.zero;
+
+        meshPositions = new Vector3[_cap];
+        meshColors = new Color32[_cap];
+        meshUv0 = new Vector4[_cap];
+        meshUv1 = new Vector4[_cap];
+        meshUv2 = new Vector4[_cap];
+        meshUv3 = new Vector4[_cap];
+        meshNormals = new Vector3[_cap];
+        meshTangents = new Vector4[_cap];
+        meshIndices = new int[_cap / 4 * 6];
+
+        for (int i = 0; i < _cap; i++)
+        {
+            meshUv0[i] = _uv0;
+            meshUv1[i] = _v.uv1;
+            meshUv2[i] = _v.uv2;
+            meshUv3[i] = _v.uv3;
+            meshNormals[i] = _v.normal;
+            meshTangents[i] = _v.tangent;
+        }
+
+        for (int q = 0; q < _cap / 4; q++)
+        {
+            int _b = q * 4;
+            int _t = q * 6;
+            meshIndices[_t] = _b;
+            meshIndices[_t + 1] = _b + 1;
+            meshIndices[_t + 2] = _b + 2;
+            meshIndices[_t + 3] = _b + 2;
+            meshIndices[_t + 4] = _b + 3;
+            meshIndices[_t + 5] = _b;
+        }
+    }
 
     protected override void OnPopulateMesh(VertexHelper _vh)
     {
