@@ -1322,6 +1322,16 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
             return true;
         }
 
+        // 백업 자리를 다른 프로그램(백신·백업 도구 등)이 쥐고 있으면 File.Replace가 기존 백업을 치우지 못해
+        // "Unable to remove the file to be replaced"로 실패한다. 이때 메인·백업·임시 파일은 모두 그대로다.
+        // 백업은 지금 것(한 판 더 이전 상태)으로 두고 메인만 교체한다. 손상된 메인 복구(_bKeepBackup)와 같은 길이며,
+        // 교체 자체는 그대로 원자적이다. (2026-12-20 Sentry: 백업이 2분 넘게 잡혀 저장이 연달아 실패한 사례)
+        if (null != backupPath && SafeFileIO.TryReplaceOrMove(tempPath, path, null, out _))
+        {
+            Debug.LogWarning(GamePaths.Redact($"[SaveManager] ({_context}) Saved without rotating the backup; the backup file could not be replaced: {replaceError.Message}"));
+            return true;
+        }
+
         Debug.LogError(GamePaths.Redact($"[SaveManager] ({_context}) Failed to replace save file: {replaceError.Message}"));
         SafeFileIO.CleanUpTempFile(tempPath);
 
