@@ -1,7 +1,7 @@
 # 정식 배포 빌드의 스탯 승인 기준값입니다. GameStatBuildGuard 가 이 값과 대조합니다.
 # 직접 고치지 말고 Tools > 빌드 > 스탯 기준값 승인 (정식) 로 갱신한 뒤, 바뀐 에셋과 함께 커밋하십시오.
 # 형식: 출처|오브젝트|필드 경로 = 값
-# 승인: 2026-12-16 22:50
+# 승인: 2026-12-21 16:47
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm1]|parents = AxeCriticalDamage1,MultiAttack
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm1]|requiredPrestigeLevel = 0
 Data/Ability/AbilityNodeDatabase_Full|node[AttackRythm2]|parents = AxeRange2
@@ -4980,7 +4980,7 @@ Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=Fatig
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=FatigueMaxIncrease1].skillTypes[skillCommandType=StaminaMaxIncrease].skillCommandType = StaminaMaxIncrease
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=FatigueMaxIncrease2].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=FatigueMaxIncrease2].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=FatigueMaxIncrease2].cost.moneyCurve.baseValue = 300
+Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=FatigueMaxIncrease2].cost.moneyCurve.baseValue = 250
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=FatigueMaxIncrease2].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=FatigueMaxIncrease2].maxLevel = 10
 Scriptable Obj/SkillData/SkillDataBase_Full|SkillDataBase|skills[skillType=FatigueMaxIncrease2].prerequisiteSkills[0] = FatigueMaxIncrease1
@@ -6413,7 +6413,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Axe
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeCriticalChance3].skillTypes[skillCommandType=AxeCriticalChance].skillCommandType = AxeCriticalChance
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeCriticalDamage1].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeCriticalDamage1].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeCriticalDamage1].cost.moneyCurve.baseValue = 1500
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeCriticalDamage1].cost.moneyCurve.baseValue = 2000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeCriticalDamage1].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeCriticalDamage1].maxLevel = 4
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeCriticalDamage1].prerequisiteSkills[0] = AxeCriticalChance1
@@ -6463,7 +6463,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Axe
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDamage2].skillTypes[skillCommandType=AxeDamage].skillCommandType = AxeDamage
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDamage3].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDamage3].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDamage3].cost.moneyCurve.baseValue = 6000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDamage3].cost.moneyCurve.baseValue = 15000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDamage3].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDamage3].maxLevel = 10
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDamage3].prerequisiteSkills[0] = AxeDamage2
@@ -6528,7 +6528,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Axe
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDurability1].skillTypes[skillCommandType=AxeDurability].skillCommandType = AxeDurability
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDurability2].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDurability2].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDurability2].cost.moneyCurve.baseValue = 15000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDurability2].cost.moneyCurve.baseValue = 30000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDurability2].cost.moneyCurve.manualValues[0] = 30000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDurability2].cost.moneyCurve.manualValues[1] = 50000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=AxeDurability2].cost.moneyCurve.manualValues[2] = 70000
@@ -6650,26 +6650,6 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Boo
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlus3].skillTypes[skillCommandType=BoomerangPlus].amountCurve.baseValue = 1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlus3].skillTypes[skillCommandType=BoomerangPlus].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlus3].skillTypes[skillCommandType=BoomerangPlus].skillCommandType = BoomerangPlus
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed1].cost.carrotCurve.baseValue = 0
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed1].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed1].cost.moneyCurve.baseValue = 5000000
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed1].cost.moneyCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed1].maxLevel = 5
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed1].prerequisiteSkills[0] = BoomerangPlusDamage1
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed1].skillType = BoomerangPlusAttackSpeed1
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed1].skillTypes[skillCommandType=BoomerangAttackSpeed].amountCurve.baseValue = 6
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed1].skillTypes[skillCommandType=BoomerangAttackSpeed].amountCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed1].skillTypes[skillCommandType=BoomerangAttackSpeed].skillCommandType = BoomerangAttackSpeed
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed2].cost.carrotCurve.baseValue = 0
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed2].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed2].cost.moneyCurve.baseValue = 1.5E+10
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed2].cost.moneyCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed2].maxLevel = 5
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed2].prerequisiteSkills[0] = BoomerangPlusDamage3
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed2].skillType = BoomerangPlusAttackSpeed2
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed2].skillTypes[skillCommandType=BoomerangAttackSpeed].amountCurve.baseValue = 10
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed2].skillTypes[skillCommandType=BoomerangAttackSpeed].amountCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusAttackSpeed2].skillTypes[skillCommandType=BoomerangAttackSpeed].skillCommandType = BoomerangAttackSpeed
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusCooldownReduction2].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusCooldownReduction2].cost.carrotCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusCooldownReduction2].cost.moneyCurve.baseValue = 1.5E+10
@@ -6736,11 +6716,31 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Boo
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusDamage4].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusDamage4].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusDamage4].prerequisiteSkills[0] = BoomerangPlusOverheatBoost
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusDamage4].prerequisiteSkills[1] = BoomerangPlusAttackSpeed2
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusDamage4].prerequisiteSkills[1] = BoomerangPlusOrbitSpeed2
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusDamage4].skillType = BoomerangPlusDamage4
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusDamage4].skillTypes[skillCommandType=BoomerangDamage].amountCurve.baseValue = 1500
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusDamage4].skillTypes[skillCommandType=BoomerangDamage].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusDamage4].skillTypes[skillCommandType=BoomerangDamage].skillCommandType = BoomerangDamage
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed1].cost.carrotCurve.baseValue = 0
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed1].cost.carrotCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed1].cost.moneyCurve.baseValue = 5000000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed1].cost.moneyCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed1].maxLevel = 5
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed1].prerequisiteSkills[0] = BoomerangPlusDamage1
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed1].skillType = BoomerangPlusOrbitSpeed1
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed1].skillTypes[skillCommandType=BoomerangPlusOrbitSpeed].amountCurve.baseValue = 6
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed1].skillTypes[skillCommandType=BoomerangPlusOrbitSpeed].amountCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed1].skillTypes[skillCommandType=BoomerangPlusOrbitSpeed].skillCommandType = BoomerangPlusOrbitSpeed
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed2].cost.carrotCurve.baseValue = 0
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed2].cost.carrotCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed2].cost.moneyCurve.baseValue = 1.5E+10
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed2].cost.moneyCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed2].maxLevel = 5
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed2].prerequisiteSkills[0] = BoomerangPlusDamage3
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed2].skillType = BoomerangPlusOrbitSpeed2
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed2].skillTypes[skillCommandType=BoomerangPlusOrbitSpeed].amountCurve.baseValue = 10
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed2].skillTypes[skillCommandType=BoomerangPlusOrbitSpeed].amountCurve.type = Constant
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOrbitSpeed2].skillTypes[skillCommandType=BoomerangPlusOrbitSpeed].skillCommandType = BoomerangPlusOrbitSpeed
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOverheatBoost].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOverheatBoost].cost.carrotCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BoomerangPlusOverheatBoost].cost.moneyCurve.baseValue = 4E+13
@@ -6794,7 +6794,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Bou
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree2].skillTypes[skillCommandType=LogValue].skillCommandType = LogValue
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree3].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree3].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree3].cost.moneyCurve.baseValue = 250000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree3].cost.moneyCurve.baseValue = 500000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree3].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree3].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree3].prerequisiteSkills[0] = LogValue3
@@ -6804,12 +6804,12 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Bou
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree3].skillTypes[skillCommandType=LogValue].skillCommandType = LogValue
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].cost.moneyCurve.baseValue = 1.5E+07
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].cost.moneyCurve.baseValue = 2E+07
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].prerequisiteSkills[0] = LogValue4
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].skillType = BountifulTree4
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].skillTypes[skillCommandType=LogValue].amountCurve.baseValue = 2000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].skillTypes[skillCommandType=LogValue].amountCurve.baseValue = 3000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].skillTypes[skillCommandType=LogValue].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree4].skillTypes[skillCommandType=LogValue].skillCommandType = LogValue
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=BountifulTree5].cost.carrotCurve.baseValue = 0
@@ -7090,7 +7090,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Eff
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=EfficientMovement1].skillTypes[skillCommandType=EfficientMovement].skillCommandType = EfficientMovement
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=EfficientMovement2].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=EfficientMovement2].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=EfficientMovement2].cost.moneyCurve.baseValue = 600000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=EfficientMovement2].cost.moneyCurve.baseValue = 500000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=EfficientMovement2].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=EfficientMovement2].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=EfficientMovement2].prerequisiteSkills[0] = MovementSpeed2
@@ -7160,7 +7160,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Fat
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FatigueMaxIncrease3].skillTypes[skillCommandType=StaminaMaxIncrease].skillCommandType = StaminaMaxIncrease
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FatigueMaxIncrease4].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FatigueMaxIncrease4].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FatigueMaxIncrease4].cost.moneyCurve.baseValue = 15000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FatigueMaxIncrease4].cost.moneyCurve.baseValue = 25000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FatigueMaxIncrease4].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FatigueMaxIncrease4].maxLevel = 10
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FatigueMaxIncrease4].prerequisiteSkills[0] = FatigueMaxIncrease3
@@ -7216,11 +7216,11 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Flu
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[2] = 10000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[3] = 12500
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[4] = 15000
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[5] = 17500
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[6] = 20000
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[7] = 22500
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[8] = 25000
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[9] = 30000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[5] = 20000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[6] = 25000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[7] = 30000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[8] = 35000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.manualValues[9] = 40000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].cost.moneyCurve.type = Manual
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].maxLevel = 10
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=FluffySporeForestOverGrowth].prerequisiteSkills[0] = LogValue3
@@ -7316,7 +7316,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Inv
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=InventoryExpansion2].skillTypes[skillCommandType=InventoryExpansion].skillCommandType = InventoryExpansion
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ItemTransferSpeedUP1].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ItemTransferSpeedUP1].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ItemTransferSpeedUP1].cost.moneyCurve.baseValue = 15000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ItemTransferSpeedUP1].cost.moneyCurve.baseValue = 20000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ItemTransferSpeedUP1].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ItemTransferSpeedUP1].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ItemTransferSpeedUP1].prerequisiteSkills[0] = InventoryExpansion1
@@ -7346,7 +7346,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Log
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogCapacityIncrease1].skillTypes[skillCommandType=LogCapacityIncrease].skillCommandType = LogCapacityIncrease
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogCapacityIncrease2].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogCapacityIncrease2].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogCapacityIncrease2].cost.moneyCurve.baseValue = 2000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogCapacityIncrease2].cost.moneyCurve.baseValue = 5000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogCapacityIncrease2].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogCapacityIncrease2].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogCapacityIncrease2].prerequisiteSkills[0] = WoodenTransportBoxExpansion2
@@ -7421,17 +7421,17 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Log
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed2].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed2].prerequisiteSkills[0] = LogProcessingSpeed1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed2].skillType = LogProcessingSpeed2
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed2].skillTypes[skillCommandType=LogProcessingSpeed].amountCurve.baseValue = 300
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed2].skillTypes[skillCommandType=LogProcessingSpeed].amountCurve.baseValue = 500
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed2].skillTypes[skillCommandType=LogProcessingSpeed].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed2].skillTypes[skillCommandType=LogProcessingSpeed].skillCommandType = LogProcessingSpeed
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].cost.moneyCurve.baseValue = 6000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].cost.moneyCurve.baseValue = 15000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].prerequisiteSkills[0] = LogProcessingSpeed2
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].skillType = LogProcessingSpeed3
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].skillTypes[skillCommandType=LogProcessingSpeed].amountCurve.baseValue = 800
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].skillTypes[skillCommandType=LogProcessingSpeed].amountCurve.baseValue = 1500
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].skillTypes[skillCommandType=LogProcessingSpeed].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed3].skillTypes[skillCommandType=LogProcessingSpeed].skillCommandType = LogProcessingSpeed
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogProcessingSpeed4].cost.carrotCurve.baseValue = 0
@@ -7509,7 +7509,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Log
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue2].skillTypes[skillCommandType=LogValue].skillCommandType = LogValue
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue3].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue3].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue3].cost.moneyCurve.baseValue = 12000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue3].cost.moneyCurve.baseValue = 25000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue3].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue3].maxLevel = 10
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue3].prerequisiteSkills[0] = BountifulTree2
@@ -7520,13 +7520,13 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Log
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue3].skillTypes[skillCommandType=LogValue].skillCommandType = LogValue
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].cost.moneyCurve.baseValue = 750000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].cost.moneyCurve.baseValue = 1000000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].maxLevel = 10
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].prerequisiteSkills[0] = BountifulTree3
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].prerequisiteSkills[1] = LogValue3
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].skillType = LogValue4
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].skillTypes[skillCommandType=LogValue].amountCurve.baseValue = 200
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].skillTypes[skillCommandType=LogValue].amountCurve.baseValue = 300
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].skillTypes[skillCommandType=LogValue].amountCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue4].skillTypes[skillCommandType=LogValue].skillCommandType = LogValue
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=LogValue5].cost.carrotCurve.baseValue = 0
@@ -7944,7 +7944,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Sho
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusDamage1].skillTypes[skillCommandType=ShockwaveDamage].skillCommandType = ShockwaveDamage
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusDamage2].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusDamage2].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusDamage2].cost.moneyCurve.baseValue = 40000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusDamage2].cost.moneyCurve.baseValue = 50000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusDamage2].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusDamage2].maxLevel = 10
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusDamage2].prerequisiteSkills[0] = ShockWavePlusDamage1
@@ -7995,7 +7995,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Sho
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusExplosionDensity].skillTypes[skillCommandType=ShockWavePlusExplosionDensity].skillCommandType = ShockWavePlusExplosionDensity
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusExplosion].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusExplosion].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusExplosion].cost.moneyCurve.baseValue = 2000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusExplosion].cost.moneyCurve.baseValue = 3000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusExplosion].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusExplosion].maxLevel = 1
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=ShockWavePlusExplosion].prerequisiteSkills[0] = ShockWavePlusRange1
@@ -8076,7 +8076,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Sou
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SourceOfSpeed3].skillTypes[skillCommandType=SourceOfSpeed].skillCommandType = SourceOfSpeed
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SourceOfStamina1].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SourceOfStamina1].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SourceOfStamina1].cost.moneyCurve.baseValue = 70000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SourceOfStamina1].cost.moneyCurve.baseValue = 100000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SourceOfStamina1].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SourceOfStamina1].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SourceOfStamina1].prerequisiteSkills[0] = FatigueMaxIncrease4
@@ -8106,7 +8106,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Spe
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SpeciesImprovement].skillTypes[skillCommandType=SpeciesImprovement].skillCommandType = SpeciesImprovement
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldCut1].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldCut1].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldCut1].cost.moneyCurve.baseValue = 20000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldCut1].cost.moneyCurve.baseValue = 30000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldCut1].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldCut1].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldCut1].prerequisiteSkills[0] = SporeShieldRegenBlock1
@@ -8126,7 +8126,7 @@ Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=Spo
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldCut3].skillTypes[skillCommandType=SporeShieldCut].skillCommandType = SporeShieldCut
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldPenetration1].cost.carrotCurve.baseValue = 0
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldPenetration1].cost.carrotCurve.type = Constant
-Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldPenetration1].cost.moneyCurve.baseValue = 25000
+Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldPenetration1].cost.moneyCurve.baseValue = 30000
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldPenetration1].cost.moneyCurve.type = Constant
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldPenetration1].maxLevel = 5
 Scriptable Obj/SkillData/SkillDataBase_NGPlus|SkillDataBase|skills[skillType=SporeShieldPenetration1].prerequisiteSkills[0] = SporeShieldRegenBlock1
@@ -8571,8 +8571,8 @@ Scriptable Obj/TreeStatData/TreeBalanceData_NGPlus|TreeBalanceData|treeGradeStat
 Scriptable Obj/TreeStatData/TreeBalanceData_NGPlus|TreeBalanceData|treeGradeStatMultiplierDatas[3].treeGrade = Perfect
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|demoHpOverrides[treeType=BirchTree].hp = 40
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|demoHpOverrides[treeType=BirchTree].treeType = BirchTree
-Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=BellpineTree].hp = 750
-Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=BellpineTree].sp = 750
+Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=BellpineTree].hp = 1000
+Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=BellpineTree].sp = 1000
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=BellpineTree].spRegen = 100
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=BellpineTree].treeType = BellpineTree
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=BirchTree].hp = 50
@@ -8583,8 +8583,8 @@ Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDat
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=CinderTree].sp = 0
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=CinderTree].spRegen = 0
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=CinderTree].treeType = CinderTree
-Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=FluffyMyceliumTree].hp = 250
-Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=FluffyMyceliumTree].sp = 250
+Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=FluffyMyceliumTree].hp = 350
+Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=FluffyMyceliumTree].sp = 350
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=FluffyMyceliumTree].spRegen = 30
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=FluffyMyceliumTree].treeType = FluffyMyceliumTree
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=GalaxygrainTree].hp = 20000
@@ -8611,8 +8611,8 @@ Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDat
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=PineTree].sp = 0
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=PineTree].spRegen = 0
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=PineTree].treeType = PineTree
-Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=SporepuffTree].hp = 80
-Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=SporepuffTree].sp = 80
+Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=SporepuffTree].hp = 150
+Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=SporepuffTree].sp = 150
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=SporepuffTree].spRegen = 5
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=SporepuffTree].treeType = SporepuffTree
 Scriptable Obj/TreeStatData/TreeStatDataBase_NGPlus|TreeStatDataBase|treeStatDatas[treeType=StarrootTree].hp = 1800
