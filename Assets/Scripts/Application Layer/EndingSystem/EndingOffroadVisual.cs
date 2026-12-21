@@ -17,7 +17,7 @@ using UnityEngine.Rendering;
 ///         이미 달리던 차라 크랭킹이 든 본편 시동 소리(OffroadNonEdit) 대신 공회전 루프를 틀고 본편 주행 피치까지 올린다.
 ///   주차(Park): 소풍 장면. 바퀴와 흔들림이 멈춘다.
 ///   스테이지 모습(SetStageLook): 본편 OffroadVehicleObj.ChangeSprite처럼 3·4스테이지에서는 그 스테이지 차체·바퀴 그림으로 바꾼다.
-///         본편 스테이지 바퀴 그림은 한 장뿐이라, 그 스테이지에서는 바퀴 애니메이터를 끄고 그 그림을 그대로 둔다.
+///         바퀴는 그 스테이지 바퀴 시트로 만든 클립(Wheel_Loop와 같은 박자)으로 바꿔 끼워 원래처럼 돌게 한다.
 ///         달리는 중 바뀔 때(BeginStageLook)는 새 나무처럼 물결 빛 색으로 은은하게 빛나고, 가장 밝을 때 그림을 바꾸며 한 번 덜컹한다.
 /// 움직임은 차체(Flip)에만 주고 그림자는 그대로 두어 차가 땅에 붙어 보이게 한다.
 /// 정렬은 본편 CustomSortable과 같은 규칙(-y × 100)으로 매 프레임 맞춘다.
@@ -41,11 +41,10 @@ public class EndingOffroadVisual : MonoBehaviour
 
     [Header("스테이지별 차 그림 (본편 OffroadVehicleObj.ChangeSprite)")]
     [SerializeField] private SpriteRenderer baseRenderer;
-    [SerializeField] private SpriteRenderer wheelRenderer;
     [Tooltip("스테이지 순서(0부터)별 차체 그림. 비어 있으면 원래 그림(본편도 1·2스테이지는 원래 그림).")]
     [SerializeField] private Sprite[] stageBaseSprites;
-    [Tooltip("스테이지 순서(0부터)별 바퀴 그림. 비어 있으면 원래 바퀴 애니메이션.")]
-    [SerializeField] private Sprite[] stageWheelSprites;
+    [Tooltip("스테이지 순서(0부터)별 바퀴 애니메이션 클립. 비어 있으면 원래 바퀴 애니메이션(Wheel_Loop).")]
+    [SerializeField] private AnimationClip[] stageWheelClips;
     [Tooltip("스테이지가 바뀔 때 빛나는 세기 최대값(새 나무 빛과 같은 결).")]
     [SerializeField, Range(0f, 1f)] private float stageGlowPeak = 0.55f;
     [Tooltip("빛났다 사그라드는 시간(초). 가장 밝은 때(앞 12%)에 그림을 바꾼다.")]
@@ -122,9 +121,9 @@ public class EndingOffroadVisual : MonoBehaviour
     private Vector3[] suspensionBaseLocals;
     private Vector3 cargoBaseLocal;
     private Sprite originalBaseSprite;
-    private Sprite originalWheelSprite;
     private int stageLook;
-    private bool bStageWheel;
+    private AnimatorOverrideController wheelOverride;
+    private AnimationClip baseWheelClip;
     private const float StageGlowPeakTime = 0.12f;
     private static readonly int FlashAmountID = Shader.PropertyToID("_FlashAmount");
     private static readonly int FlashColorID = Shader.PropertyToID("_FlashColor");
@@ -181,7 +180,6 @@ public class EndingOffroadVisual : MonoBehaviour
         }
         if (null != suspensionCargo) cargoBaseLocal = suspensionCargo.localPosition;
         if (null != baseRenderer) originalBaseSprite = baseRenderer.sprite;
-        if (null != wheelRenderer) originalWheelSprite = wheelRenderer.sprite;
     }
 
     /// <summary>
@@ -269,18 +267,48 @@ public class EndingOffroadVisual : MonoBehaviour
         if (_stage == stageLook) return;
         stageLook = _stage;
 
-        Sprite stageBase = GetStageSprite(stageBaseSprites, _stage);
+        Sprite stageBase = GetStageItem(stageBaseSprites, _stage);
         if (null != baseRenderer) baseRenderer.sprite = null != stageBase ? stageBase : originalBaseSprite;
 
-        Sprite stageWheel = GetStageSprite(stageWheelSprites, _stage);
-        bStageWheel = null != stageWheel && null != wheelRenderer;
-        if (null != wheelAnimator) wheelAnimator.enabled = false == bStageWheel;
-        if (null != wheelRenderer) wheelRenderer.sprite = bStageWheel ? stageWheel : originalWheelSprite;
+        SetWheelClip(GetStageItem(stageWheelClips, _stage));
     }
 
-    private static Sprite GetStageSprite(Sprite[] _sprites, int _stage)
+    // 바퀴 컨트롤러의 하나뿐인 클립(Wheel_Loop)을 _clip으로 바꿔 끼운다(null이면 원래 클립).
+    // 도는 위치(정규화 시간)는 이어 가고, 바로 평가해 이번 프레임부터 새 바퀴 그림이 나오게 한다.
+    private void SetWheelClip(AnimationClip _clip)
     {
-        return null != _sprites && _stage >= 0 && _stage < _sprites.Length ? _sprites[_stage] : null;
+        if (null == wheelAnimator) return;
+
+        if (null == wheelOverride)
+        {
+            if (null == _clip) return;
+
+            RuntimeAnimatorController controller = wheelAnimator.runtimeAnimatorController;
+            if (null == controller || 0 == controller.animationClips.Length) return;
+
+            baseWheelClip = controller.animationClips[0];
+            wheelOverride = new AnimatorOverrideController(controller);
+        }
+
+        AnimationClip target = null != _clip ? _clip : baseWheelClip;
+        if (wheelAnimator.runtimeAnimatorController == wheelOverride && wheelOverride[baseWheelClip] == target) return;
+
+        bool bActive = wheelAnimator.isActiveAndEnabled && wheelAnimator.isInitialized;
+        AnimatorStateInfo stateInfo = bActive ? wheelAnimator.GetCurrentAnimatorStateInfo(0) : default;
+
+        wheelOverride[baseWheelClip] = target;
+        if (wheelAnimator.runtimeAnimatorController != wheelOverride) wheelAnimator.runtimeAnimatorController = wheelOverride;
+
+        if (bActive)
+        {
+            wheelAnimator.Play(stateInfo.fullPathHash, 0, Mathf.Repeat(stateInfo.normalizedTime, 1f));
+            wheelAnimator.Update(0f);
+        }
+    }
+
+    private static T GetStageItem<T>(T[] _items, int _stage) where T : UnityEngine.Object
+    {
+        return null != _items && _stage >= 0 && _stage < _items.Length ? _items[_stage] : null;
     }
 
     /// <summary>EndingDirector가 정한 이번 프레임의 위치(차체 기준점)와 속도. 손맛 오프셋은 이 위치 위에 얹는다.</summary>
@@ -401,7 +429,7 @@ public class EndingOffroadVisual : MonoBehaviour
             }
         }
 
-        if (null != wheelAnimator && false == bStageWheel)
+        if (null != wheelAnimator)
         {
             float wheelScale = bLaunched ? 1f : pathWheelSpeedMultiplier;
             wheelAnimator.speed = speed * wheelSpeedPerUnit * wheelScale;
@@ -500,5 +528,12 @@ public class EndingOffroadVisual : MonoBehaviour
     private void OnDestroy()
     {
         StopEngine(0f);
+
+        // 실행 중에 만든 바퀴 오버라이드 컨트롤러는 씬과 함께 지워지지 않으니 직접 지운다.
+        if (null != wheelOverride)
+        {
+            Destroy(wheelOverride);
+            wheelOverride = null;
+        }
     }
 }
