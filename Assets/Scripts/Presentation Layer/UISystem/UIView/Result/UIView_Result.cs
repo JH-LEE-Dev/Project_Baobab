@@ -701,11 +701,12 @@ public class UIView_Result : UIView
             if (row == null)
                 continue;
 
-            CanvasGroup rowCanvasGroup = GetOrAddCanvasGroup(row.transform as RectTransform);
+            CanvasGroup rowCanvasGroup = row.FadeGroup;
             if (rowCanvasGroup != null)
             {
                 rowCanvasGroup.alpha = 0f;
                 SetCanvasGroupRaycast(rowCanvasGroup, false);
+                row.SyncIcon();
             }
         }
     }
@@ -1433,21 +1434,25 @@ public class UIView_Result : UIView
     private Sequence CreateResultItemRowProductionSequence(UI_ResultLogRow row, ResultItemCount item, Vector2 targetPosition)
     {
         Sequence sequence = DOTween.Sequence();
-        CanvasGroup rowCanvasGroup = GetOrAddCanvasGroup(row.transform as RectTransform);
+        CanvasGroup rowCanvasGroup = row.FadeGroup;
         RectTransform rowRect = row.transform as RectTransform;
         ResultLogRowProductionState productionState = GetResultLogRowProductionState();
         productionState.Configure(row, item, rowRect, rowCanvasGroup, targetPosition);
 
         sequence.AppendCallback(productionState.BeginCallback);
 
+        Sequence reveal = DOTween.Sequence();
         if (rowRect != null)
         {
-            sequence.Join(rowRect.DOAnchorPos(targetPosition, slotBackgroundOpenDuration)
+            reveal.Join(rowRect.DOAnchorPos(targetPosition, slotBackgroundOpenDuration)
                 .SetEase(resultOpenEase));
         }
 
         if (rowCanvasGroup != null)
-            sequence.Join(rowCanvasGroup.DOFade(1f, slotBackgroundOpenDuration));
+            reveal.Join(rowCanvasGroup.DOFade(1f, slotBackgroundOpenDuration));
+
+        reveal.OnUpdate(row.SyncIcon);
+        sequence.Join(reveal);
 
         if (item.kind == ResultItemKind.Log)
         {
@@ -1887,6 +1892,7 @@ public class UIView_Result : UIView
             return;
 
         rectTransform.anchoredPosition = GetResultLogRowTargetPosition(row, index, count);
+        row.SyncIcon();
     }
 
     private Vector2 GetResultLogRowTargetPosition(UI_ResultLogRow row, int index, int count)
