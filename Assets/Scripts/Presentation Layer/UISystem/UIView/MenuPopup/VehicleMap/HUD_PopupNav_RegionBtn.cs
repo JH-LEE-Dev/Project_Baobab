@@ -22,6 +22,8 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
     [SerializeField] private GameObject lockVisualObj;
     [Tooltip("잠금 자물쇠 픽셀 애니메이션")]
     [SerializeField] private HUD_PopupNav_RegionLockFx lockFx;
+    [Tooltip("잠긴 지역을 눌렀을 때의 거절 연출(자물쇠 흔들림·열쇠 구멍 번쩍·지역 입자)")]
+    [SerializeField] private HUD_PopupNav_LockDenyFx lockDenyFx;
 
     [Header("Additional Image Settings")]
     [Tooltip("추가 이미지 (버튼과 동기화됨)")]
@@ -250,6 +252,15 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
                 {
                     lockFx.Setup(_info.mapType);
                 }
+
+                if (null != lockDenyFx)
+                {
+                    lockDenyFx.Setup(_info.mapType);
+                }
+            }
+            else if (null != lockDenyFx)
+            {
+                lockDenyFx.Stop();
             }
         }
 
@@ -287,6 +298,7 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
         if (false == isInitialized || false == myInfo.isUnlocked)
         {
             Sound.PlayUI(SoundID.NaviLocked);
+            PlayLockedInteraction();
             return;
         }
 
@@ -633,6 +645,30 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
     private Action pendingUnlockCompleteAction;
 
     /// <summary>
+    /// 잠긴 대지역을 눌렀을 때의 거절 연출(자물쇠 좌우 흔들림 + 열쇠 구멍 번쩍 + 지역 입자)을 처음부터 재생한다.
+    /// 해금 연출 중이거나 잠겨 있지 않으면 재생하지 않는다.
+    /// </summary>
+    public void PlayLockedInteraction()
+    {
+        if (null == lockDenyFx || false == isInitialized || true == myInfo.isUnlocked)
+        {
+            return;
+        }
+
+        if (null != playingUnlockFx || (null != unlockTween && true == unlockTween.IsActive()))
+        {
+            return;
+        }
+
+        if (null == lockVisualObj || false == lockVisualObj.activeSelf)
+        {
+            return;
+        }
+
+        lockDenyFx.Play();
+    }
+
+    /// <summary>
     /// 해금 연출. _unlockFx(공용 오버레이)가 있고 자물쇠가 켜져 있으면 떨림 → 펑 → 흡수 → 번짐 연출을 쓰고,
     /// 없으면 연출 없이 바로 전환한다. 전환(Step1)은 오버레이의 지역 드러남이 끝나는 시점(τ=2.12)에 호출된다.
     /// </summary>
@@ -647,6 +683,11 @@ public class HUD_PopupNav_RegionBtn : MonoBehaviour, IPointerClickHandler, IPoin
         }
 
         StopUnlockFx();
+
+        if (null != lockDenyFx)
+        {
+            lockDenyFx.Stop();
+        }
 
         if (null != mainController)
         {

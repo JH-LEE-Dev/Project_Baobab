@@ -809,6 +809,91 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &4703904118669842444
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8443591074232454119}
+  - component: {fileID: 7893692316307583635}
+  - component: {fileID: 6287417972705233833}
+  - component: {fileID: 917496790103448470}
+  m_Layer: 0
+  m_Name: DenyParticles
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!224 &8443591074232454119
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4703904118669842444}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4152899947689427191}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: -10, y: 17.05}
+  m_SizeDelta: {x: 21, y: 27}
+  m_Pivot: {x: 0, y: 1}
+--- !u!222 &7893692316307583635
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4703904118669842444}
+  m_CullTransparentMesh: 1
+--- !u!114 &6287417972705233833
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4703904118669842444}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0523fb134fe4c904e8e522d6c16e129b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HUD_PopupNav_RegionUnlockParticles
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &917496790103448470
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4703904118669842444}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a541d0fbec36a0949b3b5e353b988ddb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HUD_PopupNav_LockDenyFx
+  mode: 0
+  particleGraphic: {fileID: 6287417972705233833}
+  shakeTarget: {fileID: 7237210011389969095}
+  particleOffset: {x: 4, y: 9}
+  regionLockFx: {fileID: 372222135362504845}
+  flashGraphic: {fileID: 0}
+  lockImage: {fileID: 0}
 --- !u!1 &6222412122325269930
 GameObject:
   m_ObjectHideFlags: 0
@@ -874,6 +959,7 @@ MonoBehaviour:
   newIndicatorObj: {fileID: 2152213400124138834}
   lockVisualObj: {fileID: 7682306616101199194}
   lockFx: {fileID: 372222135362504845}
+  lockDenyFx: {fileID: 917496790103448470}
   additionalImage: {fileID: 1456108081165022047}
   additionalUnlockedColor: {r: 0.53333336, g: 0.74509805, b: 1, a: 1}
   additionalLockedColor: {r: 0.5176471, g: 0.12941177, b: 0.09411765, a: 1}
@@ -1038,6 +1124,7 @@ RectTransform:
   m_Children:
   - {fileID: 2900589738848089422}
   - {fileID: 4601222938725060011}
+  - {fileID: 8443591074232454119}
   - {fileID: 7237210011389969095}
   m_Father: {fileID: 4940307367157478699}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

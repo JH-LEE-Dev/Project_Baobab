@@ -2124,6 +2124,12 @@ public class HUD_PopupNav_Main : MonoBehaviour
                 else
                 {
                     Sound.PlayUI(SoundID.NaviLocked);
+
+                    if (null != _curBtn)
+                    {
+                        _curBtn.PlayLockedInteraction();
+                    }
+
                     return;
                 }
             }
@@ -2152,6 +2158,7 @@ public class HUD_PopupNav_Main : MonoBehaviour
         if (false == _candidateBtn.IsUnlocked)
         {
             Sound.PlayUI(SoundID.NaviLocked);
+            _candidateBtn.PlayLockedInteraction();
             return false;
         }
 
@@ -2339,6 +2346,7 @@ public class HUD_PopupNav_Main : MonoBehaviour
             if (false == _btn.IsUnlocked)
             {
                 Sound.PlayUI(SoundID.NaviLocked);
+                _btn.PlayLockedInteraction();
                 return;
             }
 
