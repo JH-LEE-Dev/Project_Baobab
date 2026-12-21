@@ -132,7 +132,8 @@ Shader "Custom/OutlineStencilWriter-Tree"
                 // 1. 월드 좌표 스냅 (IsometricShadowURP 방식)
                 //    스냅은 실제 프래그먼트 위치 기준, UV 복원은 쿼드를 넓히기 전 좌표 기준이다.
                 float2 snappedWorldPos = (floor(worldPos * ppu) + 0.5) / ppu;
-                float2 worldDelta = snappedWorldPos - baseWorldPos;
+                // 칸 중심이 텍셀 경계에 정확히 걸리는 자리(짝수 배율에서 반 칸에 놓인 스프라이트)에서도 한쪽 텍셀로 고르게 읽도록 1/300칸 비켜 읽는다.
+                float2 worldDelta = snappedWorldPos - baseWorldPos + (1.0 / 300.0) / ppu;
 
                 float2 dx_wp = ddx(baseWorldPos);
                 float2 dy_wp = ddy(baseWorldPos);

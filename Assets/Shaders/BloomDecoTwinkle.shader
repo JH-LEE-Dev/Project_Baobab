@@ -111,7 +111,8 @@ Shader "Custom/2D/BloomDecoTwinkle"
                 float2 worldPos = input.worldPos.xy;
 
                 float2 snappedWorldPos = (floor(worldPos * ppu) + 0.5) / ppu;
-                float2 worldDelta = snappedWorldPos - worldPos;
+                // 칸 중심이 텍셀 경계에 정확히 걸리는 자리(짝수 배율에서 반 칸에 놓인 스프라이트)에서도 한쪽 텍셀로 고르게 읽도록 1/300칸 비켜 읽는다.
+                float2 worldDelta = snappedWorldPos - worldPos + (1.0 / 300.0) / ppu;
 
                 float2 dx_wp = ddx(worldPos);
                 float2 dy_wp = ddy(worldPos);
@@ -208,7 +209,8 @@ Shader "Custom/2D/BloomDecoTwinkle"
                 float2 worldPos = input.worldPos.xy;
 
                 float2 snappedWorldPos = (floor(worldPos * ppu) + 0.5) / ppu;
-                float2 worldDelta = snappedWorldPos - worldPos;
+                // 칸 중심이 텍셀 경계에 정확히 걸리는 자리(짝수 배율에서 반 칸에 놓인 스프라이트)에서도 한쪽 텍셀로 고르게 읽도록 1/300칸 비켜 읽는다.
+                float2 worldDelta = snappedWorldPos - worldPos + (1.0 / 300.0) / ppu;
 
                 float2 dx_wp = ddx(worldPos);
                 float2 dy_wp = ddy(worldPos);
@@ -293,7 +295,8 @@ Shader "Custom/2D/BloomDecoTwinkle"
                 float2 worldPos = input.worldPos.xy;
 
                 float2 snappedWorldPos = (floor(worldPos * ppu) + 0.5) / ppu;
-                float2 worldDelta = snappedWorldPos - worldPos;
+                // 칸 중심이 텍셀 경계에 정확히 걸리는 자리(짝수 배율에서 반 칸에 놓인 스프라이트)에서도 한쪽 텍셀로 고르게 읽도록 1/300칸 비켜 읽는다.
+                float2 worldDelta = snappedWorldPos - worldPos + (1.0 / 300.0) / ppu;
 
                 float2 dx_wp = ddx(worldPos);
                 float2 dy_wp = ddy(worldPos);

@@ -19,6 +19,9 @@ public class PuppyPopEffect : MonoBehaviour
 
     // 월드 픽셀 칸 크기(셰이더의 ppu = 32와 같다).
     private const float PixelsPerUnit = 32f;
+    // 셰이더가 칸 안에서 텍셀을 읽는 자리(칸 단위). 칸 중심(0.5)에서 1/300칸 비켜 읽는다.
+    // 칸 맞춤 셰이더들의 worldDelta 보정값(1 / 300)과 같아야 한다(근거는 Custom-Sprite-Default.shader).
+    private const float CellSampleOffset = 0.5f + 1f / 300f;
     // 칸 중심이 텍셀 경계에서 이만큼(텍셀 단위) 떨어져 있어야 안전한 크기로 본다.
     // 셰이더 UV 계산의 부동소수점 오차(마을 좌표에서 약 1e-5텍셀)보다 충분히 크고, 검사하는 칸이 많아도 가까운 크기를 찾을 수 있을 만큼 작게 잡는다.
     private const float SafeTexelMargin = 0.002f;
@@ -198,12 +201,12 @@ public class PuppyPopEffect : MonoBehaviour
     }
 
     // 크기 1에서 그림이 그대로이면서 칸 중심이 텍셀 중심에 오도록 기준점을 반 칸 안에서 옮긴다.
-    // 셰이더는 칸 m의 중심 (m + 0.5) / 32에서 텍셀을 읽는다. 텍셀 경계가 기준점 + _edge + k / 32이면
-    // 읽는 텍셀은 floor(m + 0.5 - a)(a = (기준점 + _edge) * 32)라서, a를 n = -floor(0.5 - a)로 바꿔도 결과가 같다.
+    // 셰이더는 칸 m의 (m + c) / 32(c = CellSampleOffset)에서 텍셀을 읽는다. 텍셀 경계가 기준점 + _edge + k / 32이면
+    // 읽는 텍셀은 floor(m + c - a)(a = (기준점 + _edge) * 32)라서, a를 n = -floor(c - a)로 바꿔도 결과가 같다.
     private static float AlignAnchor(float _anchor, float _edge)
     {
         float _a = (_anchor + _edge) * PixelsPerUnit;
-        float _n = -Mathf.Floor(0.5f - _a);
+        float _n = -Mathf.Floor(CellSampleOffset - _a);
         return _n / PixelsPerUnit - _edge;
     }
 
@@ -224,15 +227,15 @@ public class PuppyPopEffect : MonoBehaviour
         return _scale;
     }
 
-    // 기준점이 칸에 맞춰졌을 때, 크기 _scale에서 칸 중심이 텍셀 경계에 가장 가까이 가는 거리(텍셀 단위).
-    // 기준점 정렬 뒤 칸 j(기준점 기준)의 텍셀 좌표는 (j + 0.5 + e) / s - e이다(e = _edgeTexels).
+    // 기준점이 칸에 맞춰졌을 때, 크기 _scale에서 셰이더가 읽는 자리가 텍셀 경계에 가장 가까이 가는 거리(텍셀 단위).
+    // 기준점 정렬 뒤 칸 j(기준점 기준)에서 읽는 텍셀 좌표는 (j + c + e) / s - e이다(c = CellSampleOffset, e = _edgeTexels).
     // 텍셀 0번 경계에서 그림은 반전이 없으면 + 쪽, 좌우 반전이면 - 쪽으로 32텍셀 펼쳐지므로 양쪽을 다 본다(외곽선 1칸 포함).
     private static float GetTexelMargin(float _scale, float _edgeTexels)
     {
         float _margin = 0.5f;
         for (int j = -CellCheckRange; j <= CellCheckRange; j++)
         {
-            float _q = (j + 0.5f + _edgeTexels) / _scale - _edgeTexels;
+            float _q = (j + CellSampleOffset + _edgeTexels) / _scale - _edgeTexels;
             if (_q < -34f || _q > 34f) continue;
 
             float _distance = Mathf.Abs(_q - Mathf.Round(_q));

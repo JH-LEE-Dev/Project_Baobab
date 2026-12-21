@@ -73,7 +73,8 @@ Shader "Custom/IsometricShadowURP"
                 // 1. [수정] 경계선이 아닌 픽셀의 '중앙'으로 스냅 (+0.5)
                 // floor + 0.001은 미세한 이동에서 값이 변하지 않는 '데드존'을 만들어 멈춤 현상을 유발합니다.
                 float2 snappedWorldPos = (floor(worldPos * ppu) + 0.5) / ppu;
-                float2 worldDelta = snappedWorldPos - worldPos;
+                // 칸 중심이 텍셀 경계에 정확히 걸리는 자리(짝수 배율에서 반 칸에 놓인 스프라이트)에서도 한쪽 텍셀로 고르게 읽도록 1/300칸 비켜 읽는다.
+                float2 worldDelta = snappedWorldPos - worldPos + (1.0 / 300.0) / ppu;
 
                 float2 dx_wp = ddx(worldPos);
                 float2 dy_wp = ddy(worldPos);

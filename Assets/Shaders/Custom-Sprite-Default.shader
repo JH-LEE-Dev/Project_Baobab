@@ -112,7 +112,12 @@ Shader "Custom/2D/Custom-Sprite-Default"
                 float2 worldPos = input.worldPos.xy;
 
                 float2 snappedWorldPos = (floor(worldPos * ppu) + 0.5) / ppu;
-                float2 worldDelta = snappedWorldPos - worldPos;
+                // 칸 중심이 텍셀 경계에 정확히 걸리는 자리(짝수 배율에서 반 칸에 놓인 스프라이트)에서도 한쪽 텍셀로 고르게 읽도록 1/300칸 비켜 읽는다.
+                // PixelPerfectCamera는 렌더할 때 스프라이트를 화면 픽셀 간격(1 / (배율 * 32))으로 옮겨 그린다. 그래서 텍셀 경계가 칸 안에서 놓이는 자리는
+                // (k / 배율 ± 피벗의 소수부)뿐이다. 정확히 칸 중심(0.5)에 오면 같은 칸의 화면 픽셀들이 부동소수점 오차로 서로 다른 텍셀을 읽어 그림이 찢어진다.
+                // 읽는 자리를 0.5 + 1/300으로 옮기면 배율 1~6에서 나올 수 있는 자리 가운데 가장 가까운 0.5와 0.5067(1080p·4K, 피벗 소수부 0.16·0.84) 모두에서
+                // 1/300칸씩 떨어진다. 맵 범위(원점에서 약 120유닛)에서 잰 오차는 1/2048칸보다 작다. 값을 바꾸면 PuppyPopEffect.CellSampleOffset도 같이 바꾼다.
+                float2 worldDelta = snappedWorldPos - worldPos + (1.0 / 300.0) / ppu;
 
                 float2 dx_wp = ddx(worldPos);
                 float2 dy_wp = ddy(worldPos);
@@ -214,7 +219,8 @@ Shader "Custom/2D/Custom-Sprite-Default"
                 float2 worldPos = input.worldPos.xy;
 
                 float2 snappedWorldPos = (floor(worldPos * ppu) + 0.5) / ppu;
-                float2 worldDelta = snappedWorldPos - worldPos;
+                // 칸 중심이 텍셀 경계에 정확히 걸리는 자리(짝수 배율에서 반 칸에 놓인 스프라이트)에서도 한쪽 텍셀로 고르게 읽도록 1/300칸 비켜 읽는다.
+                float2 worldDelta = snappedWorldPos - worldPos + (1.0 / 300.0) / ppu;
 
                 float2 dx_wp = ddx(worldPos);
                 float2 dy_wp = ddy(worldPos);
@@ -303,7 +309,8 @@ Shader "Custom/2D/Custom-Sprite-Default"
                 float2 worldPos = input.worldPos.xy;
 
                 float2 snappedWorldPos = (floor(worldPos * ppu) + 0.5) / ppu;
-                float2 worldDelta = snappedWorldPos - worldPos;
+                // 칸 중심이 텍셀 경계에 정확히 걸리는 자리(짝수 배율에서 반 칸에 놓인 스프라이트)에서도 한쪽 텍셀로 고르게 읽도록 1/300칸 비켜 읽는다.
+                float2 worldDelta = snappedWorldPos - worldPos + (1.0 / 300.0) / ppu;
 
                 float2 dx_wp = ddx(worldPos);
                 float2 dy_wp = ddy(worldPos);
