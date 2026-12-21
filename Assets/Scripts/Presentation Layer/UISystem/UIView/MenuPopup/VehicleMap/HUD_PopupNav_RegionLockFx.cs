@@ -125,6 +125,9 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
     private Color32 chargeSilColor;
     private float chargeTime = 0f;
 
+    // 거절 연출 열쇠 구멍 번쩍 세기(0이면 평소 그림과 같다)
+    private float denyBoost = 0f;
+
     // 그리기 대상 전환(버퍼 / 목록)
     private UnlockPix[] emitList;
     private int emitCount = 0;
@@ -280,6 +283,20 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
         stepCount = 0;
         stepAccumulator = 0f;
         chargeActive = false;
+        denyBoost = 0f;
+        Redraw();
+    }
+
+    /// <summary>
+    /// 거절 연출의 열쇠 구멍 번쩍(0~1)을 정하고 바로 다시 그린다. 0.55 초과면 열쇠 구멍이 팔레트 최상단색, 0.25 초과면 최상단-2,
+    /// 열쇠 구멍에서 1.5칸 이내 몸통은 round(boost × (L-1) × 0.55) 단계까지 끌어올린다(시안 drawRegLock과 같음). 0이면 평소 그림과 같다.
+    /// </summary>
+    public void SetDenyBoost(float _boost)
+    {
+        if (denyBoost == _boost)
+            return;
+
+        denyBoost = _boost;
         Redraw();
     }
 
@@ -784,7 +801,17 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
 
                 if (KindOutline == _kind || KindKeyhole == _kind)
                 {
-                    Emit(x, _sy, outlineColor, true);
+                    Color32 _edge = outlineColor;
+
+                    if (KindKeyhole == _kind && 0f < denyBoost)
+                    {
+                        if (0.55f < denyBoost)
+                            _edge = palette[_last];
+                        else if (0.25f < denyBoost)
+                            _edge = palette[Mathf.Max(0, _last - 2)];
+                    }
+
+                    Emit(x, _sy, _edge, true);
 
                     if (0 < _lift && bodyTop - 1 > y && bodyTop - 1 - _lift <= y && 4 >= x)
                     {
@@ -841,6 +868,10 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
                             float _j = (ValueNoise(_bx * 0.9f + _t * 1.4f + _s * 5f, _byy * 0.9f - _t * 1.1f) - 0.5f) * 1.1f;
                             _i = Mathf.Max(_i, Mathf.Min(_last, Mathf.FloorToInt(_g * _last + _j)));
                         }
+
+                        // 거절 연출 번쩍: 열쇠 구멍 바로 옆 1칸까지만 끌어올린다(몸통 나머지는 평소 그림 그대로).
+                        if (0f < denyBoost && 1.5f >= _d)
+                            _i = Mathf.Max(_i, Mathf.Min(_last, RoundJs(denyBoost * (_last - 1) * 0.55f)));
 
                         // 몸통은 음영 결과보다 팔레트 한 단계 밝게 그려 잠금 붉은 바탕과의 대비를 확보한다.
                         _out = palette[Mathf.Min(_i + 1, _last)];

@@ -21,6 +21,8 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
     [Header("Lock Icon")]
     [Tooltip("자물쇠 아이콘 오브젝트")]
     [SerializeField] private GameObject lockIconObj;
+    [Tooltip("잠긴 소지역을 눌렀을 때의 거절 연출(자물쇠 흔들림·열쇠 구멍 번쩍·지역 입자)과 호버 흔들림")]
+    [SerializeField] private HUD_PopupNav_LockDenyFx lockDenyFx;
 
     [Header("Tree Color Settings")]
     [Tooltip("호버하지 않을 때의 어두운 명도 (Color 틴트)")]
@@ -33,34 +35,6 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
     [SerializeField] private float hoverPunchStrengthY = 0.15f;
     [Tooltip("호버 바운스 연출 시간")]
     [SerializeField] private float hoverPunchDuration = 0.4f;
-
-    [Header("Locked Interaction Settings (Click)")]
-    [Tooltip("잠긴 상태 클릭 거절 시 재생할 파티클 시스템")]
-    [SerializeField] private ParticleSystem lockClickParticle;
-    [Tooltip("잠긴 상태 클릭 거절 시 자물쇠 변경 색상")]
-    [SerializeField] private Color lockClickColor = Color.red;
-    [Tooltip("자물쇠 색상 복구 시간")]
-    [SerializeField] private float lockClickColorDuration = 0.3f;
-    [Tooltip("잠긴 상태 펀치 시 스케일 강도")]
-    [SerializeField] private float lockPunchStrength = 0.2f;
-    [Tooltip("잠긴 상태 펀치 시 회전 강도 (양수, 좌우 랜덤)")]
-    [SerializeField] private float lockPunchRotationStrength = 15f;
-    [Tooltip("잠긴 상태 펀치 연출 시간")]
-    [SerializeField] private float lockPunchDuration = 0.15f;
-    [Tooltip("잠긴 상태 펀치 진동 횟수 (낮을수록 무심하게 툭 치는 느낌)")]
-    [SerializeField] private int lockPunchVibrato = 4;
-    [Tooltip("잠긴 상태 펀치 탄성 (낮을수록 덜 출렁거림)")]
-    [SerializeField] private float lockPunchElasticity = 0.8f;
-
-    [Header("Locked Interaction Settings (Hover)")]
-    [Tooltip("잠긴 상태 호버 시 회전 펀치 각도 (어깨방 느낌)")]
-    [SerializeField] private float lockHoverPunchRotation = 20f;
-    [Tooltip("잠긴 상태 호버 시 회전 연출 시간")]
-    [SerializeField] private float lockHoverPunchDuration = 0.6f;
-    [Tooltip("잠긴 상태 호버 시 진동 횟수 (덜렁거리는 횟수)")]
-    [SerializeField] private int lockHoverPunchVibrato = 6;
-    [Tooltip("잠긴 상태 호버 시 탄성 (클수록 부드럽게 원복)")]
-    [SerializeField] private float lockHoverPunchElasticity = 1f;
 
     [Header("Unlock Animation Settings")]
     [Tooltip("해금 연출 오버레이 (충전 → 펑 → 조각 흡수 → 디졸브 → 통통 튐). 비어 있으면 색 트윈만 하는 예비 연출로 진행")]
@@ -122,7 +96,8 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
     private Tween selectTween;
     private Tween hoverTween;
     private Tween clearNewTween;
-    private Tween lockIconTween;
+    private bool unlockFxStarted = false;
+    private bool unlockHasLock = false;
     
     private RectTransform cachedRectTransform;
     private Image lockIconImage;
@@ -277,6 +252,12 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
 
     private void SetupLockState(bool _isLocked)
     {
+        // 거절 연출이 자물쇠를 옮겨 둔 채 재사용되면 원래 자리를 잘못 읽으므로 먼저 멈춰 되돌린다.
+        if (null != lockDenyFx)
+        {
+            lockDenyFx.Stop();
+        }
+
         if (null != lockIconObj)
         {
             lockIconObj.SetActive(_isLocked);
@@ -288,6 +269,11 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
             {
                 lockIconImage.color = Color.white;
                 lockIconImage.enabled = true;
+            }
+
+            if (true == _isLocked && null != lockDenyFx)
+            {
+                lockDenyFx.Setup(parentMapType);
             }
         }
     }
@@ -375,45 +361,23 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
         mainController.HandleSubRegionSelected(myInfo.forestType);
     }
 
+    /// <summary>
+    /// 잠긴 소지역을 눌렀을 때의 거절 연출(자물쇠 좌우 흔들림 + 열쇠 구멍 번쩍 + 지역 입자)을 처음부터 재생한다.
+    /// 해금 연출 중이면 재생하지 않는다.
+    /// </summary>
     public void PlayLockedInteraction()
     {
-        if (null == lockIconObj) return;
-
-        if (null != lockIconTween && true == lockIconTween.IsActive())
+        if (null == lockIconObj || null == lockDenyFx || false == lockIconObj.activeSelf)
         {
-            lockIconTween.Kill();
-            lockIconTween = null;
+            return;
         }
 
-        if (null != lockClickParticle)
+        if (null != unlockTween && true == unlockTween.IsActive())
         {
-            lockClickParticle.Play();
+            return;
         }
 
-        lockIconObj.transform.localScale = Vector3.one;
-        lockIconObj.transform.localRotation = Quaternion.identity;
-        lockIconObj.transform.localPosition = lockIconOriginalLocalPos;
-        if (null != lockIconImage)
-        {
-            lockIconImage.color = Color.white;
-        }
-
-        Sequence _seq = DOTween.Sequence();
-        
-        float _randomSign = 0.5f < UnityEngine.Random.value ? 1f : -1f;
-        Vector3 _rotPunch = new Vector3(0f, 0f, lockPunchRotationStrength * _randomSign);
-
-        _seq.Join(lockIconObj.transform.DOPunchScale(new Vector3(lockPunchStrength, lockPunchStrength, 0f), lockPunchDuration, lockPunchVibrato, lockPunchElasticity));
-        _seq.Join(lockIconObj.transform.DOPunchRotation(_rotPunch, lockPunchDuration, lockPunchVibrato, lockPunchElasticity));
-
-        if (null != lockIconImage)
-        {
-            _seq.Join(lockIconImage.DOColor(lockClickColor, lockClickColorDuration * 0.5f).SetTarget(lockIconImage));
-            _seq.Append(lockIconImage.DOColor(Color.white, lockClickColorDuration * 0.5f).SetTarget(lockIconImage));
-        }
-        
-        _seq.SetTarget(this);
-        lockIconTween = _seq;
+        lockDenyFx.Play();
     }
 
     public void OnPointerEnter(PointerEventData _eventData)
@@ -489,17 +453,9 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
 
         if (false == myInfo.isUnlocked)
         {
-            if (null != lockIconObj)
+            if (null != lockIconObj && true == lockIconObj.activeSelf && null != lockDenyFx)
             {
-                if (null != lockIconTween && true == lockIconTween.IsActive()) { lockIconTween.Kill(); lockIconTween = null; }
-                lockIconObj.transform.localScale = Vector3.one;
-                lockIconObj.transform.localRotation = Quaternion.identity;
-                lockIconObj.transform.localPosition = lockIconOriginalLocalPos;
-                
-                float _randomSign = 0.5f < UnityEngine.Random.value ? 1f : -1f;
-                Vector3 _rotPunch = new Vector3(0f, 0f, lockHoverPunchRotation * _randomSign);
-                
-                lockIconTween = lockIconObj.transform.DOPunchRotation(_rotPunch, lockHoverPunchDuration, lockHoverPunchVibrato, lockHoverPunchElasticity);
+                lockDenyFx.PlayHover();
             }
             return;
         }
@@ -708,7 +664,7 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
         if (null != clearNewTween && true == clearNewTween.IsActive()) { clearNewTween.Kill(); clearNewTween = null; }
         if (null != unlockTween && true == unlockTween.IsActive()) { unlockTween.Kill(); unlockTween = null; }
         if (null != selectTween && true == selectTween.IsActive()) { selectTween.Kill(); selectTween = null; }
-        if (null != lockIconTween && true == lockIconTween.IsActive()) { lockIconTween.Kill(); lockIconTween = null; }
+        if (null != lockDenyFx) lockDenyFx.Stop();
 
         if (null != unlockFx) unlockFx.Stop();
 
@@ -786,7 +742,19 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
         pendingDisappearCompleteAction = null;
     }
 
+    /// <summary>단독 해금: 시작 단계와 마무리 확정 단계를 연달아 부른다(공통 시각 = 자기 묶음 완성 시각).</summary>
     public void PlayUnlockMotion(Action _onComplete)
+    {
+        float _groupDone = BeginUnlockMotion(_onComplete);
+        CommitUnlockMotion(_groupDone);
+    }
+
+    /// <summary>
+    /// 해금 1단계(시작): 거절 연출·이전 연출을 정리하고 오버레이 연출을 시작한다.
+    /// 오버레이가 시작됐으면 이 버튼의 묶음 완성 시각(초)을, 예비 경로(오버레이 없음·나무 픽셀 읽기 불가)면 -1을 돌려준다.
+    /// 여러 소지역을 동시에 해금할 때는 전부 시작한 뒤 최댓값을 구해 CommitUnlockMotion에 넘긴다.
+    /// </summary>
+    public float BeginUnlockMotion(Action _onComplete)
     {
         pendingUnlockCompleteAction = _onComplete;
 
@@ -801,23 +769,39 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
             mainController.PlayUnlockStartSoundIfNeeded();
         }
 
+        if (null != lockDenyFx)
+        {
+            lockDenyFx.Stop();
+        }
+
         if (null != unlockFx)
         {
             unlockFx.Stop();
         }
 
-        Sequence _seq = DOTween.Sequence();
+        unlockHasLock = null != lockIconObj && true == lockIconObj.activeSelf;
+        unlockFxStarted = false;
 
-        bool _hasLock = null != lockIconObj && true == lockIconObj.activeSelf;
-        bool _fxStarted = false;
-
-        if (null != unlockFx && true == _hasLock && null != lockIconImage)
+        if (null != unlockFx && true == unlockHasLock && null != lockIconImage)
         {
-            _fxStarted = unlockFx.Play(parentMapType, myInfo.forestType, lockIconObj.transform as RectTransform, lockIconImage, treeProps, treeTopSprites, treeBottomSprites, treeShieldTopSprites, treeShieldBottomSprites, treeHighlightTopSprites, treeHighlightBottomSprites);
+            unlockFxStarted = unlockFx.Play(parentMapType, myInfo.forestType, lockIconObj.transform as RectTransform, lockIconImage, treeProps, treeTopSprites, treeBottomSprites, treeShieldTopSprites, treeShieldBottomSprites, treeHighlightTopSprites, treeHighlightBottomSprites);
         }
 
-        if (true == _fxStarted)
+        return true == unlockFxStarted ? unlockFx.GetGroupDone() : -1f;
+    }
+
+    /// <summary>
+    /// 해금 2단계(마무리 확정): 공통 묶음 완성 시각(_commonGroupDone, 전부 예비 경로면 -1)으로 오버레이의 튐·끝 시각을 맞추고
+    /// 자물쇠 정리 → NEW 뱃지까지의 시퀀스를 만든다. 예비 경로 버튼도 NEW는 공통 시각까지 기다린다.
+    /// </summary>
+    public void CommitUnlockMotion(float _commonGroupDone)
+    {
+        Sequence _seq = DOTween.Sequence();
+
+        if (true == unlockFxStarted)
         {
+            unlockFx.SyncGroupDone(_commonGroupDone);
+
             // 1~3. 오버레이가 충전·펑(효과음)·흡수·디졸브·통통 튐·30% 가라앉음까지 처리한다. 그 끝까지 대기
             _seq.AppendInterval(unlockFx.GetEndTime());
 
@@ -827,14 +811,15 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
         else
         {
             // 예비 경로(오버레이 없음·나무 픽셀 읽기 불가): 효과음 후 자물쇠 숨김 + 나무 실루엣 해제
-            if (true == _hasLock)
+            if (true == unlockHasLock)
             {
                 _seq.AppendCallback(cachedUnlockSound);
             }
 
             _seq.AppendCallback(cachedUnlockStep1);
 
-            _seq.AppendInterval(unlockDuration);
+            // NEW는 같이 해금되는 다른 버튼의 마무리(공통 묶음 완성 + 0.85초)까지 기다린다.
+            _seq.AppendInterval(Mathf.Max(unlockDuration, _commonGroupDone + 0.85f));
         }
 
         // 5. NEW 뱃지 등장
@@ -1009,7 +994,6 @@ public class HUD_PopupNav_SubRegionBtn : MonoBehaviour, IPointerClickHandler, IP
         if (null != selectTween && true == selectTween.IsActive()) { selectTween.Kill(); selectTween = null; }
         if (null != hoverTween && true == hoverTween.IsActive()) { hoverTween.Kill(); hoverTween = null; }
         if (null != clearNewTween && true == clearNewTween.IsActive()) { clearNewTween.Kill(); clearNewTween = null; }
-        if (null != lockIconTween && true == lockIconTween.IsActive()) { lockIconTween.Kill(); lockIconTween = null; }
 
         if (null != unlockFx) unlockFx.Stop();
     }

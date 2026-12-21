@@ -201,6 +201,7 @@ public class HUD_PopupNav_SubRegionUnlockFx : MonoBehaviour
     private double elapsed = 0.0;
     private double groupDone = 0.0;
     private double endTotal = 0.0;
+    private double crownEnd = 0.0;
     private bool popDone = false;
     private bool idleDone = false;
     private bool bounceApplied = false;
@@ -325,6 +326,24 @@ public class HUD_PopupNav_SubRegionUnlockFx : MonoBehaviour
     public float GetEndTime()
     {
         return (float)(groupDone + 0.85);
+    }
+
+    /// <summary>이 버튼의 묶음 완성 시각(초, 재생 시작 기준). 소지역 여러 개를 동시에 해금할 때 공통 시각을 고르는 재료다.</summary>
+    public float GetGroupDone()
+    {
+        return (float)groupDone;
+    }
+
+    /// <summary>
+    /// 묶음 완성 시각을 max(자기 값, _t)로 늦춘다. 통통 튐·머리 입자·Idle 색 복귀·오버레이 끝이 모두 이 시각 기준이라 함께 늦춰진다.
+    /// 디졸브(나무별 R·D)는 그대로이므로 먼저 끝난 나무는 완성된 모습으로 기다린다. 재생 시작 직후(Play 직후) 호출한다.
+    /// </summary>
+    public void SyncGroupDone(float _t)
+    {
+        if (_t > groupDone)
+            groupDone = _t;
+
+        endTotal = Math.Max(groupDone + 0.85, groupDone + crownEnd);
     }
 
     //일반 비즈니스 로직 및 내부 메서드
@@ -827,7 +846,7 @@ public class HUD_PopupNav_SubRegionUnlockFx : MonoBehaviour
         // 나무별 디졸브 시각 R, 완성 시각 D, 머리 입자
         groupDone = 0.0;
         crownCount = crownTotals[_k];
-        double _crownEnd = 0.0;
+        crownEnd = 0.0;
 
         for (int ti = 0; ti < treeCount; ti++)
         {
@@ -918,8 +937,8 @@ public class HUD_PopupNav_SubRegionUnlockFx : MonoBehaviour
 
                 crowns[ti][i] = _q;
 
-                if (_q.delay + _q.life > _crownEnd)
-                    _crownEnd = _q.delay + _q.life;
+                if (_q.delay + _q.life > crownEnd)
+                    crownEnd = _q.delay + _q.life;
             }
         }
 
@@ -994,7 +1013,7 @@ public class HUD_PopupNav_SubRegionUnlockFx : MonoBehaviour
         }
 
         // 오버레이 끝: 30% 가라앉음 끝(GD+0.85)과 머리 입자가 모두 사라지는 시각 중 늦은 쪽
-        endTotal = Math.Max(groupDone + 0.85, groupDone + _crownEnd);
+        endTotal = Math.Max(groupDone + 0.85, groupDone + crownEnd);
     }
 
     // ----- 그리기 도구 -----
