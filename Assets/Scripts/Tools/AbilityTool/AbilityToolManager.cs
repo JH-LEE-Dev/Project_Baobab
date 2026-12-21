@@ -1111,6 +1111,8 @@ public class AbilityToolManager : MonoBehaviour
         if (pictureSpriteMap.TryGetValue(_skillType, out Sprite sprite))
             return sprite;
 
+        if (editingTarget == EditingTarget.NewGamePlus) return loadedSkillDatabase?.NewGamePlusPictures?.Resolve(_skillType);
+
         return null;
     }
 
@@ -1281,11 +1283,11 @@ public class AbilityToolManager : MonoBehaviour
         RemoveAllNodes();
         ResetView();
         CachePictureBindings();
-        ImportNodes(databaseJson.nodes, skillDatabase);
-        allowEmptyExport = false;
         loadedNodeDatabase = nodeDatabase;
         loadedSkillDatabase = skillDatabase;
         editingTarget = _target;
+        ImportNodes(databaseJson.nodes, skillDatabase);
+        allowEmptyExport = false;
         savedNodeSnapshot = CaptureNodeSnapshot();
         SessionState.SetInt(EditingTargetSessionKey, (int)_target);
         UpdateEditingTargetText();

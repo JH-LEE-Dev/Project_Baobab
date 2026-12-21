@@ -577,18 +577,36 @@ public class HUD_PopupNav_SubRegionGroup : MonoBehaviour
         pendingUnlockCount = 0;
         onMultipleUnlockComplete = _onComplete;
 
+        // 1단계: 대상 버튼 전부 시작하고 가장 늦은 묶음 완성 시각을 구한다(같은 프레임 안).
+        float _commonGroupDone = -1f;
+
         for (int i = 0; i < activeSubRegionButtons.Count; i++)
         {
             if (true == _forestTypes.Contains(activeSubRegionButtons[i].GetForestType()))
             {
                 pendingUnlockCount++;
-                activeSubRegionButtons[i].PlayUnlockMotion(cachedOnSingleSubRegionUnlockComplete);
+                float _groupDone = activeSubRegionButtons[i].BeginUnlockMotion(cachedOnSingleSubRegionUnlockComplete);
+
+                if (_groupDone > _commonGroupDone)
+                {
+                    _commonGroupDone = _groupDone;
+                }
             }
         }
-        
+
         if (0 == pendingUnlockCount)
         {
             _onComplete?.Invoke();
+            return;
+        }
+
+        // 2단계: 전부 같은 공통 시각으로 마무리(튐·NEW)를 확정한다.
+        for (int i = 0; i < activeSubRegionButtons.Count; i++)
+        {
+            if (true == _forestTypes.Contains(activeSubRegionButtons[i].GetForestType()))
+            {
+                activeSubRegionButtons[i].CommitUnlockMotion(_commonGroupDone);
+            }
         }
     }
 

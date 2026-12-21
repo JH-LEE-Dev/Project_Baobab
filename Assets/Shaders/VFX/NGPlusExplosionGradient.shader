@@ -39,6 +39,7 @@ Shader "Custom/VFX/NGPlusExplosionGradient"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "../Include/NGPlusPixelFx.hlsl"
 
         TEXTURE2D(_MainTex);
         SAMPLER(sampler_MainTex);
@@ -57,42 +58,6 @@ Shader "Custom/VFX/NGPlusExplosionGradient"
             float _AgeShift;
         CBUFFER_END
 
-        struct Attributes
-        {
-            float4 positionOS : POSITION;
-            float4 color : COLOR;
-            float2 uv : TEXCOORD0;
-        };
-
-        struct Varyings
-        {
-            float4 positionHCS : SV_POSITION;
-            float4 color : COLOR;
-            float2 uv : TEXCOORD0;
-        };
-
-        Varyings vert(Attributes input)
-        {
-            Varyings output = (Varyings)0;
-            output.positionHCS = TransformObjectToHClip(input.positionOS.xyz);
-            output.color = input.color * unity_SpriteColor; // Unity 6 URP: SpriteRenderer.color는 unity_SpriteColor로 들어온다
-            output.uv = input.uv;
-            return output;
-        }
-
-        // 렌더러 색으로 넘긴 연출 값은 선형 색 공간 프로젝트에서 sRGB → 선형으로 바뀌어 들어온다. 넘긴 그대로의 값으로 되돌린다.
-        float3 DecodeParams(float3 _c)
-        {
-        #if defined(UNITY_COLORSPACE_GAMMA)
-            return _c;
-        #else
-            // 표준 sRGB 인코딩(Color.hlsl을 끌어오지 않으려고 직접 적는다)
-            float3 lo = _c * 12.92;
-            float3 hi = 1.055 * pow(max(_c, 0.0), 1.0 / 2.4) - 0.055;
-            return lerp(hi, lo, step(_c, 0.0031308));
-        #endif
-        }
-
         half3 Ramp(half _k)
         {
             half3 c = lerp(_ColorDark.rgb, _ColorMid.rgb, saturate(_k / _MidStop));
@@ -101,10 +66,21 @@ Shader "Custom/VFX/NGPlusExplosionGradient"
             return c;
         }
 
-        half4 frag(Varyings input) : SV_Target
+        half4 frag(NGPlusVaryings input) : SV_Target
         {
-            half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
-            float3 param = DecodeParams(input.color.rgb);
+            // 월드 한 칸의 중심을 회전·배율 적용 후의 UV로 역변환한다. 배칭 시에도 미분으로 축을 얻는다.
+            float2 uvPerX, uvPerY;
+            NGPlusQuadAxes(input.worldPos, input.uv, uvPerX, uvPerY);
+            float2 delta = (0.5 - frac(input.worldPos * 32.0)) / 32.0;
+            float2 uv = input.uv + delta.x * uvPerX + delta.y * uvPerY;
+            // 3 x 4 시트의 16픽셀 프레임. 여백에서 이웃 프레임을 읽지 않는다.
+            const float2 grid = float2(3.0, 4.0);
+            float2 cell = floor(input.uv * grid);
+            float2 local = (uv * grid - cell - 0.5) * 18.0 + 8.0;
+            if (any(local < 0.0) || any(local >= 16.0)) discard;
+            float2 sampleUV = (cell + (floor(local) + 0.5) / 16.0) / grid;
+            half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, sampleUV);
+            float3 param = NGPlusDecodeParams(input.color.rgb);
             half key = saturate((tex.r - _KeyMin) / max(1.0 - _KeyMin, 0.001) - saturate(param.g) * _AgeShift);
             half3 c = Ramp(key);
 
@@ -125,9 +101,9 @@ Shader "Custom/VFX/NGPlusExplosionGradient"
             Name "NGPlusExplosion2D"
             Tags { "LightMode" = "Universal2D" }
             HLSLPROGRAM
-            #pragma vertex vert
+            #pragma vertex NGPlusVert
             #pragma fragment frag
-            #pragma target 2.0
+            #pragma target 3.0
             ENDHLSL
         }
 
@@ -136,9 +112,9 @@ Shader "Custom/VFX/NGPlusExplosionGradient"
             Name "NGPlusExplosionForward"
             Tags { "LightMode" = "UniversalForward" }
             HLSLPROGRAM
-            #pragma vertex vert
+            #pragma vertex NGPlusVert
             #pragma fragment frag
-            #pragma target 2.0
+            #pragma target 3.0
             ENDHLSL
         }
     }

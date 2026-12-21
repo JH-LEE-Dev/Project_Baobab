@@ -379,6 +379,7 @@ public class UIView_Result : UIView
     private CanvasGroup sectionContainerCanvasGroup;
     private CanvasGroup slotBackgroundCanvasGroup;
     private CanvasGroup resultLogContentCanvasGroup;
+    private Transform resultLogIconLayer;
     private Vector2 sectionTitleStartPosition;
     private Vector2 sectionButtonStartPosition;
     // 운반상자 칸이 기본 2줄보다 늘어난 만큼 버튼 섹션을 내리는 양(12칸 4x3이면 한 줄).
@@ -700,11 +701,12 @@ public class UIView_Result : UIView
             if (row == null)
                 continue;
 
-            CanvasGroup rowCanvasGroup = GetOrAddCanvasGroup(row.transform as RectTransform);
+            CanvasGroup rowCanvasGroup = row.FadeGroup;
             if (rowCanvasGroup != null)
             {
                 rowCanvasGroup.alpha = 0f;
                 SetCanvasGroupRaycast(rowCanvasGroup, false);
+                row.SyncIcon();
             }
         }
     }
@@ -1432,21 +1434,25 @@ public class UIView_Result : UIView
     private Sequence CreateResultItemRowProductionSequence(UI_ResultLogRow row, ResultItemCount item, Vector2 targetPosition)
     {
         Sequence sequence = DOTween.Sequence();
-        CanvasGroup rowCanvasGroup = GetOrAddCanvasGroup(row.transform as RectTransform);
+        CanvasGroup rowCanvasGroup = row.FadeGroup;
         RectTransform rowRect = row.transform as RectTransform;
         ResultLogRowProductionState productionState = GetResultLogRowProductionState();
         productionState.Configure(row, item, rowRect, rowCanvasGroup, targetPosition);
 
         sequence.AppendCallback(productionState.BeginCallback);
 
+        Sequence reveal = DOTween.Sequence();
         if (rowRect != null)
         {
-            sequence.Join(rowRect.DOAnchorPos(targetPosition, slotBackgroundOpenDuration)
+            reveal.Join(rowRect.DOAnchorPos(targetPosition, slotBackgroundOpenDuration)
                 .SetEase(resultOpenEase));
         }
 
         if (rowCanvasGroup != null)
-            sequence.Join(rowCanvasGroup.DOFade(1f, slotBackgroundOpenDuration));
+            reveal.Join(rowCanvasGroup.DOFade(1f, slotBackgroundOpenDuration));
+
+        reveal.OnUpdate(row.SyncIcon);
+        sequence.Join(reveal);
 
         if (item.kind == ResultItemKind.Log)
         {
@@ -1498,10 +1504,23 @@ public class UIView_Result : UIView
         RemoveInvalidResultLogRows();
         CacheResultLogRowBasePositions();
 
+        Transform rowParent = resultLogRowPivot != null
+            ? resultLogRowPivot
+            : resultLogRows.Count > 0 ? resultLogRows[0].transform.parent : null;
+        if (rowParent != null)
+        {
+            // Draw every icon before any row's count without changing the view's canvas sorting.
+            var iconLayer = new GameObject("Result Log Icons", typeof(RectTransform));
+            iconLayer.layer = rowParent.gameObject.layer;
+            resultLogIconLayer = iconLayer.transform;
+            resultLogIconLayer.SetParent(rowParent, false);
+            resultLogIconLayer.SetAsFirstSibling();
+        }
+
         for (int i = 0; i < resultLogRows.Count; i++)
         {
             if (resultLogRows[i] != null)
-                resultLogRows[i].Initialize();
+                resultLogRows[i].Initialize(resultLogIconLayer);
         }
     }
 
@@ -1699,7 +1718,7 @@ public class UIView_Result : UIView
         {
             UI_ResultLogRow row = Instantiate(template, parent);
             row.name = $"{template.name}_{resultLogRows.Count}";
-            row.Initialize();
+            row.Initialize(resultLogIconLayer);
             resultLogRows.Add(row);
             resultLogRowBasePositions.Add(new Vector2(0f, baseY));
         }
@@ -1873,6 +1892,7 @@ public class UIView_Result : UIView
             return;
 
         rectTransform.anchoredPosition = GetResultLogRowTargetPosition(row, index, count);
+        row.SyncIcon();
     }
 
     private Vector2 GetResultLogRowTargetPosition(UI_ResultLogRow row, int index, int count)
