@@ -584,6 +584,19 @@ public class Drone : MonoBehaviour
     }
 
     /// <summary>
+    /// 3스테이지 배리어 나무를 물고 있는 드론을 배리어 없는 나무로 옮길 때 Character가 호출한다. 타겟을 잃었을 때의
+    /// 대체(UpdateTargetRangeCheck)와 같이 currentTarget만 바꿔치기하고 스윙·판정 주기는 건드리지 않는다 - 진행 중인
+    /// 스윙은 끊기지 않고 새 나무에 들어가며, UpdateFacingDirection이 방향을 새 나무 쪽으로 돌린다.
+    /// 활성 구간이 아니거나(지속시간이 끝난 "마지막 한 발" 포함) 물고 있는 타겟이 없으면 아무 일도 하지 않는다.
+    /// </summary>
+    public void SwitchTarget(ITreeObj _target)
+    {
+        if (_target == null || !isActive || currentTarget == null) return;
+
+        currentTarget = _target;
+    }
+
+    /// <summary>
     /// 활성 상태(공격)만 끝내고 따라다니기는 그대로 유지한다. 캐릭터 사망/귀환 확정처럼 "더는 공격하면
     /// 안 되지만 드론은 계속 옆에 있어야 하는" 상황에서 Character가 호출한다. Despawn과 달리 followTarget은
     /// 남긴다.

@@ -1970,6 +1970,8 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
     // 이어 붙여준다. Activate가 아니라 AssignTarget을 쓰므로 지속시간(activeDuration)은 갱신되지
     // 않는다 - 원래 정해진 지속시간이 끝나면 여전히 다음 공격 키 입력을 기다려야 한다. 원래 타겟이
     // 아직 범위 안에 살아있는 드론은 CurrentTarget이 비어있지 않으므로 여기서 건드릴 일이 없다.
+    // 단, 3스테이지 배리어 나무를 물고 있는 드론은 같은 주기로 사거리 안에 배리어 없는 나무가 생겼는지 보고,
+    // 있으면 그쪽으로 옮긴다(Drone.SwitchTarget - 스윙은 끊지 않고 대상만 바꾼다). 배리어가 없는 숲에서는 해당하는 드론이 없다.
     private void UpdateDroneRetargeting()
     {
         if (bInDungeon == false || bDead || bWhileReset || activeDrones.Count == 0) return;
@@ -1981,7 +1983,10 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         bool anyDroneNeedsTarget = false;
         for (int i = 0; i < activeDrones.Count; i++)
         {
-            if (activeDrones[i].IsActive && activeDrones[i].CurrentTarget == null)
+            if (activeDrones[i].IsActive == false) continue;
+
+            ITreeObj currentTarget = activeDrones[i].CurrentTarget;
+            if (currentTarget == null || currentTarget.bBarrierActive)
             {
                 anyDroneNeedsTarget = true;
                 break;
@@ -2001,24 +2006,43 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
 
         for (int i = 0; i < activeDrones.Count; i++)
         {
-            if (activeDrones[i].IsActive == false || activeDrones[i].CurrentTarget != null) continue;
+            if (activeDrones[i].IsActive == false) continue;
 
-            ITreeObj target = FindNearestTreeForDrone(activeDrones[i].transform.position);
-            if (target == null) continue;
+            ITreeObj currentTarget = activeDrones[i].CurrentTarget;
+            if (currentTarget == null)
+            {
+                ITreeObj target = FindNearestTreeForDrone(activeDrones[i].transform.position);
+                if (target == null) continue;
 
-            droneClaimedTargets.Add(target);
-            activeDrones[i].AssignTarget(target);
+                droneClaimedTargets.Add(target);
+                activeDrones[i].AssignTarget(target);
+            }
+            else if (currentTarget.bBarrierActive)
+            {
+                ITreeObj clearTarget = FindNearestTreeForDrone(activeDrones[i].transform.position, true);
+                if (clearTarget == null) continue;
+
+                droneClaimedTargets.Remove(currentTarget); // 놓아준 배리어 나무는 이번 주기의 다른 드론이 물 수 있다
+                droneClaimedTargets.Add(clearTarget);
+                activeDrones[i].SwitchTarget(clearTarget);
+            }
         }
     }
 
-    private ITreeObj FindNearestTreeForDrone(Vector3 _origin)
+    // 사거리 안에서 다른 드론이 물지 않은 나무 중 가장 가까운 나무를 고른다. 3스테이지 배리어 나무는 우선순위만 뒤로 민다 -
+    // 배리어 없는 나무가 하나라도 있으면 그중 가장 가까운 나무를, 없을 때만 배리어 나무 중 가장 가까운 나무를 돌려준다
+    // (배리어 관통력으로 피해가 일부 들어갈 수 있으므로 아예 빼지는 않는다). 배리어가 없는 숲에서는 예전과 같은 나무가 뽑힌다.
+    // _bClearOnly가 true면 배리어 없는 나무만 찾는다(배리어 나무를 물고 있는 드론을 옮길 자리를 찾을 때).
+    private ITreeObj FindNearestTreeForDrone(Vector3 _origin, bool _bClearOnly = false)
     {
         if (CollisionSystem.Instance == null) return null;
 
         CollisionSystem.Instance.GetCollidablesInRadius(_origin, statComponent.droneAttackRange, treeLayer.value, droneScanResults);
 
-        ITreeObj nearest = null;
+        ITreeObj nearest = null; // 배리어 없는 나무 중 가장 가까운 나무
         float nearestIsoSqr = float.MaxValue;
+        ITreeObj nearestBarrier = null; // 배리어 나무 중 가장 가까운 나무(배리어 없는 나무가 하나도 없을 때만 쓴다)
+        float nearestBarrierIsoSqr = float.MaxValue;
         Vector2 originPos = _origin;
 
         for (int i = 0; i < droneScanResults.Count; i++)
@@ -2038,10 +2062,26 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             Transform treeTransform = treeObj.GetTransform();
             if (false == canApplyDamage || treeTransform == null) continue;
 
+            // 배리어 나무는 배리어 없는 나무가 이미 하나라도 뽑혔으면 어차피 뽑히지 않으므로 거리도 재지 않는다.
+            bool bBarrier = treeObj.bBarrierActive;
+            if (bBarrier && (_bClearOnly || nearest != null)) continue;
+
             // 거리부터 본다. 지금까지의 가장 가까운 후보보다 가깝지 않으면 어차피 뽑히지 않으므로, 활성 여부(엔진 호출 두 번)는
             // 더 가까운 후보에게만 묻는다. 판정들은 모두 상태를 바꾸지 않는 읽기라 순서를 바꿔도 뽑히는 나무는 같다
             // (ShockWave.ApplyShockWaveDamageToTargets와 같은 방식).
             float isoSqr = GetIsometricDistSq(droneScanResults[i].Position, originPos);
+            if (bBarrier)
+            {
+                if (false == (isoSqr < nearestBarrierIsoSqr)) continue;
+
+                if (treeTransform.gameObject.activeInHierarchy)
+                {
+                    nearestBarrierIsoSqr = isoSqr;
+                    nearestBarrier = treeObj;
+                }
+                continue;
+            }
+
             if (false == (isoSqr < nearestIsoSqr)) continue;
 
             if (treeTransform.gameObject.activeInHierarchy)
@@ -2051,7 +2091,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             }
         }
 
-        return nearest;
+        return nearest ?? nearestBarrier;
     }
 
     // Drone이 주 타겟에 데미지를 입히는 순간마다(Drone.SetChainAttackCallback으로 등록) 호출된다.
