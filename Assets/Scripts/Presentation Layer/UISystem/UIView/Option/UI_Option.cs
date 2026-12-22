@@ -8,6 +8,7 @@ using UnityEngine.UI;
 using TMPro;
 using DG.Tweening;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 /// <summary>
 /// 옵션 UI 시스템 전체를 총괄하는 최상위 컨트롤러입니다.
@@ -25,6 +26,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     [SerializeField] private UI_OptionButton applyButton;
     [SerializeField] private UI_OptionButton closeButton;
     [SerializeField] private UI_WarningPopup warningPopup;
+    [SerializeField, Tooltip("게임플레이·그래픽 탭 목록 오른쪽의 미리보기 창")] private UI_OptionPreview optionPreview;
 
     [Header("Tab Localization Keys")]
     [SerializeField, Tooltip("탭 이름으로 쓸 LocKeys.OptionUI 변수명 (예: tabGameplay)")]
@@ -224,7 +226,6 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private Action<EWindowMode> onSettingsWindowModeSyncedFromScreen;
 
     private bool isInitialized = false;
-    private bool isResetAllConfirmationOpen = false;
     private bool isUnsavedWarningOpen = false;
     private LocalizationManager locManager;
     private SettingsManager settings;
@@ -232,18 +233,21 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private UIDepthController depthController;
     private int lastHideFrame = -1;
 
-    // 등장 연출 (페이드 0.18초 · 패널이 6px 아래에서 0.2초 동안 제자리로 올라옴)
-    private const float OpenFadeSeconds = 0.18f;
-    private const float OpenPanelSeconds = 0.2f;
-    private const float OpenPanelOffset = 6f;
+    //내부 의존성 (움직임)
+    private UI_OptionMotion motion;
+    private Action cachedCompleteClose;
 
-    //내부 의존성 (등장 연출)
-    private CanvasGroup rootCanvasGroup;
-    private RectTransform panelRootRect;
+    //내부 의존성 (미리보기 창)
+    private Action<UI_OptionRowVisual, bool> cachedOnRowHighlightChanged;
+    private UI_OptionRowVisual previewFocusRow;     // 지금 강조되어 미리보기 효과를 켠 줄
 
-    //상태 변수 (등장 연출)
-    private Vector2 panelBasePosition;
-    private Sequence openSequence;
+    //상태 변수 (닫기)
+    private bool isClosing = false;                 // 닫기 연출 중. 입력을 받지 않는다
+    private bool isLanguageRevertPending = false;   // 글자가 바뀌는 것이 보이지 않게 창을 끈 뒤에 되돌린다
+    private bool isDeactivatePending = false;       // 닫는 도중 부모가 꺼져 창 끄기를 미룬 상태
+    private bool isAppQuitting = false;
+    private Action cachedOnAppQuitting;
+    private int tabShiftDirection = 0;
 
     public bool IsActive => gameObject.activeSelf;
     private System.Collections.Generic.List<UI_OptionKeyBindRow> keyBindRows 
@@ -252,6 +256,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         = new System.Collections.Generic.List<UI_OptionGamepadKeyBindRow>();
     private Action<ERebindableAction> cachedOnGamepadRowRebindRequested;
     private string[] cachedTabTexts;
+
+    // 이동 연결을 잡을 때 쓰는 행 목록. 비워서 다시 쓴다.
+    private readonly List<OptionRowNav> validRowsBuffer = new List<OptionRowNav>(16);
 
     private readonly struct ApplyTargetSettingsSnapshot
     {
@@ -267,6 +274,14 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         public readonly EDataConsent dataConsent;
         public readonly ECharacterHighlight characterHighlight;
         public readonly ECharacterHighlightColor characterHighlightColor;
+        public readonly float chromaticAberration;
+        public readonly float brightness;
+        public readonly float saturation;
+        public readonly float bloom;
+        public readonly float masterVolume;
+        public readonly float bgmVolume;
+        public readonly float sfxVolume;
+        public readonly EOptionLanguage language;
 
         public ApplyTargetSettingsSnapshot(in SettingsData _data)
         {
@@ -282,6 +297,14 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             dataConsent = _data.dataConsent;
             characterHighlight = _data.characterHighlight;
             characterHighlightColor = _data.characterHighlightColor;
+            chromaticAberration = _data.chromaticAberration;
+            brightness = _data.brightness;
+            saturation = _data.saturation;
+            bloom = _data.bloom;
+            masterVolume = _data.masterVolume;
+            bgmVolume = _data.bgmVolume;
+            sfxVolume = _data.sfxVolume;
+            language = _data.language;
         }
 
         private ApplyTargetSettingsSnapshot(in ApplyTargetSettingsSnapshot _source, EWindowMode _windowMode)
@@ -298,6 +321,14 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             dataConsent = _source.dataConsent;
             characterHighlight = _source.characterHighlight;
             characterHighlightColor = _source.characterHighlightColor;
+            chromaticAberration = _source.chromaticAberration;
+            brightness = _source.brightness;
+            saturation = _source.saturation;
+            bloom = _source.bloom;
+            masterVolume = _source.masterVolume;
+            bgmVolume = _source.bgmVolume;
+            sfxVolume = _source.sfxVolume;
+            language = _source.language;
         }
 
         public ApplyTargetSettingsSnapshot WithWindowMode(EWindowMode _windowMode)
@@ -315,14 +346,28 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
                 && true == _resolutionMatches
                 && pauseOnUnfocus == _current.pauseOnUnfocus
                 && confineCursorInWindow == _current.confineCursorInWindow
-                && Mathf.Approximately(cameraShake, _current.cameraShake)
-                && Mathf.Approximately(crosshairBrightness, _current.crosshairBrightness)
-                && Mathf.Approximately(hapticStrength, _current.hapticStrength)
-                && Mathf.Approximately(virtualCursorSensitivity, _current.virtualCursorSensitivity)
+                && true == IsSameSliderValue(cameraShake, _current.cameraShake)
+                && true == IsSameSliderValue(crosshairBrightness, _current.crosshairBrightness)
+                && true == IsSameSliderValue(hapticStrength, _current.hapticStrength)
+                && true == IsSameSliderValue(virtualCursorSensitivity, _current.virtualCursorSensitivity)
+                && true == IsSameSliderValue(chromaticAberration, _current.chromaticAberration)
+                && true == IsSameSliderValue(brightness, _current.brightness)
+                && true == IsSameSliderValue(saturation, _current.saturation)
+                && true == IsSameSliderValue(bloom, _current.bloom)
+                && true == IsSameSliderValue(masterVolume, _current.masterVolume)
+                && true == IsSameSliderValue(bgmVolume, _current.bgmVolume)
+                && true == IsSameSliderValue(sfxVolume, _current.sfxVolume)
+                && language == _current.language
                 && gamepadIconPreference == _current.gamepadIconPreference
                 && dataConsent == _current.dataConsent
                 && characterHighlight == _current.characterHighlight
                 && characterHighlightColor == _current.characterHighlightColor;
+        }
+
+        // 슬라이더는 화면에 보이는 정수(%)가 같으면 같은 값으로 본다.
+        private static bool IsSameSliderValue(float _saved, float _current)
+        {
+            return Mathf.RoundToInt(_saved) == Mathf.RoundToInt(_current);
         }
     }
 
@@ -332,16 +377,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private Action cachedOnApplyClicked;
     private Action cachedConfirmDiscardAndClose;
     private Action cachedCancelDiscardAndClose;
-    private Func<int, bool> cachedTabChangeGuard;
-    private Action cachedConfirmDiscardAndChangeTab;
-    private Action cachedCancelDiscardAndChangeTab;
-    private int pendingTabIndex = -1;
-    private bool isTabWarningQueued = false;
     private Action<ERebindableAction> cachedOnRowRebindRequested;
     private Action cachedOnResetAllClicked;
     private Action cachedRefreshKeyBindRows;
-    private Action cachedExecuteResetAll;
-    private Action cachedCancelResetAll;
     private Action<int> cachedOnTabShift;
     private Action cachedOnUICancel;
     private Action<EInputDeviceType> cachedOnInputDeviceChanged;
@@ -349,6 +387,18 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
     private Coroutine rebindCoroutine;
     private ICursorBoxUI cursorBoxUI;
+
+    //상태 변수 (입력 대기 창 닫기)
+    private const int RebindReleaseGraceFrames = 2;
+    private bool isRebindClosing = false;             // 닫기 시작 뒤 창을 끄기 전
+    private bool isRebindCloseAnimationDone = false;
+    private ButtonControl rebindReleaseControl;       // 지정에 써서 떼기를 기다리는 컨트롤
+    private int rebindReleasedFrame = -1;
+    private bool isRebindNavigationBlocked = false;
+    private EventSystem navigationBlockedEventSystem;
+    private bool previousSendNavigationEvents;
+
+    private bool isAudioPreviewOn = false;            // 이 창이 미리듣기를 켰는지
 
     // 키 스왑 관련 내부 의존성
     private delegate bool TryGetBindingTargetDelegate(
@@ -366,6 +416,14 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private EInputDeviceType lastRebindingDevice;
     private string lastRebindingOldPath;
 
+    // 키 바꾸기의 저장·되돌리기. 창을 열 때와 적용에 성공했을 때의 키를 (동작 × 장치) 칸에 적어 둔다.
+    private const int KeyBindingDeviceCount = 2;   // 0: 키보드/마우스, 1: 게임패드
+    private string[] savedEffectivePaths;          // 바뀜 판정용 실제 키
+    private string[] savedOverridePaths;           // 되돌리기용 변경 값 (없으면 null)
+    private bool isKeyBindingDirty = false;
+    private bool isKeyRecordActive = false;        // 적어 둔 키가 유효한지. 꺼져 있으면 키는 바꾸는 즉시 저장한다.
+    private bool[] changedKeySlots;                // 초록 표시용. 적어 둔 키와 다른 칸
+
     // 퍼블릭 초기화 및 제어 메서드
     public void Initialize(UIViewContext _ctx)
     {
@@ -381,21 +439,6 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
         settings = SettingsManager.Instance;
         settings.Bind(locManager);
-
-        // 등장 연출용 참조 캐싱 (루트 CanvasGroup은 프리팹에 없으므로 없으면 추가)
-        if (false == TryGetComponent(out rootCanvasGroup))
-        {
-            rootCanvasGroup = gameObject.AddComponent<CanvasGroup>();
-        }
-
-        if (null != optionPanelRoot)
-        {
-            panelRootRect = optionPanelRoot.transform as RectTransform;
-            if (null != panelRootRect)
-            {
-                panelBasePosition = panelRootRect.anchoredPosition;
-            }
-        }
 
         CacheDelegates();
         CacheControlDelegates();
@@ -416,7 +459,6 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             tabGroup.SetCursorBoxUI(cursorBoxUI, inputManager);
             tabGroup.OnTabChanged -= OnTabGroupChanged;
             tabGroup.OnTabChanged += OnTabGroupChanged;
-            tabGroup.TabChangeGuard = cachedTabChangeGuard;
         }
 
         if (null != applyButton)
@@ -441,7 +483,12 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         InitializeControlTab();
 
         RefreshResolutionSelector();
-        RefreshButtonLabels();
+        RefreshShortcutIcons();
+        InitializePreview();
+        InitializeMotion();
+
+        if (null == cachedOnAppQuitting) cachedOnAppQuitting = OnAppQuitting;
+        Application.quitting += cachedOnAppQuitting;
 
         isInitialized = true;
     }
@@ -456,9 +503,19 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             return;
         }
 
-        onCloseAction = _onCloseCallback;
+        // 닫는 도중 다시 열면 남은 닫기 처리를 취소하고, 미뤄 둔 언어 되돌리기만 마저 한다.
+        bool _wasClosing = isClosing;
+        if (true == _wasClosing)
+        {
+            isClosing = false;
+            motion.EndSession();
+            FinishRevert();
+        }
+        isDeactivatePending = false;
+
+        // 닫기가 끝나지 않았는데 새 콜백 없이 다시 열면 이전 콜백을 다음 닫기에서 부른다.
+        if (false == _wasClosing || null != _onCloseCallback) onCloseAction = _onCloseCallback;
         lastHideFrame = -1;
-        isTabWarningQueued = false;
 
         if (null != settings)
         {
@@ -471,6 +528,8 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             settings.BeforeQuitSaveRevert = cachedRevertApplyTargetsForQuit;
         }
 
+        CaptureKeyBindings();
+        RefreshResetAllButtonVisibility();
         RefreshAllUIFromSettings();
 
         depthController?.RegisterView(this);
@@ -479,7 +538,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         // BGM 슬라이더를 원래 음색 기준으로 판단할 수 있도록 창이 열려 있는 동안만 덕킹을 푼다.
         // 일시정지 음소거(SFX/Ambience) 자체는 ESC와 동일하게 유지되며, 효과음 미리듣기만
         // PlaySfxVolumePreview에서 UI 그룹으로 우회 재생해 예외적으로 들리게 한다.
-        Sound.SetAudioPreviewMode(true);
+        SetAudioPreview(true);
 
         if (null != optionPanelRoot)
         {
@@ -506,8 +565,8 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             RefreshKeyBindRows();
         }
 
+        FitToVisibleWidth(OptionFrameWidth > appliedFrameWidth);
         SetupOptionNavigation();
-        FitToVisibleWidth();
 
         if (null != inputManager && true == inputManager.IsGamepadMode)
         {
@@ -516,67 +575,125 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
         UpdateApplyButtonState();
         RefreshCurrentTabScrollbar();
+        OpenPreview();
 
-        PlayOpenProduction();
+        motion.BeginOpen(tabGroup.CurrentTabIndex);
     }
 
-    // 옵션 패널 등장 연출: 전체 페이드 + 패널 6px 아래에서 상승. timeScale 0(ESC)에서도 재생되도록 SetUpdate(true).
-    private void PlayOpenProduction()
+    private void SetAudioPreview(bool _isOn)
     {
-        if (null == rootCanvasGroup || null == panelRootRect) return;
+        if (_isOn == isAudioPreviewOn) return;
 
-        KillOpenSequence();
-
-        rootCanvasGroup.alpha = 0f;
-        panelRootRect.anchoredPosition = panelBasePosition + new Vector2(0f, -OpenPanelOffset);
-
-        openSequence = DOTween.Sequence();
-        openSequence.Insert(0f, rootCanvasGroup.DOFade(1f, OpenFadeSeconds));
-        openSequence.Insert(0f, panelRootRect.DOAnchorPos(panelBasePosition, OpenPanelSeconds).SetEase(Ease.OutCubic));
-        openSequence.SetUpdate(true).SetLink(gameObject);
+        isAudioPreviewOn = _isOn;
+        Sound.SetAudioPreviewMode(_isOn);
     }
 
-    // 진행 중인 등장 연출을 중단한다.
-    private void KillOpenSequence()
+    private void OnAppQuitting()
     {
-        if (null != openSequence)
-        {
-            openSequence.Kill();
-            openSequence = null;
-        }
+        isAppQuitting = true;
     }
 
-    // 연출 중 닫혀도 다음 Show에서 상태가 오염되지 않도록 알파·위치를 기준값으로 복원한다.
-    private void ResetOpenProductionState()
+    private void InitializeMotion()
     {
-        KillOpenSequence();
+        if (false == TryGetComponent(out motion)) motion = gameObject.AddComponent<UI_OptionMotion>();
+        if (null == cachedCompleteClose) cachedCompleteClose = CompleteClose;
 
-        if (null != rootCanvasGroup)
-        {
-            rootCanvasGroup.alpha = 1f;
-        }
-
-        if (null != panelRootRect)
-        {
-            panelRootRect.anchoredPosition = panelBasePosition;
-        }
+        motion.Initialize(transform, tabGroup, closeButton, applyButton, resetAllBindingsButton, optionPreview, cachedCompleteClose);
+        motion.ListenButtons();
     }
 
-    // 좁은 화면 맞춤 값. 창과 화면 끝 사이 최소 여백, 폭을 줄이는 단위(탭 4개가 짝수 픽셀씩 나눠 가지도록 8),
-    // 줄이는 최대치(행 제목 칸이 너무 좁아지지 않게).
+    private void InitializePreview()
+    {
+        if (null == optionPreview || null == optionPanelRoot) return;
+
+        optionPreview.Initialize(settings);
+
+        if (null == cachedOnRowHighlightChanged) cachedOnRowHighlightChanged = OnRowHighlightChanged;
+        UI_OptionRowVisual[] _rows = optionPanelRoot.GetComponentsInChildren<UI_OptionRowVisual>(true);
+        for (int i = 0; _rows.Length > i; i++) _rows[i].SetHighlightListener(cachedOnRowHighlightChanged);
+    }
+
+    // 창은 게임플레이·그래픽 탭에만 있고, 틀이 줄어드는 좁은 화면에서는 두지 않는다.
+    private bool HasPreview(int _tabIndex)
+    {
+        return null != optionPreview
+            && (PreviewGameplayTab == _tabIndex || PreviewGraphicTab == _tabIndex)
+            && OptionFrameWidth <= appliedFrameWidth;
+    }
+
+    private void OpenPreview()
+    {
+        if (null == optionPreview) return;
+
+        previewFocusRow = null;
+        optionPreview.Open(OptionFrameWidth <= appliedFrameWidth);
+        optionPreview.SetVisible(HasPreview(tabGroup.CurrentTabIndex));
+    }
+
+    private void RefreshPreviewVisibility()
+    {
+        if (null == optionPreview || null == tabGroup || true == isClosing) return;
+
+        bool _wasShown = optionPreview.IsShown;
+        optionPreview.SetVisible(HasPreview(tabGroup.CurrentTabIndex));
+        if (false == _wasShown && true == optionPreview.IsShown && null != motion) motion.PlayPreviewAppear();
+    }
+
+    // 고른 줄에 맞는 장면을 띄운다. 강조가 풀리면 장면은 두고 색수차·흔들림만 끈다.
+    private void OnRowHighlightChanged(UI_OptionRowVisual _row, bool _isHighlighted)
+    {
+        if (true == isClosing) return;
+
+        if (false == _isHighlighted)
+        {
+            if (previewFocusRow != _row) return;
+
+            previewFocusRow = null;
+            optionPreview.SetEffects(false, false);
+            return;
+        }
+
+        if (IsRebindOverlayOpen() || (null != warningPopup && true == warningPopup.IsActive)) return;
+
+        previewFocusRow = _row;
+        Transform _target = _row.transform;
+        EOptionPreviewScene _scene = EOptionPreviewScene.Fire;
+        if (IsRow(crosshairBrightnessSlider, _target)) _scene = EOptionPreviewScene.Crosshair;
+        else if (IsRow(characterHighlightSelector, _target) || IsRow(characterHighlightColorSelector, _target)) _scene = EOptionPreviewScene.Highlight;
+
+        optionPreview.SetScene(_scene);
+        optionPreview.SetEffects(IsRow(chromaticAberrationSlider, _target), IsRow(cameraShakeSlider, _target));
+    }
+
+    private static bool IsRow(Selectable _row, Transform _target)
+    {
+        return null != _row && _row.transform == _target;
+    }
+
+    // 옵션 창 틀 값(640×360 기준). 보이는 가로가 모자라면 틀 폭을 줄인다.
+    private const float OptionFrameWidth = 516f;
+    private const float OptionPreviewListWidth = 404f;  // 미리보기 창이 있는 탭의 목록 폭 (간격 8 + 창 104를 뺀 값)
+    private const int PreviewGameplayTab = 0;
+    private const int PreviewGraphicTab = 1;
     private const float OptionNarrowEdgeMargin = 4f;
-    private const int OptionNarrowCutStep = 8;
-    private const int OptionNarrowMaxCut = 48;
-    private const float OptionNarrowTitleGap = 4f;
-    // 탭 글과 탭 버튼 끝 사이 여백. (탭 그림 양옆 3px은 투명이라 보이는 테두리와는 3px 떨어진다. 원래 폭에서 "Jogabilidade"가 6)
+    private const float OptionNarrowMaxCut = 124f;
+    private const float OptionOneColumnBelow = 480f;    // 틀이 이보다 좁으면 컨트롤 탭을 한 줄씩 놓는다
+    private const float OptionScrollReserve = 12f;      // 간격 4 + 스크롤바 8
+    private const float OptionTabGap = 4f;
+    private const float OptionColumnGap = 8f;
+    private const int OptionRowsPerColumn = 5;
+    private const float OptionRowHeight = 32f;
+    private const float OptionTitleHeight = 24f;
+    private const float OptionTabTextWidth = 118f;
+    private const float OptionTabTextMinWidth = 92f;
+    private const float OptionApplyHalfWidth = 24f;
+    private const float OptionBackHalfWidth = 14f;
+    private const float OptionResetOffset = 56f;        // 적용 버튼 왼쪽 간격 8
+    private const float OptionResetPadOffset = 91f;     // 패드는 Y 그림 자리를 비운다
+    // 탭 글과 탭 버튼 끝 사이 여백
     private const float OptionNarrowTabTextPad = 6f;
-    private const string OptionNarrowWidestSliderValue = "100%";
-    private readonly Dictionary<RectTransform, Vector2> narrowBaseSizes = new Dictionary<RectTransform, Vector2>();
-    private readonly Dictionary<RectTransform, Vector2> narrowBasePositions = new Dictionary<RectTransform, Vector2>();
-    private readonly Dictionary<Image, Image.Type> narrowBaseImageTypes = new Dictionary<Image, Image.Type>();
-    private readonly Dictionary<RectTransform, float> narrowBaseHeights = new Dictionary<RectTransform, float>();
+    private float appliedFrameWidth = OptionFrameWidth;
     private RectTransform narrowRootCanvasRect;
-    private bool bNarrowWidthApplied;
     private int narrowCursorRefreshFrame = -1;
     private RectTransform narrowCursorTarget;
     private Vector2 narrowCursorTargetSize;
@@ -590,6 +707,8 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         Vector2 _cursorTargetSize = (null != _cursorTarget) ? _cursorTarget.rect.size : Vector2.zero;
         if (true == FitToVisibleWidth())
         {
+            SetupOptionNavigation();
+            RefreshShortcutIcons();
             RefreshCurrentTabScrollbar();
             RequestNarrowCursorBoxRefresh(_cursorTarget, _cursorTargetSize);
         }
@@ -602,11 +721,11 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     /// </summary>
     private void RefitNarrowWidthAfterRowsShown()
     {
-        if (false == bNarrowWidthApplied || false == isInitialized || false == gameObject.activeInHierarchy) return;
+        if (OptionFrameWidth <= appliedFrameWidth || false == isInitialized || false == gameObject.activeInHierarchy) return;
 
         RectTransform _cursorTarget = GetNarrowCursorTarget();
         Vector2 _cursorTargetSize = (null != _cursorTarget) ? _cursorTarget.rect.size : Vector2.zero;
-        if (true == FitToVisibleWidth())
+        if (true == FitToVisibleWidth(true))
         {
             RefreshCurrentTabScrollbar();
             RequestNarrowCursorBoxRefresh(_cursorTarget, _cursorTargetSize);
@@ -655,134 +774,119 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     }
 
     /// <summary>
-    /// 보이는 가로가 400인 화면(800×600)에서 옵션 창 왼쪽 끝(탭·행·닫기 버튼)이 화면 밖으로 잘리지 않게 맞춥니다.
-    ///  1) 보이는 가로가 640인 화면(16:9·16:10·울트라와이드)에서는 아무것도 쓰지 않습니다.
-    ///  2) 좁은 화면이라도 창(탭 줄·행·스크롤바·적용 버튼·닫기 버튼)이 화면 안에 다 들어오면 그대로 둡니다. (1024×768·1280×1024 등)
-    ///  3) 잘릴 때만, 창 폭이 화면 폭 - 양쪽 여백 4보다 넓으면 넘친 만큼을 8 단위로 올려 줄입니다(800×600에서 24).
-    ///     탭 4개는 6씩, 행 배경은 24 줄이고 둘 다 9분할(Sliced)로 그려 테두리 픽셀은 그대로 둡니다. (가운데 무늬가 한결같은 그림)
-    ///     행 제목 칸은 같은 만큼 줄이되, 글이 꺾이면 오른쪽 이웃과 4px 떨어지는 데까지(원래 폭 이하) 다시 넓히고, 그래도 꺾이면 그 행만 늘어난 줄만큼 높입니다.
-    ///     오른쪽에 붙은 값·화살표는 그대로, 게이지·스크롤바·적용 버튼은 12 왼쪽, 닫기 버튼은 12 오른쪽.
-    ///     그다음 창 전체(InteractionRoot)를 정수 픽셀만큼 옮겨 화면 가운데에 둡니다. (패널 등장 연출이 움직이는 Root_OptionPanel은 건드리지 않습니다)
-    /// 바꾼 값은 처음 값을 기억해 두었다가, 화면이 다시 넓어지면 그대로 되돌립니다.
+    /// 옵션 창 틀(516)을 보이는 가로에 맞춥니다. 16:9·16:10·울트라와이드는 516 그대로라 아무것도 쓰지 않습니다.
+    /// 1024×768(512)은 틀 504에 컨트롤 두 칸, 800×600(400)은 틀 392에 컨트롤 한 줄 + 스크롤입니다.
+    /// 배치는 모두 틀 폭에서 다시 계산하므로 화면이 다시 넓어지면 원래 값이 됩니다.
     /// </summary>
-    /// <returns>배치를 바꿨거나 되돌렸으면 true (행 높이가 바뀌었을 수 있어 스크롤바를 다시 맞춰야 한다)</returns>
-    private bool FitToVisibleWidth()
+    /// <param name="_force">틀 폭이 같아도 다시 놓습니다. (처음 켜지는 행의 제목 줄바꿈 확인)</param>
+    /// <returns>배치를 다시 놓았으면 true</returns>
+    private bool FitToVisibleWidth(bool _force = false)
     {
-        bool _restored = bNarrowWidthApplied;
-        if (true == _restored) RestoreNarrowWidth();
-
         if (null == narrowRootCanvasRect) narrowRootCanvasRect = NarrowScreenLayout.FindRootCanvasRect(transform);
-        if (null == narrowRootCanvasRect || 0f >= NarrowScreenLayout.GetShortfall(narrowRootCanvasRect)) return _restored;
 
-        RectTransform _interactionRoot = (null != closeButton) ? closeButton.transform.parent as RectTransform : null;
-        RectTransform _tabRoot = (null != tabGroup) ? tabGroup.transform as RectTransform : null;
-        if (null == _interactionRoot || null == _tabRoot || null == optionPanelRoot) return _restored;
-
-        UI_CustomScroll[] _panels = optionPanelRoot.GetComponentsInChildren<UI_CustomScroll>(true);
-
-        // 원래 배치에서 창의 가로 범위(루트 캔버스 좌표)
-        LayoutRebuilder.ForceRebuildLayoutImmediate(_tabRoot);
-        Vector2 _extent = new Vector2(float.MaxValue, float.MinValue);
-        AddNarrowExtent(ref _extent, _tabRoot);
-        AddNarrowExtent(ref _extent, closeButton.transform as RectTransform);
-        if (null != applyButton) AddNarrowExtent(ref _extent, applyButton.transform as RectTransform);
-        if (null != resetAllBindingsButton) AddNarrowExtent(ref _extent, resetAllBindingsButton.transform as RectTransform);
-        for (int i = 0; _panels.Length > i; i++)
+        float _frameWidth = OptionFrameWidth;
+        if (null != narrowRootCanvasRect && 0f < NarrowScreenLayout.GetShortfall(narrowRootCanvasRect))
         {
-            AddNarrowExtent(ref _extent, _panels[i].transform.Find("ViewRect") as RectTransform);
-            AddNarrowExtent(ref _extent, _panels[i].transform.Find("VerticalScrollBar") as RectTransform);
-        }
-        if (_extent.x > _extent.y) return _restored;
-
-        Rect _visible = NarrowScreenLayout.GetVisibleRect(narrowRootCanvasRect);
-        if (_extent.x >= _visible.xMin - 0.01f && _extent.y <= _visible.xMax + 0.01f) return _restored;
-
-        float _over = (_extent.y - _extent.x) - (_visible.width - (OptionNarrowEdgeMargin * 2f));
-        int _cut = (0f < _over) ? Mathf.Min(OptionNarrowMaxCut, Mathf.CeilToInt((_over - 0.01f) / OptionNarrowCutStep) * OptionNarrowCutStep) : 0;
-        int _halfCut = _cut / 2;
-
-        if (0 < _cut)
-        {
-            // 탭: 버튼과 그 안의 배경을 줄인다. (가로 묶음 + 크기 맞춤이라 탭 줄은 가운데 기준으로 줄어든다)
-            // 합계는 행과 같이 _cut만큼 줄이되, 글이 긴 탭("Jogabilidade" 88)은 테두리에 닿지 않게 원래 폭까지 남기고 글이 짧은 탭에서 2px씩 덜어 온다.
-            // 글 칸(92)은 그대로 둔다. 줄이면 한 줄이던 글이 단어 중간에서 꺾인다.
-            UI_OptionTabButton[] _tabs = _tabRoot.GetComponentsInChildren<UI_OptionTabButton>(true);
-            int[] _tabDeltas = GetNarrowTabDeltas(_tabs, _cut);
-            for (int i = 0; _tabs.Length > i; i++)
-            {
-                RectTransform _tabRect = _tabs[i].transform as RectTransform;
-                AddNarrowWidth(_tabRect, _tabDeltas[i]);
-                for (int k = 0; _tabRect.childCount > k; k++)
-                {
-                    RectTransform _child = _tabRect.GetChild(k) as RectTransform;
-                    Image _childImage = _child.GetComponent<Image>();
-                    if (null == _childImage) continue;
-
-                    AddNarrowWidth(_child, _tabDeltas[i]);
-                    SetNarrowSliced(_childImage);
-                }
-            }
-
-            // 패널: 보이는 칸·목록·각 행의 배경을 줄이고, 행 안 왼쪽 제목 칸과 가운데 게이지를 맞춰 옮긴다.
-            for (int i = 0; _panels.Length > i; i++)
-            {
-                Transform _panel = _panels[i].transform;
-                RectTransform _view = _panel.Find("ViewRect") as RectTransform;
-                if (null != _view)
-                {
-                    AddNarrowWidth(_view, -_cut);
-                    for (int c = 0; _view.childCount > c; c++)
-                    {
-                        RectTransform _contents = _view.GetChild(c) as RectTransform;
-                        AddNarrowWidth(_contents, -_cut);
-                        for (int r = 0; _contents.childCount > r; r++)
-                        {
-                            FitNarrowRow(_contents.GetChild(r).Find("Visuals") as RectTransform, _cut, _halfCut);
-                        }
-                    }
-                }
-
-                AddNarrowX(_panel.Find("VerticalScrollBar") as RectTransform, -_halfCut);
-            }
-
-            if (null != applyButton) AddNarrowX(applyButton.transform as RectTransform, -_halfCut);
-            if (null != resetAllBindingsButton) AddNarrowX(resetAllBindingsButton.transform as RectTransform, -_halfCut);
-            AddNarrowX(closeButton.transform as RectTransform, _halfCut);
+            Rect _visible = NarrowScreenLayout.GetVisibleRect(narrowRootCanvasRect);
+            float _fit = NarrowScreenLayout.FloorToEven(_visible.width - (OptionNarrowEdgeMargin * 2f));
+            _frameWidth = Mathf.Clamp(_fit, OptionFrameWidth - OptionNarrowMaxCut, OptionFrameWidth);
         }
 
-        // 줄이는 양은 양쪽이 같아서 창의 가운데는 그대로다. 그 가운데를 화면 가운데로(정수 픽셀).
-        float _shift = Mathf.Round(_visible.center.x - ((_extent.x + _extent.y) * 0.5f));
-        AddNarrowX(_interactionRoot, _shift);
+        if (false == _force && _frameWidth == appliedFrameWidth) return false;
+        if (null == tabGroup || null == optionPanelRoot || null == closeButton || null == applyButton) return false;
 
-        bNarrowWidthApplied = true;
+        appliedFrameWidth = _frameWidth;
+
+        // 배치를 다시 잡기 전에 연출로 밀린 위치를 원래대로 돌린다.
+        if (null != motion) motion.ResetOffsets();
+
+        float _half = _frameWidth * 0.5f;
+        SetAnchoredX(applyButton.transform as RectTransform, _half - OptionApplyHalfWidth);
+        SetAnchoredX(closeButton.transform as RectTransform, -_half + OptionBackHalfWidth);
+        RefreshResetButtonPosition();
+        LayoutTabs(_frameWidth);
+
+        for (int i = 0; tabGroup.TabCount > i; i++)
+        {
+            GameObject _panel = tabGroup.GetTabPanel(i);
+            if (null != _panel) LayoutPanel(_panel.transform, _frameWidth, HasPreview(i));
+        }
+        RefreshPreviewVisibility();
+
         return true;
     }
 
-    // 탭마다 폭을 바꿀 양(음수). 처음엔 똑같이 나누고, 글 + 양쪽 여백(OptionNarrowTabTextPad)이 폭보다 넓은 탭에
-    // 여유 있는 탭의 폭을 2px씩 옮긴다(원래 폭을 넘지 않게). 폭은 모두 짝수로 유지돼 가운데 기준 배치가 반 픽셀에 걸리지 않는다.
-    private static int[] GetNarrowTabDeltas(UI_OptionTabButton[] _tabs, int _cut)
+    private static void SetAnchoredX(RectTransform _target, float _x)
+    {
+        if (null == _target || _target.anchoredPosition.x == _x) return;
+
+        _target.anchoredPosition = new Vector2(_x, _target.anchoredPosition.y);
+    }
+
+    private static void SetWidth(RectTransform _target, float _width)
+    {
+        if (null == _target || _target.sizeDelta.x == _width) return;
+
+        _target.sizeDelta = new Vector2(_width, _target.sizeDelta.y);
+    }
+
+    private void RefreshResetButtonPosition()
+    {
+        if (null == resetAllBindingsButton) return;
+
+        bool _isPad = (null != inputManager && true == inputManager.IsGamepadMode);
+        float _applyX = (appliedFrameWidth * 0.5f) - OptionApplyHalfWidth;
+        SetAnchoredX(resetAllBindingsButton.transform as RectTransform, _applyX - (true == _isPad ? OptionResetPadOffset : OptionResetOffset));
+    }
+
+    private void LayoutTabs(float _frameWidth)
+    {
+        RectTransform _tabRoot = tabGroup.transform as RectTransform;
+        UI_OptionTabButton[] _tabs = _tabRoot.GetComponentsInChildren<UI_OptionTabButton>(true);
+        if (0 == _tabs.Length) return;
+
+        float _baseWidth = (OptionFrameWidth - (OptionTabGap * (_tabs.Length - 1))) / _tabs.Length;
+        int[] _tabDeltas = GetNarrowTabDeltas(_tabs, Mathf.RoundToInt(OptionFrameWidth - _frameWidth), _baseWidth);
+        for (int i = 0; _tabs.Length > i; i++)
+        {
+            RectTransform _tabRect = _tabs[i].transform as RectTransform;
+            float _width = _baseWidth + _tabDeltas[i];
+            SetWidth(_tabRect, _width);
+
+            TMP_Text _label = _tabRect.GetComponentInChildren<TMP_Text>(true);
+            if (null != _label)
+            {
+                SetWidth(_label.rectTransform, Mathf.Clamp(_width - 8f, OptionTabTextMinWidth, OptionTabTextWidth));
+            }
+        }
+
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_tabRoot);
+    }
+
+    // 탭마다 폭을 바꿀 양(음수). 2px씩 돌아가며 덜고, 글 + 양쪽 여백이 폭보다 넓은 탭에는 여유 있는 탭의 폭을 옮긴다.
+    // 폭은 모두 짝수로 유지돼 가운데 기준 배치가 반 픽셀에 걸리지 않는다.
+    private static int[] GetNarrowTabDeltas(UI_OptionTabButton[] _tabs, int _cut, float _baseWidth)
     {
         int _count = _tabs.Length;
         int[] _deltas = new int[_count];
-        if (0 == _count) return _deltas;
+        if (0 >= _cut) return _deltas;
 
-        int _even = _cut / _count;
+        int _base = Mathf.RoundToInt(_baseWidth);
         int[] _width = new int[_count];
         int[] _required = new int[_count];
-        int[] _base = new int[_count];
+        for (int i = 0; _count > i; i++) _width[i] = _base;
+        for (int i = 0; _cut / 2 > i; i++) _width[i % _count] -= 2;
+
         for (int i = 0; _count > i; i++)
         {
-            _base[i] = Mathf.RoundToInt(((RectTransform)_tabs[i].transform).sizeDelta.x);
-            _width[i] = _base[i] - _even;
             TMP_Text _label = _tabs[i].GetComponentInChildren<TMP_Text>(true);
             float _textWidth = (null != _label) ? _label.GetPreferredValues(_label.text, float.PositiveInfinity, float.PositiveInfinity).x : 0f;
             int _req = Mathf.CeilToInt(_textWidth + (OptionNarrowTabTextPad * 2f) - 0.01f);
-            _required[i] = Mathf.Min(_base[i], _req + (_req & 1));
+            _required[i] = Mathf.Min(_base, _req + (_req & 1));
         }
 
         // 한 번에 2px씩: 가장 모자란 탭이 가장 여유 있는 탭에게서 받는다. 모자란 탭이나 줄 수 있는 탭이 없으면 멈춘다.
-        // 한 번 옮길 때마다 모자란 양의 합이 2씩 줄어 탭 수 × 줄인 양 안에 끝난다.
-        for (int _step = 0; _count * _even > _step; _step++)
+        for (int _step = 0; _cut > _step; _step++)
         {
             int _taker = -1;
             int _giver = -1;
@@ -800,73 +904,84 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             _width[_giver] -= 2;
         }
 
-        for (int i = 0; _count > i; i++) _deltas[i] = _width[i] - _base[i];
+        for (int i = 0; _count > i; i++) _deltas[i] = _width[i] - _base;
         return _deltas;
     }
 
-    private void FitNarrowRow(RectTransform _visuals, int _cut, int _halfCut)
+    // 목록 칸·스크롤바·행. 항목이 다섯을 넘는 목록만 스크롤바 자리를 뺀다.
+    private void LayoutPanel(Transform _panel, float _frameWidth, bool _hasPreview)
     {
-        if (null == _visuals) return;
+        RectTransform _view = _panel.Find("ViewRect") as RectTransform;
+        if (null == _view) return;
 
-        AddNarrowWidth(_visuals, -_cut);
-        SetNarrowSliced(_visuals.GetComponent<Image>());
+        bool _isControl = (null != keyBindRowContainer && keyBindRowContainer.parent == _view);
+        bool _isOneColumn = OptionOneColumnBelow > _frameWidth;
+        bool _scrolls = (true == _isControl) ? _isOneColumn : (OptionRowsPerColumn < GetRowCount(_view));
+        float _listWidth = (true == _hasPreview) ? OptionPreviewListWidth : _frameWidth;    // 왼쪽 끝은 같고 오른쪽만 줄인다
+        float _viewWidth = (true == _scrolls) ? _listWidth - OptionScrollReserve : _listWidth;
 
-        for (int i = 0; _visuals.childCount > i; i++)
+        SetWidth(_view, _viewWidth);
+        SetAnchoredX(_view, (_viewWidth - _frameWidth) * 0.5f);
+
+        Transform _scrollbar = _panel.Find("VerticalScrollBar");
+        if (null != _scrollbar)
         {
-            RectTransform _child = _visuals.GetChild(i) as RectTransform;
-            switch (_child.name)
+            SetAnchoredX(_scrollbar as RectTransform, _listWidth - (_frameWidth * 0.5f) - 4f);
+            _scrollbar.gameObject.SetActive(_scrolls);
+        }
+
+        for (int c = 0; _view.childCount > c; c++)
+        {
+            RectTransform _contents = _view.GetChild(c) as RectTransform;
+            if (_contents.TryGetComponent(out GridLayoutGroup _grid))
             {
-                case "TMP_Title":
-                    // 넓혀도 줄바꿈되면 행을 늘어난 줄 수만큼 키운다. (행 배경은 위아래 테두리도 있는 9분할이라 늘려도 테두리 픽셀은 그대로)
-                    float _extra = FitNarrowTitle(_child, _visuals, _cut);
-                    if (0f < _extra)
-                    {
-                        AddNarrowHeight(_child, _extra);
-                        AddNarrowHeight(_visuals, _extra);
-                        AddNarrowHeight(_visuals.parent as RectTransform, _extra);
-                    }
-                    break;
-                case "NameGroup":
-                    AddNarrowWidth(_child, -_cut);
-                    AddNarrowWidth(_child.Find("TMP_Title") as RectTransform, -_cut);
-                    break;
-                case "SLD_Gauge":
-                    AddNarrowX(_child, -_halfCut);
-                    break;
+                float _cellWidth = (true == _isOneColumn) ? _viewWidth : (_viewWidth - OptionColumnGap) * 0.5f;
+                _grid.constraint = (true == _isOneColumn) ? GridLayoutGroup.Constraint.FixedColumnCount : GridLayoutGroup.Constraint.FixedRowCount;
+                _grid.constraintCount = (true == _isOneColumn) ? 1 : OptionRowsPerColumn;
+                _grid.cellSize = new Vector2(_cellWidth, OptionRowHeight);
+                continue;
             }
+
+            if (false == _contents.gameObject.activeInHierarchy) continue;
+
+            // 행 폭이 정해진 뒤에 제목 줄 수를 세고, 꺾인 행만 높인다.
+            for (int r = 0; _contents.childCount > r; r++) SetRowHeight(_contents.GetChild(r) as RectTransform, 0f);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_contents);
+            for (int r = 0; _contents.childCount > r; r++)
+            {
+                RectTransform _row = _contents.GetChild(r) as RectTransform;
+                SetRowHeight(_row, GetTitleExtraHeight(_row));
+            }
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_contents);
         }
     }
 
-    // 행 제목 칸: 기본은 행이 줄어든 만큼 좁힌다. 그 폭에서 글이 줄바꿈되면 원래 폭을 넘지 않는 선에서,
-    // 오른쪽에 처음 보이는 것(선택 화살표·값 글자·키 아이콘)과 OptionNarrowTitleGap만큼 떨어지는 데까지 다시 넓힌다.
-    // 슬라이더 값 칸(52)은 오른쪽 정렬이라 "100%"보다 왼쪽은 비어 있으므로, 슬라이더 제목은 대개 원래 폭(160)을 그대로 쓴다.
-    // 그래도 모자라면 줄바꿈한다.
-    /// <returns>줄바꿈으로 늘어난 높이(줄 간격 × 늘어난 줄 수, 짝수로 올림). 한 줄이면 0</returns>
-    private float FitNarrowTitle(RectTransform _title, RectTransform _visuals, int _cut)
+    private static int GetRowCount(RectTransform _view)
     {
-        float _base = GetNarrowBaseSize(_title).x;
-        float _width = _base - _cut;
+        return 0 < _view.childCount ? _view.GetChild(0).childCount : 0;
+    }
 
-        TMP_Text _text = _title.GetComponent<TMP_Text>();
-        if (null == _text)
+    private static void SetRowHeight(RectTransform _row, float _extra)
+    {
+        if (null == _row) return;
+
+        Vector2 _size = _row.sizeDelta;
+        if (_size.y != OptionRowHeight + _extra) _row.sizeDelta = new Vector2(_size.x, OptionRowHeight + _extra);
+
+        RectTransform _title = _row.Find("Visuals/TMP_Title") as RectTransform;
+        if (null != _title && _title.sizeDelta.y != OptionTitleHeight + _extra)
         {
-            AddNarrowWidth(_title, _width - _base);
-            return 0f;
+            _title.sizeDelta = new Vector2(_title.sizeDelta.x, OptionTitleHeight + _extra);
         }
+    }
 
-        float _need = Mathf.Ceil(_text.GetPreferredValues(_text.text, float.PositiveInfinity, float.PositiveInfinity).x - 0.01f);
-        if (_need <= _width)
-        {
-            AddNarrowWidth(_title, _width - _base);
-            return 0f;
-        }
+    /// <returns>제목이 줄바꿈되어 늘려야 하는 높이(줄 간격 × 늘어난 줄 수, 짝수로 올림). 한 줄이면 0</returns>
+    private static float GetTitleExtraHeight(RectTransform _row)
+    {
+        Transform _title = _row.Find("Visuals/TMP_Title");
+        if (null == _title || false == _title.TryGetComponent(out TMP_Text _text)) return 0f;
 
-        float _limit = GetNarrowTitleLimit(_title, _visuals);
-        _width = Mathf.Max(_width, Mathf.Min(_base, Mathf.Min(_need, _limit)));
-        AddNarrowWidth(_title, _width - _base);
-        if (_need <= _width) return 0f;
-
-        // 줄 수와 줄 간격은 실제 배치로 잰다. (이 글꼴들은 preferred 높이가 줄 수와 맞지 않는다) 꺼진 탭의 행도 잴 수 있게 활성 여부는 무시한다.
+        // 줄 수와 줄 간격은 실제 배치로 잰다. (이 글꼴들은 preferred 높이가 줄 수와 맞지 않는다)
         _text.ForceMeshUpdate(true, true);
         TMP_TextInfo _info = _text.textInfo;
         if (2 > _info.lineCount) return 0f;
@@ -876,150 +991,14 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         return (0 == (_extra & 1)) ? _extra : _extra + 1;
     }
 
-    private void AddNarrowHeight(RectTransform _target, float _delta)
-    {
-        if (null == _target || 0f == _delta) return;
-
-        if (false == narrowBaseHeights.TryGetValue(_target, out float _base))
-        {
-            _base = _target.sizeDelta.y;
-            narrowBaseHeights.Add(_target, _base);
-        }
-
-        Vector2 _size = _target.sizeDelta;
-        _size.y = _base + _delta;
-        if (_target.sizeDelta != _size) _target.sizeDelta = _size;
-    }
-
-    // 제목 칸 왼쪽 끝에서 오른쪽 첫 이웃까지 쓸 수 있는 폭. (행 배경 Visuals 기준, 이미 줄인 폭으로 계산)
-    private float GetNarrowTitleLimit(RectTransform _title, RectTransform _visuals)
-    {
-        float _parentWidth = _visuals.rect.width;
-        float _titleLeft = NarrowLocalLeft(_title, _parentWidth, _title.rect.width);
-        float _nearest = float.MaxValue;
-
-        for (int i = 0; _visuals.childCount > i; i++)
-        {
-            RectTransform _sibling = _visuals.GetChild(i) as RectTransform;
-            if (null == _sibling || _sibling == _title || false == _sibling.gameObject.activeSelf) continue;
-            if (_sibling.anchorMin.x != _sibling.anchorMax.x) continue;
-
-            float _width = _sibling.rect.width;
-            float _left = NarrowLocalLeft(_sibling, _parentWidth, _width);
-
-            // 오른쪽 정렬 값 글자(슬라이더 "0%"~"100%")는 칸이 아니라 가장 넓은 글자가 차지하는 곳부터 본다.
-            TMP_Text _siblingText = _sibling.GetComponent<TMP_Text>();
-            if (null != _siblingText && HorizontalAlignmentOptions.Right == _siblingText.horizontalAlignment)
-            {
-                // GetPreferredValues(string)는 잰 글로 이 객체의 글자 배열을 덮어쓰고, SetText로 채운 값 글자는 그 배열을 그대로 그린다.
-                // 그래서 "100%"를 먼저 재고 현재 글을 마지막에 재서 배열을 원래 글로 되돌려 둔다.
-                string _currentValue = _siblingText.text;
-                float _widestWidth = _siblingText.GetPreferredValues(OptionNarrowWidestSliderValue, float.PositiveInfinity, float.PositiveInfinity).x;
-                float _currentWidth = _siblingText.GetPreferredValues(_currentValue, float.PositiveInfinity, float.PositiveInfinity).x;
-                float _textWidth = Mathf.Max(_currentWidth, _widestWidth);
-                _left = _left + _width - Mathf.Ceil(_textWidth);
-            }
-
-            if (_left > _titleLeft && _left < _nearest) _nearest = _left;
-        }
-
-        return (float.MaxValue == _nearest) ? float.MaxValue : Mathf.Floor(_nearest - _titleLeft - OptionNarrowTitleGap);
-    }
-
-    // 부모(가운데 기준) 안에서 앵커가 한 점인 칸의 왼쪽 끝.
-    private static float NarrowLocalLeft(RectTransform _rect, float _parentWidth, float _width)
-    {
-        return ((_rect.anchorMin.x - 0.5f) * _parentWidth) + _rect.anchoredPosition.x - (_rect.pivot.x * _width);
-    }
-
-    private Vector2 GetNarrowBaseSize(RectTransform _target)
-    {
-        return narrowBaseSizes.TryGetValue(_target, out Vector2 _base) ? _base : _target.sizeDelta;
-    }
-
-    private void AddNarrowExtent(ref Vector2 _extent, RectTransform _target)
-    {
-        if (null == _target) return;
-
-        Vector2 _range = NarrowScreenLayout.GetHorizontalExtent(_target, narrowRootCanvasRect);
-        _extent.x = Mathf.Min(_extent.x, _range.x);
-        _extent.y = Mathf.Max(_extent.y, _range.y);
-    }
-
-    private void AddNarrowWidth(RectTransform _target, float _delta)
-    {
-        if (null == _target || 0f == _delta) return;
-
-        if (false == narrowBaseSizes.TryGetValue(_target, out Vector2 _base))
-        {
-            _base = _target.sizeDelta;
-            narrowBaseSizes.Add(_target, _base);
-        }
-
-        Vector2 _size = new Vector2(_base.x + _delta, _base.y);
-        if (_target.sizeDelta != _size) _target.sizeDelta = _size;
-    }
-
-    private void AddNarrowX(RectTransform _target, float _delta)
-    {
-        if (null == _target || 0f == _delta) return;
-
-        if (false == narrowBasePositions.TryGetValue(_target, out Vector2 _base))
-        {
-            _base = _target.anchoredPosition;
-            narrowBasePositions.Add(_target, _base);
-        }
-
-        Vector2 _position = new Vector2(_base.x + _delta, _base.y);
-        if (_target.anchoredPosition != _position) _target.anchoredPosition = _position;
-    }
-
-    // 좌우 테두리가 있는 그림만 9분할로 그린다. (테두리 픽셀은 원래 크기, 가운데만 줄어든다)
-    private void SetNarrowSliced(Image _image)
-    {
-        if (null == _image || null == _image.sprite || Image.Type.Simple != _image.type) return;
-
-        Vector4 _border = _image.sprite.border;
-        if (0f >= _border.x || 0f >= _border.z) return;
-
-        if (false == narrowBaseImageTypes.ContainsKey(_image)) narrowBaseImageTypes.Add(_image, _image.type);
-        _image.type = Image.Type.Sliced;
-    }
-
-    private void RestoreNarrowWidth()
-    {
-        foreach (KeyValuePair<RectTransform, Vector2> _pair in narrowBaseSizes)
-        {
-            if (null != _pair.Key && _pair.Key.sizeDelta != _pair.Value) _pair.Key.sizeDelta = _pair.Value;
-        }
-        foreach (KeyValuePair<RectTransform, Vector2> _pair in narrowBasePositions)
-        {
-            if (null != _pair.Key && _pair.Key.anchoredPosition != _pair.Value) _pair.Key.anchoredPosition = _pair.Value;
-        }
-        foreach (KeyValuePair<Image, Image.Type> _pair in narrowBaseImageTypes)
-        {
-            if (null != _pair.Key && _pair.Key.type != _pair.Value) _pair.Key.type = _pair.Value;
-        }
-        // 높이는 폭 뒤에 되돌린다. (폭을 되돌릴 때 처음 높이로 쓰지만, 행 칸은 폭을 레이아웃이 정해 높이만 기억한다)
-        foreach (KeyValuePair<RectTransform, float> _pair in narrowBaseHeights)
-        {
-            if (null == _pair.Key || _pair.Key.sizeDelta.y == _pair.Value) continue;
-
-            Vector2 _size = _pair.Key.sizeDelta;
-            _size.y = _pair.Value;
-            _pair.Key.sizeDelta = _size;
-        }
-
-        narrowBaseHeights.Clear();
-        narrowBaseSizes.Clear();
-        narrowBasePositions.Clear();
-        narrowBaseImageTypes.Clear();
-        bNarrowWidthApplied = false;
-    }
-
     public void Hide()
     {
+        if (true == isClosing) return;
+
         lastHideFrame = Time.frameCount;
+
+        // 안내판이 사라지며 버튼 떼기를 기다리는 동안의 취소 입력은 버린다.
+        if (true == isRebindClosing) return;
 
         // 키 바인딩 오버레이 또는 리바인딩 코루틴/오퍼레이션이 활성화되어 있으면 오버레이만 닫고 조기 반환 (옵션 패널 유지)
         if ((null != rebindOverlay && true == rebindOverlay.activeSelf)
@@ -1035,6 +1014,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null != warningPopup && true == warningPopup.IsActive)
         {
             warningPopup.Hide();
+            ResetWarningDefaultButton();
             return;
         }
 
@@ -1060,9 +1040,30 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         }
     }
 
+    /// <summary>
+    /// 연출 없이 바로 닫습니다. 적용하지 않은 변경은 묻지 않고 되돌립니다.
+    /// ESC 메뉴가 강제로 닫힐 때처럼 창이 남으면 안 되는 곳에서 씁니다.
+    /// </summary>
+    public void HideImmediately()
+    {
+        if (false == gameObject.activeSelf) return;
+
+        lastHideFrame = Time.frameCount;
+
+        if (null != warningPopup && true == warningPopup.IsActive)
+        {
+            warningPopup.HideImmediately();
+            ResetWarningDefaultButton();
+        }
+
+        if (false == isClosing) ForceHide(false);
+        CompleteClose();
+    }
+
+    // 입력·되돌리기·저장은 바로 처리하고, 창 끄기와 onCloseAction은 닫기 연출 뒤(CompleteClose)에 처리한다.
     private void ForceHide(bool _playSound = true)
     {
-        ResetOpenProductionState();
+        if (true == isClosing) return;
 
         if (true == _playSound)
         {
@@ -1079,36 +1080,33 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null != warningPopup && true == warningPopup.IsActive)
         {
             warningPopup.Hide();
+            ResetWarningDefaultButton();
         }
 
-        RestoreSnapshot(savedSnapshot);
-        ClearQuitRevert();
-
-        // 창을 닫으면 원래의 덕킹 상태로 되돌린다(ESC 메뉴로 복귀하는 경우 등).
-        Sound.SetAudioPreviewMode(false);
-
-        if (null != optionPanelRoot)
-        {
-            optionPanelRoot.SetActive(false);
-        }
-
-        gameObject.SetActive(false);
-
-        if (null != onCloseAction)
-        {
-            onCloseAction.Invoke();
-            onCloseAction = null;
-        }
+        // 이 뒤의 되돌리기가 화면에 보이지 않도록 먼저 닫는 상태로 만든다.
+        isClosing = true;
+        if (null != motion) motion.BeginClose();
+        if (null != optionPreview) optionPreview.Freeze();
 
         if (null != inputManager)
         {
+            // 되돌리기 알림이 닫히는 이 창을 다시 갱신하지 않게 먼저 구독을 푼다.
             inputManager.inputReader.KeyBindingsChangedEvent -= cachedRefreshKeyBindRows;
             inputManager.inputReader.GamepadConnectionChangedEvent -= cachedOnGamepadConnectionChanged;
             inputManager.inputReader.UITabShiftEvent -= cachedOnTabShift;
             inputManager.inputReader.UICancelEvent -= cachedOnUICancel;
             inputManager.inputReader.InputDeviceChangedEvent -= cachedOnInputDeviceChanged;
             inputManager.inputReader.GamepadIconSetChangedEvent -= cachedOnGamepadIconSetChanged;
+        }
 
+        RestoreSnapshot(savedSnapshot);
+        RevertKeyBindings();
+
+        // 창을 닫으면 원래의 덕킹 상태로 되돌린다(ESC 메뉴로 복귀하는 경우 등).
+        SetAudioPreview(false);
+
+        if (null != inputManager)
+        {
             // 리바인딩 진행 중이면 취소
             if (null != rebindCoroutine)
             {
@@ -1119,14 +1117,71 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             {
                 inputManager.CancelRebind();
             }
-            KillRebindSequence();
-            if (null != rebindOverlay) rebindOverlay.SetActive(false);
+            HideRebindOverlayImmediately();
         }
+
+        // 리바인딩 취소 콜백이 '즉시 저장' 경로를 타지 않도록 취소가 끝난 뒤에 끈다.
+        isKeyRecordActive = false;
+
+        // 닫히는 동안 패드·키보드로 눌리지 않게 선택을 푼다.
+        if (null != EventSystem.current)
+        {
+            GameObject _selected = EventSystem.current.currentSelectedGameObject;
+            if (null != _selected && true == _selected.transform.IsChildOf(transform))
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+            }
+        }
+
+        if (null == motion || false == gameObject.activeInHierarchy) CompleteClose();
+    }
+
+    private void CompleteClose()
+    {
+        if (false == isClosing) return;
+        isClosing = false;
+
+        if (null != motion) motion.EndSession();
+        if (null != optionPreview) optionPreview.Release();
+
+        if (null != optionPanelRoot)
+        {
+            optionPanelRoot.SetActive(false);
+        }
+
+        gameObject.SetActive(false);
+        FinishRevert();
+        InvokeCloseAction();
+    }
+
+    // 창이 보이지 않게 된 뒤의 마무리. 언어를 되돌리고 종료 저장용 되돌리기를 푼다.
+    private void FinishRevert()
+    {
+        if (true == isLanguageRevertPending)
+        {
+            isLanguageRevertPending = false;
+            if (null != settings)
+            {
+                settings.SetLanguage(savedSnapshot.language);
+                settings.Save();
+            }
+        }
+        ClearQuitRevert();
+    }
+
+    private void InvokeCloseAction()
+    {
+        if (null == onCloseAction) return;
+
+        Action _action = onCloseAction;
+        onCloseAction = null;
+        _action.Invoke();
     }
 
     private void OnDiscardAndCloseConfirmed()
     {
         PlayUnsavedWarningClickSound();
+        ResetWarningDefaultButton();
 
         // 되돌리기는 ForceHide 안의 RestoreSnapshot이 담당한다. 여기서 한 번 더 부르면
         // 같은 프레임에 Screen.SetResolution이 두 번 실행된다.
@@ -1139,9 +1194,16 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     private void OnDiscardAndCloseCancelled()
     {
         PlayUnsavedWarningClickSound();
+        ResetWarningDefaultButton();
     }
 
-    // 다른 경고판(메인 메뉴 새 게임, 전체 초기화)과 같이 확인/취소 버튼의 클릭음에 MainClick을 함께 울린다.
+    // 경고 팝업은 ESC 메뉴의 다른 확인 창과 같은 객체라, 취소 우선 지정은 닫힐 때 원래대로 돌린다.
+    private void ResetWarningDefaultButton()
+    {
+        if (null != warningPopup) warningPopup.SetPreferCancelOnOpen(false);
+    }
+
+    // 다른 경고판(메인 메뉴 새 게임)과 같이 확인/취소 버튼의 클릭음에 MainClick을 함께 울린다.
     // 경고판 없이 곧바로 실행되는 폴백 경로에서는 플래그가 꺼져 있어 울리지 않는다.
     private void PlayUnsavedWarningClickSound()
     {
@@ -1152,7 +1214,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         Sound.PlayUI(SoundID.MainClick);
     }
 
-    // 닫기와 탭 이동이 같은 "저장하지 않고 나가시겠습니까?" 팝업을 쓴다.
+    // 뒤로가기에서만 띄우는 "저장하지 않고 나가시겠습니까?" 팝업. 패드에서는 실수로 버리지 않게 취소를 먼저 잡는다.
     private void ShowUnsavedChangesWarning(Action _onConfirm, Action _onCancel)
     {
         isUnsavedWarningOpen = true;
@@ -1162,6 +1224,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             _warningMsg = "변경된 설정을 저장하지 않고 나가시겠습니까?";
         }
 
+        warningPopup.SetPreferCancelOnOpen(true);
         warningPopup.ShowWarning(
             _warningMsg,
             _onConfirm,
@@ -1171,76 +1234,10 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             SoundID.ResultUIHover);
     }
 
-    // 적용 버튼이 있는 탭(게임플레이)에 저장하지 않은 변경이 있는 채로 다른 탭으로 가려 하면 이동을 막고 경고를 띄운다.
-    // 적용 대상이 아닌 탭(소리/화면 효과/컨트롤)은 조작 즉시 저장되므로 묻지 않는다.
-    private bool OnTabChangeRequested(int _targetIndex)
-    {
-        if (null == tabGroup || null == applyButton || null == warningPopup || null == locManager) return true;
-        if (false == IsDirty()) return true;
-
-        GameObject _currentPanel = tabGroup.GetTabPanel(tabGroup.CurrentTabIndex);
-        if (null == _currentPanel || false == applyButton.transform.IsChildOf(_currentPanel.transform)) return true;
-
-        if (true == warningPopup.IsActive || true == isTabWarningQueued) return false;
-
-        // 게임패드는 탭 버튼이 포커스를 받는 순간(OnSelect)에 이 가드가 불린다. EventSystem이 선택을 처리하는 도중에
-        // 팝업이 포커스를 옮기면 "already selecting" 에러가 나므로, 팝업은 한 프레임 뒤에 띄운다.
-        pendingTabIndex = _targetIndex;
-        isTabWarningQueued = true;
-        StartCoroutine(ShowTabChangeWarningNextFrame());
-        return false;
-    }
-
-    private System.Collections.IEnumerator ShowTabChangeWarningNextFrame()
-    {
-        yield return null;
-
-        isTabWarningQueued = false;
-        if (null == warningPopup || true == warningPopup.IsActive || 0 > pendingTabIndex) yield break;
-
-        // 포커스가 이동하려던 탭 버튼에 있다면(D-Pad로 탭 버튼 사이를 옮긴 경우) 팝업이 닫힐 때 거기로 돌아가면
-        // 포커스를 받자마자 가드가 다시 불려 팝업이 또 뜬다. 지금 보고 있는 탭의 버튼으로 돌려보낸다.
-        // 설정 항목에 포커스가 있었다면(RB/LB로 탭을 옮기려던 경우) 기본 동작대로 그 항목으로 돌아간다.
-        GameObject _focused = null != EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
-        UI_OptionTabButton _currentTabButton = null != tabGroup ? tabGroup.GetTabButton(tabGroup.CurrentTabIndex) : null;
-        if (null != _currentTabButton && null != _focused && null != _focused.GetComponent<UI_OptionTabButton>())
-        {
-            warningPopup.SetReturnFocus(_currentTabButton.gameObject);
-        }
-
-        ShowUnsavedChangesWarning(cachedConfirmDiscardAndChangeTab, cachedCancelDiscardAndChangeTab);
-    }
-
-    // 확인: 뒤로가기와 같이 저장하지 않은 변경을 마지막 저장 상태로 되돌리고, 막아 두었던 탭으로 이동한다.
-    private void OnDiscardAndChangeTabConfirmed()
-    {
-        PlayUnsavedWarningClickSound();
-
-        int _targetIndex = pendingTabIndex;
-        pendingTabIndex = -1;
-
-        if (0 > _targetIndex || null == tabGroup) return;
-
-        RestoreSnapshot(savedSnapshot);
-        RefreshAllUIFromSettings();
-        tabGroup.SelectTab(_targetIndex);
-
-        // 팝업이 닫히면서 돌려주는 포커스를 새 탭 버튼으로 지정한다. 이미 그 탭이므로 포커스를 받아도 가드가 통과한다.
-        UI_OptionTabButton _targetTabButton = tabGroup.GetTabButton(_targetIndex);
-        if (null != _targetTabButton)
-        {
-            warningPopup.SetReturnFocus(_targetTabButton.gameObject);
-        }
-    }
-
-    private void OnDiscardAndChangeTabCancelled()
-    {
-        PlayUnsavedWarningClickSound();
-        pendingTabIndex = -1;
-    }
-
     private void OnApplyClicked()
     {
+        if (true == isClosing) return;
+
         if (null != settings)
         {
             if (pendingDataConsent != settings.Current.dataConsent)
@@ -1253,6 +1250,16 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
         savedDataConsent = pendingDataConsent;
 
+        // 겹친 키가 남아 저장되지 않으면 기억을 갱신하지 않아 적용 버튼이 켜진 채 남는다.
+        bool _isKeySaveFailed = false;
+        if (true == isKeyBindingDirty)
+        {
+            if (true == CommitKeyBindingsIfResolved()) CaptureKeyBindings();
+            else _isKeySaveFailed = true;
+        }
+
+        // 연출이 적용 가능 상태의 변화를 읽으므로 버튼 갱신보다 먼저 시작한다.
+        if (false == _isKeySaveFailed && null != motion) motion.PlayApply();
         UpdateApplyButtonState();
     }
 
@@ -1309,17 +1316,11 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         cachedOnApplyClicked = OnApplyClicked;
         cachedConfirmDiscardAndClose = OnDiscardAndCloseConfirmed;
         cachedCancelDiscardAndClose = OnDiscardAndCloseCancelled;
-        cachedTabChangeGuard = OnTabChangeRequested;
-        cachedConfirmDiscardAndChangeTab = OnDiscardAndChangeTabConfirmed;
-        cachedCancelDiscardAndChangeTab = OnDiscardAndChangeTabCancelled;
 
         cachedOnRowRebindRequested = OnRowRebindRequested;
         cachedOnGamepadRowRebindRequested = OnGamepadRowRebindRequested;
         cachedOnResetAllClicked = OnResetAllClicked;
-        cachedRefreshKeyBindRows = RefreshKeyBindRows;
-        
-        cachedExecuteResetAll = ExecuteResetAllBindings;
-        cachedCancelResetAll = CancelResetAllBindings;
+        cachedRefreshKeyBindRows = HandleKeyBindingsChanged;
 
         cachedOnTabShift = HandleTabShift;
         cachedOnUICancel = HandleUICancel;
@@ -1335,11 +1336,20 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
     private void OnInputDeviceChanged(EInputDeviceType _device)
     {
+        // 장치가 바뀌면 대기 중인 목록이 숨으므로 키는 그대로 두고 대기를 취소한다.
+        if (true == IsRebindOverlayOpen()
+            || null != rebindCoroutine
+            || (null != inputManager && true == inputManager.IsRebinding))
+        {
+            CancelRebindOverlay();
+        }
+
         RefreshGamepadOptionsVisibility();
         RefreshControlTabVisibility(EInputDeviceType.Gamepad == _device);
         RefitNarrowWidthAfterRowsShown();
         SetupOptionNavigation();
         RefreshShortcutIcons();
+        if (null != motion) motion.RefreshRows();
 
         if (null != warningPopup && true == warningPopup.IsActive)
         {
@@ -1360,10 +1370,14 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         }
         else if (EInputDeviceType.Gamepad == _device)
         {
+            // 마우스를 올려 둔 줄의 강조가 패드 강조와 함께 두 줄에 남지 않게 먼저 지운다.
+            ResetAllRowsFocusVisuals();
             Selectable _hoveredSelectable = GetMouseHoveredSelectable();
-            Selectable _targetSelectable = _hoveredSelectable;
+            // 올려 둔 줄·버튼이 비활성이면 선택해도 방향 입력이 먹지 않으므로 가장 가까운 조작 가능한 줄로 바꾼다.
+            Selectable _targetSelectable = GetUsableFocusTarget(_hoveredSelectable);
 
-            if (null != _hoveredSelectable)
+            // 바꾼 경우에는 올려 둔 줄의 이동 연결(갱신되지 않은 값)을 따르지 않는다.
+            if (null != _hoveredSelectable && _hoveredSelectable == _targetSelectable)
             {
                 MoveDirection _dir = GetTriggeringMoveDirection();
                 if (MoveDirection.Down == _dir && null != _hoveredSelectable.navigation.selectOnDown && true == _hoveredSelectable.navigation.selectOnDown.gameObject.activeInHierarchy)
@@ -1464,6 +1478,55 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         }
 
         return null;
+    }
+
+    private static bool IsUsableFocusTarget(Selectable _target)
+    {
+        if (_target is UI_OptionSelector _selector) return _selector.IsInteractable;
+        if (_target is UI_OptionSlider _slider) return _slider.IsInteractable;
+        if (_target is UI_OptionKeyBindRow _keyRow) return _keyRow.IsInteractable;
+        if (_target is UI_OptionGamepadKeyBindRow _padRow) return _padRow.IsInteractable;
+        if (_target is UI_OptionButton _button) return _button.IsInteractable;
+        return _target.IsInteractable();
+    }
+
+    // 패드 강조 대상이 조작할 수 없으면 화면에서 가장 가까운 조작 가능한 줄(없으면 지금 탭 버튼)을 돌려준다.
+    private Selectable GetUsableFocusTarget(Selectable _target)
+    {
+        if (null == _target || null == tabGroup || true == IsUsableFocusTarget(_target)) return _target;
+
+        List<OptionRowNav> _rows = GetTabValidRows(tabGroup.CurrentTabIndex);
+        Vector3 _from = _target.transform.position;
+        Selectable _nearest = null;
+        float _best = float.MaxValue;
+        for (int i = 0; _rows.Count > i; i++)
+        {
+            PickNearer(_rows[i].left, _from, ref _nearest, ref _best);
+            PickNearer(_rows[i].right, _from, ref _nearest, ref _best);
+        }
+        return (null != _nearest) ? _nearest : tabGroup.GetTabButton(tabGroup.CurrentTabIndex);
+    }
+
+    private static void PickNearer(Selectable _candidate, Vector3 _from, ref Selectable _nearest, ref float _best)
+    {
+        // 목록 창 밖으로 잘린 줄은 고르지 않는다. 화면에 안 보이는 줄로 강조와 스크롤이 튀는 것을 막는다.
+        if (null == _candidate || false == IsInsideListView(_candidate)) return;
+
+        float _distance = (_candidate.transform.position - _from).sqrMagnitude;
+        if (_best <= _distance) return;
+
+        _best = _distance;
+        _nearest = _candidate;
+    }
+
+    private static bool IsInsideListView(Selectable _target)
+    {
+        RectMask2D _view = _target.GetComponentInParent<RectMask2D>();
+        if (null == _view) return true;
+
+        RectTransform _rect = (RectTransform)_target.transform;
+        Vector3 _center = _view.rectTransform.InverseTransformPoint(_rect.TransformPoint(_rect.rect.center));
+        return _view.rectTransform.rect.Contains(_center);
     }
 
     private void ApplyFocusOnSelectable(Selectable _sel)
@@ -1606,18 +1669,24 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     {
         if (false == gameObject.activeInHierarchy || false == IsActive) return;
         if (null != warningPopup && true == warningPopup.IsActive) return;
+        if (null != rebindOverlay && true == rebindOverlay.activeSelf) return;
         if (null != tabGroup)
         {
+            tabShiftDirection = _direction;
             tabGroup.ShiftTab(_direction);
+            tabShiftDirection = 0;
         }
     }
 
     private void HandleUICancel()
     {
-        if (false == gameObject.activeInHierarchy || false == IsActive) return;
+        if (false == gameObject.activeInHierarchy || false == IsActive || true == isClosing) return;
 
         // 이미 같은 프레임에서 UIDepthController 등을 통해 Hide()가 실행되었다면 중복 처리 방지
         if (Time.frameCount == lastHideFrame) return;
+
+        // 안내판이 사라지며 버튼 떼기를 기다리는 동안의 취소 입력은 버린다.
+        if (true == isRebindClosing) return;
 
         // 키 바인딩 오버레이 또는 리바인딩 진행 중이면 오버레이만 닫고 조기 반환
         if ((null != rebindOverlay && true == rebindOverlay.activeSelf)
@@ -1724,7 +1793,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         RefreshKeyBindRows();
         RefreshGamepadOptionsVisibility();
         RefreshControlTabVisibility();
-        RefreshButtonLabels();
+        RefreshShortcutIcons();
         UpdateApplyButtonState();
     }
 
@@ -1916,7 +1985,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         }
 
         // 오버레이 숨김
-        if (null != rebindOverlay) rebindOverlay.SetActive(false);
+        HideRebindOverlayImmediately();
 
         RefreshControlTabVisibility();
         SetupOptionNavigation();
@@ -2138,6 +2207,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         SetupBottomButtonsNavigation();
     }
 
+    // 아래 줄의 뒤로 <-> 초기화(컨트롤 탭) <-> 적용. 흐려졌거나 꺼진 버튼은 건너뛴다.
     private void SetupBottomButtonsNavigation()
     {
         if (null == tabGroup) return;
@@ -2146,62 +2216,81 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         List<OptionRowNav> _validRows = GetTabValidRows(_curTab);
 
         Selectable _elementAboveBottom = null;
+        Selectable _elementAboveBack = null;
         if (0 < _validRows.Count)
         {
             _elementAboveBottom = _validRows[_validRows.Count - 1].left ?? _validRows[_validRows.Count - 1].right;
+            // 두 칸일 때 뒤로 위는 왼쪽 칸 맨 아래 줄이다.
+            _elementAboveBack = (true == IsTwoColumnTab(_curTab)) ? _validRows[Mathf.Min(OptionRowsPerColumn, _validRows.Count) - 1].left : _elementAboveBottom;
         }
         else
         {
             _elementAboveBottom = tabGroup.GetTabButton(_curTab);
+            _elementAboveBack = _elementAboveBottom;
         }
 
         bool _isApplyValid = (null != applyButton && true == applyButton.gameObject.activeSelf && true == applyButton.IsInteractable);
         bool _isResetAllValid = (null != resetAllBindingsButton && true == resetAllBindingsButton.gameObject.activeSelf && true == resetAllBindingsButton.IsInteractable);
         bool _isCloseValid = (null != closeButton && true == closeButton.gameObject.activeSelf && true == closeButton.IsInteractable);
 
-        Selectable _rightBottomButton = true == _isApplyValid ? (Selectable)applyButton : (true == _isResetAllValid ? (Selectable)resetAllBindingsButton : null);
+        Selectable _tabButton = tabGroup.GetTabButton(_curTab);
 
-        if (null != _rightBottomButton && true == _isCloseValid)
+        if (true == _isCloseValid)
         {
-            Selectable _aboveTarget = (_elementAboveBottom != _rightBottomButton)
-                ? _elementAboveBottom
-                : (1 < _validRows.Count ? (_validRows[_validRows.Count - 2].left ?? _validRows[_validRows.Count - 2].right) : tabGroup.GetTabButton(_curTab));
-
-            Navigation _rightNav = new Navigation();
-            _rightNav.mode = Navigation.Mode.Explicit;
-            _rightNav.selectOnUp = _aboveTarget;
-            _rightNav.selectOnDown = tabGroup.GetTabButton(_curTab);
-            _rightNav.selectOnLeft = closeButton;
-            _rightNav.selectOnRight = _rightBottomButton;
-            _rightBottomButton.navigation = _rightNav;
-
-            Navigation _closeNav = new Navigation();
-            _closeNav.mode = Navigation.Mode.Explicit;
-            _closeNav.selectOnUp = _aboveTarget;
-            _closeNav.selectOnDown = tabGroup.GetTabButton(_curTab);
-            _closeNav.selectOnLeft = closeButton;
-            _closeNav.selectOnRight = _rightBottomButton;
-            closeButton.navigation = _closeNav;
+            Selectable _closeRight = true == _isResetAllValid ? (Selectable)resetAllBindingsButton : (true == _isApplyValid ? (Selectable)applyButton : closeButton);
+            SetBottomButtonNavigation(closeButton, _elementAboveBack, _tabButton, closeButton, _closeRight);
         }
-        else if (true == _isCloseValid)
+
+        if (true == _isResetAllValid)
         {
-            Navigation _closeNav = new Navigation();
-            _closeNav.mode = Navigation.Mode.Explicit;
-            _closeNav.selectOnUp = _elementAboveBottom;
-            _closeNav.selectOnDown = tabGroup.GetTabButton(_curTab);
-            _closeNav.selectOnLeft = closeButton;
-            _closeNav.selectOnRight = closeButton;
-            closeButton.navigation = _closeNav;
+            Selectable _resetLeft = true == _isCloseValid ? (Selectable)closeButton : resetAllBindingsButton;
+            Selectable _resetRight = true == _isApplyValid ? (Selectable)applyButton : resetAllBindingsButton;
+            SetBottomButtonNavigation(resetAllBindingsButton, _elementAboveBottom, _tabButton, _resetLeft, _resetRight);
         }
+
+        if (true == _isApplyValid)
+        {
+            Selectable _applyLeft = true == _isResetAllValid ? (Selectable)resetAllBindingsButton : (true == _isCloseValid ? (Selectable)closeButton : applyButton);
+            SetBottomButtonNavigation(applyButton, _elementAboveBottom, _tabButton, _applyLeft, applyButton);
+        }
+    }
+
+    private static void SetBottomButtonNavigation(Selectable _button, Selectable _up, Selectable _down, Selectable _left, Selectable _right)
+    {
+        Navigation _nav = new Navigation();
+        _nav.mode = Navigation.Mode.Explicit;
+        _nav.selectOnUp = _up;
+        _nav.selectOnDown = _down;
+        _nav.selectOnLeft = _left;
+        _nav.selectOnRight = _right;
+        _button.navigation = _nav;
+    }
+
+    // 초기화 버튼은 컨트롤 탭에서만 켠다. 이동 코드가 activeSelf로 판단하므로 이동 연결을 잡기 전에 부른다.
+    private void RefreshResetAllButtonVisibility()
+    {
+        if (null == resetAllBindingsButton || null == tabGroup) return;
+
+        resetAllBindingsButton.gameObject.SetActive(3 == tabGroup.CurrentTabIndex);
     }
 
     private void OnTabGroupChanged(int _index)
     {
+        RefreshResetAllButtonVisibility();
         RefreshControlTabVisibility();
         RefitNarrowWidthAfterRowsShown();
         SetupOptionNavigation();
         RefreshShortcutIcons();
         RefreshCurrentTabScrollbar();
+        if (null != motion) motion.BeginTabChange(_index, tabShiftDirection);
+        if (null != optionPreview)
+        {
+            // 탭을 넘기면 고른 줄이 없으므로 기본 장면(모닥불)부터 보여 준다.
+            previewFocusRow = null;
+            optionPreview.SetScene(EOptionPreviewScene.Fire);
+            optionPreview.SetEffects(false, false);
+            RefreshPreviewVisibility();
+        }
 
         if (null != inputManager && true == inputManager.IsGamepadMode)
         {
@@ -2232,7 +2321,8 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
     private List<OptionRowNav> GetTabValidRows(int _tabIndex)
     {
-        List<OptionRowNav> _validRows = new List<OptionRowNav>();
+        List<OptionRowNav> _validRows = validRowsBuffer;
+        _validRows.Clear();
         if (null == tabGroup) return _validRows;
 
         // 조작 탭(3)의 경우 키보드마우스 / 게임패드 행 목록을 분기하여 반환
@@ -2261,11 +2351,6 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
                         _validRows.Add(new OptionRowNav(_keyRow));
                     }
                 }
-            }
-
-            if (null != resetAllBindingsButton && true == resetAllBindingsButton.gameObject.activeSelf && true == resetAllBindingsButton.IsInteractable)
-            {
-                _validRows.Add(new OptionRowNav(resetAllBindingsButton));
             }
 
             return _validRows;
@@ -2356,10 +2441,10 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null == _tabBtn) return;
 
         List<OptionRowNav> _validRows = GetTabValidRows(_tabIndex);
-        ApplyRowsExplicitNavigation(_tabBtn, _validRows);
+        ApplyRowsExplicitNavigation(_tabIndex, _tabBtn, _validRows);
     }
 
-    private void ApplyRowsExplicitNavigation(UI_OptionTabButton _tabBtn, List<OptionRowNav> _validRows)
+    private void ApplyRowsExplicitNavigation(int _tabIndex, UI_OptionTabButton _tabBtn, List<OptionRowNav> _validRows)
     {
         if (null == _tabBtn) return;
 
@@ -2367,7 +2452,17 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         bool _isCloseValid = (null != closeButton && true == closeButton.gameObject.activeSelf && true == closeButton.IsInteractable);
         Selectable _bottomEntry = true == _isApplyValid ? (Selectable)applyButton : (true == _isCloseValid ? (Selectable)closeButton : null);
 
-        if (null != _validRows && 0 < _validRows.Count)
+        // 컨트롤 탭의 마지막 줄 아래는 초기화다. 거기서 좌우로 뒤로와 적용에 닿는다.
+        if (3 == _tabIndex && null != resetAllBindingsButton && true == resetAllBindingsButton.gameObject.activeSelf && true == resetAllBindingsButton.IsInteractable)
+        {
+            _bottomEntry = resetAllBindingsButton;
+        }
+
+        if (true == IsTwoColumnTab(_tabIndex) && null != _validRows && 0 < _validRows.Count)
+        {
+            ApplyTwoColumnNavigation(_tabBtn, _validRows, _bottomEntry, (true == _isCloseValid) ? closeButton : null);
+        }
+        else if (null != _validRows && 0 < _validRows.Count)
         {
             Selectable _firstElement = _validRows[0].left ?? _validRows[0].right;
             Navigation _tabNav = _tabBtn.navigation;
@@ -2408,17 +2503,8 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
                     {
                         Navigation _singleNav = new Navigation();
                         _singleNav.mode = Navigation.Mode.Explicit;
-
-                        if (_single == resetAllBindingsButton || _single == applyButton)
-                        {
-                            _singleNav.selectOnLeft = true == _isCloseValid ? closeButton : _single;
-                            _singleNav.selectOnRight = _single;
-                        }
-                        else
-                        {
-                            _singleNav.selectOnLeft = _single;
-                            _singleNav.selectOnRight = _single;
-                        }
+                        _singleNav.selectOnLeft = _single;
+                        _singleNav.selectOnRight = _single;
 
                         _singleNav.selectOnUp = _prevLeft;
                         _singleNav.selectOnDown = _nextLeft;
@@ -2433,6 +2519,39 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             _tabNav.selectOnUp = _bottomEntry;
             _tabNav.selectOnDown = _bottomEntry;
             _tabBtn.navigation = _tabNav;
+        }
+    }
+
+    private bool IsTwoColumnTab(int _tabIndex)
+    {
+        return 3 == _tabIndex && OptionOneColumnBelow <= appliedFrameWidth;
+    }
+
+    // 컨트롤 탭 두 칸. 왼쪽 맨 아래는 뒤로, 오른쪽 맨 아래는 초기화로 내려간다.
+    private static void ApplyTwoColumnNavigation(UI_OptionTabButton _tabBtn, List<OptionRowNav> _rows, Selectable _bottomRight, Selectable _bottomLeft)
+    {
+        int _count = _rows.Count;
+        int _leftCount = Mathf.Min(OptionRowsPerColumn, _count);
+
+        Navigation _tabNav = _tabBtn.navigation;
+        _tabNav.selectOnUp = _bottomRight;
+        _tabNav.selectOnDown = _rows[0].left;
+        _tabBtn.navigation = _tabNav;
+
+        for (int i = 0; _count > i; i++)
+        {
+            Selectable _self = _rows[i].left;
+            bool _isLeft = _leftCount > i;
+            int _first = (true == _isLeft) ? 0 : _leftCount;
+            int _last = (true == _isLeft) ? _leftCount - 1 : _count - 1;
+
+            Navigation _nav = new Navigation();
+            _nav.mode = Navigation.Mode.Explicit;
+            _nav.selectOnUp = (_first == i) ? _tabBtn : _rows[i - 1].left;
+            _nav.selectOnDown = (_last == i) ? ((true == _isLeft && null != _bottomLeft) ? _bottomLeft : _bottomRight) : _rows[i + 1].left;
+            _nav.selectOnLeft = (true == _isLeft) ? _self : _rows[i - _leftCount].left;
+            _nav.selectOnRight = (true == _isLeft && _count > _leftCount) ? _rows[Mathf.Min(i + _leftCount, _count - 1)].left : _self;
+            _self.navigation = _nav;
         }
     }
 
@@ -2453,15 +2572,16 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             if (null != _tabTexts) tabGroup.RefreshTabTexts(_tabTexts);
         }
 
-        RefreshButtonLabels();
+        RefreshShortcutIcons();
 
         // 좁은 화면에서는 제목 칸 폭이 문구에 따라 정해지므로, 창이 열린 채 언어를 바꾸면 다시 맞춘다.
         if (true == gameObject.activeInHierarchy)
         {
             RectTransform _cursorTarget = GetNarrowCursorTarget();
             Vector2 _cursorTargetSize = (null != _cursorTarget) ? _cursorTarget.rect.size : Vector2.zero;
-            if (true == FitToVisibleWidth())
+            if (true == FitToVisibleWidth(OptionFrameWidth > appliedFrameWidth))
             {
+                SetupOptionNavigation();
                 RefreshCurrentTabScrollbar();
                 RequestNarrowCursorBoxRefresh(_cursorTarget, _cursorTargetSize);
             }
@@ -2488,35 +2608,6 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         }
     }
 
-    private void RefreshButtonLabels()
-    {
-        if (null != resetAllBindingsButton)
-        {
-            string _txt = string.Empty;
-            if (null != locManager) _txt = locManager.GetText(LocKeys.OptionUI.resetToDefault);
-            if (true == string.IsNullOrEmpty(_txt)) _txt = "기본값으로 초기화";
-            resetAllBindingsButton.SetText(_txt);
-        }
-
-        if (null != applyButton)
-        {
-            string _txt = string.Empty;
-            if (null != locManager) _txt = locManager.GetText(LocKeys.OptionUI.apply);
-            if (true == string.IsNullOrEmpty(_txt)) _txt = "적용";
-            applyButton.SetText(_txt);
-        }
-
-        if (null != closeButton)
-        {
-            string _txt = string.Empty;
-            if (null != locManager) _txt = locManager.GetText(LocKeys.OptionUI.close);
-            if (true == string.IsNullOrEmpty(_txt)) _txt = "닫기";
-            closeButton.SetText(_txt);
-        }
-
-        RefreshShortcutIcons();
-    }
-
     private void RefreshShortcutIcons()
     {
         bool _isPad = (null != inputManager && true == inputManager.IsGamepadMode);
@@ -2524,41 +2615,38 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
         Sprite _yIcon = (null != keyIconDatabase) ? keyIconDatabase.GetIcon("<Gamepad>/buttonNorth", _set) : null;
         Sprite _bIcon = (null != keyIconDatabase) ? keyIconDatabase.GetIcon("<Gamepad>/buttonEast", _set) : null;
-
-        bool _isControlTab = (null != tabGroup && tabGroup.CurrentTabIndex == 3);
+        Sprite _xIcon = (null != keyIconDatabase) ? keyIconDatabase.GetIcon("<Gamepad>/buttonWest", _set) : null;
 
         if (null != closeButton)
         {
             closeButton.SetShortcutIcon(_bIcon, _isPad);
         }
 
-        if (true == _isControlTab)
+        if (null != applyButton)
         {
-            if (null != resetAllBindingsButton)
-            {
-                resetAllBindingsButton.SetShortcutIcon(_yIcon, _isPad);
-            }
-            if (null != applyButton)
-            {
-                applyButton.SetShortcutIcon(null, false);
-            }
+            applyButton.SetShortcutIcon(_yIcon, _isPad);
         }
-        else
+        if (null != resetAllBindingsButton)
         {
-            if (null != applyButton)
-            {
-                applyButton.SetShortcutIcon(_yIcon, _isPad && applyButton.IsInteractable);
-            }
-            if (null != resetAllBindingsButton)
-            {
-                resetAllBindingsButton.SetShortcutIcon(null, false);
-            }
+            resetAllBindingsButton.SetShortcutIcon(_xIcon, _isPad);
         }
+        RefreshResetButtonPosition();
     }
 
     private void Update()
     {
-        if (false == gameObject.activeInHierarchy || false == IsActive) return;
+        if (true == isDeactivatePending)
+        {
+            isDeactivatePending = false;
+            if (null != optionPanelRoot) optionPanelRoot.SetActive(false);
+            gameObject.SetActive(false);
+            return;
+        }
+
+        if (true == isRebindClosing) TickRebindClose();
+
+        // 닫히는 동안에는 '선택이 없으면 첫 항목 고르기'도 하지 않는다.
+        if (false == gameObject.activeInHierarchy || false == IsActive || true == isClosing) return;
         RefreshNarrowCursorBox();
         if (null == inputManager || false == inputManager.IsGamepadMode) return;
         if (null != rebindOverlay && true == rebindOverlay.activeSelf) return;
@@ -2576,32 +2664,31 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         Gamepad _pad = Gamepad.current;
         if (null == _pad) return;
 
+        // Y는 네 탭 모두 적용, X는 컨트롤 탭(초기화 버튼이 켜진 탭)에서 초기화.
         if (_pad.buttonNorth.wasPressedThisFrame)
         {
-            bool _isControlTab = (null != tabGroup && tabGroup.CurrentTabIndex == 3);
-            if (true == _isControlTab)
+            if (null != applyButton && true == applyButton.gameObject.activeSelf && true == applyButton.IsInteractable)
             {
-                if (null != resetAllBindingsButton && true == resetAllBindingsButton.gameObject.activeSelf && true == resetAllBindingsButton.IsInteractable)
-                {
-                    Sound.PlayUI(SoundID.MainClick);
-                    resetAllBindingsButton.PlayClickFeedback();
-                    OnResetAllClicked();
-                }
+                Sound.PlayUI(SoundID.MainClick);
+                applyButton.PlayClickFeedback();
+                OnApplyClicked();
             }
-            else
+        }
+        else if (_pad.buttonWest.wasPressedThisFrame)
+        {
+            if (null != resetAllBindingsButton && true == resetAllBindingsButton.gameObject.activeSelf && true == resetAllBindingsButton.IsInteractable)
             {
-                if (null != applyButton && true == applyButton.gameObject.activeSelf && true == applyButton.IsInteractable)
-                {
-                    Sound.PlayUI(SoundID.MainClick);
-                    applyButton.PlayClickFeedback();
-                    OnApplyClicked();
-                }
+                Sound.PlayUI(SoundID.MainClick);
+                resetAllBindingsButton.PlayClickFeedback();
+                OnResetAllClicked();
             }
         }
     }
 
     private void HandleWindowModeChanged(EWindowMode _mode)
     {
+        if (true == isClosing) return;   // 되돌리기 알림. 다음에 열 때 다시 읽는다
+
         if (null != windowModeSelector) windowModeSelector.UpdateValue(GetWindowModeText(_mode));
         RefreshConfineCursorSelector();
         RefreshResolutionSelector();
@@ -2658,8 +2745,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     // 명시적 델리게이트 바인딩 메서드들 (GC 할당 방지)
     // CycleLanguage가 적용과 저장까지 직접 처리한다. 여기서 CommitChanges를 부르면
     // 아직 적용을 누르지 않은 해상도·창모드 변경분까지 같이 확정되어 화면이 튄다.
-    private void OnLanguageLeft() { settings.CycleLanguage(-1); }
-    private void OnLanguageRight() { settings.CycleLanguage(1); }
+    // 언어도 적용 대상이라, 적용하지 않고 닫으면 원래 언어로 되돌린다.
+    private void OnLanguageLeft() { settings.CycleLanguage(-1); UpdateApplyButtonState(); }
+    private void OnLanguageRight() { settings.CycleLanguage(1); UpdateApplyButtonState(); }
 
     // 표기 규칙(전체화면 강제 표기, 표시 불가 해상도 강등)이 한 곳에만 있도록 갱신을 위임한다.
     private void OnResolutionLeft()
@@ -2869,50 +2957,48 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         UpdateApplyButtonState();
     }
 
-    // 화면 효과와 볼륨은 조작 즉시 실시간 반영되고 자동 저장된다.
-    // 저장은 SaveDeferred로 미룬다. 슬라이더를 드래그하는 동안에는 값이 프레임마다 쏟아지는데,
-    // 그때마다 Save()를 부르면 프레임당 한 번씩 파일을 새로 쓰게 되어 드래그가 끊긴다.
-    // 미뤄둔 사이에 게임이 죽어도 값은 남는다. (SettingsManager.SaveDeferred 주석 참고)
+    // 화면 효과와 볼륨은 조작 즉시 화면·소리에 반영한다. 저장은 '적용'에서 하고,
+    // 적용하지 않고 닫으면 스냅샷 복원이 원래 값으로 되돌린다.
     private void OnChromaticAberrationChanged(float _val)
     {
         settings.SetChromaticAberration(_val);
         settings.ApplyGraphicsSettingsLive();
-        settings.SaveDeferred();
+        UpdateApplyButtonState();
     }
 
     private void OnBrightnessChanged(float _val)
     {
         settings.SetBrightness(_val);
         settings.ApplyGraphicsSettingsLive();
-        settings.SaveDeferred();
+        UpdateApplyButtonState();
     }
 
     private void OnSaturationChanged(float _val)
     {
         settings.SetSaturation(_val);
         settings.ApplyGraphicsSettingsLive();
-        settings.SaveDeferred();
+        UpdateApplyButtonState();
     }
 
     private void OnBloomChanged(float _val)
     {
         settings.SetBloom(_val);
         settings.ApplyGraphicsSettingsLive();
-        settings.SaveDeferred();
+        UpdateApplyButtonState();
     }
 
     private void OnMasterVolumeChanged(float _val)
     {
         settings.SetMasterVolume(_val);
         settings.ApplyAudioSettingsLive();
-        settings.SaveDeferred();
+        UpdateApplyButtonState();
     }
 
     private void OnBgmVolumeChanged(float _val)
     {
         settings.SetBgmVolume(_val);
         settings.ApplyAudioSettingsLive();
-        settings.SaveDeferred();
+        UpdateApplyButtonState();
     }
 
     private void OnSfxVolumeChanged(float _val)
@@ -2920,7 +3006,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         settings.SetSfxVolume(_val);
         settings.ApplyAudioSettingsLive();
         PlaySfxVolumePreview(_val);
-        settings.SaveDeferred();
+        UpdateApplyButtonState();
     }
 
     // 효과음은 BGM과 달리 조작하는 동안 계속 울리는 소리가 없어서, 슬라이더를 움직여도 지금
@@ -3066,12 +3152,36 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             SwapConflictingBinding(_conflict.Value);
         }
 
+        // 지정에 쓴 버튼을 뗄 때까지 안내판을 남겨 뒤의 줄이 다시 눌리지 않게 한다.
+        if (ERebindResult.Success == _result || ERebindResult.Duplicate == _result)
+        {
+            rebindReleaseControl = FindLastReboundControl();
+        }
+
         // 오버레이 닫기 연출 재생
         PlayRebindCloseProduction();
 
-        CommitKeyBindingsIfResolved();
+        // 되돌릴 수 없는 상태면 예전처럼 바꾸는 즉시 저장한다. 평소에는 '적용'에서 저장한다.
+        if (false == isKeyRecordActive) CommitKeyBindingsIfResolved();
 
         RefreshKeyBindRows();
+    }
+
+    // 장치가 여러 개일 수 있어 지금 쓰는 장치에서 찾는다.
+    private ButtonControl FindLastReboundControl()
+    {
+        if (null == inputManager) return null;
+
+        string _path = inputManager.GetBindingPath(lastRebindingAction, lastRebindingDevice);
+        if (true == string.IsNullOrEmpty(_path)) return null;
+
+        InputDevice _inputDevice;
+        if (EInputDeviceType.Gamepad == lastRebindingDevice) _inputDevice = Gamepad.current;
+        else if (true == _path.StartsWith("<Mouse>", StringComparison.Ordinal)) _inputDevice = Mouse.current;
+        else _inputDevice = Keyboard.current;
+
+        if (null == _inputDevice) return null;
+        return InputControlPath.TryFindControl(_inputDevice, _path) as ButtonControl;
     }
 
     private void SwapConflictingBinding(ERebindableAction _conflictAction)
@@ -3202,7 +3312,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     /// </summary>
     private bool IsRebindOverlayOpen()
     {
-        if (null == rebindOverlay || false == rebindOverlay.activeSelf) return false;
+        if (null == rebindOverlay || false == rebindOverlay.activeSelf || true == isRebindClosing) return false;
 
         return null == rebindOverlayCanvasGroup || true == rebindOverlayCanvasGroup.interactable;
     }
@@ -3221,9 +3331,12 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             rebindOverlayText.text = _promptText;
         }
 
+        ResetRebindCloseState();
+
         if (null != rebindOverlay)
         {
             rebindOverlay.SetActive(true);
+            SetRebindNavigationBlocked(true);
         }
 
         KillRebindSequence();
@@ -3265,7 +3378,11 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
     private void PlayRebindCloseProduction()
     {
+        // 옵션이 닫히는 중이면 ForceHide가 소리 없이 바로 끈다. 이미 닫는 중이면 연출을 다시 시작하지 않는다.
+        if (true == isClosing || true == isRebindClosing) return;
+
         EnsureRebindComponents();
+        if (null == rebindOverlay || false == rebindOverlay.activeSelf) return;
 
         if (true == IsRebindOverlayOpen())
         {
@@ -3273,18 +3390,23 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         }
 
         KillRebindSequence();
+        isRebindClosing = true;
+        rebindReleasedFrame = -1;
 
         if (null == rebindOverlayCanvasGroup || null == rebindWindowRoot)
         {
-            if (null != rebindOverlay)
+            if (null != rebindOverlayCanvasGroup)
             {
-                rebindOverlay.SetActive(false);
+                rebindOverlayCanvasGroup.alpha = 0f;
+                rebindOverlayCanvasGroup.interactable = false;
             }
+            isRebindCloseAnimationDone = true;
             return;
         }
 
+        // 투명해진 뒤에도 창을 끄기 전까지는 클릭을 막는다.
         rebindOverlayCanvasGroup.interactable = false;
-        rebindOverlayCanvasGroup.blocksRaycasts = false;
+        rebindOverlayCanvasGroup.blocksRaycasts = true;
 
         rebindSequence = DOTween.Sequence().SetUpdate(true);
 
@@ -3306,11 +3428,94 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
     private void HandleRebindCloseComplete()
     {
-        if (null != rebindOverlay)
-        {
-            rebindOverlay.SetActive(false);
-        }
+        isRebindCloseAnimationDone = true;
         rebindSequence = null;
+    }
+
+    // 닫기 연출이 끝나고, 지정에 쓴 버튼을 뗀 뒤 2프레임이 지나야 창을 끈다.
+    private void TickRebindClose()
+    {
+        if (null != rebindReleaseControl
+            && true == rebindReleaseControl.device.added
+            && true == rebindReleaseControl.isPressed)
+        {
+            rebindReleasedFrame = -1;
+            return;
+        }
+
+        if (0 > rebindReleasedFrame) rebindReleasedFrame = Time.frameCount;
+
+        if (false == isRebindCloseAnimationDone || RebindReleaseGraceFrames > Time.frameCount - rebindReleasedFrame) return;
+
+        HideRebindOverlayImmediately();
+    }
+
+    private void HideRebindOverlayImmediately()
+    {
+        KillRebindSequence();
+        if (null != rebindOverlay) rebindOverlay.SetActive(false);
+        ResetRebindCloseState();
+        SetRebindNavigationBlocked(false);
+    }
+
+    private void ResetRebindCloseState()
+    {
+        isRebindClosing = false;
+        isRebindCloseAnimationDone = false;
+        rebindReleaseControl = null;
+        rebindReleasedFrame = -1;
+    }
+
+    // 안내판이 떠 있는 동안 뒤의 UI가 패드·키보드로 눌리지 않게 막는다. 되돌리지 못하면 게임 전체의 이동이 죽는다.
+    private void SetRebindNavigationBlocked(bool _isBlocked)
+    {
+        if (_isBlocked == isRebindNavigationBlocked) return;
+
+        if (true == _isBlocked)
+        {
+            if (null == EventSystem.current) return;
+
+            navigationBlockedEventSystem = EventSystem.current;
+            previousSendNavigationEvents = navigationBlockedEventSystem.sendNavigationEvents;
+            navigationBlockedEventSystem.sendNavigationEvents = false;
+        }
+        else
+        {
+            if (null != navigationBlockedEventSystem)
+            {
+                navigationBlockedEventSystem.sendNavigationEvents = previousSendNavigationEvents;
+            }
+            navigationBlockedEventSystem = null;
+        }
+
+        isRebindNavigationBlocked = _isBlocked;
+    }
+
+    // 밖에서 꺼지면 Update가 멈춰 창을 마무리할 수 없다. 꺼지는 중에는 SetActive를 부르지 않고
+    // 입력만 바로 풀며, 남은 창은 다시 켜졌을 때 Update가 끈다.
+    private void ReleaseRebindOverlayOnDisable()
+    {
+        SetRebindNavigationBlocked(false);
+        if (null == rebindOverlay || false == rebindOverlay.activeSelf) return;
+
+        if (null != rebindCoroutine)
+        {
+            StopCoroutine(rebindCoroutine);
+            rebindCoroutine = null;
+        }
+        if (null != inputManager) inputManager.CancelRebindSilently();
+        KillRebindSequence();
+
+        if (null != rebindOverlayCanvasGroup)
+        {
+            rebindOverlayCanvasGroup.alpha = 0f;
+            rebindOverlayCanvasGroup.interactable = false;
+            rebindOverlayCanvasGroup.blocksRaycasts = false;
+        }
+
+        ResetRebindCloseState();
+        isRebindClosing = true;
+        isRebindCloseAnimationDone = true;
     }
 
     private void KillRebindSequence()
@@ -3322,71 +3527,156 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         }
     }
 
+    // 저장 전이라 뒤로가기로 되돌릴 수 있으므로 확인 창 없이 바로 기본값을 보여 준다.
     private void OnResetAllClicked()
-    {
-        if (null != warningPopup && null != locManager)
-        {
-            isResetAllConfirmationOpen = true;
-            string _warningMsg = locManager.GetText(LocKeys.OptionUI.resetAllWarning);
-            warningPopup.ShowWarning(
-                _warningMsg,
-                cachedExecuteResetAll,
-                cachedCancelResetAll,
-                SoundID.ResultUIOpen,
-                SoundID.ResultUIClose,
-                SoundID.ResultUIHover);
-        }
-        else
-        {
-            ExecuteResetAllBindings(); // 팝업이 없거나 로컬매니저가 없으면 바로 강제실행
-        }
-    }
-
-    private void ExecuteResetAllBindings()
-    {
-        PlayResetAllConfirmationClickSound();
-
-        if (null != inputManager)
-        {
-            inputManager.ResetAllBindings();
-            CommitKeyBindingsIfResolved();
-        }
-    }
-
-    /// <summary>
-    /// 중복이 남아 있지 않을 때만 키 바인딩을 파일에 기록합니다.
-    ///
-    /// 중복이 남는 것은 정상 경로가 아닙니다. 리바인딩에서 충돌이 나면 SwapConflictingBinding이
-    /// 기존 키와 맞바꿔 해소하게 되어 있어서, 여기까지 중복이 남아 왔다면 그 스왑이 실패한 것입니다.
-    /// 그대로 조용히 넘기면 유저 눈에는 키가 바뀐 것처럼 보이는데 다음 실행에 원래대로 돌아옵니다.
-    /// 원인을 추적할 수 있도록 경고를 남깁니다.
-    /// </summary>
-    private void CommitKeyBindingsIfResolved()
     {
         if (null == inputManager) return;
 
+        inputManager.ResetAllBindings();
+        if (null != motion) motion.PlayReset();
+
+        if (false == isKeyRecordActive) CommitKeyBindingsIfResolved();
+    }
+
+    /// <summary>
+    /// 중복이 남아 있지 않을 때만 키 바인딩을 파일에 기록합니다. 기록을 요청했으면 true입니다.
+    ///
+    /// 중복이 남는 것은 정상 경로가 아닙니다. 리바인딩에서 충돌이 나면 SwapConflictingBinding이
+    /// 기존 키와 맞바꿔 해소하게 되어 있어서, 여기까지 중복이 남아 왔다면 그 스왑이 실패한 것입니다.
+    /// 원인을 추적할 수 있도록 경고를 남깁니다.
+    /// </summary>
+    private bool CommitKeyBindingsIfResolved()
+    {
+        if (null == inputManager) return false;
+
         if (true == inputManager.HasAnyConflict())
         {
-            Debug.LogWarning("[UI_Option] 키 중복이 남아 있어 바인딩을 저장하지 않았습니다. 변경분은 다음 실행에 사라집니다.");
+            Debug.LogWarning("[UI_Option] 키 중복이 남아 있어 바인딩을 저장하지 않았습니다.");
+            return false;
+        }
+
+        return inputManager.CommitEditSession();
+    }
+
+    // 키 되돌리기에 필요한 InputReader 내부 함수와 알림 필드를 모두 찾았는지.
+    private bool CanRevertKeyBindings()
+    {
+        if (null == inputManager || null == inputManager.inputReader) return false;
+
+        EnsureInputReaderReflection();
+
+        return (null != tryGetBindingTargetDelegate || null != tryGetBindingTargetMethod)
+            && null != keyBindingsChangedEventField;
+    }
+
+    // 지금 키를 비교·되돌리기 기준으로 적어 둔다. 배열은 처음 한 번만 만든다.
+    private void CaptureKeyBindings()
+    {
+        isKeyBindingDirty = false;
+        isKeyRecordActive = false;
+
+        if (null == inputManager) return;
+
+        if (false == CanRevertKeyBindings())
+        {
+            Debug.LogWarning("[UI_Option] 키를 되돌리는 내부 함수를 찾지 못해, 키 변경은 바꾸는 즉시 저장합니다.");
             return;
         }
 
-        inputManager.CommitEditSession();
+        IReadOnlyList<ERebindableAction> _actions = inputManager.GetRebindableActions();
+        int _slotCount = _actions.Count * KeyBindingDeviceCount;
+
+        if (null == savedEffectivePaths || _slotCount != savedEffectivePaths.Length)
+        {
+            savedEffectivePaths = new string[_slotCount];
+            savedOverridePaths = new string[_slotCount];
+            changedKeySlots = new bool[_slotCount];
+        }
+        Array.Clear(changedKeySlots, 0, changedKeySlots.Length);
+
+        for (int i = 0; _slotCount > i; i++)
+        {
+            ERebindableAction _action = _actions[i / KeyBindingDeviceCount];
+
+            if (true == TryGetBindingTarget(_action, GetKeyBindingSlotDevice(i), out InputAction _inputAction, out int _bindingIndex))
+            {
+                savedEffectivePaths[i] = _inputAction.bindings[_bindingIndex].effectivePath;
+                savedOverridePaths[i] = _inputAction.bindings[_bindingIndex].overridePath;
+            }
+            else
+            {
+                savedEffectivePaths[i] = null;
+                savedOverridePaths[i] = null;
+            }
+        }
+
+        isKeyRecordActive = true;
     }
 
-    private void CancelResetAllBindings()
+    private static EInputDeviceType GetKeyBindingSlotDevice(int _slot)
     {
-        PlayResetAllConfirmationClickSound();
-        // 취소 시 특별한 동작 없음
+        return 0 == (_slot % KeyBindingDeviceCount) ? EInputDeviceType.KeyboardMouse : EInputDeviceType.Gamepad;
     }
 
-    private void PlayResetAllConfirmationClickSound()
+    // 실제 키로 비교한다. 바꿨다가 원래 키로 돌려놓으면 바뀌지 않은 것이다.
+    private bool HasKeyBindingChanged()
     {
-        if (false == isResetAllConfirmationOpen)
-            return;
+        if (false == isKeyRecordActive) return false;
 
-        isResetAllConfirmationOpen = false;
-        Sound.PlayUI(SoundID.MainClick);
+        IReadOnlyList<ERebindableAction> _actions = inputManager.GetRebindableActions();
+        bool _bAnyChanged = false;
+
+        for (int i = 0; savedEffectivePaths.Length > i; i++)
+        {
+            ERebindableAction _action = _actions[i / KeyBindingDeviceCount];
+            if (false == TryGetBindingTarget(_action, GetKeyBindingSlotDevice(i), out InputAction _inputAction, out int _bindingIndex)) continue;
+
+            changedKeySlots[i] = false == string.Equals(savedEffectivePaths[i], _inputAction.bindings[_bindingIndex].effectivePath);
+            _bAnyChanged |= changedKeySlots[i];
+        }
+
+        return _bAnyChanged;
+    }
+
+    // 달라진 칸만 적어 둔 값으로 되돌리고, 알림은 끝에 한 번만 보낸다. 파일은 바뀐 적이 없으므로 쓰지 않는다.
+    private void RevertKeyBindings()
+    {
+        isKeyBindingDirty = false;
+        if (null != changedKeySlots) Array.Clear(changedKeySlots, 0, changedKeySlots.Length);
+
+        if (false == isKeyRecordActive || null == inputManager || null == inputManager.inputReader) return;
+
+        IReadOnlyList<ERebindableAction> _actions = inputManager.GetRebindableActions();
+        bool _bChanged = false;
+
+        for (int i = 0; savedOverridePaths.Length > i; i++)
+        {
+            ERebindableAction _action = _actions[i / KeyBindingDeviceCount];
+            if (false == TryGetBindingTarget(_action, GetKeyBindingSlotDevice(i), out InputAction _inputAction, out int _bindingIndex)) continue;
+
+            string _savedOverride = savedOverridePaths[i];
+            if (true == string.Equals(_savedOverride, _inputAction.bindings[_bindingIndex].overridePath)) continue;
+
+            if (null == _savedOverride)
+            {
+                _inputAction.RemoveBindingOverride(_bindingIndex);
+            }
+            else
+            {
+                _inputAction.ApplyBindingOverride(_bindingIndex, _savedOverride);
+            }
+            _bChanged = true;
+        }
+
+        if (true == _bChanged) NotifyKeyBindingsChanged();
+    }
+
+    // 키가 바뀌었다는 알림을 받는 곳. 바뀜 판정은 이때만 다시 하고 결과를 기억해 둔다.
+    private void HandleKeyBindingsChanged()
+    {
+        isKeyBindingDirty = HasKeyBindingChanged();
+        RefreshKeyBindRows();
+        UpdateApplyButtonState();
     }
 
     private bool IsDirty()
@@ -3394,13 +3684,93 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (null == settings) return false;
         bool _settingsDirty = false == savedSnapshot.Equals(settings.Current);
         bool _consentDirty = (pendingDataConsent != savedDataConsent);
-        return _settingsDirty || _consentDirty;
+        return _settingsDirty || _consentDirty || isKeyBindingDirty;
+    }
+
+    // 줄마다·탭마다 초록 표시를 켜고 끈다. 슬라이더를 끄는 내내 불리므로 할당이 없어야 한다.
+    // 비교 기준은 ApplyTargetSettingsSnapshot.Equals와 같다.
+    private void RefreshChangedMarks()
+    {
+        if (null == settings || null == tabGroup) return;
+
+        SettingsData _current = settings.Current;
+        bool _bothFullscreen = (EWindowMode.Fullscreen == savedSnapshot.windowMode) && (EWindowMode.Fullscreen == _current.windowMode);
+
+        bool _gameplay = false;
+        _gameplay |= MarkRow(languageSelector, savedSnapshot.language != _current.language);
+        _gameplay |= MarkRow(resolutionSelector, false == _bothFullscreen && savedSnapshot.resolution != _current.resolution);
+        _gameplay |= MarkRow(windowModeSelector, savedSnapshot.windowMode != _current.windowMode);
+        _gameplay |= MarkRow(pauseOnUnfocusSelector, savedSnapshot.pauseOnUnfocus != _current.pauseOnUnfocus);
+        _gameplay |= MarkRow(confineCursorSelector, savedSnapshot.confineCursorInWindow != _current.confineCursorInWindow);
+        _gameplay |= MarkRow(gamepadIconPreferenceSelector, savedSnapshot.gamepadIconPreference != _current.gamepadIconPreference);
+        _gameplay |= MarkRow(dataConsentSelector, savedSnapshot.dataConsent != _current.dataConsent || pendingDataConsent != savedDataConsent);
+        _gameplay |= MarkRow(characterHighlightSelector, savedSnapshot.characterHighlight != _current.characterHighlight);
+        _gameplay |= MarkRow(characterHighlightColorSelector, savedSnapshot.characterHighlightColor != _current.characterHighlightColor);
+        _gameplay |= MarkRow(cameraShakeSlider, savedSnapshot.cameraShake, _current.cameraShake);
+        _gameplay |= MarkRow(crosshairBrightnessSlider, savedSnapshot.crosshairBrightness, _current.crosshairBrightness);
+        _gameplay |= MarkRow(hapticStrengthSlider, savedSnapshot.hapticStrength, _current.hapticStrength);
+        _gameplay |= MarkRow(virtualCursorSensitivitySlider, savedSnapshot.virtualCursorSensitivity, _current.virtualCursorSensitivity);
+
+        bool _graphic = false;
+        _graphic |= MarkRow(chromaticAberrationSlider, savedSnapshot.chromaticAberration, _current.chromaticAberration);
+        _graphic |= MarkRow(brightnessSlider, savedSnapshot.brightness, _current.brightness);
+        _graphic |= MarkRow(saturationSlider, savedSnapshot.saturation, _current.saturation);
+        _graphic |= MarkRow(bloomSlider, savedSnapshot.bloom, _current.bloom);
+
+        bool _sound = false;
+        _sound |= MarkRow(masterVolumeSlider, savedSnapshot.masterVolume, _current.masterVolume);
+        _sound |= MarkRow(bgmVolumeSlider, savedSnapshot.bgmVolume, _current.bgmVolume);
+        _sound |= MarkRow(sfxVolumeSlider, savedSnapshot.sfxVolume, _current.sfxVolume);
+
+        for (int i = 0; keyBindRows.Count > i; i++)
+        {
+            if (null != keyBindRows[i]) keyBindRows[i].SetChanged(IsKeySlotChanged(i * KeyBindingDeviceCount));
+        }
+        for (int i = 0; gamepadKeyBindRows.Count > i; i++)
+        {
+            if (null != gamepadKeyBindRows[i]) gamepadKeyBindRows[i].SetChanged(IsKeySlotChanged((i * KeyBindingDeviceCount) + 1));
+        }
+
+        MarkTab(0, _gameplay);
+        MarkTab(1, _graphic);
+        MarkTab(2, _sound);
+        MarkTab(3, isKeyBindingDirty);
+    }
+
+    private bool IsKeySlotChanged(int _slot)
+    {
+        return null != changedKeySlots && changedKeySlots.Length > _slot && true == changedKeySlots[_slot];
+    }
+
+    private static bool MarkRow(UI_OptionSelector _row, bool _isChanged)
+    {
+        if (null != _row) _row.SetChanged(_isChanged);
+        return _isChanged;
+    }
+
+    private static bool MarkRow(UI_OptionSlider _row, float _saved, float _current)
+    {
+        // 화면에 보이는 정수(%)가 같으면 같은 값이다.
+        bool _isChanged = Mathf.RoundToInt(_saved) != Mathf.RoundToInt(_current);
+        if (null != _row) _row.SetChanged(_isChanged);
+        return _isChanged;
+    }
+
+    private void MarkTab(int _index, bool _isChanged)
+    {
+        UI_OptionTabButton _tab = tabGroup.GetTabButton(_index);
+        if (null != _tab) _tab.SetChanged(_isChanged);
     }
 
     private void UpdateApplyButtonState()
     {
         if (null == applyButton) return;
+        RefreshChangedMarks();
         bool _dirty = IsDirty();
+
+        // 슬라이더를 끄는 내내 불리므로, 적용 가능 여부가 바뀐 때만 이동 연결과 단축키 그림을 다시 잡는다.
+        if (_dirty == applyButton.IsInteractable) return;
+
         bool _wasFocusedOnApply = (null != EventSystem.current && 
             EventSystem.current.currentSelectedGameObject == applyButton.gameObject);
 
@@ -3448,28 +3818,36 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         bool _displayChanged = (_before.windowMode != _snapshot.windowMode)
             || (false == _bothFullscreen && _before.resolution != _snapshot.resolution);
 
-        settings.SetCameraShake(_snapshot.cameraShake);
-        settings.SetCrosshairBrightness(_snapshot.crosshairBrightness);
-        settings.SetHapticStrength(_snapshot.hapticStrength);
-        settings.SetVirtualCursorSensitivity(_snapshot.virtualCursorSensitivity);
+        // 값 지정 함수는 같은 값이어도 '바뀜'으로 표시하므로 실제로 다를 때만 부른다. (닫기만 했는데 파일을 쓰지 않게)
+        if (_before.cameraShake != _snapshot.cameraShake) settings.SetCameraShake(_snapshot.cameraShake);
+        if (_before.crosshairBrightness != _snapshot.crosshairBrightness) settings.SetCrosshairBrightness(_snapshot.crosshairBrightness);
+        if (_before.hapticStrength != _snapshot.hapticStrength) settings.SetHapticStrength(_snapshot.hapticStrength);
+        if (_before.virtualCursorSensitivity != _snapshot.virtualCursorSensitivity) settings.SetVirtualCursorSensitivity(_snapshot.virtualCursorSensitivity);
+        if (_before.chromaticAberration != _snapshot.chromaticAberration) settings.SetChromaticAberration(_snapshot.chromaticAberration);
+        if (_before.brightness != _snapshot.brightness) settings.SetBrightness(_snapshot.brightness);
+        if (_before.saturation != _snapshot.saturation) settings.SetSaturation(_snapshot.saturation);
+        if (_before.bloom != _snapshot.bloom) settings.SetBloom(_snapshot.bloom);
+        if (_before.masterVolume != _snapshot.masterVolume) settings.SetMasterVolume(_snapshot.masterVolume);
+        if (_before.bgmVolume != _snapshot.bgmVolume) settings.SetBgmVolume(_snapshot.bgmVolume);
+        if (_before.sfxVolume != _snapshot.sfxVolume) settings.SetSfxVolume(_snapshot.sfxVolume);
         settings.SetGamepadIconPreference(_snapshot.gamepadIconPreference);
-        if (null != gamepadIconPreferenceSelector)
+        if (false == isClosing && null != gamepadIconPreferenceSelector)
         {
             gamepadIconPreferenceSelector.UpdateValue(GetGamepadIconPreferenceText(_snapshot.gamepadIconPreference));
         }
         settings.SetCharacterHighlight(_snapshot.characterHighlight);
-        if (null != characterHighlightSelector)
+        if (false == isClosing && null != characterHighlightSelector)
         {
             characterHighlightSelector.UpdateValue(GetCharacterHighlightText(_snapshot.characterHighlight));
         }
         settings.SetCharacterHighlightColor(_snapshot.characterHighlightColor);
-        if (null != characterHighlightColorSelector)
+        if (false == isClosing && null != characterHighlightColorSelector)
         {
             characterHighlightColorSelector.UpdateValue(GetCharacterHighlightColorText(_snapshot.characterHighlightColor));
         }
 
         pendingDataConsent = savedDataConsent;
-        if (null != dataConsentSelector)
+        if (false == isClosing && null != dataConsentSelector)
         {
             dataConsentSelector.UpdateValue(GetDataConsentText(pendingDataConsent));
         }
@@ -3482,7 +3860,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         settings.SetResolution(_snapshot.resolution);
         settings.SetPauseOnUnfocus(_snapshot.pauseOnUnfocus);
         settings.SetConfineCursorInWindow(_snapshot.confineCursorInWindow);
-        if (null != confineCursorSelector) confineCursorSelector.UpdateValue(GetOnOffText(_snapshot.confineCursorInWindow));
+        if (false == isClosing && null != confineCursorSelector) confineCursorSelector.UpdateValue(GetOnOffText(_snapshot.confineCursorInWindow));
 
         // 옵션 창의 해상도·창모드 셀렉터는 실시간 적용이 아니라 값만 바꾼다. 즉 화면은 애초에
         // 바뀐 적이 없으므로, 화면 항목을 건드리지 않았다면 되돌릴 것도 없다. 그런데도
@@ -3497,18 +3875,30 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         }
 
         Application.runInBackground = (EOnOff.Off == _snapshot.pauseOnUnfocus);
+
+        // 언어는 바꾸는 순간 설정 전체가 파일에 쓰이므로, 다른 값을 모두 되돌린 뒤 마지막에 되돌린다.
+        // 닫는 중이면 글자가 바뀌는 것이 보이므로 창을 끈 뒤(FinishRevert)에 되돌린다.
+        if (_before.language != _snapshot.language)
+        {
+            if (true == isClosing) isLanguageRevertPending = true;
+            else settings.SetLanguage(_snapshot.language);
+        }
+
+        // 언어·데이터 동의를 바꾸며 적용하지 않은 값이 파일에 섞였을 수 있어 되돌린 값으로 다시 쓴다. (바뀐 게 없으면 쓰지 않는다)
+        settings.Save();
     }
 
     private Action cachedRevertApplyTargetsForQuit;
 
-    // 종료 저장 직전(SettingsManager.OnApplicationQuit)에 불린다. 적용 버튼으로 반영되는 항목만 마지막 적용 값으로 되돌린다.
+    // 종료 저장 직전(SettingsManager.OnApplicationQuit)에 불린다. 적용 버튼으로 반영되는 설정을 마지막 적용 값으로 되돌린다.
     // 꺼지는 중이라 화면 적용(Screen.SetResolution 등)은 하지 않고 저장될 값만 맞춘다. 동의 항목은 적용 전까지 설정 값에 들어가지 않는다.
     private void RevertApplyTargetsForQuit()
     {
-        // IsDirty는 둘 다 전체 화면이면 해상도를 비교하지 않는다(적용 버튼용). 창 모드가 Alt+Enter로 전체 화면으로 옮겨진 뒤
+        // Equals는 둘 다 전체 화면이면 해상도를 비교하지 않는다(적용 버튼용). 창 모드가 Alt+Enter로 전체 화면으로 옮겨진 뒤
         // 적용하지 않은 해상도가 남아 있을 수 있으므로, 종료 저장에서는 해상도가 다르면 따로 되돌린다.
         if (null == settings) return;
-        if (false == IsDirty() && savedSnapshot.resolution == settings.Current.resolution) return;
+        SettingsData _current = settings.Current;
+        if (true == savedSnapshot.Equals(_current) && savedSnapshot.resolution == _current.resolution) return;
 
         settings.SetWindowMode(savedSnapshot.windowMode);
         settings.SetResolution(savedSnapshot.resolution);
@@ -3521,6 +3911,16 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         settings.SetGamepadIconPreference(savedSnapshot.gamepadIconPreference);
         settings.SetCharacterHighlight(savedSnapshot.characterHighlight);
         settings.SetCharacterHighlightColor(savedSnapshot.characterHighlightColor);
+        settings.SetChromaticAberration(savedSnapshot.chromaticAberration);
+        settings.SetBrightness(savedSnapshot.brightness);
+        settings.SetSaturation(savedSnapshot.saturation);
+        settings.SetBloom(savedSnapshot.bloom);
+        settings.SetMasterVolume(savedSnapshot.masterVolume);
+        settings.SetBgmVolume(savedSnapshot.bgmVolume);
+        settings.SetSfxVolume(savedSnapshot.sfxVolume);
+
+        // 언어는 바꾸는 순간 파일에 쓰이므로 마지막에 되돌린다.
+        settings.SetLanguage(savedSnapshot.language);
     }
 
     private void ClearQuitRevert()
@@ -3532,8 +3932,29 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     }
 
     // 유니티 이벤트 함수
+    private void OnDisable()
+    {
+        ReleaseRebindOverlayOnDisable();
+
+        // 닫는 도중 밖에서 꺼지면 남은 닫기 처리를 여기서 한 번만 한다.
+        if (false == isClosing) return;
+        isClosing = false;
+
+        if (null != motion) motion.EndSession();
+        if (null != optionPreview) optionPreview.Release();
+        // 꺼지는 중에는 자신을 다시 끌 수 없어, 부모만 꺼진 경우는 다음에 켜졌을 때 끈다.
+        isDeactivatePending = gameObject.activeSelf;
+        FinishRevert();
+
+        // 씬이 내려가거나 앱이 꺼지는 중이면 돌아갈 화면도 사라지는 중이라 닫힘 알림은 보내지 않는다.
+        if (false == isAppQuitting && true == gameObject.scene.isLoaded) InvokeCloseAction();
+        else onCloseAction = null;
+    }
+
     private void OnDestroy()
     {
+        Application.quitting -= cachedOnAppQuitting;
+
         // 리바인딩이 걸린 채 파괴되면 그 상태가 InputReader(앱 수명)에 그대로 남는다.
         // 증상은 두 가지이고 둘 다 게임을 껐다 켤 때까지 풀리지 않는다.
         //   - IsRebinding이 true로 굳어 패드 UI 확인/취소가 전부 죽는다
@@ -3549,20 +3970,36 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             inputManager.CancelRebindSilently();
         }
 
+        SetRebindNavigationBlocked(false);
+        SetAudioPreview(false);
+
+        // 적용하지 않은 채 옵션이 열린 상태로 화면이 사라지면 바꾼 키가 게임에 남는다.
+        if (true == isKeyRecordActive && null != inputManager && null != inputManager.inputReader)
+        {
+            inputManager.inputReader.KeyBindingsChangedEvent -= cachedRefreshKeyBindRows;
+            RevertKeyBindings();
+            isKeyRecordActive = false;
+        }
+
         depthController?.UnregisterView(this);
 
         if (null != tabGroup)
         {
             tabGroup.OnTabChanged -= OnTabGroupChanged;
-            tabGroup.TabChangeGuard = null;
         }
 
         if (null != settings)
         {
-            ClearQuitRevert();
             settings.OnLanguageChangedEvent -= onSettingsLanguageChanged;
             settings.OnWindowModeChangedEvent -= onSettingsWindowModeChanged;
             settings.OnWindowModeSyncedFromScreenEvent -= onSettingsWindowModeSyncedFromScreen;
+
+            // 옵션이 열린 채 파괴되면 적용하지 않은 설정값이 남으므로 되돌린 뒤 푼다.
+            if (null != cachedRevertApplyTargetsForQuit && (object)settings.BeforeQuitSaveRevert == cachedRevertApplyTargetsForQuit)
+            {
+                RevertApplyTargetsForQuit();
+            }
+            ClearQuitRevert();
             settings = null;
         }
 
@@ -3605,19 +4042,22 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             inputManager.inputReader.GamepadIconSetChangedEvent -= cachedOnGamepadIconSetChanged;
         }
 
+        if (null != optionPreview) optionPreview.Release();
+        previewFocusRow = null;
+        cachedOnRowHighlightChanged = null;
+
+        motion = null;
+        cachedCompleteClose = null;
+        onCloseAction = null;
+
         cachedOnApplyClicked = null;
         cachedConfirmDiscardAndClose = null;
         cachedCancelDiscardAndClose = null;
-        cachedTabChangeGuard = null;
-        cachedConfirmDiscardAndChangeTab = null;
-        cachedCancelDiscardAndChangeTab = null;
 
         cachedOnRowRebindRequested = null;
         cachedOnGamepadRowRebindRequested = null;
         cachedOnResetAllClicked = null;
         cachedRefreshKeyBindRows = null;
-        cachedExecuteResetAll = null;
-        cachedCancelResetAll = null;
         cachedOnTabShift = null;
         cachedOnUICancel = null;
         cachedOnInputDeviceChanged = null;
@@ -3629,6 +4069,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
         keyBindRows.Clear();
         gamepadKeyBindRows.Clear();
+        validRowsBuffer.Clear();
+        savedEffectivePaths = null;
+        savedOverridePaths = null;
 
         if (null != rebindCoroutine)
         {

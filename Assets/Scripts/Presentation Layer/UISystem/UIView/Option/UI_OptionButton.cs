@@ -28,6 +28,9 @@ public class UI_OptionButton : Selectable,
     [SerializeField, Tooltip("게임패드 전용 핫키 안내 아이콘 이미지 (선택 사항)")]
     private Image shortcutIconImage;
 
+    [SerializeField, Tooltip("비활성일 때 통째로 흐리게 할 묶음 (선택 사항, 글자 없이 그림만 있는 버튼)")]
+    private CanvasGroup dimGroup;
+
     public void SetShortcutIcon(Sprite _icon, bool _show)
     {
         if (null == shortcutIconImage) return;
@@ -64,10 +67,7 @@ public class UI_OptionButton : Selectable,
     [ColorUsage(true, true)] [SerializeField] private Color hoverEffectColor = Color.black;
     [ColorUsage(true, true)] [SerializeField] private Color clickEffectColor = Color.black;
     
-    public enum EArrowDirection { None, Left, Right }
-
     private Action onClickAction;
-    public event Action<bool> OnFocusChanged;
     private SoundID hoverSoundId = SoundID.MainMenuDot01;
     private SoundID clickSoundId = SoundID.OptionClick;
     private bool isInteractable = true;
@@ -75,8 +75,6 @@ public class UI_OptionButton : Selectable,
     private bool isHovered = false;
     private bool isPointerDown = false;
 
-    private UI_OptionButton pairedArrowButton;
-    private EArrowDirection arrowDirection = EArrowDirection.None;
     private UI_CustomScroll customScroll;
 
     // 초기 상태 캐싱
@@ -105,12 +103,12 @@ public class UI_OptionButton : Selectable,
     protected override void OnEnable()
     {
         base.OnEnable();
+        ApplyDim();
         isHovered = false;
         isPointerDown = false;
 
         KillTween();
         HideCursor();
-        OnFocusChanged?.Invoke(false);
 
         Color _targetGraphicColor = (EVisualMode.Color == visualMode) ? normalColor : (null != targetGraphic ? targetGraphic.color : Color.white);
         _targetGraphicColor.a = (true == isInteractable) ? 1f : 0.5f;
@@ -120,10 +118,19 @@ public class UI_OptionButton : Selectable,
         ApplyVisualState(originalScale, _targetGraphicColor, normalSprite, _targetTextColor, _targetEffectColor, false);
     }
 
-    public void SetPairedButton(UI_OptionButton _pair, EArrowDirection _direction)
+    /// <summary>화살표처럼 판 상태에 따라 색이 바뀌는 버튼의 평소·올림·누름 색을 바꾸고 바로 반영합니다.</summary>
+    public void SetGraphicColors(Color _normalColor, Color _hoverColor, Color _clickColor)
     {
-        pairedArrowButton = _pair;
-        arrowDirection = _direction;
+        normalColor = _normalColor;
+        hoverColor = _hoverColor;
+        clickColor = _clickColor;
+
+        if (null == targetGraphic || EVisualMode.Color != visualMode) return;
+
+        targetGraphic.DOKill();
+        Color _color = (true == isHovered) ? hoverColor : normalColor;
+        _color.a = (true == isInteractable) ? 1f : 0.5f;
+        targetGraphic.color = _color;
     }
 
     public void Initialize(
@@ -154,11 +161,40 @@ public class UI_OptionButton : Selectable,
 
     public new bool IsInteractable => isInteractable && interactable;
 
+    private const float DimAlpha = 0.3f; // 선형 색 공간에서 시안(0.45, sRGB 혼합)과 같은 밝기가 되는 값
+
+    private Action stateListener;        // 올림·누름·활성 상태가 바뀐 것을 UI_OptionMotion에 알린다
+    private bool isDimDriven = false;    // 켜지면 흐림은 SetDimRatio가 정한다
+
+    public bool IsHovered => isHovered;
+    public bool IsHeld => isPointerDown;
+    public int ClickSerial { get; private set; }
+    public Sprite ClickSprite => clickSprite;
+
+    public void SetStateListener(Action _listener)
+    {
+        stateListener = _listener;
+        isDimDriven = null != _listener;
+    }
+
+    /// <summary>흐림 정도를 정합니다. 0이면 비활성 밝기, 1이면 원래 밝기입니다.</summary>
+    public void SetDimRatio(float _ratio)
+    {
+        if (null != dimGroup) dimGroup.alpha = Mathf.Lerp(DimAlpha, 1f, _ratio);
+    }
+
+    private void ApplyDim()
+    {
+        if (null != dimGroup && false == isDimDriven) dimGroup.alpha = (true == isInteractable) ? 1f : DimAlpha;
+        stateListener?.Invoke();
+    }
+
     public void SetInteractable(bool _isInteractable)
     {
         isInteractable = _isInteractable;
         interactable = _isInteractable;
-        
+        ApplyDim();
+
         if (false == isInteractable)
         {
             KillTween();
@@ -246,6 +282,7 @@ public class UI_OptionButton : Selectable,
         if (null != inputManager && true == inputManager.IsGamepadMode) return;
 
         isHovered = true;
+        stateListener?.Invoke();
         if (false == isInteractable) return;
 
         PlayHoverSound();
@@ -267,6 +304,7 @@ public class UI_OptionButton : Selectable,
         if (null != inputManager && true == inputManager.IsGamepadMode) return;
 
         isHovered = false;
+        stateListener?.Invoke();
         if (false == isInteractable) return;
         
         KillTween();
@@ -303,7 +341,7 @@ public class UI_OptionButton : Selectable,
         KillTween();
         ApplyVisualState(originalScale, normalColor, normalSprite, normalTextColor, normalEffectColor, false);
         HideCursor();
-        OnFocusChanged?.Invoke(false);
+        stateListener?.Invoke();
     }
 
     public override void OnSelect(BaseEventData _eventData)
@@ -319,6 +357,7 @@ public class UI_OptionButton : Selectable,
         }
 
         isHovered = true;
+        stateListener?.Invoke();
         PlayHoverSound();
         
         KillTween();
@@ -334,7 +373,6 @@ public class UI_OptionButton : Selectable,
         }
 
         ShowCursor();
-        OnFocusChanged?.Invoke(true);
     }
 
     public override void OnDeselect(BaseEventData _eventData)
@@ -344,11 +382,11 @@ public class UI_OptionButton : Selectable,
         if (false == isInteractable) return;
         
         isHovered = false;
+        stateListener?.Invoke();
         KillTween();
         ApplyVisualState(originalScale, normalColor, normalSprite, normalTextColor, normalEffectColor, true);
 
         HideCursor();
-        OnFocusChanged?.Invoke(false);
     }
 
     public void OnSubmit(BaseEventData _eventData)
@@ -364,65 +402,10 @@ public class UI_OptionButton : Selectable,
         }
     }
 
-    public override void OnMove(AxisEventData _eventData)
-    {
-        if (EArrowDirection.Left == arrowDirection)
-        {
-            if (MoveDirection.Left == _eventData.moveDir)
-            {
-                // < 버튼에서 Left 입력 ➔ 값 감소 / 이전 선택지 실행 + 클릭 피드백
-                if (true == isInteractable)
-                {
-                    PlayClickSound();
-                    PlayClickFeedback();
-                    onClickAction?.Invoke();
-                }
-                _eventData.Use();
-                return;
-            }
-            else if (MoveDirection.Right == _eventData.moveDir)
-            {
-                // < 버튼에서 Right 입력 ➔ > 버튼으로 포커스 이동
-                if (null != pairedArrowButton && true == pairedArrowButton.gameObject.activeInHierarchy)
-                {
-                    EventSystem.current?.SetSelectedGameObject(pairedArrowButton.gameObject);
-                }
-                _eventData.Use();
-                return;
-            }
-        }
-        else if (EArrowDirection.Right == arrowDirection)
-        {
-            if (MoveDirection.Right == _eventData.moveDir)
-            {
-                // > 버튼에서 Right 입력 ➔ 값 증가 / 다음 선택지 실행 + 클릭 피드백
-                if (true == isInteractable)
-                {
-                    PlayClickSound();
-                    PlayClickFeedback();
-                    onClickAction?.Invoke();
-                }
-                _eventData.Use();
-                return;
-            }
-            else if (MoveDirection.Left == _eventData.moveDir)
-            {
-                // > 버튼에서 Left 입력 ➔ < 버튼으로 포커스 이동
-                if (null != pairedArrowButton && true == pairedArrowButton.gameObject.activeInHierarchy)
-                {
-                    EventSystem.current?.SetSelectedGameObject(pairedArrowButton.gameObject);
-                }
-                _eventData.Use();
-                return;
-            }
-        }
-
-        // Up, Down 및 일반 버튼은 기본 Selectable 네비게이션으로 행 간 이동
-        base.OnMove(_eventData);
-    }
-
     public void PlayClickFeedback()
     {
+        ClickSerial++;
+        stateListener?.Invoke();
         KillTween();
         ApplyVisualState(clickScale, clickColor, clickSprite, clickTextColor, clickEffectColor, false);
         if (true == isHovered)
@@ -438,7 +421,9 @@ public class UI_OptionButton : Selectable,
     public override void OnPointerDown(PointerEventData _eventData)
     {
         base.OnPointerDown(_eventData);
+        if (null != _eventData && PointerEventData.InputButton.Left != _eventData.button) return;
         isPointerDown = true;
+        stateListener?.Invoke();
         if (false == isInteractable) return;
         
         KillTween();
@@ -448,7 +433,9 @@ public class UI_OptionButton : Selectable,
     public override void OnPointerUp(PointerEventData _eventData)
     {
         base.OnPointerUp(_eventData);
+        if (null != _eventData && PointerEventData.InputButton.Left != _eventData.button) return;
         isPointerDown = false;
+        stateListener?.Invoke();
         if (false == isInteractable) return;
         
         KillTween();
@@ -465,6 +452,7 @@ public class UI_OptionButton : Selectable,
 
     public void OnPointerClick(PointerEventData _eventData)
     {
+        if (null != _eventData && PointerEventData.InputButton.Left != _eventData.button) return;
         if (false == isInteractable) return;
 
         PlayClickSound();
@@ -497,7 +485,6 @@ public class UI_OptionButton : Selectable,
 
         KillTween();
         HideCursor();
-        OnFocusChanged?.Invoke(false);
         
         Color _targetGraphicColor = (EVisualMode.Color == visualMode) ? normalColor : (null != targetGraphic ? targetGraphic.color : Color.white);
         _targetGraphicColor.a = (true == isInteractable) ? 1f : 0.5f;
@@ -550,6 +537,7 @@ public class UI_OptionButton : Selectable,
         base.OnDestroy();
         KillTween();
         onClickAction = null;
+        stateListener = null;
         getShadowColor = null;
         setShadowColor = null;
     }

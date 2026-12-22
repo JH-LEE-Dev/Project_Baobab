@@ -26,14 +26,10 @@ public class UI_OptionSlider : Selectable, IMoveHandler
     [SerializeField] private float stepValue = 5f; // 좌우 버튼 클릭 시 변하는 양
     [SerializeField] private string valueFormat = "{0}%"; // 값 표기 형식
 
-    [Header("Focus Visual Settings")]
-    [SerializeField] private Image backgroundImage;
-    [SerializeField] private Sprite normalSprite;
-    [SerializeField] private Sprite hoverSprite;
-    [SerializeField] private Color normalColor = Color.white;
-    [SerializeField] private Color hoverColor = Color.white;
-    [SerializeField] private Color normalTextColor = Color.white;
-    [SerializeField] private Color hoverTextColor = Color.white;
+    [Header("Visual")]
+    [SerializeField] private UI_OptionRowVisual rowVisual;
+    [SerializeField] private Graphic leftArrowGraphic;
+    [SerializeField] private Graphic rightArrowGraphic;
 
     [Header("Cursor Settings")]
     [SerializeField] private Vector2 cursorPadding = new Vector2(10f, 6f);
@@ -46,30 +42,22 @@ public class UI_OptionSlider : Selectable, IMoveHandler
     private ICursorBoxUI cursorBoxUI;
     private InputManager inputManager;
     private UI_CustomScroll customScroll;
+    private bool isStepping = false;      // 버튼·방향키로 한 칸 움직이는 중 (아니면 끌기·막대 클릭)
 
-    protected override void Awake()
-    {
-        base.Awake();
-        transition = Transition.None;
-
-        if (null == backgroundImage)
-        {
-            backgroundImage = GetComponent<Image>();
-            if (null == backgroundImage)
-            {
-                backgroundImage = GetComponentInChildren<Image>();
-            }
-        }
-        if (null != backgroundImage && null == normalSprite)
-        {
-            normalSprite = backgroundImage.sprite;
-        }
-
-        if (null != slider)
-        {
-            slider.onValueChanged.AddListener(OnSliderValueChanged);
-        }
-    }
+    // 줄 폭이 이 값 이상이면 막대 안쪽이 200px, 아니면 100px입니다.
+    private const float WideRowWidth = 504f;
+    private const float NarrowBarLength = 100f;
+    private const float WideBarLength = 200f;
+    // 줄 오른쪽 끝에서 잰 거리: 숫자 오른쪽 끝, 왼쪽 화살표 칸 오른쪽 끝, 막대 틀 왼쪽 끝
+    private const float NarrowValueRight = 170f;
+    private const float WideValueRight = 282f;
+    private const float NarrowLeftArrowRight = 139f;
+    private const float WideLeftArrowRight = 251f;
+    private const float NarrowBarLeft = 136f;
+    private const float WideBarLeft = 242f;
+    // 제목 칸과 숫자 사이에 남기는 폭("100%" + 간격)
+    private const float ValueReserve = 38f;
+    private const float EndArrowAlpha = 0.5f; // 선형 색 공간에서 시안(0.3, sRGB 혼합)과 같은 밝기가 되는 값
 
     public void ApplyFocusVisual(bool _isFocused)
     {
@@ -78,23 +66,76 @@ public class UI_OptionSlider : Selectable, IMoveHandler
             if (null == inputManager || false == inputManager.IsGamepadMode) return;
         }
 
-        if (null != backgroundImage)
-        {
-            if (true == _isFocused && null != hoverSprite)
-            {
-                backgroundImage.sprite = hoverSprite;
-            }
-            else if (null != normalSprite)
-            {
-                backgroundImage.sprite = normalSprite;
-            }
-            backgroundImage.color = (true == _isFocused) ? hoverColor : normalColor;
-        }
+        SetHighlight(_isFocused);
+    }
 
+    private void SetHighlight(bool _isHighlighted)
+    {
+        if (null != rowVisual) rowVisual.SetHighlighted(_isHighlighted);
+    }
+
+    // 마우스로 줄에 올릴 때 패드 이동과 같은 소리를 냅니다. 흐린 줄과 막대를 끄는 중에는 내지 않습니다.
+    // 화살표 위로 바로 들어오면 화살표가 같은 소리를 내므로 겹치지 않게 건너뜁니다.
+    private void PlayHoverSound(PointerEventData _eventData)
+    {
+        if (false == IsInteractable) return;
+        if (null != _eventData && true == _eventData.dragging) return;
+        if (null != leftArrowButton && true == leftArrowButton.IsMouseOver()) return;
+        if (null != rightArrowButton && true == rightArrowButton.IsMouseOver()) return;
+
+        Sound.PlayUI(SoundID.MainMenuDot01);
+    }
+
+    /// <summary>줄 폭에 맞춰 막대 길이와 오른쪽 요소의 자리, 제목 칸 폭을 정합니다.</summary>
+    private void ApplyRowWidth()
+    {
+        // Selectable은 편집 모드에서도 돈다. 여기서 값을 쓰면 프리팹에 덮어쓰기 값이 저장되므로 플레이 중에만 놓는다.
+        if (false == Application.isPlaying) return;
+
+        float _rowWidth = ((RectTransform)transform).rect.width;
+        if (0f >= _rowWidth || null == slider) return;
+
+        bool _isWide = WideRowWidth <= _rowWidth;
+        float _barLength = (true == _isWide) ? WideBarLength : NarrowBarLength;
+        float _valueRight = (true == _isWide) ? WideValueRight : NarrowValueRight;
+
+        RectTransform _bar = (RectTransform)slider.transform;
+        _bar.anchoredPosition = new Vector2(-((true == _isWide) ? WideBarLeft : NarrowBarLeft), _bar.anchoredPosition.y);
+        _bar.sizeDelta = new Vector2(_barLength + 4f, _bar.sizeDelta.y);
+
+        if (null != valueText)
+        {
+            RectTransform _value = valueText.rectTransform;
+            _value.anchoredPosition = new Vector2(-_valueRight, _value.anchoredPosition.y);
+        }
+        if (null != leftArrowButton)
+        {
+            RectTransform _arrow = (RectTransform)leftArrowButton.transform;
+            _arrow.anchoredPosition = new Vector2(-((true == _isWide) ? WideLeftArrowRight : NarrowLeftArrowRight), _arrow.anchoredPosition.y);
+        }
         if (null != titleText)
         {
-            titleText.color = (true == _isFocused) ? hoverTextColor : normalTextColor;
+            RectTransform _title = titleText.rectTransform;
+            _title.sizeDelta = new Vector2(_rowWidth - _valueRight - ValueReserve - (_title.anchoredPosition.x - GetTitleShift()), _title.sizeDelta.y);
         }
+
+        UpdateBarEnds(false);
+    }
+
+    private float GetTitleShift()
+    {
+        return (null != rowVisual) ? rowVisual.TitleShift : 0f;
+    }
+
+    /// <summary>보이는 채움·손잡이를 값에 맞추고, 더 갈 수 없는 쪽 화살표를 흐립니다.</summary>
+    private void UpdateBarEnds(bool _isAnimated)
+    {
+        if (null == slider) return;
+
+        if (null != rowVisual) rowVisual.SetBarValue(slider.normalizedValue, _isAnimated);
+
+        if (null != leftArrowGraphic) leftArrowGraphic.canvasRenderer.SetAlpha(slider.value <= slider.minValue ? EndArrowAlpha : 1f);
+        if (null != rightArrowGraphic) rightArrowGraphic.canvasRenderer.SetAlpha(slider.value >= slider.maxValue ? EndArrowAlpha : 1f);
     }
 
     // 퍼블릭 초기화 및 제어 메서드
@@ -122,6 +163,8 @@ public class UI_OptionSlider : Selectable, IMoveHandler
 
         if (null != slider)
         {
+            // 정수 단위로만 움직여 화면의 숫자가 바뀔 때만 알린다. 저장된 소수 값은 만지지 않으면 그대로다.
+            slider.wholeNumbers = true;
             slider.minValue = _minValue;
             slider.maxValue = _maxValue;
 
@@ -170,12 +213,14 @@ public class UI_OptionSlider : Selectable, IMoveHandler
         }
     }
 
-    private void UpdateValueDisplay(float _value)
+    private void UpdateValueDisplay(float _value, bool _isAnimated = false)
     {
         if (null != valueText)
         {
             valueText.SetText(valueFormat, Mathf.RoundToInt(_value));
         }
+
+        UpdateBarEnds(_isAnimated);
     }
 
     public new bool IsInteractable => interactable && ((null != leftArrowButton && true == leftArrowButton.IsInteractable) || (null != rightArrowButton && true == rightArrowButton.IsInteractable) || (null != slider && true == slider.interactable));
@@ -198,7 +243,11 @@ public class UI_OptionSlider : Selectable, IMoveHandler
 
     private void OnSliderValueChanged(float _newValue)
     {
-        UpdateValueDisplay(_newValue);
+        // 닫히는 동안 잡고 있던 막대를 끌어도 되돌린 설정을 다시 바꾸지 않는다.
+        if (null != rowVisual && true == rowVisual.IsClosing) return;
+
+        UpdateValueDisplay(_newValue, isStepping);
+        if (false == isStepping && null != rowVisual) rowVisual.SetDragging();
 
         if (null != onValueChanged)
         {
@@ -212,18 +261,35 @@ public class UI_OptionSlider : Selectable, IMoveHandler
         float _oldValue = slider.value;
         float _newValue = Mathf.Clamp(slider.value + _delta, slider.minValue, slider.maxValue);
         if (Mathf.Approximately(_oldValue, _newValue)) return false;
+        isStepping = true;
         slider.value = _newValue;
+        isStepping = false;
         return true;
     }
 
     private void OnLeftButtonClicked()
     {
-        ChangeSliderValue(-stepValue);
+        StepWithFeedback(-1);
     }
 
     private void OnRightButtonClicked()
     {
-        ChangeSliderValue(stepValue);
+        StepWithFeedback(1);
+    }
+
+    private void StepWithFeedback(int _direction)
+    {
+        bool _isMoved = ChangeSliderValue(_direction * stepValue);
+        if (null == rowVisual) return;
+
+        if (true == _isMoved) rowVisual.PlayArrowNudge(_direction);
+        else rowVisual.PlayEndBump(_direction);
+    }
+
+    /// <summary>적용하지 않은 변경이 있는 줄이면 초록 표시를 켭니다.</summary>
+    public void SetChanged(bool _isChanged)
+    {
+        if (null != rowVisual) rowVisual.SetChanged(_isChanged);
     }
 
     public void SetCursorBoxUI(ICursorBoxUI _cursorBoxUI, InputManager _inputManager = null)
@@ -280,6 +346,21 @@ public class UI_OptionSlider : Selectable, IMoveHandler
         return RectTransformUtility.RectangleContainsScreenPoint(_rect, _mousePos, _cam);
     }
 
+    public override void OnPointerEnter(PointerEventData eventData)
+    {
+        base.OnPointerEnter(eventData);
+        if (null != inputManager && true == inputManager.IsGamepadMode) return;
+        SetHighlight(true);
+        PlayHoverSound(eventData);
+    }
+
+    public override void OnPointerExit(PointerEventData eventData)
+    {
+        base.OnPointerExit(eventData);
+        if (null != inputManager && true == inputManager.IsGamepadMode) return;
+        SetHighlight(false);
+    }
+
     public override void OnSelect(BaseEventData eventData)
     {
         base.OnSelect(eventData);
@@ -306,6 +387,29 @@ public class UI_OptionSlider : Selectable, IMoveHandler
 
         ApplyFocusVisual(false);
         HideCursor();
+    }
+
+    protected override void Awake()
+    {
+        base.Awake();
+        transition = Transition.None;
+
+        if (null != slider)
+        {
+            slider.onValueChanged.AddListener(OnSliderValueChanged);
+        }
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        ApplyRowWidth();
+    }
+
+    protected override void OnRectTransformDimensionsChange()
+    {
+        base.OnRectTransformDimensionsChange();
+        ApplyRowWidth();
     }
 
     protected override void OnDisable()

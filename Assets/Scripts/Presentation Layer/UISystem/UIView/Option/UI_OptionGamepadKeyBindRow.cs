@@ -27,14 +27,9 @@ public class UI_OptionGamepadKeyBindRow : Selectable,
     [SerializeField] private Color conflictColor = Color.red;
     [SerializeField] private Color disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.5f);
 
-    [Header("Focus Visual Settings")]
-    [SerializeField] private Image backgroundImage;
-    [SerializeField] private Sprite normalSprite;
-    [SerializeField] private Sprite hoverSprite;
-    [SerializeField] private Color normalBgColor = Color.white;
-    [SerializeField] private Color hoverBgColor = Color.white;
-    [SerializeField] private Color normalTextColor = Color.white;
-    [SerializeField] private Color hoverTextColor = Color.white;
+    [Header("Visual")]
+    [SerializeField] private UI_OptionRowVisual rowVisual;
+    [SerializeField] private RectTransform nameGroup;           // 자물쇠 + 액션 이름 묶음
 
     [Header("Cursor Settings")]
     [SerializeField] private Vector2 cursorPadding = new Vector2(10f, 10f);
@@ -53,29 +48,19 @@ public class UI_OptionGamepadKeyBindRow : Selectable,
     private InputManager inputManager;
     private UI_CustomScroll customScroll;
     private bool isInteractableState = true;
+    private bool isConflict = false;
+    private string shownBindingPath;      // 새 키가 찍히는 연출을 할지 비교하는 값
+    private Action cachedApplyKeyColor;
+
+    private const float RowSidePadding = 12f;
+    private const float KeyIconWidth = 16f;
+    private const float KeyNameGap = 6f;
+    private const float StampDelay = 0.16f; // 키 입력 창이 걷히는 동안 기다린다
+    private const float LockAdvance = 15f; // 자물쇠 9 + 간격 6
 
     public ERebindableAction BoundAction => boundAction;
     public bool IsRebindable => isRebindable;
     public new bool IsInteractable => isInteractableState && interactable;
-
-    protected override void Awake()
-    {
-        base.Awake();
-        transition = Transition.None;
-
-        if (null == backgroundImage)
-        {
-            backgroundImage = GetComponent<Image>();
-            if (null == backgroundImage)
-            {
-                backgroundImage = GetComponentInChildren<Image>();
-            }
-        }
-        if (null != backgroundImage && null == normalSprite)
-        {
-            normalSprite = backgroundImage.sprite;
-        }
-    }
 
     public void Initialize(
         ERebindableAction _action,
@@ -120,7 +105,11 @@ public class UI_OptionGamepadKeyBindRow : Selectable,
             _icon = iconDatabase.GetIcon(_bindingPath, iconSet);
         }
 
-        Color _targetColor = true == _isConflict ? conflictColor : (false == isRebindable ? disabledColor : normalColor);
+        isConflict = _isConflict;
+
+        // 창이 열린 채 키가 바뀐 줄은 새 키가 찍힌다. (열 때의 갱신은 CanPlay가 꺼져 있어 조용히 반영된다)
+        bool _isNewKey = null != shownBindingPath && false == string.Equals(shownBindingPath, _bindingPath);
+        shownBindingPath = _bindingPath;
 
         if (null != _icon)
         {
@@ -128,7 +117,6 @@ public class UI_OptionGamepadKeyBindRow : Selectable,
             {
                 keyIconImage.sprite = _icon;
                 keyIconImage.enabled = true;
-                keyIconImage.color = _targetColor;
             }
             if (null != keyFallbackText)
             {
@@ -145,9 +133,13 @@ public class UI_OptionGamepadKeyBindRow : Selectable,
             {
                 keyFallbackText.gameObject.SetActive(true);
                 keyFallbackText.text = FormatGamepadDisplayString(_bindingPath, _displayString);
-                keyFallbackText.color = _targetColor;
             }
         }
+
+        ApplyKeyColor();
+        ApplyRowWidth();
+
+        if (true == _isNewKey && null != rowVisual) rowVisual.PlayStamp(StampDelay);
     }
 
     private string FormatGamepadDisplayString(string _bindingPath, string _rawDisplayString)
@@ -187,6 +179,14 @@ public class UI_OptionGamepadKeyBindRow : Selectable,
         {
             actionNameText.text = _label;
         }
+
+        ApplyRowWidth();
+    }
+
+    /// <summary>적용하지 않은 변경이 있는 줄이면 초록 표시를 켭니다.</summary>
+    public void SetChanged(bool _isChanged)
+    {
+        if (null != rowVisual) rowVisual.SetChanged(_isChanged);
     }
 
     public void SetCursorBoxUI(ICursorBoxUI _cursorBoxUI, InputManager _inputManager = null)
@@ -202,22 +202,44 @@ public class UI_OptionGamepadKeyBindRow : Selectable,
 
     public void ApplyFocusVisual(bool _isFocused)
     {
-        if (null != backgroundImage)
-        {
-            if (true == _isFocused && null != hoverSprite)
-            {
-                backgroundImage.sprite = hoverSprite;
-            }
-            else if (null != normalSprite)
-            {
-                backgroundImage.sprite = normalSprite;
-            }
-            backgroundImage.color = (true == _isFocused) ? hoverBgColor : normalBgColor;
-        }
+        if (null != rowVisual) rowVisual.SetHighlighted(_isFocused);
+        ApplyKeyColor();
+    }
 
-        if (null != actionNameText)
+    // 겹친 키는 빨강, 그 밖에는 아이콘은 원래 색, 글자 키는 판에 맞는 글자색입니다.
+    private void ApplyKeyColor()
+    {
+        if (null != keyIconImage)
         {
-            actionNameText.color = (true == _isFocused) ? hoverTextColor : normalTextColor;
+            keyIconImage.color = (true == isConflict) ? conflictColor : ((false == isRebindable) ? disabledColor : normalColor);
+        }
+        if (null != keyFallbackText && null != rowVisual)
+        {
+            keyFallbackText.color = (true == isConflict) ? conflictColor : rowVisual.CurrentTextColor;
+        }
+    }
+
+    /// <summary>줄 폭에 맞춰 이름 칸을 정하고, 글자로 나오는 키는 이름 뒤에 남는 폭에서 말줄임합니다.</summary>
+    private void ApplyRowWidth()
+    {
+        // Selectable은 편집 모드에서도 돈다. 여기서 값을 쓰면 프리팹에 덮어쓰기 값이 저장되므로 플레이 중에만 놓는다.
+        if (false == Application.isPlaying) return;
+
+        float _rowWidth = ((RectTransform)transform).rect.width;
+        if (0f >= _rowWidth || null == actionNameText) return;
+
+        RectTransform _title = actionNameText.rectTransform;
+        float _lockWidth = (false == isRebindable) ? LockAdvance : 0f;
+        float _titleLeft = RowSidePadding + _lockWidth;
+        float _titleWidth = _rowWidth - _titleLeft - RowSidePadding - KeyIconWidth - KeyNameGap;
+        if (null != nameGroup) nameGroup.sizeDelta = new Vector2(_titleWidth + _lockWidth, nameGroup.sizeDelta.y);
+        _title.sizeDelta = new Vector2(_titleWidth, _title.sizeDelta.y);
+
+        if (null != keyFallbackText && true == keyFallbackText.gameObject.activeSelf)
+        {
+            float _nameWidth = Mathf.Min(_title.sizeDelta.x, Mathf.Ceil(actionNameText.preferredWidth));
+            RectTransform _key = keyFallbackText.rectTransform;
+            _key.sizeDelta = new Vector2(Mathf.Floor(_rowWidth - _titleLeft - _nameWidth - KeyNameGap - RowSidePadding), _key.sizeDelta.y);
         }
     }
 
@@ -302,6 +324,9 @@ public class UI_OptionGamepadKeyBindRow : Selectable,
         base.OnPointerEnter(eventData);
         if (null != inputManager && true == inputManager.IsGamepadMode) return;
         ApplyFocusVisual(true);
+        // 흐린 줄과 누른 채 끄는 중에는 소리를 내지 않습니다.
+        if (false == IsInteractable || (null != eventData && true == eventData.dragging)) return;
+        Sound.PlayUI(hoverSoundId);
     }
 
     public override void OnPointerExit(PointerEventData eventData)
@@ -318,15 +343,21 @@ public class UI_OptionGamepadKeyBindRow : Selectable,
 
     public void OnPointerClick(PointerEventData eventData)
     {
+        if (null != eventData && PointerEventData.InputButton.Left != eventData.button) return;
         ExecuteRebindRequest();
     }
 
     private void ExecuteRebindRequest()
     {
         if (false == IsInteractable) return;
-        if (false == isRebindable) return;
+        if (false == isRebindable)
+        {
+            if (null != rowVisual) rowVisual.PlayLockShake();
+            return;
+        }
 
         Sound.PlayUI(clickSoundId);
+        if (null != rowVisual) rowVisual.PlayPress();
 
         if (null != onRebindRequested)
         {
@@ -338,13 +369,31 @@ public class UI_OptionGamepadKeyBindRow : Selectable,
     {
         if (false == IsInteractable) return;
 
-        if (MoveDirection.Left == eventData.moveDir || MoveDirection.Right == eventData.moveDir)
-        {
-            eventData.Use();
-            return;
-        }
-
         base.OnMove(eventData);
+    }
+
+    protected override void Awake()
+    {
+        base.Awake();
+        transition = Transition.None;
+
+        if (null != rowVisual && true == Application.isPlaying)
+        {
+            cachedApplyKeyColor = ApplyKeyColor;
+            rowVisual.SetTintListener(cachedApplyKeyColor);
+        }
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        ApplyRowWidth();
+    }
+
+    protected override void OnRectTransformDimensionsChange()
+    {
+        base.OnRectTransformDimensionsChange();
+        ApplyRowWidth();
     }
 
     protected override void OnDisable()
@@ -358,6 +407,7 @@ public class UI_OptionGamepadKeyBindRow : Selectable,
     {
         base.OnDestroy();
         onRebindRequested = null;
+        cachedApplyKeyColor = null;
         cursorBoxUI = null;
         inputManager = null;
         customScroll = null;

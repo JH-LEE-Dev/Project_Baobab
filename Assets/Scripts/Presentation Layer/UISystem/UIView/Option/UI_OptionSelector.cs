@@ -4,7 +4,6 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 using UnityEngine.InputSystem;
-using DG.Tweening;
 
 /// <summary>
 /// 언어, 화면 모드 등 좌우 버튼으로 단순 선택지를 바꾸는 옵션 항목의 UI입니다.
@@ -22,23 +21,12 @@ public class UI_OptionSelector : Selectable, IMoveHandler
     public UI_OptionButton LeftArrowButton => leftArrowButton;
     public UI_OptionButton RightArrowButton => rightArrowButton;
 
-    [Header("Focus Visual Settings")]
-    [SerializeField] private Image backgroundImage;
-    [SerializeField] private Sprite normalSprite;
-    [SerializeField] private Sprite hoverSprite;
-    [SerializeField] private Color normalColor = Color.white;
-    [SerializeField] private Color hoverColor = Color.white;
-    [SerializeField] private Color normalTextColor = Color.white;
-    [SerializeField] private Color hoverTextColor = Color.white;
+    [Header("Visual")]
+    [SerializeField] private UI_OptionRowVisual rowVisual;
 
     [Header("Cursor Settings")]
     [SerializeField] private Vector2 cursorPadding = new Vector2(10f, 6f);
     [SerializeField] private Vector2 cursorOffset = Vector2.zero;
-
-    [Header("Switch Feedback")]
-    [SerializeField] private Color switchFlashColor = new Color(1.0f, 0.835f, 0.31f, 1.0f); // 값이 바뀔 때 번쩍이는 색 (#FFD54F)
-    [SerializeField] private float switchSlideDistance = 12f;   // 값 텍스트가 들어오는 거리(px). 정수 스냅으로 움직여 픽셀이 뭉개지지 않는다
-    [SerializeField] private float switchNudgeDistance = 3f;    // 누른 화살표가 바깥으로 밀리는 거리(px)
 
     // 내부 상태
     private Action onLeftClicked;
@@ -46,33 +34,12 @@ public class UI_OptionSelector : Selectable, IMoveHandler
     private Action cachedHandleLeft;
     private Action cachedHandleRight;
     private int pendingDirection = 0;
-    private Sequence switchFeedbackTween;
-    private RectTransform valueRect;
-    private RectTransform leftArrowRect;
-    private RectTransform rightArrowRect;
-    private Vector2 leftArrowBasePosition;
-    private Vector2 rightArrowBasePosition;
-    private Vector2 switchBasePosition;
-    private Color switchBaseColor;
-    private bool hasSwitchBase = false;
     private ICursorBoxUI cursorBoxUI;
     private InputManager inputManager;
     private UI_CustomScroll customScroll;
 
-    protected override void Awake()
-    {
-        base.Awake();
-        transition = Transition.None;
-
-        if (null == backgroundImage)
-        {
-            backgroundImage = GetComponent<Image>();
-        }
-        if (null != backgroundImage && null == normalSprite)
-        {
-            normalSprite = backgroundImage.sprite;
-        }
-    }
+    // 줄 오른쪽 끝에서 왼쪽 화살표 칸까지(163)와 제목 칸 사이 간격(4)
+    private const float TitleReserve = 167f;
 
     public void ApplyFocusVisual(bool _isFocused)
     {
@@ -81,23 +48,36 @@ public class UI_OptionSelector : Selectable, IMoveHandler
             if (null == inputManager || false == inputManager.IsGamepadMode) return;
         }
 
-        if (null != backgroundImage)
-        {
-            if (true == _isFocused && null != hoverSprite)
-            {
-                backgroundImage.sprite = hoverSprite;
-            }
-            else if (null != normalSprite)
-            {
-                backgroundImage.sprite = normalSprite;
-            }
-            backgroundImage.color = (true == _isFocused) ? hoverColor : normalColor;
-        }
+        SetHighlight(_isFocused);
+    }
 
-        if (null != titleText)
-        {
-            titleText.color = (true == _isFocused) ? hoverTextColor : normalTextColor;
-        }
+    private void SetHighlight(bool _isHighlighted)
+    {
+        if (null != rowVisual) rowVisual.SetHighlighted(_isHighlighted);
+    }
+
+    // 마우스로 줄에 올릴 때 패드 이동과 같은 소리를 냅니다. 흐린 줄과 막대를 끄는 중에는 내지 않습니다.
+    // 화살표 위로 바로 들어오면 화살표가 같은 소리를 내므로 겹치지 않게 건너뜁니다.
+    private void PlayHoverSound(PointerEventData _eventData)
+    {
+        if (false == IsInteractable) return;
+        if (null != _eventData && true == _eventData.dragging) return;
+        if (null != leftArrowButton && true == leftArrowButton.IsMouseOver()) return;
+        if (null != rightArrowButton && true == rightArrowButton.IsMouseOver()) return;
+
+        Sound.PlayUI(SoundID.MainMenuDot01);
+    }
+
+    private void ApplyRowWidth()
+    {
+        // Selectable은 편집 모드에서도 돈다. 여기서 값을 쓰면 프리팹에 덮어쓰기 값이 저장되므로 플레이 중에만 놓는다.
+        if (false == Application.isPlaying) return;
+
+        float _rowWidth = ((RectTransform)transform).rect.width;
+        if (0f >= _rowWidth || null == titleText) return;
+
+        RectTransform _title = titleText.rectTransform;
+        _title.sizeDelta = new Vector2(_rowWidth - TitleReserve - (_title.anchoredPosition.x - ((null != rowVisual) ? rowVisual.TitleShift : 0f)), _title.sizeDelta.y);
     }
 
     // 퍼블릭 초기화 및 제어 메서드
@@ -109,18 +89,6 @@ public class UI_OptionSelector : Selectable, IMoveHandler
         // 화살표 콜백을 감싸 입력 방향을 기록한다. 콜백 안에서 UpdateValue가 불리면 그 방향으로 연출한다.
         if (null == cachedHandleLeft) cachedHandleLeft = HandleLeftClicked;
         if (null == cachedHandleRight) cachedHandleRight = HandleRightClicked;
-        if (null != valueText) valueRect = valueText.rectTransform;
-        if (null == leftArrowRect && null != leftArrowButton)
-        {
-            leftArrowRect = leftArrowButton.transform as RectTransform;
-            leftArrowBasePosition = leftArrowRect.anchoredPosition;
-        }
-        if (null == rightArrowRect && null != rightArrowButton)
-        {
-            rightArrowRect = rightArrowButton.transform as RectTransform;
-            rightArrowBasePosition = rightArrowRect.anchoredPosition;
-        }
-
         if (null != leftArrowButton)
         {
             leftArrowButton.Initialize(cachedHandleLeft);
@@ -153,12 +121,13 @@ public class UI_OptionSelector : Selectable, IMoveHandler
     {
         if (null != valueText)
         {
-            bool _changed = false == string.Equals(valueText.text, _value);
+            string _previous = valueText.text;
+            bool _changed = false == string.Equals(_previous, _value);
             valueText.text = _value;
 
-            if (0 != pendingDirection && true == _changed)
+            if (0 != pendingDirection && true == _changed && null != rowVisual)
             {
-                PlayValueFeedback(pendingDirection);
+                rowVisual.PlayValueSwap(_previous, pendingDirection);
             }
         }
     }
@@ -176,86 +145,11 @@ public class UI_OptionSelector : Selectable, IMoveHandler
     private void InvokeWithDirection(Action _callback, int _direction)
     {
         pendingDirection = _direction;
-        PlayArrowNudge(_direction);
+        if (null != rowVisual) rowVisual.PlayArrowNudge(_direction);
 
         _callback?.Invoke();
 
         pendingDirection = 0;
-    }
-
-    /// <summary>진행 중인 연출을 멈추고 값 텍스트와 화살표를 기준 위치로 되돌립니다. (연타해도 최종 모습이 항상 같도록)</summary>
-    private void ResetSwitchFeedback()
-    {
-        if (null != switchFeedbackTween && true == switchFeedbackTween.IsActive())
-        {
-            switchFeedbackTween.Kill();
-        }
-
-        switchFeedbackTween = null;
-
-        if (true == hasSwitchBase && null != valueText && null != valueRect)
-        {
-            valueRect.anchoredPosition = switchBasePosition;
-            valueText.color = switchBaseColor;
-        }
-
-        hasSwitchBase = false;
-
-        if (null != leftArrowRect)
-        {
-            leftArrowRect.DOKill();
-            leftArrowRect.anchoredPosition = leftArrowBasePosition;
-        }
-
-        if (null != rightArrowRect)
-        {
-            rightArrowRect.DOKill();
-            rightArrowRect.anchoredPosition = rightArrowBasePosition;
-        }
-    }
-
-    /// <summary>
-    /// 값 텍스트가 누른 방향에서 정수 픽셀로 미끄러져 들어오며 금색에서 원래 색으로 돌아옵니다.
-    /// 텍스트에는 스케일과 알파 페이드를 쓰지 않습니다. (픽셀 폰트가 뭉개지고, 빠르게 넘길 때 화면이 깜빡임)
-    /// </summary>
-    private void PlayValueFeedback(int _direction)
-    {
-        if (null == valueRect || false == valueText.gameObject.activeInHierarchy) return;
-
-        // 이전 연출이 도중에 끊기면 값이 어긋난 상태이므로, 끊기기 전의 기준값으로 먼저 되돌린 뒤 시작한다.
-        if (null != switchFeedbackTween && true == switchFeedbackTween.IsActive())
-        {
-            ResetSwitchFeedback();
-        }
-
-        Color _baseColor = valueText.color;
-        Vector2 _basePos = valueRect.anchoredPosition;
-        switchBaseColor = _baseColor;
-        switchBasePosition = _basePos;
-        hasSwitchBase = true;
-
-        Color _from = switchFlashColor;
-        _from.a = _baseColor.a;
-
-        valueRect.anchoredPosition = new Vector2(_basePos.x + _direction * Mathf.Round(switchSlideDistance), _basePos.y);
-        valueText.color = _from;
-
-        Sequence _seq = DOTween.Sequence().SetUpdate(true);
-        _seq.Join(valueRect.DOAnchorPosX(_basePos.x, 0.14f, true).SetEase(Ease.OutBack));
-        _seq.Join(valueText.DOColor(_baseColor, 0.22f).SetEase(Ease.OutQuad));
-        switchFeedbackTween = _seq;
-    }
-
-    /// <summary>누른 쪽 화살표가 바깥으로 튕겼다 돌아옵니다.</summary>
-    private void PlayArrowNudge(int _direction)
-    {
-        RectTransform _arrow = (0 < _direction) ? rightArrowRect : leftArrowRect;
-        if (null == _arrow || false == _arrow.gameObject.activeInHierarchy) return;
-
-        _arrow.DOKill();
-        Vector2 _base = (0 < _direction) ? rightArrowBasePosition : leftArrowBasePosition;
-        _arrow.anchoredPosition = new Vector2(_base.x + _direction * Mathf.Round(switchNudgeDistance), _base.y);
-        _arrow.DOAnchorPosX(_base.x, 0.1f, true).SetEase(Ease.OutQuad).SetUpdate(true);
     }
 
     public new bool IsInteractable => interactable && ((null != leftArrowButton && true == leftArrowButton.IsInteractable) || (null != rightArrowButton && true == rightArrowButton.IsInteractable));
@@ -274,6 +168,12 @@ public class UI_OptionSelector : Selectable, IMoveHandler
             _color.a = true == _isInteractable ? 1f : 0.5f;
             valueText.color = _color;
         }
+    }
+
+    /// <summary>적용하지 않은 변경이 있는 줄이면 초록 표시를 켭니다.</summary>
+    public void SetChanged(bool _isChanged)
+    {
+        if (null != rowVisual) rowVisual.SetChanged(_isChanged);
     }
 
     public void SetCursorBoxUI(ICursorBoxUI _cursorBoxUI, InputManager _inputManager = null)
@@ -330,6 +230,21 @@ public class UI_OptionSelector : Selectable, IMoveHandler
         return RectTransformUtility.RectangleContainsScreenPoint(_rect, _mousePos, _cam);
     }
 
+    public override void OnPointerEnter(PointerEventData eventData)
+    {
+        base.OnPointerEnter(eventData);
+        if (null != inputManager && true == inputManager.IsGamepadMode) return;
+        SetHighlight(true);
+        PlayHoverSound(eventData);
+    }
+
+    public override void OnPointerExit(PointerEventData eventData)
+    {
+        base.OnPointerExit(eventData);
+        if (null != inputManager && true == inputManager.IsGamepadMode) return;
+        SetHighlight(false);
+    }
+
     public override void OnSelect(BaseEventData eventData)
     {
         base.OnSelect(eventData);
@@ -358,10 +273,27 @@ public class UI_OptionSelector : Selectable, IMoveHandler
         HideCursor();
     }
 
+    protected override void Awake()
+    {
+        base.Awake();
+        transition = Transition.None;
+    }
+
+    protected override void OnEnable()
+    {
+        base.OnEnable();
+        ApplyRowWidth();
+    }
+
+    protected override void OnRectTransformDimensionsChange()
+    {
+        base.OnRectTransformDimensionsChange();
+        ApplyRowWidth();
+    }
+
     protected override void OnDisable()
     {
         base.OnDisable();
-        ResetSwitchFeedback();
         ApplyFocusVisual(false);
         HideCursor();
     }
@@ -405,7 +337,6 @@ public class UI_OptionSelector : Selectable, IMoveHandler
     protected override void OnDestroy()
     {
         base.OnDestroy();
-        ResetSwitchFeedback();
         onLeftClicked = null;
         onRightClicked = null;
         cachedHandleLeft = null;

@@ -225,6 +225,18 @@ MonoBehaviour:
     icon: {fileID: -8338973624520761740, guid: 3481fff8b49e29742b59171fead05bed, type: 3}
   - bindingPath: "<Gamepad>/rightStickPress"
     icon: {fileID: 5039741971190919691, guid: 3481fff8b49e29742b59171fead05bed, type: 3}
+  - bindingPath: "<Keyboard>/backspace"
+    icon: {fileID: -2391947577756420258, guid: 958d9b2b7e6a09d40a26c3f973c8561e, type: 3}
+  - bindingPath: "<Keyboard>/capsLock"
+    icon: {fileID: 5640327050738116785, guid: 958d9b2b7e6a09d40a26c3f973c8561e, type: 3}
+  - bindingPath: "<Keyboard>/delete"
+    icon: {fileID: -3498826461034913881, guid: 958d9b2b7e6a09d40a26c3f973c8561e, type: 3}
+  - bindingPath: "<Keyboard>/comma"
+    icon: {fileID: 7828956989424313411, guid: 958d9b2b7e6a09d40a26c3f973c8561e, type: 3}
+  - bindingPath: "<Keyboard>/minus"
+    icon: {fileID: 1586420507443217632, guid: 958d9b2b7e6a09d40a26c3f973c8561e, type: 3}
+  - bindingPath: "<Keyboard>/equals"
+    icon: {fileID: 3504221943402084889, guid: 958d9b2b7e6a09d40a26c3f973c8561e, type: 3}
   xboxEntries:
   - bindingPath: "<Gamepad>/buttonSouth"
     icon: {fileID: -7195449788458874145, guid: 3481fff8b49e29742b59171fead05bed, type: 3}

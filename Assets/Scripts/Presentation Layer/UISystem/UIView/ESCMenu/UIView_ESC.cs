@@ -208,7 +208,7 @@ public class UIView_ESC : UIView
 
         if (null != optionUI && true == optionUI.gameObject.activeInHierarchy)
         {
-            optionUI.Hide();
+            optionUI.HideImmediately();
         }
 
         if (null != warningPopup && true == warningPopup.IsActive)
@@ -240,7 +240,7 @@ public class UIView_ESC : UIView
 
         if (null != optionUI && true == optionUI.gameObject.activeInHierarchy)
         {
-            optionUI.Hide();
+            optionUI.HideImmediately();
         }
 
         if (null != warningPopup && true == warningPopup.IsActive)
