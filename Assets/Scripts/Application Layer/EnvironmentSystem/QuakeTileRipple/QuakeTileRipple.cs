@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Tilemaps;
 
 /// <summary>지진 바닥 물결 연출 수치.</summary>
@@ -117,8 +118,8 @@ public sealed class QuakeTileRippleSettings
     public Color overheatFrontOutlineColor = new Color(0.85f, 0.97f, 1f, 1f);
     [Tooltip("새 게임+ 과열 지진의 섬광 색(flashTint 대신, 푸른빛).")]
     [ColorUsage(false, true)] public Color overheatFlashTint = new Color(0.75f, 1.15f, 1.8f, 1f);
-    [Tooltip("새 게임+ 과열 지진의 틈 빛 재질 사본에 씌우는 셰이더(물(용암) 그림의 밝기를 푸른 불꽃 색으로 다시 칠하고 틈에서 솟는 불길을 그리는 " +
-             "QuakeOverheatCrackGlow). 속성은 물 셰이더와 같아야 한다. 비워 두면 물(용암) 층 셰이더 그대로 그린다. 일반 모드 지진은 늘 물(용암) 층 셰이더다.")]
+    [Tooltip("틈 빛 재질 사본에 씌우는 셰이더(QuakeOverheatCrackGlow). 틈에서 솟는 불길을 그린다. 본편 지진은 틈 빛이 물(용암) 층 색 그대로에 불길이 용암 색이고, " +
+             "새 게임+ 과열 지진은 둘 다 푸른 불꽃 색이다. 속성은 물 셰이더와 같아야 한다. 비워 두면 물(용암) 층 셰이더 그대로 그린다(불길 없음).")]
     public Shader overheatCrackGlowShader;
 
     [Header("충격파 왜곡")]
@@ -332,9 +333,6 @@ public sealed class QuakeTileRipple
     // 틈 빛 타일(띠 높이 1~MaxGlowRows별, 0번은 비움). 왼쪽 위·오른쪽 위 모서리용.
     private static Tile[] glowLeftTiles;
     private static Tile[] glowRightTiles;
-    // [새 게임+] 과열 지진 틈 빛 타일(위쪽에 불길 자리 GlowFlameRows줄을 더 붙인 그림). 일반 모드 지진은 위의 원래 타일만 쓴다.
-    private static Tile[] overheatGlowLeftTiles;
-    private static Tile[] overheatGlowRightTiles;
     // 원래 타일 → 피벗을 옮긴 사본(가로·세로 픽셀 오프셋별). 타일 에셋은 씬이 바뀌어도 그대로라 한 번 만든 사본을 계속 쓴다.
     private static readonly Dictionary<TileBase, Dictionary<int, TileBase>> offsetTiles = new Dictionary<TileBase, Dictionary<int, TileBase>>(16);
     // SetTiles에 넘기는 배열(길이 2의 거듭제곱별로 재사용). SetTiles는 배열 전체를 쓰므로 남는 자리는 마지막 항목을 되풀이해 채운다
@@ -375,6 +373,17 @@ public sealed class QuakeTileRipple
     private Material glowMaterial;
     // glowMaterial을 만든 물(용암) 층 재질의 셰이더(사본에 다른 셰이더를 씌웠을 때도 원본이 바뀌었는지 가린다).
     private Shader glowMaterialSourceShader;
+    // [미리 준비] 틈 빛 셰이더를 한 프레임 미리 그려 두는 넓이 0짜리 네모(BeginGlowWarmDraw). 쓰는 동안만 있다.
+    private GameObject glowWarmObject;
+    private Mesh glowWarmMesh;
+    // 줄 메쉬(QuakeLiftStripRenderer.VertexLayout)와 같은 정점 구성. 구성이 다르면 첫 지진에서 준비가 다시 일어날 수 있다.
+    private static readonly VertexAttributeDescriptor[] GlowWarmVertexLayout =
+    {
+        new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
+        new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.Float32, 4),
+        new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2),
+    };
+    private static readonly int QuakeLavaColorId = Shader.PropertyToID("_QuakeLavaColor");
     private static readonly int HDRIntensityId = Shader.PropertyToID("_HDRIntensity");
 
     private BoundsInt region;
@@ -603,7 +612,7 @@ public sealed class QuakeTileRipple
     }
 
     /// <summary>
-    /// 다음 물결(Begin·Prewarm)을 새 게임+ 과열 지진(true - 푸른 테두리·틈 빛 셰이더)으로 낼지, 일반 모드 지진(false - 원래 색)으로 낼지 정한다.
+    /// 다음 물결(Begin·Prewarm)을 새 게임+ 과열 지진(true - 푸른 테두리·푸른 틈 빛과 불길)으로 낼지, 일반 모드 지진(false - 원래 색)으로 낼지 정한다.
     /// Begin 앞에 부른다. 틈 빛 재질은 복제층이 보이기 시작할 때(ApplyGlowMaterial) 이 값으로 맞춘다.
     /// </summary>
     public void SetOverheat(bool _bOverheat)
@@ -682,9 +691,54 @@ public sealed class QuakeTileRipple
             objectRide.PrewarmGather();
         }
 
+        // 틈 빛 셰이더는 지진에서만 쓴다. 첫 지진의 첫 그리기에서 준비(에디터 실측 2026-12-22: 약 2~3ms)하지 않게 지금 한 번 그려 둔다.
+        ApplyGlowMaterial();
+        BeginGlowWarmDraw();
+
         // 준비 중에 끊긴 물결과 같은 길로 끝낸다: 복제층을 숨긴 채 비울 차례에 올리고(Stop) 바로 다 비운다.
         Stop();
         FinishClears();
+    }
+
+    /// <summary>
+    /// [미리 준비] 틈 빛 재질을 입힌 넓이 0짜리 네모를 켠다. 게임 카메라가 틈 빛과 같은 층·재질·정점 구성으로 그려 셰이더가 준비되고,
+    /// 넓이가 없어 화면에는 아무것도 찍히지 않는다. 한 프레임 그린 뒤 EndGlowWarmDraw로 지운다.
+    /// </summary>
+    private void BeginGlowWarmDraw()
+    {
+        EndGlowWarmDraw();
+        if (false == bGlow || null == glowMaterial || null == glowLeftLift) return;
+
+        glowWarmMesh = new Mesh { name = "QuakeGlowWarm" };
+        glowWarmMesh.SetVertexBufferParams(4, GlowWarmVertexLayout);
+        glowWarmMesh.SetVertexBufferData(new float[4 * 9], 0, 0, 4 * 9);
+        glowWarmMesh.SetIndices(new int[] { 0, 1, 2, 2, 1, 3 }, MeshTopology.Triangles, 0, false);
+        // 카메라가 어디 있든 화면 밖이라고 걸러지지 않게 한다.
+        glowWarmMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100000f);
+
+        TilemapRenderer source = glowLeftLift.GetComponent<TilemapRenderer>();
+        glowWarmObject = new GameObject("QuakeGlowWarm");
+        glowWarmObject.layer = glowLeftLift.gameObject.layer;
+        glowWarmObject.transform.SetParent(glowLeftLift.transform.parent, false);
+        glowWarmObject.AddComponent<MeshFilter>().sharedMesh = glowWarmMesh;
+        MeshRenderer renderer = glowWarmObject.AddComponent<MeshRenderer>();
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        renderer.lightProbeUsage = LightProbeUsage.Off;
+        renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        renderer.sortingLayerID = source.sortingLayerID;
+        renderer.sortingOrder = source.sortingOrder;
+        renderer.renderingLayerMask = source.renderingLayerMask;
+        renderer.sharedMaterial = glowMaterial;
+    }
+
+    /// <summary>[미리 준비] 틈 빛 셰이더를 미리 그린 네모를 지운다. 없으면 아무것도 하지 않는다.</summary>
+    public void EndGlowWarmDraw()
+    {
+        if (null != glowWarmObject) DestroyObject(glowWarmObject);
+        if (null != glowWarmMesh) DestroyObject(glowWarmMesh);
+        glowWarmObject = null;
+        glowWarmMesh = null;
     }
 
     /// <summary>
@@ -1111,6 +1165,7 @@ public sealed class QuakeTileRipple
 
     private void DestroyLifts()
     {
+        EndGlowWarmDraw();
         liftStrips.Dispose();
         DestroyAll(floorLifts);
         DestroyAll(waterLifts);
@@ -1360,8 +1415,8 @@ public sealed class QuakeTileRipple
             }
 
             if (false == bGlow) continue;
-            if (lastGlowLeft[i] > 0) glowLeftChanges.Add(new TileChangeData(cell, OffsetTile(ModeGlowTile(lastGlowLeft[i], true), new Vector2Int(0, glowPixels[i])), Color.white, Matrix4x4.identity));
-            if (lastGlowRight[i] > 0) glowRightChanges.Add(new TileChangeData(cell, OffsetTile(ModeGlowTile(lastGlowRight[i], false), new Vector2Int(0, glowPixels[i])), Color.white, Matrix4x4.identity));
+            if (lastGlowLeft[i] > 0) glowLeftChanges.Add(new TileChangeData(cell, OffsetTile(GlowTile(lastGlowLeft[i], true), new Vector2Int(0, glowPixels[i])), Color.white, Matrix4x4.identity));
+            if (lastGlowRight[i] > 0) glowRightChanges.Add(new TileChangeData(cell, OffsetTile(GlowTile(lastGlowRight[i], false), new Vector2Int(0, glowPixels[i])), Color.white, Matrix4x4.identity));
         }
 
         WriteLiftChanges();
@@ -2189,8 +2244,9 @@ public sealed class QuakeTileRipple
     // // 틈 빛
 
     /// <summary>
-    /// 틈 빛 복제층 재질을 물(용암) 복제층 재질 사본으로 맞춘다(조명·낮밤 밝기가 물(용암) 층과 같다). 새 게임+ 과열 지진이고 과열 지진 셰이더
-    /// (overheatCrackGlowShader)가 있으면 사본에 씌워 푸른 불꽃 색으로 다시 칠한다(일반 모드 지진은 물(용암) 층 셰이더 그대로). HDR 세기를 crackGlowHDRIntensity로 올려 틈 빛에서 블룸이 번지게 한다. 물 층이 없거나 꺼 두면 그리지 않는다.
+    /// 틈 빛 복제층 재질을 물(용암) 복제층 재질 사본으로 맞춘다(조명·낮밤 밝기가 물(용암) 층과 같다). 불길 셰이더
+    /// (overheatCrackGlowShader)가 있으면 사본에 씌워 틈에서 솟는 불길을 함께 그린다. 본편 지진은 틈 빛이 물(용암) 층 색 그대로에 불길이 용암 색,
+    /// 새 게임+ 과열 지진은 둘 다 푸른 불꽃 색이다(_QuakeLavaColor). HDR 세기를 crackGlowHDRIntensity로 올려 틈 빛에서 블룸이 번지게 한다. 물 층이 없거나 꺼 두면 그리지 않는다.
     /// </summary>
     private void ApplyGlowMaterial()
     {
@@ -2200,7 +2256,7 @@ public sealed class QuakeTileRipple
 
         // 사본은 매번 지금 물 복제층 재질 값으로 다시 맞춘다. 틈 빛은 애니메이션 없는 그림이라 셰이더 타일 애니메이션 표시는 끈다.
         // 셰이더를 바꿔 씌운 사본은 원본과 셰이더가 다르므로, 원본 셰이더가 바뀌었는지는 따로 기억해 둔 값으로 가린다.
-        Shader glowShader = bOverheat && null != settings.overheatCrackGlowShader ? settings.overheatCrackGlowShader : source.shader;
+        Shader glowShader = null != settings.overheatCrackGlowShader ? settings.overheatCrackGlowShader : source.shader;
         if (null == glowMaterial || glowMaterialSourceShader != source.shader || glowMaterial.shader != glowShader)
         {
             if (null != glowMaterial) DestroyObject(glowMaterial);
@@ -2215,6 +2271,9 @@ public sealed class QuakeTileRipple
 
         StageTileFrameAnimation.ClearFrameAnimation(glowMaterial);
         if (glowMaterial.HasProperty(HDRIntensityId)) glowMaterial.SetFloat(HDRIntensityId, settings.crackGlowHDRIntensity);
+        // HasProperty로 가리지 않는다. 위에서 물 재질 값을 통째로 옮기면 물 셰이더에 없는 이 속성은 사본에서 빠져 HasProperty가 false가 되고,
+        // 색을 넣지 못해 두 번째 쓸 때부터 본편 불길이 푸르게 나온다. 셰이더가 이 속성을 쓰지 않으면 넣어도 아무 일도 없다.
+        glowMaterial.SetFloat(QuakeLavaColorId, bOverheat ? 0f : 1f);
 
         glowLeftLift.GetComponent<TilemapRenderer>().sharedMaterial = glowMaterial;
         glowRightLift.GetComponent<TilemapRenderer>().sharedMaterial = glowMaterial;
@@ -2289,14 +2348,14 @@ public sealed class QuakeTileRipple
         if (left != lastGlowLeft[_order] || (left > 0 && bMoved))
         {
             lastGlowLeft[_order] = (sbyte)left;
-            TileBase tile = left > 0 ? OffsetTile(ModeGlowTile(left, true), new Vector2Int(0, pixels)) : null;
+            TileBase tile = left > 0 ? OffsetTile(GlowTile(left, true), new Vector2Int(0, pixels)) : null;
             glowLeftChanges.Add(new TileChangeData(cell.cell, tile, Color.white, Matrix4x4.identity));
         }
 
         if (right != lastGlowRight[_order] || (right > 0 && bMoved))
         {
             lastGlowRight[_order] = (sbyte)right;
-            TileBase tile = right > 0 ? OffsetTile(ModeGlowTile(right, false), new Vector2Int(0, pixels)) : null;
+            TileBase tile = right > 0 ? OffsetTile(GlowTile(right, false), new Vector2Int(0, pixels)) : null;
             glowRightChanges.Add(new TileChangeData(cell.cell, tile, Color.white, Matrix4x4.identity));
         }
     }
@@ -2313,33 +2372,15 @@ public sealed class QuakeTileRipple
     }
 
     /// <summary>
-    /// 이번 물결 모드에 맞는 틈 빛 타일(띠 _rows줄). 일반 모드 지진은 원래 타일(GlowTile), 새 게임+ 과열 지진은 불길 자리를 더 붙인 타일(OverheatGlowTile).
-    /// </summary>
-    private Tile ModeGlowTile(int _rows, bool _bLeft)
-    {
-        return bOverheat ? OverheatGlowTile(_rows, _bLeft) : GlowTile(_rows, _bLeft);
-    }
-
-    /// <summary>
-    /// 틈 빛 타일(띠 _rows줄). 칸 그림과 같은 32픽셀 폭에, 칸 윗면 마름모 위쪽 16줄을 더 덮는 그림이다(피벗이 칸 중심).
+    /// 틈 빛 타일(띠 _rows줄). 칸 그림과 같은 32픽셀 폭에, 칸 윗면 마름모 위쪽 16줄과 불길 자리를 더 덮는 그림이다(피벗이 칸 중심).
     /// 모서리 바로 위가 틈 바닥이라 가장 밝고, 위로 갈수록 주황 → 붉은 빛이 옅어진다. 색은 용암 타일 그림의 색 그대로이고
     /// 재질의 HDR 세기가 곱해져 깊은 틈에서 블룸이 난다. 틈이 좁으면 은은하다.
+    /// 그 위 GlowFlameRows줄은 불길 자리다. 알파 0인 표시만 담고, 틈 빛 셰이더가 그 자리에 틈에서 솟는 불길을 그린다(QuakeOverheatGlow.hlsl QuakeCrackFlame).
     /// </summary>
     internal static Tile GlowTile(int _rows, bool _bLeft)
     {
         if (null == glowLeftTiles) BuildGlowTiles(glowPalette, "QuakeRippleCrackGlow", out glowLeftTiles, out glowRightTiles);
         return (_bLeft ? glowLeftTiles : glowRightTiles)[_rows];
-    }
-
-    /// <summary>
-    /// [새 게임+] 과열 지진 틈 빛 타일(띠 _rows줄). GlowTile과 같은 그림 위에 불길 자리 GlowFlameRows줄을 더 붙였다(피벗이 칸 중심 - 아래쪽은 같은 자리).
-    /// 불길 자리는 알파 0인 표시만 담고, 과열 지진 틈 빛 셰이더가 그 자리에 틈에서 솟는 불길을 그린다(QuakeOverheatGlow.hlsl QuakeCrackFlame).
-    /// 일반 모드 지진은 이 타일을 쓰지 않는다 - 보이지 않는 불길 자리까지 물(용암) 셰이더로 칠하게 되기 때문이다.
-    /// </summary>
-    internal static Tile OverheatGlowTile(int _rows, bool _bLeft)
-    {
-        if (null == overheatGlowLeftTiles) BuildOverheatGlowTiles(glowPalette, "QuakeRippleCrackGlowOverheat", out overheatGlowLeftTiles, out overheatGlowRightTiles);
-        return (_bLeft ? overheatGlowLeftTiles : overheatGlowRightTiles)[_rows];
     }
 
     // 용암 타일 그림(Stage04_WaterTile)의 색: 가장자리 노랑 → 호박 → 주황 → 붉은 주황.
@@ -2352,7 +2393,7 @@ public sealed class QuakeTileRipple
         new Color32(215, 51, 3, 255),
     };
 
-    // 틈 빛 타일 그림 위쪽에 더 붙이는 빈 줄 수. 과열 지진 틈 빛 셰이더(QuakeOverheatCrackGlow)가 여기에 틈에서 솟는 불길을 그린다.
+    // 틈 빛 타일 그림 위쪽에 더 붙이는 빈 줄 수. 틈 빛 셰이더(QuakeOverheatCrackGlow)가 여기에 틈에서 솟는 불길을 그린다.
     private const int GlowFlameRows = 16;
     // 불길 자리 표시(알파 0인 픽셀의 색): R = 띠 맨 위에서 몇 줄 위인지 × 12, G = 틈 깊이(띠 줄 수) × 15, B = 255.
     // 알파가 0이라 다른 셰이더로 그리면 보이지 않는다. 셰이더는 sRGB로 되돌려 읽는다(QuakeCrackFlame).
@@ -2360,74 +2401,6 @@ public sealed class QuakeTileRipple
     private const int GlowFlameDepthStep = 15;
 
     private static void BuildGlowTiles(Color32[] _palette, string _name, out Tile[] _leftTiles, out Tile[] _rightTiles)
-    {
-        const int size = 32;
-        // 띠 높이별 32x32 칸을 가로로, 왼쪽(아래 줄)·오른쪽(위 줄)을 세로로 늘어놓은 한 장.
-        Texture2D texture = new Texture2D(size * MaxGlowRows, size * 2, TextureFormat.RGBA32, false);
-        texture.name = _name;
-        texture.filterMode = FilterMode.Point;
-        texture.wrapMode = TextureWrapMode.Clamp;
-
-        Color32[] pixels = new Color32[texture.width * texture.height];
-        for (int side = 0; side < 2; side++)
-        {
-            for (int rows = 1; rows <= MaxGlowRows; rows++)
-            {
-                // 틈이 깊을수록 밝다. 좁은 틈은 은은한 주황만 비치고(블룸 임계값 아래), 깊어지면 호박색 선이 블룸을 내며,
-                // 아주 깊으면(GlowCoreRows줄 이상) 용암 가장자리처럼 노란 심이 보인다.
-                float strength = Mathf.Lerp(GlowMinStrength, GlowMaxStrength, Mathf.Clamp01((rows - GlowMinRows) / (float)(GlowFullRows - GlowMinRows)));
-                int firstColor = rows >= GlowCoreRows ? 0 : 1;
-                int originX = (rows - 1) * size;
-                int originY = side * size;
-
-                for (int column = 0; column < size / 2; column++)
-                {
-                    // 칸 그림 기준 열. 그 열에서 칸 윗면 마름모가 시작하는 줄(위에서부터): 꼭짓점 쪽 0 ~ 옆 꼭짓점 쪽 7.
-                    int x = 0 == side ? column : size / 2 + column;
-                    int faceTop = 0 == side ? (size / 2 - 1 - x) / 2 : (x - size / 2) / 2;
-
-                    for (int d = 0; d < rows; d++)
-                    {
-                        // 틈 그림은 칸 그림보다 16줄 위에서 시작한다(그림 줄 = 칸 줄 + 16). 텍스처는 아래가 0번 줄이다.
-                        int tileRow = faceTop - 1 - d;
-                        int glowRow = tileRow + size / 2;
-                        if (glowRow < 0) break;
-
-                        // 틈 바닥에서 멀어질수록 붉어지며 옅어진다.
-                        Color32 color = _palette[Mathf.Min(firstColor + d, _palette.Length - 1)];
-                        float alpha = strength * Mathf.Clamp01(1f - d / (float)GlowFadeRows);
-                        color.a = (byte)Mathf.RoundToInt(255f * alpha);
-                        pixels[(originX + x) + (originY + size - 1 - glowRow) * texture.width] = color;
-                    }
-                }
-            }
-        }
-
-        texture.SetPixels32(pixels);
-        texture.Apply(false, true);
-
-        _leftTiles = new Tile[MaxGlowRows + 1];
-        _rightTiles = new Tile[MaxGlowRows + 1];
-        for (int side = 0; side < 2; side++)
-        {
-            Tile[] tiles = 0 == side ? _leftTiles : _rightTiles;
-            for (int rows = 1; rows <= MaxGlowRows; rows++)
-            {
-                Rect rect = new Rect((rows - 1) * size, side * size, size, size);
-                Tile tile = ScriptableObject.CreateInstance<Tile>();
-                tile.name = _name + "_" + (0 == side ? "L" : "R") + rows;
-                // 피벗은 그림 아래 가운데 = 칸 그림의 중심(칸 그림 위에서 16줄).
-                tile.sprite = Sprite.Create(texture, rect, new Vector2(0.5f, 0f), PixelsPerUnit, 0, SpriteMeshType.FullRect);
-                tile.sprite.name = tile.name;
-                tile.colliderType = Tile.ColliderType.None;
-                tile.flags = TileFlags.None;
-                tiles[rows] = tile;
-            }
-        }
-    }
-
-    // [새 게임+] 과열 지진 틈 빛 타일. BuildGlowTiles와 같은 그림 위에 불길 자리 GlowFlameRows줄(알파 0인 표시)을 더 붙인다.
-    private static void BuildOverheatGlowTiles(Color32[] _palette, string _name, out Tile[] _leftTiles, out Tile[] _rightTiles)
     {
         const int size = 32;
         const int height = size + GlowFlameRows;

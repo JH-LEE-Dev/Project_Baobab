@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Project_Baobab.Presentation.EnvironmentSystem;
@@ -307,6 +308,15 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
         Rect viewRect = new Rect(_center.x - halfWidth, _center.y - halfHeight, halfWidth * 2f, halfHeight * 2f);
         quakeRipple.SetOverheat(NewGamePlusMode.IsActive);
         quakeRipple.Prewarm(quakeFloorLayers[0].layoutGrid, quakeFloorLayers, quakeWaterLayers, quakeShoreLayers, _center, viewRect);
+        StartCoroutine(EndQuakeGlowWarmDraw());
+    }
+
+    // 틈 빛 셰이더 미리 그리기를 적어도 한 프레임은 온전히 그리게 둔 뒤 지운다(이번 프레임은 이미 그리기가 지났을 수 있다).
+    private IEnumerator EndQuakeGlowWarmDraw()
+    {
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        quakeRipple.EndGlowWarmDraw();
     }
 
     private void PlayQuakeFeedback()
@@ -358,6 +368,8 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
         // 지진 도중 꺼지면(씬 정리·에디터 플레이 종료) 물결을 끝낸다. 꺼진 동안 Tick이 돌지 않아 물체 출렁임(그리기 콜백)만 남고,
         // 나무 셰이더 전역값이 남으면 다음 씬·편집 화면의 나무가 계속 떤다. 물결이 없던 때도 전역값은 끈다.
         StopQuakeEffects();
+        // 꺼지면 코루틴도 멈추므로 미리 그리던 네모를 여기서 지운다.
+        quakeRipple.EndGlowWarmDraw();
         QuakeTileRipple.ClearTreeShake();
     }
 
