@@ -73,7 +73,7 @@
 
 - **본편: 반복 아님.** `TileMapGenerator.ApplyStageAmbienceMaps`에서 맵을 만들 때 1회 부른다.
 - **엔딩: 반복.** `EndingDirector` → `EndingForest.UpdateRoad` → `RefreshWaterMaps` 순서로 부른다. 만들어 둔 줄 범위가 그대로면 건너뛰므로 매 프레임은 아니고, 차가 한 줄 나아갈 때마다 실행된다.
-- 할당은 줄이 바뀔 때 켜져 있는 지도마다 1건, 최대 3건이다.
+- 할당은 줄이 바뀔 때 텍스처를 올리는 지도마다 1건이다. 지금 스테이지 설정으로는 최대 2건이다(1·2스테이지는 `StageShoreMap` 1건, 3스테이지는 0건, 4스테이지는 `StageLavaGlow`·`StageLavaSeaMap` 2건).
 
 ### 우선순위
 
@@ -95,7 +95,7 @@ shoreTexture.GetPixelData<byte>(0).CopyFrom(shoreBytes);
 
 ### 고친 뒤 확인할 것
 
-1. 본편 용암 스테이지의 용암 빛 번짐, 용암 바다 거품, 물가 반딧불이 이전과 같은지
+1. 본편 4스테이지의 용암 빛 번짐·용암 바다 거품과 온도 무늬, 1·2스테이지의 물 깊이 색이 이전과 같은지 (`StageShoreMap` 텍스처는 물 깊이 색에만 쓰인다. 3스테이지 반딧불은 텍스처가 아니라 배열을 직접 읽어 영향이 없다)
 2. 엔딩에서 길이 이어지는 동안 같은 연출이 끊기지 않는지
 3. 5장의 방법으로 잰 할당이 0건인지
 
