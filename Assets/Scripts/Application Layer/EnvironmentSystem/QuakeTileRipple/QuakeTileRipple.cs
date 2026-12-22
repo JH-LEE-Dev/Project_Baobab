@@ -119,7 +119,7 @@ public sealed class QuakeTileRippleSettings
     [Tooltip("새 게임+ 과열 지진의 섬광 색(flashTint 대신, 푸른빛).")]
     [ColorUsage(false, true)] public Color overheatFlashTint = new Color(0.75f, 1.15f, 1.8f, 1f);
     [Tooltip("틈 빛 재질 사본에 씌우는 셰이더(QuakeOverheatCrackGlow). 틈에서 솟는 불길을 그린다. 본편 지진은 틈 빛이 물(용암) 층 색 그대로에 불길이 용암 색이고, " +
-             "새 게임+ 과열 지진은 둘 다 푸른 불꽃 색이다. 속성은 물 셰이더와 같아야 한다. 비워 두면 물(용암) 층 셰이더 그대로 그린다(불길 없음).")]
+             "새 게임+ 과열 지진은 둘 다 푸른 불꽃 색이다. 속성은 물 셰이더와 같아야 한다. 비워 두거나 본편 씨앗 지진이면 물(용암) 층 셰이더 그대로 그린다(불길 없음).")]
     public Shader overheatCrackGlowShader;
 
     [Header("충격파 왜곡")]
@@ -344,6 +344,8 @@ public sealed class QuakeTileRipple
     private QuakeTileRippleSettings settings;
     // 이번 물결이 새 게임+ 과열 지진인지와, 그에 맞춘 테두리 색(SetOverheat).
     private bool bOverheat;
+    // 이번 물결의 틈에서 불길이 솟는지(SetOverheat). 본편 씨앗 지진은 불길 없이 틈 빛만 낸다.
+    private bool bCrackFlame = true;
     private Color outlineColor;
     private Color frontOutlineColor;
 
@@ -613,11 +615,13 @@ public sealed class QuakeTileRipple
 
     /// <summary>
     /// 다음 물결(Begin·Prewarm)을 새 게임+ 과열 지진(true - 푸른 테두리·푸른 틈 빛과 불길)으로 낼지, 일반 모드 지진(false - 원래 색)으로 낼지 정한다.
+    /// _bCrackFlame이 false면 틈에서 솟는 불길 없이 물(용암) 층 셰이더로 틈 빛만 낸다(본편 씨앗 지진).
     /// Begin 앞에 부른다. 틈 빛 재질은 복제층이 보이기 시작할 때(ApplyGlowMaterial) 이 값으로 맞춘다.
     /// </summary>
-    public void SetOverheat(bool _bOverheat)
+    public void SetOverheat(bool _bOverheat, bool _bCrackFlame = true)
     {
         bOverheat = _bOverheat;
+        bCrackFlame = _bCrackFlame;
         outlineColor = _bOverheat ? settings.overheatOutlineColor : settings.outlineColor;
         frontOutlineColor = _bOverheat ? settings.overheatFrontOutlineColor : settings.frontOutlineColor;
     }
@@ -707,7 +711,8 @@ public sealed class QuakeTileRipple
     private void BeginGlowWarmDraw()
     {
         EndGlowWarmDraw();
-        if (false == bGlow || null == glowMaterial || null == glowLeftLift) return;
+        // 불길이 없으면 물(용암) 층과 같은 셰이더라 따로 준비할 것이 없다.
+        if (false == bCrackFlame || false == bGlow || null == glowMaterial || null == glowLeftLift) return;
 
         glowWarmMesh = new Mesh { name = "QuakeGlowWarm" };
         glowWarmMesh.SetVertexBufferParams(4, GlowWarmVertexLayout);
@@ -2245,7 +2250,7 @@ public sealed class QuakeTileRipple
 
     /// <summary>
     /// 틈 빛 복제층 재질을 물(용암) 복제층 재질 사본으로 맞춘다(조명·낮밤 밝기가 물(용암) 층과 같다). 불길 셰이더
-    /// (overheatCrackGlowShader)가 있으면 사본에 씌워 틈에서 솟는 불길을 함께 그린다. 본편 지진은 틈 빛이 물(용암) 층 색 그대로에 불길이 용암 색,
+    /// (overheatCrackGlowShader)가 있으면 사본에 씌워 틈에서 솟는 불길을 함께 그린다(불길 없는 물결 - bCrackFlame이 false - 은 물(용암) 층 셰이더 그대로). 본편 지진은 틈 빛이 물(용암) 층 색 그대로에 불길이 용암 색,
     /// 새 게임+ 과열 지진은 둘 다 푸른 불꽃 색이다(_QuakeLavaColor). HDR 세기를 crackGlowHDRIntensity로 올려 틈 빛에서 블룸이 번지게 한다. 물 층이 없거나 꺼 두면 그리지 않는다.
     /// </summary>
     private void ApplyGlowMaterial()
@@ -2256,7 +2261,7 @@ public sealed class QuakeTileRipple
 
         // 사본은 매번 지금 물 복제층 재질 값으로 다시 맞춘다. 틈 빛은 애니메이션 없는 그림이라 셰이더 타일 애니메이션 표시는 끈다.
         // 셰이더를 바꿔 씌운 사본은 원본과 셰이더가 다르므로, 원본 셰이더가 바뀌었는지는 따로 기억해 둔 값으로 가린다.
-        Shader glowShader = null != settings.overheatCrackGlowShader ? settings.overheatCrackGlowShader : source.shader;
+        Shader glowShader = bCrackFlame && null != settings.overheatCrackGlowShader ? settings.overheatCrackGlowShader : source.shader;
         if (null == glowMaterial || glowMaterialSourceShader != source.shader || glowMaterial.shader != glowShader)
         {
             if (null != glowMaterial) DestroyObject(glowMaterial);
