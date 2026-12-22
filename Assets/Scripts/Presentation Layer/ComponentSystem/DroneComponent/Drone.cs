@@ -166,6 +166,7 @@ public class Drone : MonoBehaviour
     private float currentFollowSpeed; // 0에서 시작해 SmoothDamp로 부드럽게 가속/감속되는 현재 이동 속도
     private float followSpeedVelocity; // Mathf.SmoothDamp가 내부적으로 쓰는 속도 상태(가감속 곡선을 자연스럽게 만든다)
     private Vector3 lastFollowTargetPos; // 직전 프레임의 followTarget 위치. 한 프레임 이동량으로 순간이동을 감지하는 데 쓴다
+    private NGPlusDroneTeleportFollow ngPlusTeleportFollow; // 새 게임+ 텔레포트 뒤 있던 자리에서 날아와 따라붙기(일반 모드는 부르지 않는다)
     private bool bSnapToSlotPending; // 다음 UpdateFollowMovement에서 슬롯 위치로 즉시 스냅해야 하는지(소환 직후/순간이동 직후)
     private float bobPhase; // 드론마다 다른 위상에서 시작해 여러 대가 똑같이 맞춰서 둥둥 뜨지 않게 한다
 
@@ -275,6 +276,7 @@ public class Drone : MonoBehaviour
         currentFollowSpeed = 0f;
         followSpeedVelocity = 0f;
         lastFollowTargetPos = _followTarget != null ? _followTarget.position : _position;
+        if (NewGamePlusMode.IsActive) ngPlusTeleportFollow.Reset(transform, _followTarget);
         // 소환 시점의 캐릭터 위치는 아직 던전 시작 위치가 아닐 수 있다(SetWhereIsCharacter → SpawnDrones가
         // DungeonStartSignal → SetCharacterPos보다 먼저 실행된다). Character가 SetFollowOffset으로 슬롯을
         // 배정한 뒤 첫 Update에서 슬롯 위치에 바로 놓이도록 스냅을 예약해, 엉뚱한 좌표에서 쫓아오지 않게 한다.
@@ -714,7 +716,10 @@ public class Drone : MonoBehaviour
 
         UpdateSpawnScale(Time.deltaTime);
         UpdateTargetRangeCheck();
+        bool bNGPlus = NewGamePlusMode.IsActive;
+        if (bNGPlus) ngPlusTeleportFollow.BeforeFollow(transform, followTarget.position, ref lastFollowTargetPos, bSnapToSlotPending, teleportSnapDistance);
         UpdateFollowMovement(Time.deltaTime);
+        if (bNGPlus) ngPlusTeleportFollow.AfterFollow(transform, varFollowMul, Time.deltaTime, faceMoveSpeedThreshold, ref lastMoveDir, ref characterAimDir);
         UpdateBob(Time.deltaTime);
         UpdateSwingTimer(Time.deltaTime); // isSwinging이 이번 프레임에 자연 종료될 수 있으므로 UpdateFacingDirection보다 먼저 실행한다
         UpdateFacingDirection(Time.deltaTime);

@@ -1337,6 +1337,8 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         if (false == stateMachine.IsState<IdleState>() && false == stateMachine.IsState<RunState>()) return;
 
         Vector2 dashDirection = GetDashDirection();
+        // 새 게임+에서는 대시 대신 장애물을 넘는 텔레포트를 쓴다. 내릴 곳이 없으면 횟수도 쓰지 않는다.
+        if (NewGamePlusMode.IsActive) { NGPlusTeleportState.TryStart(this, ctx, dashCharge, dashDirection, dashTier, ngPlusVfx, bInDungeon ? null : sceneTilemapDataProvider); return; }
         float dashWorldDistance = GetDashWorldDistance(dashDirection);
 
         dashCharge.TryConsume();

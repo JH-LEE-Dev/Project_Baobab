@@ -111,6 +111,7 @@ namespace PresentationLayer.VFX
         private float burstTime = -1.0f;
         private float endTimer;
         private Vector3 lastPosition;
+        private NGPlusTeleportLag ngPlusTeleport; // 새 게임+ 텔레포트로 옮겨진 거리를 걸음으로 세지 않게 한다(일반 모드는 쓰지 않는다)
         private float velocityX;
         private float velocityY;
         private float groundSpeed;
@@ -155,6 +156,7 @@ namespace PresentationLayer.VFX
             bEnding = false;
             endTimer = 0.0f;
             bHasLast = false;
+            if (NewGamePlusMode.IsActive) ngPlusTeleport.Reset(_target);
             velocityX = 0.0f;
             velocityY = 0.0f;
             groundSpeed = 0.0f;
@@ -247,6 +249,7 @@ namespace PresentationLayer.VFX
         private void UpdateMotion(float _dt)
         {
             Vector3 position = transform.position;
+            if (NewGamePlusMode.IsActive) lastPosition += (Vector3)ngPlusTeleport.TakeDelta();
             if (true == bHasLast)
             {
                 Vector3 delta = position - lastPosition;

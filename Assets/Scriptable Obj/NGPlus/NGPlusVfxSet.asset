@@ -37,3 +37,5 @@ MonoBehaviour:
   lumiSparkMaterial: {fileID: 2100000, guid: 0d5eaca436dece645a2df32b86b0b827, type: 2}
   lumiFireflyMaterial: {fileID: 2100000, guid: 2c4266988163194479e05b427698a77a, type: 2}
   lumiShadowMaterial: {fileID: 2100000, guid: ecb7baa9e06b17549af28a85571dc45c, type: 2}
+  teleportPetalMaterial: {fileID: 2100000, guid: 4f18c80d81044b96b598127c49ea82f0, type: 2}
+  teleportGhostMaterial: {fileID: 2100000, guid: bb53c25bcee14513b102f3c9270445e0, type: 2}
