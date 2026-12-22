@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_NGPlusTeleportGhost
-  m_Shader: {fileID: 4800000, guid: 2d0d8d716a0a47be989d9d37b98f4699, type: 3}
+  m_Shader: {fileID: 4800000, guid: 3c9d7e42f1ab4b6d8e5a90c4b7d2f618, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -29,7 +29,9 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Detail: 0.47
-    m_Colors: []
+    - _LineGlow: 1.8
+    - _Stretch: 0.3
+    m_Colors:
+    - _BaseTint: {r: 0.886, g: 1, b: 0.855, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

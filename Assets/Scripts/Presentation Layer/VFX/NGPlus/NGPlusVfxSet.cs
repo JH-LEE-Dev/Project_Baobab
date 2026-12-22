@@ -32,7 +32,9 @@ public class NGPlusVfxSet : ScriptableObject
     // 루미·루미 화살 머리·벌목 로봇+ 투사체 탄두 아래 땅에 지는 작은 타원 그림자(다른 그림자와 같은 색·스텐실). 없으면 그림자 없이 그린다.
     public Material lumiShadowMaterial;
 
-    [Header("텔레포트 (바람개비 꽃잎 + 출발 자리 실루엣)")]
+    [Header("텔레포트 (꽃잎 + 접히고 펴지는 실루엣 + 빛줄기)")]
     public Material teleportPetalMaterial;
     public Material teleportGhostMaterial;
+    // 건너가는 빛줄기와 발밑 고리(정점 알파 = 발광 세기)
+    public Material teleportLightMaterial;
 }
