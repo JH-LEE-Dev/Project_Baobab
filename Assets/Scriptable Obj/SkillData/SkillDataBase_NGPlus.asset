@@ -2185,7 +2185,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 1000
+        baseValue: 2000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2321,7 +2321,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 5000
+        baseValue: 50000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2775,7 +2775,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 50000
+        baseValue: 200000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2834,7 +2834,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 20000
+        baseValue: 30000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2852,7 +2852,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 100000
+        baseValue: 150000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3019,13 +3019,13 @@ MonoBehaviour:
         - 5000
         - 7500
         - 10000
-        - 12500
         - 15000
         - 20000
-        - 25000
         - 30000
-        - 35000
         - 40000
+        - 60000
+        - 80000
+        - 100000
       carrotCurve:
         type: 3
         baseValue: 0
@@ -3150,7 +3150,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 25000
+        baseValue: 30000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3168,7 +3168,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 100000
+        baseValue: 125000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3268,7 +3268,7 @@ MonoBehaviour:
     - skillCommandType: 4
       amountCurve:
         type: 3
-        baseValue: 1500
+        baseValue: 3000
         manualValues: []
     prerequisiteSkills: 3f000000
   - skillType: 77
@@ -3543,7 +3543,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 350000
+        baseValue: 500000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3741,7 +3741,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 75000
+        baseValue: 100000
         manualValues: []
       carrotCurve:
         type: 3
