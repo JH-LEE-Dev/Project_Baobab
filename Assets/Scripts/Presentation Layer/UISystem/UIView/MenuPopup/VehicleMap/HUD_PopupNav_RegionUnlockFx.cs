@@ -157,7 +157,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
     private RectTransform lockRect;
     private readonly Vector3[] corners = new Vector3[4];
 
-    // 검수용: 200x90 버퍼. 행 순서는 SetPixelData와 같다. 0행이 맨 아래, 89행이 맨 위(화면 기준). 열은 왼쪽이 0.
+    // 검수용: 200x90 버퍼. 행 순서는 SetPixels32와 같다. 0행이 맨 아래, 89행이 맨 위(화면 기준). 열은 왼쪽이 0.
     private Color32[] pixels;
     private Color32[] basePixels;
     private int[] fxm;
@@ -513,7 +513,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
             pops = new Seed[ParticleCapacity];
             srcPix = new HUD_PopupNav_RegionLockFx.UnlockPix[SrcCapacity];
 
-            texture.SetPixelData(pixels, 0);
+            texture.SetPixels32(pixels);
             texture.Apply(false);
 
             image.texture = texture;
@@ -1809,7 +1809,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
             Declump();
         }
 
-        texture.SetPixelData(pixels, 0);
+        texture.SetPixels32(pixels);
         texture.Apply(false);
     }
 
@@ -1839,7 +1839,7 @@ public class HUD_PopupNav_RegionUnlockFx : MonoBehaviour
 
             if (null != texture)
             {
-                texture.SetPixelData(pixels, 0);
+                texture.SetPixels32(pixels);
                 texture.Apply(false);
             }
         }

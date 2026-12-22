@@ -71,7 +71,7 @@ namespace PresentationLayer.UISystem.UIView.HUD.Equipment
             texture.filterMode = FilterMode.Point;
             texture.wrapMode = TextureWrapMode.Clamp;
             buffer = new Color32[TexWidth * TexHeight];
-            texture.SetPixelData(buffer, 0);
+            texture.SetPixels32(buffer);
             texture.Apply(false);
 
             image.texture = texture;
@@ -212,7 +212,7 @@ namespace PresentationLayer.UISystem.UIView.HUD.Equipment
                 }
             }
 
-            texture.SetPixelData(buffer, 0);
+            texture.SetPixels32(buffer);
             texture.Apply(false);
             bUploadedEmpty = 0 == activeCount;
         }

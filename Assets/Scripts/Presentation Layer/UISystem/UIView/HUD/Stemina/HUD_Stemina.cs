@@ -871,7 +871,7 @@ public class HUD_Stemina : MonoBehaviour
 
         // 새 텍스처의 초기 내용은 불투명 흰색이라, 어떤 경로로든 먼저 보이지 않도록 투명으로 비워 둔다.
         System.Array.Clear(prismBuffer, 0, prismBuffer.Length);
-        prismTexture.SetPixelData(prismBuffer, 0);
+        prismTexture.SetPixels32(prismBuffer);
         prismTexture.Apply(false);
 
         prismSurface.texture = prismTexture;
@@ -944,7 +944,7 @@ public class HUD_Stemina : MonoBehaviour
         if (null != prismBuffer && null != prismTexture)
         {
             System.Array.Clear(prismBuffer, 0, prismBuffer.Length);
-            prismTexture.SetPixelData(prismBuffer, 0);
+            prismTexture.SetPixels32(prismBuffer);
             prismTexture.Apply(false);
         }
 
@@ -1195,7 +1195,7 @@ public class HUD_Stemina : MonoBehaviour
             }
         }
 
-        prismTexture.SetPixelData(prismBuffer, 0);
+        prismTexture.SetPixels32(prismBuffer);
         prismTexture.Apply(false);
     }
 
@@ -1535,7 +1535,7 @@ public class HUD_Stemina : MonoBehaviour
         if (true == bEdgeDrawn && PrismPhase.Off == prismPhase && null != prismBuffer && null != prismTexture)
         {
             System.Array.Clear(prismBuffer, 0, prismBuffer.Length);
-            prismTexture.SetPixelData(prismBuffer, 0);
+            prismTexture.SetPixels32(prismBuffer);
             prismTexture.Apply(false);
 
             if (null != prismSurface)
@@ -1701,7 +1701,7 @@ public class HUD_Stemina : MonoBehaviour
             }
         }
 
-        prismTexture.SetPixelData(prismBuffer, 0);
+        prismTexture.SetPixels32(prismBuffer);
         prismTexture.Apply(false);
         prismSurface.enabled = true;
         bEdgeDrawn = true;

@@ -216,7 +216,7 @@ public class AbilityRegionNumber : MonoBehaviour
         }
 
         contentWidth = Mathf.Clamp(_x + 1, 1, TexWidth);
-        texture.SetPixelData(buffer, 0);
+        texture.SetPixels32(buffer);
         texture.Apply(false);
         ApplyRect();
     }
