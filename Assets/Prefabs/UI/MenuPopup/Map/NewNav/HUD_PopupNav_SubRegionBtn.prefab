@@ -372,6 +372,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
+  maxQuads: 128
 --- !u!114 &1470075144574838420
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -644,6 +645,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
+  maxQuads: 4096
 --- !u!114 &8299276652528377076
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -820,6 +822,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
+  maxQuads: 128
 --- !u!1 &8148430121089073189
 GameObject:
   m_ObjectHideFlags: 0

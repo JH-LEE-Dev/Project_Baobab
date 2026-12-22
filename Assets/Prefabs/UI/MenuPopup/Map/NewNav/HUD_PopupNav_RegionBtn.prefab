@@ -875,6 +875,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
+  maxQuads: 128
 --- !u!114 &917496790103448470
 MonoBehaviour:
   m_ObjectHideFlags: 0

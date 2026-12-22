@@ -5,7 +5,8 @@ using UnityEngine.UI;
 /// 잠긴 지역(대지역·소지역)을 눌렀을 때의 거절 연출. 시안 NavLockMockup/deny/tpl.html의 "C 지역 반응"(바탕 B 도리도리)을 1:1로 옮겼다.
 /// - 자물쇠가 좌우로 3번(2칸 → 1칸 → 반 칸) 감쇠하며 흔들리고, 그동안 열쇠 구멍이 한 번 번쩍인다.
 /// - 지역별 입자(구운 표 HUD_PopupNav_LockDenyData, 시드 3세트를 누를 때마다 돌아가며 사용)는 자물쇠 바로 앞 형제 그래픽이 그려 자물쇠 뒤에 놓인다.
-/// 흔들림·입자 위치는 모두 소수 위치(스냅 없음)이며 30fps 고정 스텝, 입자는 1/240초 스텝으로 속도·감속·중력·좌우 흔들림을 적분한다. 연타하면 처음부터 다시 재생한다. 힙 할당 없음.
+/// 흔들림·입자 위치는 모두 소수 위치(스냅 없음)이며 화면 프레임마다 갱신한다. 입자는 1/240초 스텝으로 속도·감속·중력·좌우 흔들림을 이어서 적분하고,
+/// 번쩍은 색 단계가 바뀔 때만, 입자 메시는 보이는 입자가 있거나 막 사라진 프레임에만 다시 만든다. 연타하면 처음부터 다시 재생한다. 힙 할당 없음.
 /// 이 컴포넌트는 입자 그래픽(HUD_PopupNav_RegionUnlockParticles)과 같은 오브젝트에 두고, 재생 중에만 켠다.
 /// </summary>
 public class HUD_PopupNav_LockDenyFx : MonoBehaviour
@@ -16,7 +17,18 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
         Sub,
     }
 
-    private const float StepSeconds = 1f / 30f;
+    /// <summary>입자 한 개의 적분 상태(1/240초 스텝 step번까지 반영한 위치·속도와 스텝당 감속값).</summary>
+    public struct ParticleState
+    {
+        public float x;
+        public float y;
+        public float vx;
+        public float vy;
+        public float decay;
+        public int step;
+    }
+
+    private const int ParticleCapacity = 8;
     private const float MaxCatchUpSeconds = 0.25f;
     private const float ShakeSeconds = 0.35f;
     private const float ShakeBase = 2.378f;
@@ -83,6 +95,9 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
     [Tooltip("열쇠 구멍 칸을 읽을 자물쇠 스프라이트의 Image")]
     [SerializeField] private Image lockImage;
 
+    //내부 의존성
+    private readonly ParticleState[] particleStates = new ParticleState[ParticleCapacity];
+
     //상태 변수
     private int regionIndex = 0;
     private int domainIndex = 0;
@@ -93,8 +108,10 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
     private HUD_PopupNav_LockDenyData.DenySet activeSet;
     private bool isPlaying = false;
     private bool isHoverOnly = false;
-    private int stepCount = 0;
-    private float stepAccumulator = 0f;
+    private float elapsed = 0f;
+    private int playFrame = 0;
+    private bool particlesVisible = false;
+    private int flashStage = 0;
 
     public bool IsPlaying => isPlaying;
     public bool IsClickPlaying => (true == isPlaying && false == isHoverOnly);
@@ -130,6 +147,13 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
             shakeOrigin = shakeTarget.anchoredPosition;
             hasOrigin = true;
         }
+
+        // 그래픽 버퍼는 첫 클릭이 아니라 여기서 잡는다(거절 오브젝트는 꺼진 채 시작해 Awake가 늦다).
+        if (null != particleGraphic)
+            particleGraphic.Prepare();
+
+        if (null != flashGraphic)
+            flashGraphic.Prepare();
 
         if (DenyMode.Sub == mode)
             EnsureKeyCells();
@@ -195,11 +219,23 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
         return 0f;
     }
 
+    /// <summary>입자 상태를 태어난 순간(시안 simP의 시작값)으로 되돌린다.</summary>
+    public static void ResetParticle(in HUD_PopupNav_LockDenyData.DenyParticle _p, out ParticleState _state)
+    {
+        _state.x = _p.x;
+        _state.y = _p.y;
+        _state.vx = _p.vx;
+        _state.vy = _p.vy;
+        _state.decay = Mathf.Exp(-_p.drag * SimStep);
+        _state.step = 0;
+    }
+
     /// <summary>
     /// 시안 simP: 입자 한 개의 _t초 시점 위치(자물쇠 로컬)·모양·크기. 수명 밖이면 false.
-    /// 1/240초 스텝으로 중력·감속·좌우 흔들림을 적분하고 나머지 시간은 마지막 속도로 이동한다.
+    /// 1/240초 스텝으로 중력·감속·좌우 흔들림을 적분하되, _state에 남긴 지난 스텝 이후만 더한다(_t는 _state를 되돌린 뒤 줄어들지 않아야 한다).
+    /// 스텝에 못 미친 나머지 시간은 마지막 속도로 이동한 값만 돌려주고 _state에는 남기지 않는다.
     /// </summary>
-    public static bool SimulateParticle(in HUD_PopupNav_LockDenyData.DenyParticle _p, float _t, out float _x, out float _y, out int _shape, out float _size)
+    public static bool SampleParticle(in HUD_PopupNav_LockDenyData.DenyParticle _p, ref ParticleState _state, float _t, out float _x, out float _y, out int _shape, out float _size)
     {
         float _age = _t - _p.t0;
         _x = 0f;
@@ -210,27 +246,22 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
         if (0f > _age || _age >= _p.life)
             return false;
 
-        float _px = _p.x;
-        float _py = _p.y;
-        float _vx = _p.vx;
-        float _vy = _p.vy;
         int _n = Mathf.FloorToInt(_age / SimStep);
         float _rem = _age - _n * SimStep;
-        float _f = Mathf.Exp(-_p.drag * SimStep);
 
-        for (int i = 0; i < _n; i++)
+        for (int i = _state.step; i < _n; i++)
         {
             float _a = i * SimStep;
-            _vy += _p.g * SimStep;
-            _vx += Mathf.Cos(_a * _p.sf + _p.ph) * _p.sa * SimStep;
-            _vx *= _f;
-            _vy *= _f;
-            _px += _vx * SimStep;
-            _py += _vy * SimStep;
+            _state.vy += _p.g * SimStep;
+            _state.vx += Mathf.Cos(_a * _p.sf + _p.ph) * _p.sa * SimStep;
+            _state.vx *= _state.decay;
+            _state.vy *= _state.decay;
+            _state.x += _state.vx * SimStep;
+            _state.y += _state.vy * SimStep;
         }
 
-        _px += _vx * _rem;
-        _py += _vy * _rem;
+        if (_n > _state.step)
+            _state.step = _n;
 
         float _frac = _age / _p.life;
         int _s = _p.shape0;
@@ -244,8 +275,8 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
         if (true == _p.twinkle && 1 == _s)
             _s = (0 != (Mathf.FloorToInt(_age * 30f / 2f) % 2)) ? 2 : 1;
 
-        _x = _px;
-        _y = _py;
+        _x = _state.x + _state.vx * _rem;
+        _y = _state.y + _state.vy * _rem;
         _shape = _s;
         _size = (0 == _s && _age > _p.life - 2f / 30f) ? 0.6f : 1f;
         return true;
@@ -263,8 +294,21 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
     {
         gameObject.SetActive(true);
         isPlaying = true;
-        stepCount = 0;
-        stepAccumulator = 0f;
+        elapsed = 0f;
+        playFrame = Time.frameCount;
+
+        if (false == isHoverOnly)
+        {
+            HUD_PopupNav_LockDenyData.DenyParticle[] _list = activeSet.particles;
+
+            for (int i = 0; i < _list.Length && i < ParticleCapacity; i++)
+            {
+                ResetParticle(in _list[i], out particleStates[i]);
+            }
+        }
+
+        // 직전 재생의 입자·번쩍을 지우고 시작한다. 호버는 이 뒤로 그래픽을 건드리지 않는다.
+        ClearGraphics();
         Evaluate(0f);
     }
 
@@ -281,6 +325,9 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
             flashGraphic.Clear();
             flashGraphic.Commit();
         }
+
+        particlesVisible = false;
+        flashStage = 0;
     }
 
     // 소지역 자물쇠 스프라이트에서 열쇠 구멍 칸을 읽는다(스프라이트가 바뀌면 다시 읽음).
@@ -355,39 +402,45 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
             DrawFlash(_boost);
         }
 
-        if (null == particleGraphic)
-            return;
+        if (null != particleGraphic && false == isHoverOnly)
+            DrawParticles(_t);
+    }
+
+    private void DrawParticles(float _t)
+    {
+        HUD_PopupNav_LockDenyData.DenyParticle[] _list = activeSet.particles;
+        bool _visible = false;
 
         particleGraphic.Clear();
 
-        if (false == isHoverOnly)
+        for (int i = 0; i < _list.Length && i < ParticleCapacity; i++)
         {
-            HUD_PopupNav_LockDenyData.DenyParticle[] _list = activeSet.particles;
+            float _x;
+            float _y;
+            int _shape;
+            float _size;
 
-            for (int i = 0; i < _list.Length; i++)
+            if (false == SampleParticle(in _list[i], ref particleStates[i], _t, out _x, out _y, out _shape, out _size))
+                continue;
+
+            _visible = true;
+            int _rgb = _list[i].rgb;
+            Color32 _col = new Color32((byte)((_rgb >> 16) & 0xFF), (byte)((_rgb >> 8) & 0xFF), (byte)(_rgb & 0xFF), 255);
+            float _cx = _x + particleOffset.x;
+            float _cy = _y + particleOffset.y;
+            int _cells = shapeCellCount[_shape];
+
+            for (int k = 0; k < _cells; k++)
             {
-                float _x;
-                float _y;
-                int _shape;
-                float _size;
-
-                if (false == SimulateParticle(in _list[i], _t, out _x, out _y, out _shape, out _size))
-                    continue;
-
-                int _rgb = _list[i].rgb;
-                Color32 _col = new Color32((byte)((_rgb >> 16) & 0xFF), (byte)((_rgb >> 8) & 0xFF), (byte)(_rgb & 0xFF), 255);
-                float _cx = _x + particleOffset.x;
-                float _cy = _y + particleOffset.y;
-                int _cells = shapeCellCount[_shape];
-
-                for (int k = 0; k < _cells; k++)
-                {
-                    particleGraphic.AddRect(_cx + shapeCellX[_shape][k] * _size - 0.5f * _size, _cy + shapeCellY[_shape][k] * _size - 0.5f * _size, _size, _size, _col);
-                }
+                particleGraphic.AddRect(_cx + shapeCellX[_shape][k] * _size - 0.5f * _size, _cy + shapeCellY[_shape][k] * _size - 0.5f * _size, _size, _size, _col);
             }
         }
 
-        particleGraphic.Commit();
+        // 보이는 입자가 없고 직전에도 없었으면 메시를 다시 만들지 않는다(마지막 입자가 사라진 프레임에는 한 번 비운다).
+        if (true == _visible || true == particlesVisible)
+            particleGraphic.Commit();
+
+        particlesVisible = _visible;
     }
 
     private void DrawFlash(float _boost)
@@ -395,11 +448,18 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
         if (null == flashGraphic)
             return;
 
+        // 색 단계(0 없음, 1 중간색, 2 최상단색)가 바뀔 때만 다시 그린다.
+        int _stage = (0.25f < _boost && 0 < keyCount) ? (0.55f < _boost ? 2 : 1) : 0;
+
+        if (flashStage == _stage)
+            return;
+
+        flashStage = _stage;
         flashGraphic.Clear();
 
-        if (0.25f < _boost && 0 < keyCount)
+        if (0 < _stage)
         {
-            Color32 _col = 0.55f < _boost ? lightColors[regionIndex] : midColors[regionIndex];
+            Color32 _col = 2 == _stage ? lightColors[regionIndex] : midColors[regionIndex];
 
             for (int i = 0; i < keyCount; i++)
             {
@@ -414,30 +474,20 @@ public class HUD_PopupNav_LockDenyFx : MonoBehaviour
 
     private void Update()
     {
-        if (false == isPlaying)
+        // 시작한 프레임은 t=0 그림을 그대로 보여 준다(클릭과 같은 프레임에 Update가 돌아도 건너뛰지 않는다).
+        if (false == isPlaying || Time.frameCount == playFrame)
             return;
 
-        stepAccumulator = Mathf.Min(stepAccumulator + Time.deltaTime, MaxCatchUpSeconds);
-
-        if (StepSeconds > stepAccumulator)
-            return;
-
-        while (StepSeconds <= stepAccumulator)
-        {
-            stepAccumulator -= StepSeconds;
-            stepCount++;
-        }
-
-        float _t = stepCount * StepSeconds;
+        elapsed += Mathf.Min(Time.deltaTime, MaxCatchUpSeconds);
         float _end = (true == isHoverOnly) ? ShakeSeconds : activeSet.duration;
 
-        if (_t >= _end)
+        if (elapsed >= _end)
         {
             Stop();
             return;
         }
 
-        Evaluate(_t);
+        Evaluate(elapsed);
     }
 
     private void OnDisable()

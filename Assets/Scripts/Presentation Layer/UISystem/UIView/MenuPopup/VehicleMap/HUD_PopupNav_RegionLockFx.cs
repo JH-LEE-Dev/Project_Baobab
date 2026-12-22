@@ -288,7 +288,7 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
     }
 
     /// <summary>
-    /// 거절 연출의 열쇠 구멍 번쩍(0~1)을 정하고 바로 다시 그린다. 0.55 초과면 열쇠 구멍이 팔레트 최상단색, 0.25 초과면 최상단-2,
+    /// 거절 연출의 열쇠 구멍 번쩍(0~1)을 정하고, 그림에 드러나는 단계가 바뀔 때만 바로 다시 그린다. 0.55 초과면 열쇠 구멍이 팔레트 최상단색, 0.25 초과면 최상단-2,
     /// 열쇠 구멍에서 1.5칸 이내 몸통은 round(boost × (L-1) × 0.55) 단계까지 끌어올린다(시안 drawRegLock과 같음). 0이면 평소 그림과 같다.
     /// </summary>
     public void SetDenyBoost(float _boost)
@@ -296,8 +296,11 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
         if (denyBoost == _boost)
             return;
 
+        bool _changed = DenyEdgeStage(denyBoost) != DenyEdgeStage(_boost) || DenyBodyStage(denyBoost) != DenyBodyStage(_boost);
         denyBoost = _boost;
-        Redraw();
+
+        if (true == _changed)
+            Redraw();
     }
 
     /// <summary>
@@ -345,6 +348,22 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
     private static Color32 Hex(int _rgb)
     {
         return new Color32((byte)((_rgb >> 16) & 0xFF), (byte)((_rgb >> 8) & 0xFF), (byte)(_rgb & 0xFF), 255);
+    }
+
+    // 번쩍 세기가 열쇠 구멍 색을 바꾸는 단계(DrawLock의 0.55/0.25 분기와 같다).
+    private static int DenyEdgeStage(float _boost)
+    {
+        return 0.55f < _boost ? 2 : (0.25f < _boost ? 1 : 0);
+    }
+
+    // 번쩍 세기가 주변 몸통을 끌어올리는 팔레트 단계(DrawLock의 RoundJs 식과 같다). 0이면 평소 그림과 같다.
+    private int DenyBodyStage(float _boost)
+    {
+        if (0f >= _boost || null == palette)
+            return 0;
+
+        int _last = palette.Length - 1;
+        return RoundJs(_boost * (_last - 1) * 0.55f);
     }
 
     // JS Math.round(.5는 +방향으로 올림)와 같은 반올림. Mathf.RoundToInt는 짝수 쪽으로 반올림해서 쓰지 않는다.
@@ -411,7 +430,7 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
         outerVisited = new bool[TexWidth * TexHeight];
         outerQueue = new int[TexWidth * TexHeight];
         outerLine = new int[TexWidth * TexHeight];
-        texture.SetPixelData(buffer, 0);
+        texture.SetPixels32(buffer);
         texture.Apply(false);
 
         image.texture = texture;
@@ -1009,7 +1028,7 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
             if (null != texture)
             {
                 System.Array.Clear(buffer, 0, buffer.Length);
-                texture.SetPixelData(buffer, 0);
+                texture.SetPixels32(buffer);
                 texture.Apply(false);
             }
             return;
@@ -1020,7 +1039,7 @@ public class HUD_PopupNav_RegionLockFx : MonoBehaviour
         else
             DrawLock(stepCount / 30f, 0f, 0, false, default(Color32), true, null);
 
-        texture.SetPixelData(buffer, 0);
+        texture.SetPixels32(buffer);
         texture.Apply(false);
     }
 

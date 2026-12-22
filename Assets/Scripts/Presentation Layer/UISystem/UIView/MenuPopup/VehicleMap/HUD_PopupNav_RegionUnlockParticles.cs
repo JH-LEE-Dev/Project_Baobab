@@ -4,7 +4,7 @@ using UnityEngine.UI;
 /// <summary>
 /// 대지역 해금 연출의 움직이는 입자를 매 프레임 소수 위치 그대로 그리는 그래픽.
 /// 아트 1px(RectTransform 1단위)짜리 정사각형을 쿼드로 쌓아 한 번에 그린다. 좌표는 오버레이 픽셀 좌표(왼쪽 위 원점, 아래가 +)이며,
-/// RectTransform은 오버레이와 같은 200x90·피벗 (0,1)이어야 로컬 (0,0)이 왼쪽 위가 된다. 버퍼는 미리 잡아 두고 재사용한다(할당 없음).
+/// RectTransform은 오버레이와 같은 200x90·피벗 (0,1)이어야 로컬 (0,0)이 왼쪽 위가 된다. 버퍼는 켜질 때(또는 Prepare) maxQuads 크기로 한 번 잡고 재사용한다(이후 할당 없음).
 /// 회전 칸(AddRotRect)은 중심·크기·회전(cos, sin)으로 꼭짓점 4개를 직접 계산해 기울어도 칸 사이에 틈이 생기지 않게 그린다.
 /// </summary>
 public class HUD_PopupNav_RegionUnlockParticles : MaskableGraphic
@@ -22,21 +22,42 @@ public class HUD_PopupNav_RegionUnlockParticles : MaskableGraphic
     private static Vector4[] meshTangents;
     private static int[] meshIndices;
 
+    //외부 의존성
+    [Tooltip("담을 수 있는 최대 칸 수. 쓰는 양이 적은 그래픽은 줄여 메모리를 아낀다(상한 4096).")]
+    [SerializeField] private int maxQuads = QuadCapacity;
+
     //내부 의존성
-    private readonly float[] quadX = new float[QuadCapacity];
-    private readonly float[] quadY = new float[QuadCapacity];
-    private readonly float[] quadW = new float[QuadCapacity];
-    private readonly float[] quadH = new float[QuadCapacity];
-    private readonly float[] quadCos = new float[QuadCapacity];
-    private readonly float[] quadSin = new float[QuadCapacity];
-    private readonly bool[] quadRotated = new bool[QuadCapacity];
-    private readonly Color32[] quadColor = new Color32[QuadCapacity];
+    private float[] quadX;
+    private float[] quadY;
+    private float[] quadW;
+    private float[] quadH;
+    private float[] quadCos;
+    private float[] quadSin;
+    private bool[] quadRotated;
+    private Color32[] quadColor;
     private UIVertex vertex = UIVertex.simpleVert;
 
     //상태 변수
     private int quadCount = 0;
 
     //퍼블릭 초기화 및 제어 메서드
+
+    /// <summary>칸 버퍼를 미리 잡는다(이미 있으면 아무것도 안 함). 꺼진 채 시작하는 그래픽이 첫 사용 때 할당하지 않게 부른다.</summary>
+    public void Prepare()
+    {
+        if (null != quadX)
+            return;
+
+        int _cap = Mathf.Clamp(maxQuads, 1, QuadCapacity);
+        quadX = new float[_cap];
+        quadY = new float[_cap];
+        quadW = new float[_cap];
+        quadH = new float[_cap];
+        quadCos = new float[_cap];
+        quadSin = new float[_cap];
+        quadRotated = new bool[_cap];
+        quadColor = new Color32[_cap];
+    }
 
     /// <summary>쌓아 둔 칸을 모두 비운다(메시는 Commit을 불러야 갱신된다).</summary>
     public void Clear()
@@ -47,7 +68,9 @@ public class HUD_PopupNav_RegionUnlockParticles : MaskableGraphic
     /// <summary>오버레이 픽셀 좌표 (_x, _y)를 왼쪽 위로 하는 1x1 칸을 추가한다. 가득 차면 무시한다.</summary>
     public void AddCell(float _x, float _y, Color32 _c)
     {
-        if (QuadCapacity <= quadCount)
+        Prepare();
+
+        if (quadX.Length <= quadCount)
             return;
 
         quadX[quadCount] = _x;
@@ -64,7 +87,9 @@ public class HUD_PopupNav_RegionUnlockParticles : MaskableGraphic
     /// <summary>오버레이 픽셀 좌표 (_x, _y)를 왼쪽 위로 하는 _w x _h 칸을 추가한다(색의 알파를 그대로 쓴다). 가득 차면 무시한다.</summary>
     public void AddRect(float _x, float _y, float _w, float _h, Color32 _c)
     {
-        if (QuadCapacity <= quadCount)
+        Prepare();
+
+        if (quadX.Length <= quadCount)
             return;
 
         quadX[quadCount] = _x;
@@ -81,7 +106,9 @@ public class HUD_PopupNav_RegionUnlockParticles : MaskableGraphic
     /// <summary>오버레이 픽셀 좌표 (_cx, _cy)를 중심으로 하는 _w x _h 칸을 (_cos, _sin) 회전(x 오른쪽·y 아래 좌표계)으로 추가한다. 가득 차면 무시한다.</summary>
     public void AddRotRect(float _cx, float _cy, float _w, float _h, float _cos, float _sin, Color32 _c)
     {
-        if (QuadCapacity <= quadCount)
+        Prepare();
+
+        if (quadX.Length <= quadCount)
             return;
 
         quadX[quadCount] = _cx;
@@ -274,6 +301,12 @@ public class HUD_PopupNav_RegionUnlockParticles : MaskableGraphic
     }
 
     //유니티 라이프사이클 이벤트 함수
+
+    protected override void Awake()
+    {
+        base.Awake();
+        Prepare();
+    }
 
     protected override void OnEnable()
     {
