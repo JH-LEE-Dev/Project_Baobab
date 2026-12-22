@@ -100,6 +100,10 @@ public class InputReader
     // 패드 Start(메뉴) 버튼은 ESC 메뉴 열기에 고정돼 있다. 다른 행동을 여기에 지정하면 누를 때마다 그 행동과 ESC 메뉴가 함께 열린다.
     private const string RESERVED_GAMEPAD_MENU_PATH = "<Gamepad>/start";
 
+    // 스틱은 이동·조준 전용이라 방향을 버튼처럼 지정할 수 없다. (StartRebind, RemoveStickDirectionOverrides)
+    private const string GAMEPAD_LEFT_STICK_PATH = "<Gamepad>/leftStick";
+    private const string GAMEPAD_RIGHT_STICK_PATH = "<Gamepad>/rightStick";
+
     private InputActionRebindingExtensions.RebindingOperation rebindOperation;
 
     private bool bPauseMove = false;
@@ -336,10 +340,9 @@ public class InputReader
     /// <summary>
     /// 리바인딩 대기 중 패드로 취소하는 경로입니다.
     ///
-    /// Input System의 WithCancelingThrough는 취소 경로를 하나만 받아서 ESC가 이미 차지하고 있습니다.
-    /// 그래서 패드 취소는 여기서 직접 감시합니다. 이게 없으면 패드만 쓰는 유저는 키 설정 창에서
-    /// 키 입력 대기 상태에 들어간 뒤 빠져나올 방법이 없습니다. (패드 입력은 위에서 제외되어 있어
-    /// 아무 버튼을 눌러도 리바인딩이 끝나지 않습니다)
+    /// 패드 취소(B)는 WithCancelingThrough에 맡기지 않고 여기서 직접 감시합니다(키보드 키를 기다리는 중에
+    /// 누른 B도 같습니다). WithCancelingThrough로 취소하면 Input System이 그 입력을 버려 B를 누르고 있다는 기록이
+    /// 남지 않습니다. 그러면 대기 창이 닫힌 뒤 스틱이 조금만 움직여도 B가 새로 눌린 것으로 잡혀 옵션 창까지 닫힙니다.
     /// </summary>
     private void UpdateGamepadRebindCancel()
     {
@@ -1354,15 +1357,12 @@ public class InputReader
     /// 현재 바인딩을 파일에 기록합니다.
     /// 중복된 키가 남아 있으면 저장하지 않고 false를 반환합니다.
     ///
-    /// 키 설정에는 "저장하지 않고 닫기"가 없습니다. 리바인딩과 기본값 초기화는 끝나는 즉시
-    /// 이 메서드로 확정됩니다(UI_Option.CommitKeyBindingsIfResolved). 옵션 창의 다른 항목처럼
-    /// '적용'을 기다리지 않는 것은, 컨트롤 탭에 '적용' 버튼이 없고 바뀐 키가 곧바로 행에
-    /// 표시되어 유저가 이미 확정된 것으로 읽기 때문입니다.
+    /// 리바인딩과 기본값 초기화는 메모리의 키만 바꿉니다. 옵션 창은 컨트롤 탭에서도 '적용'을 눌렀을 때
+    /// 이 메서드로 확정하고, 적용 없이 닫으면 창을 열 때(또는 마지막 적용 때) 적어 둔 키로 되돌립니다.
     ///
-    /// 그래서 편집 세션 스냅샷과 되돌리기(Discard)는 두지 않습니다. 예전에 있었지만 호출하는
-    /// 곳이 없어 옵션 창을 열 때마다 바인딩 전체를 직렬화하기만 했고, 키 설정이 취소 가능한
-    /// 것처럼 오해를 부르는 코드였습니다. 되돌리기가 필요해지면 저장 시점을 여기서 미루는 것부터
-    /// 다시 설계해야 합니다.
+    /// 적어 두기와 되돌리기는 UI_Option(CaptureKeyBindings · RevertKeyBindings)이 하며, 이 클래스의 비공개 함수
+    /// TryGetBindingTarget과 KeyBindingsChangedEvent를 이름으로 찾아(리플렉션) 씁니다. 두 이름을 바꾸면 되돌리기가 꺼져
+    /// 키가 바꾸는 즉시 저장되고, 겹친 키 맞바꾸기도 멈춰 겹친 상태에서는 저장이 막힙니다.
     /// </summary>
     public bool CommitEditSession()
     {
@@ -1376,8 +1376,11 @@ public class InputReader
     // 유저가 예전에 바꿔 둔 키가 모두 지워진다. 저장 전에 다시 읽어 합친다(RecoverUnreadableKeyBindingFile).
     private bool bKeyBindingFileUnreadable = false;
 
-    // 아직 파일에 기록하지 못한 키 변경이 있다(파일을 계속 못 읽어 보류했거나 쓰기에 실패). 다음 확정 · 종료 때 다시 시도한다.
-    private bool bKeyBindingSavePending = false;
+    // 아직 파일에 기록하지 못한 키 배치(파일을 계속 못 읽어 보류했거나 쓰기에 실패). 없으면 null. 다음 확정 · 종료 때 다시 시도한다.
+    // 종료 때의 키가 아니라 확정한 순간의 키를 들고 있는다. 그 뒤 옵션 창에서 바꾸기만 하고 적용하지 않은 키가 섞이지 않게 하기 위해서다.
+    private string pendingKeyBindingJson = null;
+    // 위 키 배치를 확정할 때의 bResetAllBindingsThisSession.
+    private bool bPendingKeyBindingResetAll = false;
 
     // 이번 실행에서 "전체 기본값으로"를 눌렀다. 이 경우 못 읽었던 파일의 예전 키를 되살리지 않는다.
     private bool bResetAllBindingsThisSession = false;
@@ -1388,18 +1391,35 @@ public class InputReader
     {
         if (true == bKeyBindingFileUnreadable && false == RecoverUnreadableKeyBindingFile())
         {
-            bKeyBindingSavePending = true;
+            HoldKeyBindings(actions.asset.SaveBindingOverridesAsJson());
             return;
         }
 
-        bKeyBindingSavePending = (false == KeyBindingRepository.Save(actions.asset.SaveBindingOverridesAsJson()));
+        WriteKeyBindings(actions.asset.SaveBindingOverridesAsJson());
     }
 
-    /// <summary>보류된 키 배치 저장이 있으면 다시 시도합니다. 종료 직전에 InputManager가 부릅니다.</summary>
+    private void WriteKeyBindings(string _json)
+    {
+        if (true == KeyBindingRepository.Save(_json)) pendingKeyBindingJson = null;
+        else HoldKeyBindings(_json);
+    }
+
+    private void HoldKeyBindings(string _json)
+    {
+        pendingKeyBindingJson = _json;
+        bPendingKeyBindingResetAll = bResetAllBindingsThisSession;
+    }
+
+    /// <summary>
+    /// 보류된 키 배치 저장이 있으면 다시 시도합니다. 종료 직전에 InputManager가 부릅니다.
+    /// 지금 키를 확정했던 키로 되돌린 뒤 저장하므로, 종료 때 말고는 부르면 안 됩니다.
+    /// </summary>
     public void RetryPendingKeyBindingSave()
     {
-        if (false == bKeyBindingSavePending || null == actions) return;
-        if (true == HasAnyConflict()) return;
+        if (null == pendingKeyBindingJson || null == actions) return;
+
+        actions.asset.LoadBindingOverridesFromJson(pendingKeyBindingJson);
+        bResetAllBindingsThisSession = bPendingKeyBindingResetAll;
 
         SaveKeyBindings();
     }
@@ -1433,6 +1453,7 @@ public class InputReader
         }
 
         actions.asset.LoadBindingOverridesFromJson(_fileJson);
+        RemoveStickDirectionOverrides();
         actions.asset.LoadBindingOverridesFromJson(_sessionJson, false);
 
         conflictProtectedBindingIds = _sessionBindingIds;
@@ -1482,22 +1503,23 @@ public class InputReader
 
         _inputAction.Disable();
 
-        string _cancelPath = (EInputDeviceType.Gamepad == _device) ? RESERVED_GAMEPAD_CANCEL_PATH : RESERVED_ESCAPE_PATH;
-
         InputActionRebindingExtensions.RebindingOperation _rebind = _inputAction.PerformInteractiveRebinding(_bindingIndex)
-            .WithCancelingThrough(_cancelPath)
+            // 패드의 취소(B)는 여기 넣지 않고 UpdateGamepadRebindCancel이 처리한다. (이유는 그 함수 주석)
+            .WithCancelingThrough(RESERVED_ESCAPE_PATH)
+
+            // 지정에 쓴 입력을 다른 액션에는 알리지 않되, 누르고 있다는 상태는 장치에 남긴다.
+            // 이 줄이 없으면 상태까지 버려져 isPressed가 false로 남는다. 그러면 UI가 버튼 떼기를 기다리지 못하고,
+            // 누른 채로 스틱이 조금만 움직여도 그 버튼이 새로 눌린 것으로 잡혀 뒤쪽 줄이나 탭이 눌린다.
+            .WithActionEventNotificationsBeingSuppressed()
 
             // 리바인딩 대상은 전부 버튼 계열이다. (키, 마우스 버튼, 패드 페이스 버튼·트리거·D-Pad는
             // 모두 Button 레이아웃을 기반으로 한다)
             //
             // 이 제한이 반드시 있어야 하는 이유: .inputactions의 이 액션들은 expectedControlType이
-            // 비어 있어서 PerformInteractiveRebinding이 스스로 후보를 좁히지 못한다. 그러면 스틱과
-            // 개별 축(leftStick, leftStick/x, leftStick/up …)은 물론 dpad 벡터까지 후보가 되고,
-            // UI를 스틱으로 조작하다 들어간 잔여 입력만으로 리바인딩이 눌러보기도 전에 끝나 버린다.
+            // 비어 있어서 PerformInteractiveRebinding이 스스로 후보를 좁히지 못한다. 그러면 스틱 전체와
+            // x·y축(leftStick, leftStick/x …), dpad 벡터까지 후보가 된다.
             //
-            // 경로 제외로 스틱만 골라 막는 방법은 권하지 않는다. 제외 경로에는 부분 와일드카드가
-            // 통하지 않아서("<Gamepad>/leftStick*" 같은 표기는 아무것도 매칭하지 않는다)
-            // 조용히 무효가 되고, 축이 하나 늘어난 장치가 나오면 다시 뚫린다.
+            // 스틱의 네 방향(leftStick/up …)은 Button이라 이 제한을 통과한다. 그쪽은 아래 패드 분기에서 경로로 막는다.
             .WithExpectedControlType("Button")
 
             // 시작 시점 대비 이만큼은 변해야 "눌렀다"로 인정한다.
@@ -1519,7 +1541,11 @@ public class InputReader
                 // 그 유저는 다음부터 리바인딩 대기에서 빠져나올 수단을 잃는다.
                 .WithControlsExcluding(RESERVED_GAMEPAD_CANCEL_PATH)
                 // Start는 ESC 메뉴 전용이라 새 바인딩으로 잡지 않는다(키보드 ESC가 취소 키라 잡히지 않는 것과 같은 자리).
-                .WithControlsExcluding(RESERVED_GAMEPAD_MENU_PATH);
+                .WithControlsExcluding(RESERVED_GAMEPAD_MENU_PATH)
+                // 스틱은 이동·조준 전용이다. 경로를 적으면 그 아래 네 방향까지 함께 빠진다.
+                // 스틱 누르기(L3·R3)는 leftStickPress·rightStickPress라는 다른 컨트롤이라 그대로 지정할 수 있다.
+                .WithControlsExcluding(GAMEPAD_LEFT_STICK_PATH)
+                .WithControlsExcluding(GAMEPAD_RIGHT_STICK_PATH);
         }
         else
         {
@@ -1699,10 +1725,46 @@ public class InputReader
 
         actions.asset.LoadBindingOverridesFromJson(_json);
 
-        if (true == ResolveLoadedBindingConflicts())
+        // 스틱 방향을 먼저 지운다. 기본값으로 돌아간 키가 다른 키와 겹치면 겹침 정리가 이어서 푼다.
+        bool _bChanged = RemoveStickDirectionOverrides();
+        _bChanged |= ResolveLoadedBindingConflicts();
+
+        if (true == _bChanged) WriteKeyBindings(actions.asset.SaveBindingOverridesAsJson());
+    }
+
+    /// <summary>
+    /// 예전에 패드 키로 잘못 지정된 스틱 방향(leftStick/up 등)을 지워 기본값으로 되돌립니다. 하나라도 지웠으면 true입니다.
+    /// 지금은 StartRebind가 막지만, 막기 전에 저장된 파일에는 남아 있을 수 있습니다.
+    /// 이동은 원래 스틱에 묶여 있고 패드에서 바꿀 수 없는 액션이라 건드리지 않습니다.
+    /// </summary>
+    private bool RemoveStickDirectionOverrides()
+    {
+        bool _bRemoved = false;
+
+        for (int i = 0; i < rebindableActions.Length; i++)
         {
-            bKeyBindingSavePending = (false == KeyBindingRepository.Save(actions.asset.SaveBindingOverridesAsJson()));
+            ERebindableAction _action = rebindableActions[i];
+            if (false == IsRebindable(_action, EInputDeviceType.Gamepad)) continue;
+            if (false == TryGetBindingTarget(_action, EInputDeviceType.Gamepad, out InputAction _inputAction, out int _bindingIndex)) continue;
+
+            string _overridePath = _inputAction.bindings[_bindingIndex].overridePath;
+            if (false == IsStickDirectionPath(_overridePath)) continue;
+
+            _inputAction.RemoveBindingOverride(_bindingIndex);
+            _bRemoved = true;
+
+            Debug.LogWarning($"[InputReader] 스틱 방향으로 저장된 패드 키를 기본값으로 되돌렸습니다: {_action} {_overridePath} -> {_inputAction.bindings[_bindingIndex].effectivePath}");
         }
+
+        return _bRemoved;
+    }
+
+    private static bool IsStickDirectionPath(string _path)
+    {
+        if (true == string.IsNullOrEmpty(_path)) return false;
+
+        return true == _path.StartsWith(GAMEPAD_LEFT_STICK_PATH + "/", StringComparison.OrdinalIgnoreCase)
+            || true == _path.StartsWith(GAMEPAD_RIGHT_STICK_PATH + "/", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

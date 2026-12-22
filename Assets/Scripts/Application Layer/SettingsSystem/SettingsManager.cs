@@ -120,9 +120,9 @@ public class SettingsManager : MonoBehaviour
     /// <summary>
     /// 아직 하위 시스템에 반영(적용)되지 않은 변경분이 있는지입니다.
     ///
-    /// isDirty("파일이 최신이 아님")와 반드시 분리해야 합니다. 볼륨·밝기처럼 조작 즉시
+    /// isDirty("파일이 최신이 아님")와 반드시 분리해야 합니다. 언어(팝업)·데이터 동의처럼 바로
     /// 저장되는 항목이 하나라도 있으면 그 Save()가 isDirty를 내려버리는데, CommitChanges가
-    /// 그 플래그로 할 일을 판단하면 "해상도를 바꾼 뒤 볼륨을 건드리고 적용을 누르면 화면이
+    /// 그 플래그로 할 일을 판단하면 "해상도를 바꾼 뒤 동의를 바꾸고 적용을 누르면 화면이
     /// 그대로"인 증상이 됩니다. 적용 여부와 저장 여부는 서로 독립이므로 플래그도 따로 둡니다.
     /// </summary>
     private bool isApplyPending = false;
@@ -238,12 +238,13 @@ public class SettingsManager : MonoBehaviour
         MarkDirty();
         ApplyLanguage();
 
-        // 언어는 '적용' 없이 즉시 반영되는 항목이므로 CycleLanguage와 동일하게 여기서 바로 기록한다.
-        // 이 저장이 없으면 유일한 호출부인 초기 설정 팝업에서, 뒤이어 동의를 저장하는 SetDataConsent에
-        // 언어까지 얹혀가는 암묵적 결합에 기대게 된다. 팝업에 취소 경로가 생기는 순간 조용히 깨진다.
+        // 초기 설정 팝업에는 '적용'이 없으므로 여기서 바로 기록한다. (옵션 창의 화살표는 저장하지 않는 CycleLanguage를 쓴다)
+        // 이 저장이 없으면 팝업에서, 뒤이어 동의를 저장하는 SetDataConsent에 언어까지 얹혀가는
+        // 암묵적 결합에 기대게 된다. 팝업에 취소 경로가 생기는 순간 조용히 깨진다.
         Save();
     }
 
+    /// <summary>옵션 창의 언어 화살표용입니다. 글자는 바로 바뀌지만 저장은 '적용'(CommitChanges)에서 합니다.</summary>
     public void CycleLanguage(int _delta)
     {
         EnsureLoaded();
@@ -255,13 +256,8 @@ public class SettingsManager : MonoBehaviour
         MarkDirty();
         ApplyLanguage();
 
-        // 언어는 적용 버튼 없이 즉시 반영되는 항목이라 여기서 바로 기록한다.
-        // CommitChanges를 쓰면 안 된다. 아직 적용을 누르지 않은 화면 변경분(해상도·창모드)까지
-        // 같이 적용되어, 언어만 바꿨는데 창 크기가 그 자리에서 튄다.
-        //
-        // Save()는 isDirty만 내리고 isApplyPending은 건드리지 않으므로, 여기서 저장해도
-        // 아직 적용을 누르지 않은 다른 변경분의 "미적용" 표시는 그대로 남는다.
-        Save();
+        // 여기서 저장하지 않는다. Save()는 설정 전체를 쓰므로, 아직 적용을 누르지 않은 해상도·음량까지
+        // 파일에 남아 그사이 비정상 종료되면 다음 실행이 그 값으로 켜진다.
     }
 
     /// <summary>데이터 수집 동의 상태입니다. (NotAsked = 아직 묻지 않음)</summary>
@@ -609,7 +605,7 @@ public class SettingsManager : MonoBehaviour
 
     /// <summary>
     /// 볼륨을 조작하는 즉시 소리에 반영합니다. (슬라이더를 드래그하는 동안 실시간 피드백용)
-    /// 저장은 하지 않으므로 CommitChanges와 별개이며, 창을 닫을 때 한 번 더 적용/저장됩니다.
+    /// 저장은 '적용'(CommitChanges)에서 하고, 적용 없이 닫으면 옵션 창이 원래 값으로 되돌립니다.
     /// </summary>
     public void ApplyAudioSettingsLive()
     {
@@ -619,7 +615,7 @@ public class SettingsManager : MonoBehaviour
 
     /// <summary>
     /// 색수차·명도·채도를 조작하는 즉시 화면에 반영합니다. (슬라이더를 드래그하는 동안 실시간 피드백용)
-    /// 저장은 하지 않으므로 CommitChanges와 별개이며, 창을 닫을 때 한 번 더 적용/저장됩니다.
+    /// 저장은 '적용'(CommitChanges)에서 하고, 적용 없이 닫으면 옵션 창이 원래 값으로 되돌립니다.
     /// </summary>
     public void ApplyGraphicsSettingsLive()
     {
@@ -629,7 +625,7 @@ public class SettingsManager : MonoBehaviour
 
     /// <summary>
     /// 패드 아이콘 표기를 바꾸는 즉시 화면에 반영합니다. (옵션 창에서 선택하는 동안의 실시간 피드백용)
-    /// 저장은 하지 않으므로 CommitChanges와 별개이며, 창을 닫을 때 한 번 더 적용/저장됩니다.
+    /// 저장은 '적용'(CommitChanges)에서 하고, 적용 없이 닫으면 옵션 창이 원래 값으로 되돌립니다.
     /// </summary>
     public void ApplyInputSettingsLive()
     {
@@ -660,30 +656,11 @@ public class SettingsManager : MonoBehaviour
 
     // 실제 적용 및 저장
     /// <summary>
-    /// 현재 설정값을 엔진에 실제로 반영합니다. (옵션 창을 닫을 때 호출)
-    /// </summary>
-    public void ApplySettings()
-    {
-        EnsureLoaded();
-        ApplyDisplaySettings();
-
-        // 방금 전부 적용했으므로 미적용 표시를 내린다. 이걸 내리지 않으면 이후 CommitChanges가
-        // 볼륨만 바꾼 경우에도 화면을 다시 적용해 창 크기가 튄다.
-        isDisplayDirty = false;
-        isApplyPending = false;
-
-        // 하위 시스템이 자기 몫을 가져가도록 알린다. (구독자가 없으면 아무 일도 일어나지 않음)
-        OnAudioSettingsAppliedEvent?.Invoke(current);
-        OnGraphicsSettingsAppliedEvent?.Invoke(current);
-        OnInputSettingsAppliedEvent?.Invoke(current);
-    }
-
-    /// <summary>
     /// 화면(해상도·창모드·FPS)은 건드리지 않고, 하위 시스템에만 현재 값을 다시 알립니다.
     ///
     /// 옵션 창을 닫으며 실시간 미리보기(밝기·크로스헤어·패드 감도 등)를 원래 값으로 되돌릴 때처럼
     /// "값은 다시 반영해야 하지만 화면은 그대로여야 하는" 경우를 위한 경로입니다.
-    /// ApplySettings를 쓰면 화면이 바뀐 게 없어도 Screen.SetResolution까지 실행됩니다.
+    /// 해상도·창 모드는 '적용'을 눌러야 화면에 걸리므로, 적용 없이 닫을 때는 되돌릴 화면이 없습니다.
     /// </summary>
     public void ApplyNonDisplaySettings()
     {
@@ -696,13 +673,11 @@ public class SettingsManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 유저가 값을 바꾼 경우에만 적용하고 저장합니다. (옵션 창을 닫을 때 호출)
-    /// 바꾼 게 없으면 아무 일도 하지 않으므로, 창을 열었다 닫기만 해서
-    /// 화면 해상도가 임의로 바뀌는 일이 없습니다.
+    /// 유저가 값을 바꾼 경우에만 적용하고 저장합니다. (옵션 창의 '적용')
     ///
     /// 판단 기준은 isDirty("파일이 최신이 아님")가 아니라 isApplyPending("아직 적용되지 않음")이다.
-    /// 볼륨·밝기 슬라이더는 조작 즉시 Save()까지 하므로, isDirty를 보면 "해상도를 바꾼 뒤
-    /// 볼륨을 만지고 적용을 누르면 화면이 그대로"인 증상이 된다.
+    /// 데이터 동의는 '적용' 안에서 이 함수보다 먼저 Save()까지 하므로, isDirty를 보면 "해상도와 동의를 함께 바꾸고
+    /// 적용을 누르면 화면이 그대로"인 증상이 된다.
     /// </summary>
     public void CommitChanges()
     {
@@ -710,18 +685,18 @@ public class SettingsManager : MonoBehaviour
 
         EnsureLoaded();
 
-        // 화면 항목을 실제로 건드린 경우에만 해상도·프레임레이트를 다시 적용한다.
+        // 화면 항목을 건드린 경우에만, 그중 실제로 달라진 것만 다시 적용한다.
         // 볼륨만 조정했는데 창 크기가 바뀌는 일을 막기 위한 구분이다.
         if (true == isDisplayDirty)
         {
-            ApplyDisplaySettings();
+            ApplyChangedDisplaySettings();
             isDisplayDirty = false;
         }
 
         // 화면 항목이 아니라 위에서 빠질 수 있으므로 따로 반영한다. (값이 같으면 아무것도 하지 않는다)
         ApplyConfineCursorSetting();
 
-        // 세 계열을 모두 알린다. ApplySettings/ApplyNonDisplaySettings와 통지 범위가 달라지면
+        // 세 계열을 모두 알린다. ApplyNonDisplaySettings와 통지 범위가 달라지면
         // "적용을 눌렀는데 이 항목만 반영이 안 된다"는 경로가 생긴다.
         OnAudioSettingsAppliedEvent?.Invoke(current);
         OnGraphicsSettingsAppliedEvent?.Invoke(current);
@@ -747,6 +722,35 @@ public class SettingsManager : MonoBehaviour
         ApplyConfineCursorSetting();
     }
 
+    /// <summary>
+    /// 화면 항목 중 마지막으로 건 값과 달라진 것만 적용합니다. (CommitChanges 전용)
+    ///
+    /// isDisplayDirty는 "건드린 적 있음"일 뿐이라 원래 값으로 되돌려도 내려가지 않습니다. 그대로 전부 다시 걸면
+    /// 창 모드를 바꿨다 되돌린 뒤 음량만 적용해도 Screen.SetResolution이 실행됩니다.
+    ///
+    /// 반대로 값 비교만으로 판단해서도 안 됩니다. 못 읽었던 설정 파일을 되찾은 경우(RecoverUnreadableFileBeforeSave)에는
+    /// current와 화면이 일부러 어긋나 있고, 그 화면은 다음 실행에 반영하기로 되어 있습니다.
+    /// </summary>
+    private void ApplyChangedDisplaySettings()
+    {
+        Application.runInBackground = (EOnOff.Off == current.pauseOnUnfocus);
+
+        // 전체화면끼리는 해상도 값이 화면에 영향을 주지 않는다.
+        bool _bothFullscreen = (EWindowMode.Fullscreen == appliedWindowMode) && (EWindowMode.Fullscreen == current.windowMode);
+        bool _screenMatches = (appliedWindowMode == current.windowMode)
+            && (true == _bothFullscreen || appliedResolution == current.resolution);
+
+        if (true == bScreenApplied && true == _screenMatches)
+        {
+            // 화면은 걸지 않아도 확정한 해상도는 맞춰 둔다. 옵션 창을 연 채 Alt+Enter로 창 모드가 되면 이 값으로 창을 연다.
+            appliedResolution = current.resolution;
+            return;
+        }
+
+        ApplyScreen();
+        ApplyFrameRate();
+    }
+
     // 창 모드 커서 가두기
 
     // '적용'으로 반영된 값. current는 옵션 창에서 고르기만 한 값일 수 있어 따로 둔다.
@@ -758,7 +762,7 @@ public class SettingsManager : MonoBehaviour
 
     /// <summary>
     /// 지금 설정값의 창 모드 커서 가두기를 반영합니다. 화면 항목이 아니라서 적용 경로 세 곳이 모두 부릅니다.
-    /// (ApplyDisplaySettings - 부팅·ApplySettings, CommitChanges - '적용', ApplyNonDisplaySettings - 옵션 창 되돌리기)
+    /// (ApplyDisplaySettings - 부팅, CommitChanges - '적용', ApplyNonDisplaySettings - 옵션 창 되돌리기)
     /// </summary>
     private void ApplyConfineCursorSetting()
     {
@@ -986,7 +990,7 @@ public class SettingsManager : MonoBehaviour
         return DisplayUtil.GetMainDisplayRefreshRate();
     }
 
-    /// <summary>언어는 예외적으로 선택 즉시 반영됩니다.</summary>
+    /// <summary>언어는 예외적으로 선택 즉시 화면에 반영됩니다. (저장은 부르는 쪽이 정합니다)</summary>
     private void ApplyLanguage()
     {
         ApplyLanguageToLocalization();
@@ -1158,7 +1162,7 @@ public class SettingsManager : MonoBehaviour
     /// JSON 직렬화 + 임시 파일 쓰기 + File.Replace가 돌아 프레임이 끊긴다.
     ///
     /// 미뤄둔 사이에 게임이 죽어도 값을 잃지 않는다. isDirty가 그대로 서 있어서
-    /// OnApplicationQuit의 Save()가 기록하고, 옵션 창을 닫을 때의 CommitChanges도 마찬가지다.
+    /// OnApplicationQuit의 Save()가 기록하고, '적용'의 CommitChanges도 마찬가지다.
     /// </summary>
     public void SaveDeferred()
     {

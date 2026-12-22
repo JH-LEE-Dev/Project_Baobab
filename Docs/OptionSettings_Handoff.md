@@ -2,7 +2,9 @@
 
 작성일 2026-12-22 · 브랜치 SW-Branch · Unity 6000.4.10f1
 
-옵션 화면 전수 조사에서 찾은 문제 중 Application Layer에서 고쳐야 하는 7건이다. 코드는 고치지 않았다. A1과 A7을 먼저 고치는 것이 좋다. 둘 다 `StartRebind` 한 곳이다.
+옵션 화면 전수 조사에서 찾은 문제 중 Application Layer에서 고쳐야 하는 7건이다.
+
+> **2026-12-22 7건 모두 고쳤다.** 아래 본문은 고치기 전 상태를 적은 기록이다. 제안과 다르게 고친 곳은 맨 아래 [처리 결과](#처리-결과)에 있다.
 
 경로는 `Assets/Scripts/Application Layer/` 아래다.
 
@@ -112,3 +114,19 @@ UI는 지정한 버튼을 뗄 때까지 대기 창을 남겨 뒤쪽 줄이 눌�
 ```
 
 모의 시험은 이 줄 대신 시험 코드에서 가로챈 표시를 지워 같은 조건을 만든 것이다. 줄을 넣은 뒤 패드와 마우스로 다시 확인해야 한다. 대기 중에는 UI가 뒤쪽 이동·탭 전환·클릭을 막지만, 옵션 밖의 게임 동작이 같은 입력에 반응하지 않는지도 봐야 한다.
+
+## 처리 결과
+
+| 번호 | 고친 방법 | 제안과 다른 점 |
+|---|---|---|
+| A1 | 스틱 두 개를 지정 대상에서 뺐다. 이미 저장된 스틱 방향은 `RemoveStickDirectionOverrides`가 지운다 | 파일을 다시 읽어 합칠 때(`RecoverUnreadableKeyBindingFile`)도 지운다 |
+| A2 | `ApplyChangedDisplaySettings`가 마지막으로 건 값과 달라진 것만 건다 | `isDisplayDirty`는 남겼다. 비교만 하면, 못 읽었던 설정 파일을 되찾은 뒤 볼륨만 적용해도 창 모드가 바뀐다 |
+| A3 | `RestoreSnapshot`이 `ApplyNonDisplaySettings`만 부른다 | 부르는 곳이 없어진 `ApplySettings`는 지웠다 |
+| A4 | `CycleLanguage`가 저장하지 않는다 | 첫 실행 팝업은 `SetLanguage`를 쓰므로 그쪽 저장은 그대로 둔다 |
+| A5 | 저장하려던 키(JSON)를 보관했다가 종료 때 그 키를 쓴다 | 없음 |
+| A6 | 주석과 가이드를 지금 동작에 맞췄다 | 가이드의 기본 키 표도 고쳤다 |
+| A7 | `StartRebind`에 `.WithActionEventNotificationsBeingSuppressed()`를 넣었다 | 가로채기를 끄는 대신, 누른 상태는 남기고 다른 동작에 알리는 것만 막는다 |
+
+B로 입력 대기를 취소할 때도 A7과 같은 문제가 있어 함께 고쳤다. 취소를 `WithCancelingThrough`에 맡기면 B를 누르고 있다는 기록이 남지 않아, 대기 창이 닫힌 뒤 스틱이 조금만 움직여도 B가 새로 눌린 것으로 잡힌다. 패드의 B는 이제 `UpdateGamepadRebindCancel`과 `OnUICancel`이 처리한다.
+
+`TryGetBindingTarget`과 `KeyBindingsChangedEvent`는 이름을 그대로 두었고, UI의 리플렉션도 그대로다.

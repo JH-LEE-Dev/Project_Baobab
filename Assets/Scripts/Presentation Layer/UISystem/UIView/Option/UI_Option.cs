@@ -1183,8 +1183,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         PlayUnsavedWarningClickSound();
         ResetWarningDefaultButton();
 
-        // 되돌리기는 ForceHide 안의 RestoreSnapshot이 담당한다. 여기서 한 번 더 부르면
-        // 같은 프레임에 Screen.SetResolution이 두 번 실행된다.
+        // 되돌리기는 ForceHide 안의 RestoreSnapshot이 담당한다.
         // 패널은 곧바로 비활성화되고 UI 갱신은 다음 Show가 처음부터 다시 하므로
         // 여기서의 RefreshAllUIFromSettings도 필요 없다.
         // 닫는 소리는 경고 팝업이 자체적으로 재생하므로 여기서는 끈다.
@@ -2743,8 +2742,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     }
 
     // 명시적 델리게이트 바인딩 메서드들 (GC 할당 방지)
-    // CycleLanguage가 적용과 저장까지 직접 처리한다. 여기서 CommitChanges를 부르면
-    // 아직 적용을 누르지 않은 해상도·창모드 변경분까지 같이 확정되어 화면이 튄다.
+    // CycleLanguage는 글자만 바로 바꾸고 저장은 하지 않는다.
     // 언어도 적용 대상이라, 적용하지 않고 닫으면 원래 언어로 되돌린다.
     private void OnLanguageLeft() { settings.CycleLanguage(-1); UpdateApplyButtonState(); }
     private void OnLanguageRight() { settings.CycleLanguage(1); UpdateApplyButtonState(); }
@@ -3809,14 +3807,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
     {
         if (null == settings) return;
 
-        // 화면 항목이 실제로 달라졌는지 되돌리기 전에 먼저 판정해 둔다. 아래 while 루프가
-        // 값을 스냅샷과 같게 만들어버리므로, 그 뒤에는 비교해도 항상 "같음"이 나온다.
-        // 전체화면끼리는 해상도 값이 화면에 영향을 주지 않으므로 Equals와 같은 기준으로 무시한다.
         SettingsData _before = settings.Current;
-        bool _bothFullscreen = (EWindowMode.Fullscreen == _before.windowMode)
-            && (EWindowMode.Fullscreen == _snapshot.windowMode);
-        bool _displayChanged = (_before.windowMode != _snapshot.windowMode)
-            || (false == _bothFullscreen && _before.resolution != _snapshot.resolution);
 
         // 값 지정 함수는 같은 값이어도 '바뀜'으로 표시하므로 실제로 다를 때만 부른다. (닫기만 했는데 파일을 쓰지 않게)
         if (_before.cameraShake != _snapshot.cameraShake) settings.SetCameraShake(_snapshot.cameraShake);
@@ -3863,20 +3854,12 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         if (false == isClosing && null != confineCursorSelector) confineCursorSelector.UpdateValue(GetOnOffText(_snapshot.confineCursorInWindow));
 
         // 옵션 창의 해상도·창모드 셀렉터는 실시간 적용이 아니라 값만 바꾼다. 즉 화면은 애초에
-        // 바뀐 적이 없으므로, 화면 항목을 건드리지 않았다면 되돌릴 것도 없다. 그런데도
-        // ApplySettings를 부르면 창을 열었다 닫기만 해도 Screen.SetResolution이 실행된다.
-        if (true == _displayChanged)
-        {
-            settings.ApplySettings();
-        }
-        else
-        {
-            settings.ApplyNonDisplaySettings();
-        }
+        // 바뀐 적이 없으므로 화면은 다시 걸지 않는다.
+        settings.ApplyNonDisplaySettings();
 
         Application.runInBackground = (EOnOff.Off == _snapshot.pauseOnUnfocus);
 
-        // 언어는 바꾸는 순간 설정 전체가 파일에 쓰이므로, 다른 값을 모두 되돌린 뒤 마지막에 되돌린다.
+        // SetLanguage는 설정 전체를 파일에 쓰므로, 다른 값을 모두 되돌린 뒤 마지막에 되돌린다.
         // 닫는 중이면 글자가 바뀌는 것이 보이므로 창을 끈 뒤(FinishRevert)에 되돌린다.
         if (_before.language != _snapshot.language)
         {
@@ -3884,8 +3867,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
             else settings.SetLanguage(_snapshot.language);
         }
 
-        // 언어·데이터 동의를 바꾸며 적용하지 않은 값이 파일에 섞였을 수 있어 되돌린 값으로 다시 쓴다. (바뀐 게 없으면 쓰지 않는다)
-        settings.Save();
+        // 되돌린 값을 기록한다. (바뀐 게 없으면 쓰지 않는다)
+        // 언어 되돌리기를 미뤘으면 적용하지 않은 언어가 파일에 들어가지 않게 FinishRevert에서 쓴다.
+        if (false == isLanguageRevertPending) settings.Save();
     }
 
     private Action cachedRevertApplyTargetsForQuit;
@@ -3919,7 +3903,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         settings.SetBgmVolume(savedSnapshot.bgmVolume);
         settings.SetSfxVolume(savedSnapshot.sfxVolume);
 
-        // 언어는 바꾸는 순간 파일에 쓰이므로 마지막에 되돌린다.
+        // SetLanguage는 설정 전체를 파일에 쓰므로 마지막에 되돌린다.
         settings.SetLanguage(savedSnapshot.language);
     }
 
