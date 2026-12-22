@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Project_Baobab.Presentation.EnvironmentSystem;
@@ -43,7 +44,7 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
     private float quakeStrikeRadius;
     private bool bQuakeHitStop = true;
     private float quakeFlashScale = 1f;
-    // 지금 지진이 새 게임+ 과열 지진인지(푸른 불꽃 연출). 일반 모드는 과열 지진 이전의 용암빛 지진이다. 지진을 시작할 때 정한다.
+    // 지금 지진이 새 게임+ 과열 지진인지(푸른 불꽃 연출). 일반 모드는 용암빛이고, 씨앗 지진이면 틈 불길도 없다(_bCrackFlame). 지진을 시작할 때 정한다.
     private bool bQuakeOverheat;
     // 흙먼지·파편·잔돌 낙하(QuakeDebrisEffect). 물결이 퍼지기 시작할 때 함께 시작한다.
     private readonly QuakeDebrisEffect quakeDebris = new QuakeDebrisEffect();
@@ -254,7 +255,7 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
     /// 칸마다 윗면 테두리가 드러난다. 카메라 흔들림·진동이 함께 나간다. 실제 지형·판정은 바뀌지 않는다(QuakeTileRipple).
     /// 던전 맵이 깔려 있지 않거나 화면에 바닥이 없으면 아무것도 하지 않고 false. 이미 도는 물결은 끊고 새로 시작한다.
     /// </summary>
-    public bool PlayQuakeRipple(Vector3 _center, float _strikeRadius = 0f, bool _bReachIsStrike = false, bool _bHitStop = true, float _flashScale = 1f)
+    public bool PlayQuakeRipple(Vector3 _center, float _strikeRadius = 0f, bool _bReachIsStrike = false, bool _bHitStop = true, float _flashScale = 1f, bool _bCrackFlame = true)
     {
         if (false == bDungeonMapActive) return false;
 
@@ -274,7 +275,7 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
         // 앞의 지진 연출(전조 어두워짐·여진·왜곡·흙먼지)이 남아 있으면 끊고 새로 시작한다.
         StopQuakeEffects();
         bQuakeOverheat = NewGamePlusMode.IsActive;
-        quakeRipple.SetOverheat(bQuakeOverheat);
+        quakeRipple.SetOverheat(bQuakeOverheat, _bCrackFlame);
         quakeCharge.SetOverheat(bQuakeOverheat);
         if (false == quakeRipple.Begin(grid, quakeFloorLayers, quakeWaterLayers, quakeShoreLayers, _center, viewRect, _strikeRadius, _bReachIsStrike)) return false;
 
@@ -290,7 +291,7 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
     /// 지진 바닥 물결의 첫 준비를 _center 둘레(화면 크기 영역)에서 숨긴 채 한 번 돌려 둔다(QuakeTileRipple.Prewarm).
     /// 화면이 가려진 원정 시작 시점에 부른다. 화면·게임 상태는 바뀌지 않는다. 던전 맵이 없거나 지진 물결이 돌고 있으면 아무것도 하지 않는다.
     /// </summary>
-    public void PrewarmQuakeRipple(Vector3 _center)
+    public void PrewarmQuakeRipple(Vector3 _center, bool _bCrackFlame = true)
     {
         if (false == bDungeonMapActive || quakeRipple.IsBusy) return;
 
@@ -305,8 +306,17 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
         float halfWidth = halfHeight * camera.aspect;
         _center.z = 0f;
         Rect viewRect = new Rect(_center.x - halfWidth, _center.y - halfHeight, halfWidth * 2f, halfHeight * 2f);
-        quakeRipple.SetOverheat(NewGamePlusMode.IsActive);
+        quakeRipple.SetOverheat(NewGamePlusMode.IsActive, _bCrackFlame);
         quakeRipple.Prewarm(quakeFloorLayers[0].layoutGrid, quakeFloorLayers, quakeWaterLayers, quakeShoreLayers, _center, viewRect);
+        StartCoroutine(EndQuakeGlowWarmDraw());
+    }
+
+    // 틈 빛 셰이더 미리 그리기를 적어도 한 프레임은 온전히 그리게 둔 뒤 지운다(이번 프레임은 이미 그리기가 지났을 수 있다).
+    private IEnumerator EndQuakeGlowWarmDraw()
+    {
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        quakeRipple.EndGlowWarmDraw();
     }
 
     private void PlayQuakeFeedback()
@@ -358,6 +368,8 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
         // 지진 도중 꺼지면(씬 정리·에디터 플레이 종료) 물결을 끝낸다. 꺼진 동안 Tick이 돌지 않아 물체 출렁임(그리기 콜백)만 남고,
         // 나무 셰이더 전역값이 남으면 다음 씬·편집 화면의 나무가 계속 떤다. 물결이 없던 때도 전역값은 끈다.
         StopQuakeEffects();
+        // 꺼지면 코루틴도 멈추므로 미리 그리던 네모를 여기서 지운다.
+        quakeRipple.EndGlowWarmDraw();
         QuakeTileRipple.ClearTreeShake();
     }
 

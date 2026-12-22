@@ -103,6 +103,7 @@ public class Boomerang : MonoBehaviour
     private float orbitTurns;
     private float orbitSecondsPerTurn;
     private float orbitTimer;
+    private NGPlusBoomerangTeleportFollow ngPlusTeleportFollow; // 텔레포트 뒤 있던 자리에서 날아와 궤도를 되찾기. 부메랑+에서만 쓴다
     private NGPlusBoomerangContact ngPlusContact; // 닿는 순간 1회 타격 판정. LaunchOrbit에서만 만든다(일반 모드는 늘 null)
 
     // 발사자(Character)가 기록해 두는 추적 문맥. 완료 콜백(Action<Boomerang>)에서 클로저 없이 읽는다.
@@ -357,6 +358,7 @@ public class Boomerang : MonoBehaviour
         orbitSecondsPerTurn = Mathf.Max(0.05f, _secondsPerTurn);
         orbitTimer = 0f;
         phase = Phase.Orbit;
+        ngPlusTeleportFollow.Reset(_center);
         ngPlusContact = NGPlusBoomerangContact.Begin(ngPlusContact, _center.position, hitRadius, targetLayer.value, damage,
             bCriticalEnabled, criticalChance, criticalDamageMul, finalAttackHealthRatio, burnStat, overheatSource, bPlayHaptic, GetHashCode());
     }
@@ -372,6 +374,7 @@ public class Boomerang : MonoBehaviour
         }
 
         orbitTimer += Time.deltaTime;
+        orbitTimer = ngPlusTeleportFollow.Step(orbitTimer, orbitTurns * orbitSecondsPerTurn - catchJuiceDuration, Time.deltaTime);
         orbitTimer = NGPlusBoomerangOrbit.WrapInfiniteTimer(orbitTimer, orbitTurns, orbitSecondsPerTurn);
         float turnPos = orbitTimer / orbitSecondsPerTurn;
         if (turnPos >= orbitTurns)
@@ -381,6 +384,7 @@ public class Boomerang : MonoBehaviour
         }
 
         transform.position = orbitCenter.position + GetOrbitOffset(turnPos);
+        ngPlusTeleportFollow.Apply(transform);
         ngPlusContact.Tick(transform.position);
     }
 

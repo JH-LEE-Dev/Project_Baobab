@@ -29,6 +29,8 @@ public static class NGPlusTuning
     // 바퀴 진행(0~turns) 중 나갈 때·들어올 때 반지름이 변하는 구간.
     public const float BoomerangOrbitOutTurns = 0.5f;
     public const float BoomerangOrbitInTurns = 0.25f;
+    // 텔레포트하면 부메랑은 있던 자리에 남았다가 궤도로 날아온다. 그때 따라잡는 데 드는 시간(SmoothDamp 기준, 실제로는 약 3배에 거의 다 온다).
+    public const float BoomerangOrbitCatchUpTime = 0.2f;
 
     // ── 벌목 로봇+ (관통 투사체 · 감전 파동) ──
     public const float RobotBoltSpeed = 48f; // 투사체 속도(월드/초) - 화면 끝까지 0.3초 안팎
@@ -36,4 +38,20 @@ public static class NGPlusTuning
     public const float RobotBoltEdgePadding = 0.25f; // 화면 끝까지 거리에서 뺄 여유
     public const float RobotPulseIsoRadius = 1.1f; // 감전 파동 기본 반지름(등각 거리)
     public const float RobotPulseOverheatPerLevel = 0.01f; // 과열: 파동 범위 x (1 + 과열 x 값)
+
+    // ── 텔레포트 (바람개비 전리품 - 숲과 마을에서 대시를 대신한다) ──
+    // 횟수·충전 시간은 본편 대시 값(Character 프리팹)을 그대로 쓴다. 거리는 대시와 같은 칸 기준(그리드 축 한 칸).
+    public const float TeleportTilesTier1 = 3f;
+    public const float TeleportTilesTier2 = 4f;
+    public const float TeleportTilesTier3 = 5f;
+    // 도착점이 막혔을 때 장애물 너머로 더 밀어 주는 최대 거리(칸)
+    public const float TeleportOverreachTiles = 2f;
+    // 너머에도 자리가 없어 물러날 때 이보다 가까우면 발동하지 않는다(칸)
+    public const float TeleportMinTiles = 1f;
+    public const float TeleportSearchStepTiles = 0.05f;
+    // 몸이 꽃잎으로 흩어져 보이지 않는 시간(초)
+    public const float TeleportHideDuration = 0.12f;
+    // 텔레포트하면 드론은 있던 자리에서 날아온다. 따라잡는 데 드는 시간(SmoothDamp 기준, 약 3배에 거의 다 온다)과 드론마다 늦게 출발하는 최대 시간.
+    public const float DroneTeleportCatchUpTime = 0.2f;
+    public const float DroneTeleportStaggerMax = 0.1f;
 }

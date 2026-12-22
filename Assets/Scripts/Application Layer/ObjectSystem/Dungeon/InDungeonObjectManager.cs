@@ -275,8 +275,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // "4-2"(MagmaForest_2) 이후 모든 숲에서 구제 보장.
     // 효과: 불씨를 주울 때마다 지진 게이지가 차고, 가득 차면 캐릭터 자리에서 지진이 일어난다. 바닥 물결(EnvironmentSystem의
     // 지진 물결 연출)의 앞머리가 지나가는 순서대로 화면 전체(기준 화면 1920×1080 크기) 나무에 피해를 준다(QuakeRoutine).
-    // 일반 모드는 과열 지진 이전의 지진(용암빛 연출, 용암 숲에서는 앞머리를 따라 용암 분출)이고, 새 게임+에서만 "과열 지진"이라
-    // 맞은 나무에 과열 화상이 걸리고 연출이 과열 3단계와 같은 푸른 불꽃 색이다(용암 분출 없음). 프레스티지 레벨에 따라
+    // 나무 지진(III)의 연출 구성은 본편과 새 게임+가 같고 색만 다르다(본편 용암빛, 새 게임+ 과열 3단계와 같은 푸른 불꽃).
+    // 본편 씨앗 지진(I)은 틈에서 솟는 불길이 없고, 용암 숲에서는 앞머리를 따라 용암이 분출한다. 새 게임+에서만 "과열 지진"이라
+    // 맞은 나무에 과열 화상이 걸린다. 프레스티지 레벨에 따라
     // I(씨앗) → III(나무)로 성장하고(꽃 단계 없음), 효과는 다음 숲 방문부터 적용된다(obsidianCharmTierThisRun).
     public bool bHasAcquiredObsidianCharm { get; set; }
     private bool bObsidianCharmSpawnedThisRun;
@@ -3727,7 +3728,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     {
         if (0 >= obsidianCharmTierThisRun) return;
 
-        environmentProvider.PrewarmQuakeRipple(GetPlayerStartPos());
+        environmentProvider.PrewarmQuakeRipple(GetPlayerStartPos(), HasQuakeCrackFlame(obsidianCharmTierThisRun));
     }
 
     private float GetSporeBigExplosionChance(int _tier)
@@ -4258,7 +4259,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
         int version = quakeVersion;
         // 새 게임+면 과열 지진(맞은 나무 과열 화상, 푸른 불꽃 연출 - 연출 색은 EnvironmentSystem이 같은 판정으로 고른다),
-        // 일반 모드면 과열 지진 이전의 지진(화상 없음, 용암빛 연출, 용암 숲 용암 분출)이다.
+        // 일반 모드면 용암빛으로 내고 화상은 없다(씨앗 지진은 틈 불길 없음 - HasQuakeCrackFlame, 용암 숲에서는 용암 분출).
         bool bOverheatQuake = NewGamePlusMode.IsActive;
 
         bool bScreenWide = 3 == _tier;
@@ -4292,7 +4293,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // 피해 범위를 넘겨 그 안이 크게 출렁이고 나무가 크게 떨게 한다(물결 앞머리와 피해가 같은 거리 공식).
         // III: 가장 먼 모서리 거리를 넘겨 화면 전체가 출렁인다. I: 물결·나무 떨림이 피해 범위 끝에서 멈춘다(범위 밖은 출렁이지 않는다).
         // 히트스톱은 III(나무)만 건다. 섬광 세기는 단계별 배율(quakeTier3FlashScale / quakeTier1FlashScale)로 낸다.
-        environmentProvider.PlayQuakeRipple(origin, range, false == bScreenWide, bScreenWide, bScreenWide ? quakeTier3FlashScale : quakeTier1FlashScale);
+        environmentProvider.PlayQuakeRipple(origin, range, false == bScreenWide, bScreenWide, bScreenWide ? quakeTier3FlashScale : quakeTier1FlashScale, HasQuakeCrackFlame(_tier));
         float frontSpeed = environmentProvider.QuakeRippleFrontSpeed;
 
         // 연출은 몇 프레임 준비(복제층 옮겨 쓰기)하고 전조(약 0.35초 땅 떨림)를 거친 뒤에 퍼지기 시작한다. 피해도 그때까지 기다려 앞머리와 함께 간다.
@@ -4309,9 +4310,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // 앞머리가 이미 지나간 거리. 이 안쪽 나무는 이미 맞았다(음수면 아직 아무도 안 맞았다).
         float reached = -1f;
 
-        // [일반 모드 지진] 용암 숲(4스테이지)이면 앞머리가 지나가는 바닥 몇 곳에서 용암이 터져 오른다(연출만, 피해 없음).
-        List<Vector3> eruptions = false == bOverheatQuake && MapType.MagmaForest == currentMapType && null != inDungeonVFXManager
-            ? PickQuakeEruptionPoints(origin, strikeRect, bScreenWide ? float.PositiveInfinity : range)
+        // [본편 씨앗 지진] 용암 숲(4스테이지)이면 앞머리가 지나가는 바닥 몇 곳에서 용암이 터져 오른다(연출만, 피해 없음).
+        List<Vector3> eruptions = false == bScreenWide && false == bOverheatQuake && MapType.MagmaForest == currentMapType && null != inDungeonVFXManager
+            ? PickQuakeEruptionPoints(origin, strikeRect, range)
             : null;
         int nextEruption = 0;
 
@@ -4342,7 +4343,10 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
     }
 
-    // [일반 모드 지진] 용암 분출 개수와, 진원에서 이 바닥 평면 거리 안쪽은 고르지 않는 거리(캐릭터 발밑에서 터지지 않게).
+    // 이 단계의 지진이 틈에서 솟는 불길을 쓰는지. 본편 씨앗 지진(I)만 쓰지 않는다.
+    private static bool HasQuakeCrackFlame(int _tier) => 3 == _tier || NewGamePlusMode.IsActive;
+
+    // [본편 씨앗 지진(I)] 용암 분출 개수와, 진원에서 이 바닥 평면 거리 안쪽은 고르지 않는 거리(캐릭터 발밑에서 터지지 않게).
     private const int QuakeEruptionCount = 12;
     private const float QuakeEruptionMinDistance = 2f;
     private const int QuakeEruptionTries = 4;
@@ -4363,7 +4367,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     {
         List<Vector3> points = new List<Vector3>(QuakeEruptionCount);
         float minSq = QuakeEruptionMinDistance * QuakeEruptionMinDistance;
-        float maxSq = float.IsPositiveInfinity(_maxDistance) ? float.PositiveInfinity : _maxDistance * _maxDistance;
+        float maxSq = _maxDistance * _maxDistance;
 
         for (int i = 0; i < QuakeEruptionCount; i++)
         {

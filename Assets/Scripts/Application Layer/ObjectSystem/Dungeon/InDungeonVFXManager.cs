@@ -1672,9 +1672,9 @@ public class InDungeonVFXManager : MonoBehaviour
     private const float QuakeEruptionTopHeight = 0.5f;
 
     /// <summary>
-    /// [일반 모드 지진] 지진 앞머리가 지나가는 바닥(_ground)에서 용암이 터져 오르는 연출. 용암 나무가 쓰러질 때의 큰 폭발(magmaTreeDeadBlast)을
+    /// [본편 씨앗 지진(I)] 지진 앞머리가 지나가는 바닥(_ground)에서 용암이 터져 오르는 연출. 용암 나무가 쓰러질 때의 큰 폭발(magmaTreeDeadBlast)을
     /// 나무 없이 바닥 자리에서 그대로 재생한다(프리팹 고유 색). 나무 폭발 몰림 상한(TryTakeMagmaBlastBudget)과는 따로 센다 - 부르는 쪽이 개수를 정한다.
-    /// 새 게임+ 과열 지진에는 쓰지 않는다.
+    /// 나무 지진(III)과 새 게임+ 과열 지진에는 쓰지 않는다.
     /// </summary>
     public void PlayQuakeEruptionVFX(Vector3 _ground)
     {
