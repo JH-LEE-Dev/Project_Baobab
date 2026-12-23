@@ -10,7 +10,7 @@ public static class NGPlusTuning
     // 최종 피해 = 이 값 x 기본 공격력 증가 배율 x 무기별 데미지 특성 배율.
     public const float AxeBaseDamage = 1f;
     public const float ShockWaveBaseDamage = 2f; // 충격파+와 소형 폭발
-    public const float BoomerangBaseDamage = 10f; // 부메랑+
+    public const float BoomerangBaseDamage = 30f; // 부메랑+
     public const float DroneBaseDamage = 10f; // 벌목 로봇+의 관통과 감전 파동
 
     // ── 충격파+ 소형 폭발 ──
