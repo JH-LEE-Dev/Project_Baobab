@@ -9312,3 +9312,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UI_OptionPreview
   screen: {fileID: 1406803856827680317}
   previewShader: {fileID: 4800000, guid: e52daa1235e4ee949a7cc9a4137723a8, type: 3}
+  bloomShader: {fileID: 4800000, guid: bd3b0c75e0770bb4fb485ab2e3954407, type: 3}
+  hazeMaterial: {fileID: 2100000, guid: c57b0d3921a3a3f499a2a357275e16ba, type: 2}
+  lineMaterial: {fileID: 2100000, guid: 176ce14cab6641b889119400461207e1, type: 2}
