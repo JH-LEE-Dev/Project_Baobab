@@ -93,6 +93,9 @@ public class InputReader
     // ESC는 메뉴 토글용으로 예약되어 있어, 다른 액션에 재할당하지 못하게 막는다.
     private const string RESERVED_ESCAPE_PATH = "<Keyboard>/escape";
 
+    // "아무 키"는 어떤 키를 눌러도 함께 눌린 것으로 잡히는 가상 컨트롤이다. ESC만 지정 대상에서 빼면 ESC를 눌렀을 때 이것이 대신 지정된다.
+    private const string KEYBOARD_ANY_KEY_PATH = "<Keyboard>/anyKey";
+
     // 패드로 리바인딩을 취소하는 버튼. 게임플레이 키 배치와 무관한 UI 관례(뒤로가기 = B/○)이므로
     // 배치가 정해지기 전에도 고정해 둘 수 있다.
     private const string RESERVED_GAMEPAD_CANCEL_PATH = "<Gamepad>/buttonEast";
@@ -334,24 +337,28 @@ public class InputReader
     {
         deviceTracker?.Tick(_unscaledDeltaTime);
         UpdateGamepadMove();
-        UpdateGamepadRebindCancel();
+        UpdateRebindCancel();
     }
 
     /// <summary>
-    /// 리바인딩 대기 중 패드로 취소하는 경로입니다.
+    /// 리바인딩 대기를 ESC나 패드 B로 취소하는 경로입니다. 어느 장치의 키를 기다리든 둘 다 취소합니다.
     ///
-    /// 패드 취소(B)는 WithCancelingThrough에 맡기지 않고 여기서 직접 감시합니다(키보드 키를 기다리는 중에
-    /// 누른 B도 같습니다). WithCancelingThrough로 취소하면 Input System이 그 입력을 버려 B를 누르고 있다는 기록이
-    /// 남지 않습니다. 그러면 대기 창이 닫힌 뒤 스틱이 조금만 움직여도 B가 새로 눌린 것으로 잡혀 옵션 창까지 닫힙니다.
+    /// WithCancelingThrough에 맡기지 않고 직접 감시합니다. 그쪽으로 취소하면 Input System이 그 입력을 버려
+    /// 버튼을 누르고 있다는 기록이 남지 않습니다. 그러면 대기 창이 닫힌 뒤 같은 장치의 다른 입력(다른 키, 스틱)이
+    /// 들어올 때 ESC·B가 새로 눌린 것으로 잡혀 옵션 창까지 닫힙니다.
+    ///
+    /// 보통은 OnESCButtonPressed·OnUICancel이 먼저 취소합니다. 하지만 다른 키를 누르고 있으면 그 입력이 지정 후보로
+    /// 취급되어 액션 알림이 막히므로, 장치 상태를 보는 이 감시가 함께 있어야 합니다.
     /// </summary>
-    private void UpdateGamepadRebindCancel()
+    private void UpdateRebindCancel()
     {
         if (null == rebindOperation) return;
 
+        Keyboard _keyboard = Keyboard.current;
         Gamepad _gamepad = Gamepad.current;
-        if (null == _gamepad) return;
 
-        if (true == _gamepad.buttonEast.wasPressedThisFrame)
+        if ((null != _keyboard && true == _keyboard.escapeKey.wasPressedThisFrame)
+            || (null != _gamepad && true == _gamepad.buttonEast.wasPressedThisFrame))
         {
             CancelRebind();
         }
@@ -520,7 +527,7 @@ public class InputReader
     /// 읽는 쪽은 아래 6개 프로퍼티를 쓰고, 이 게터는 그 구현을 한곳에 모아두기 위한 것입니다.
     ///
     /// 리바인딩 대기 중에는 일부러 null을 돌려줍니다. 그 구간의 A는 "새로 할당할 버튼"이고
-    /// B는 "리바인딩 취소"(UpdateGamepadRebindCancel)라서, UI까지 같이 반응하면 키를 바꾸는
+    /// B는 "리바인딩 취소"(UpdateRebindCancel)라서, UI까지 같이 반응하면 키를 바꾸는
     /// 순간 뒤에 있는 화면이 함께 닫히거나 확인이 눌립니다.
     /// </summary>
     private ButtonControl GamepadUIConfirmButton => (true == IsRebinding) ? null : Gamepad.current?.buttonSouth;
@@ -916,6 +923,13 @@ public class InputReader
 
     private void OnESCButtonPressed(InputAction.CallbackContext context)
     {
+        // 리바인딩 취소는 로딩·잠금보다 먼저 판정한다. 키 입력 대기에서는 언제나 빠져나올 수 있어야 한다. (OnUICancel과 같은 규칙)
+        if (true == IsRebinding)
+        {
+            CancelRebind();
+            return;
+        }
+
         if (LoadingManager.Instance != null && LoadingManager.Instance.IsLoading)
             return;
 
@@ -1383,6 +1397,7 @@ public class InputReader
     private bool bPendingKeyBindingResetAll = false;
 
     // 이번 실행에서 "전체 기본값으로"를 눌렀다. 이 경우 못 읽었던 파일의 예전 키를 되살리지 않는다.
+    // 적용하지 않고 닫으면 DiscardUnappliedReset이 되돌린다.
     private bool bResetAllBindingsThisSession = false;
     // 겹침 정리에서 지우지 않을 바인딩(파일과 합칠 때 이번 실행에서 고른 키). 합치는 동안만 채운다.
     private HashSet<Guid> conflictProtectedBindingIds;
@@ -1504,8 +1519,7 @@ public class InputReader
         _inputAction.Disable();
 
         InputActionRebindingExtensions.RebindingOperation _rebind = _inputAction.PerformInteractiveRebinding(_bindingIndex)
-            // 패드의 취소(B)는 여기 넣지 않고 UpdateGamepadRebindCancel이 처리한다. (이유는 그 함수 주석)
-            .WithCancelingThrough(RESERVED_ESCAPE_PATH)
+            // 취소 키(ESC, 패드 B)는 WithCancelingThrough로 걸지 않고 UpdateRebindCancel이 처리한다. (이유는 그 함수 주석)
 
             // 지정에 쓴 입력을 다른 액션에는 알리지 않되, 누르고 있다는 상태는 장치에 남긴다.
             // 이 줄이 없으면 상태까지 버려져 isPressed가 false로 남는다. 그러면 UI가 버튼 떼기를 기다리지 못하고,
@@ -1540,7 +1554,7 @@ public class InputReader
                 // B/○는 취소 전용이라 새 바인딩으로 잡히면 안 된다. 잡히는 순간
                 // 그 유저는 다음부터 리바인딩 대기에서 빠져나올 수단을 잃는다.
                 .WithControlsExcluding(RESERVED_GAMEPAD_CANCEL_PATH)
-                // Start는 ESC 메뉴 전용이라 새 바인딩으로 잡지 않는다(키보드 ESC가 취소 키라 잡히지 않는 것과 같은 자리).
+                // Start는 ESC 메뉴 전용이라 새 바인딩으로 잡지 않는다(아래 키보드 분기의 ESC와 같은 자리).
                 .WithControlsExcluding(RESERVED_GAMEPAD_MENU_PATH)
                 // 스틱은 이동·조준 전용이다. 경로를 적으면 그 아래 네 방향까지 함께 빠진다.
                 // 스틱 누르기(L3·R3)는 leftStickPress·rightStickPress라는 다른 컨트롤이라 그대로 지정할 수 있다.
@@ -1549,7 +1563,11 @@ public class InputReader
         }
         else
         {
-            _rebind = _rebind.WithControlsHavingToMatchPath("<Keyboard>/*");
+            _rebind = _rebind
+                .WithControlsHavingToMatchPath("<Keyboard>/*")
+                // ESC는 취소 전용이라 새 바인딩으로 잡히면 안 된다.
+                .WithControlsExcluding(RESERVED_ESCAPE_PATH)
+                .WithControlsExcluding(KEYBOARD_ANY_KEY_PATH);
 
             // Attack만 기본값이 마우스 좌클릭이라 마우스 버튼도 허용한다.
             // (허용 경로는 OR로 합쳐진다. 이동/스크롤은 위의 Button 제한에서 이미 걸러진다)
@@ -1592,7 +1610,11 @@ public class InputReader
     /// 콜백을 되돌려 주는데, 그 콜백의 주인(UI_Option 등)이 이미 정리되는 중이면 이미
     /// 파괴된 UI를 다시 만지게 됩니다.
     ///
-    /// Dispose()만으로 끝내면 안 되는 이유: StartRebind()가 대상 액션을 Disable()해 두는데
+    /// Dispose()만으로 끝내면 안 되는 이유 1: Input System은 Cancel()이나 완료 때만 입력 처리 방식을 원래대로 돌립니다.
+    /// StartRebind()가 바꿔 둔 방식(WithActionEventNotificationsBeingSuppressed)이 남으면, 이어서 정상으로 취소해도
+    /// 게임을 끌 때까지 풀리지 않습니다. 그래서 콜백을 비운 뒤 Cancel()까지 거칩니다.
+    ///
+    /// 이유 2: StartRebind()가 대상 액션을 Disable()해 두는데
     /// RebindingOperation.Dispose()는 그걸 되돌리지 않습니다. 정리만 하고 넘어가면 그 키가
     /// 꺼진 채로 남고, InputReader는 앱 수명이라 <b>게임을 껐다 켤 때까지</b> 돌아오지 않습니다.
     /// 같은 이유로 IsRebinding도 true로 굳어 패드 UI 확인/취소(GamepadUIConfirmButton /
@@ -1607,6 +1629,8 @@ public class InputReader
 
         InputAction _rebindingAction = rebindOperation.action;
 
+        rebindOperation.OnCancel(null);
+        rebindOperation.Cancel();
         rebindOperation.Dispose();
         rebindOperation = null;
 
@@ -1702,6 +1726,17 @@ public class InputReader
         bResetAllBindingsThisSession = true;
 
         KeyBindingsChangedEvent?.Invoke();
+    }
+
+    /// <summary>
+    /// 적용하지 않은 전체 초기화를 없던 일로 합니다. 옵션 창이 키를 되돌릴 때 함께 부릅니다. (키 자체는 옵션 창이 되돌립니다)
+    ///
+    /// 표시를 무조건 끄지 않고 마지막으로 확정한 때의 값으로 돌립니다. 초기화를 '적용'했지만 파일을 못 써 보류 중이면,
+    /// 그 초기화는 그대로 살아 있어야 합니다. 보류 중이 아니면 확정한 키가 이미 파일에 있으므로 표시가 필요 없습니다.
+    /// </summary>
+    public void DiscardUnappliedReset()
+    {
+        bResetAllBindingsThisSession = null != pendingKeyBindingJson && true == bPendingKeyBindingResetAll;
     }
 
     /// <summary>

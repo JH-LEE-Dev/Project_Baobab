@@ -1821,6 +1821,7 @@ public class HUD_LootReveal : MonoBehaviour
     private string BuildChangeRowText(in LootGrowthVisualData.GrowthChangeRow _row, LocalizationManager _locManager)
     {
         string _format = _locManager.GetText(_row.locKey);
+        if (NewGamePlusMode.IsActive && NGPlusLootText.IsDashChargesRow(_row.locKey)) _format = _locManager.GetText(NGPlusLootText.GetTeleportChargesKey());
 
         if (false == _row.hasValues)
             return _format;
@@ -2000,6 +2001,8 @@ public class HUD_LootReveal : MonoBehaviour
     // _tier는 1~3 (GetRevealTier로 보정된 값)
     private string GetNameKey(LootType _type, int _tier)
     {
+        if (NewGamePlusMode.IsActive && LootType.LostAndFoundBox == _type) return NGPlusLootText.GetPinwheelNameKey(_tier);
+        if (NewGamePlusMode.IsActive && LootType.SporePotion == _type) return NGPlusLootText.GetSporeNameKey(_tier);
         switch (_type)
         {
             case LootType.LostAndFoundBox:  return lostAndFoundBoxNameKeys[_tier - 1];
@@ -2013,6 +2016,8 @@ public class HUD_LootReveal : MonoBehaviour
     // _tier는 1~3 (GetRevealTier로 보정된 값)
     private string GetDescKey(LootType _type, int _tier)
     {
+        if (NewGamePlusMode.IsActive && LootType.LostAndFoundBox == _type) return NGPlusLootText.GetPinwheelDescKey(_tier);
+        if (NewGamePlusMode.IsActive && LootType.SporePotion == _type) return NGPlusLootText.GetSporeDescKey(_tier);
         switch (_type)
         {
             case LootType.LostAndFoundBox:  return lostAndFoundBoxDescKeys[_tier - 1];

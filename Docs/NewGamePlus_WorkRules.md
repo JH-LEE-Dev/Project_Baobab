@@ -152,7 +152,7 @@ if (NewGamePlusMode.IsActive) damage *= ngPlusScale;
 ## 6. 실행 중 상태
 
 **6-1. 새 게임+ 오브젝트·풀·재질 사본은 모드 확인 뒤에서만 만든다.** 일반 모드에서는 만들어지지도, 미리 채워지지도 않아야 한다.
-본보기: `if (NewGamePlusMode.IsActive && 0 < sporePotionTierThisRun) VFX_NGPlusMycelium.Prepare(...)`
+본보기: `if (NewGamePlusMode.IsActive && 0 < sporePotionTierThisRun) NGPlusSporeFieldSystem.Prepare(...)`
 
 **6-2. 본편 풀의 크기·미리 채우는 개수·풀 검사 방식을 바꾸지 않는다.** 새 게임+에 더 필요하면 전용 풀을 만든다.
 

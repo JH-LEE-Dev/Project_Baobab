@@ -54,4 +54,19 @@ public static class NGPlusTuning
     // 텔레포트하면 드론은 있던 자리에서 날아온다. 따라잡는 데 드는 시간(SmoothDamp 기준, 약 3배에 거의 다 온다)과 드론마다 늦게 출발하는 최대 시간.
     public const float DroneTeleportCatchUpTime = 0.2f;
     public const float DroneTeleportStaggerMax = 0.1f;
+
+    // ── 몽글 씨앗+/꽃+/나무+ (2스테이지 전리품 - 벌목하면 확률로 폭발하고 몽글포자 장판이 깔린다) ──
+    // 발동 확률(5/7.5/10%)과 성장 시점(프레스티지 8/10)은 본편 포자 대폭발 값(InDungeonObjectManager)을 그대로 쓴다.
+    // 범위는 등각 타원의 가로 반지름(칸 가로폭 단위). 폭발은 본편 포자 대폭발과 같고 장판은 그 1.5배다.
+    public const float SporeBurstRange = 2.5f;
+    public const float SporeFieldRange = SporeBurstRange * 1.5f;
+    // 장판이 피해를 주는 간격(초)
+    public const float SporeFieldTickPeriod = 0.5f;
+    // 2-3에서 이만큼 베면 전리품이 반드시 떨어진다(본편 구제 드랍의 최대 그루 수와 같다).
+    public const int SporeSeedGuaranteeKills = 5;
+
+    public static float SporeBurstDamage(int _tier) => (3 == _tier) ? 5000f : (2 == _tier) ? 500f : 50f;
+    public static float SporeFieldTickDamage(int _tier) => (3 == _tier) ? 2000f : (2 == _tier) ? 250f : 40f;
+    public static float SporeFieldDuration(int _tier) => (3 == _tier) ? 8f : (2 == _tier) ? 6f : 4f;
+    public static float SporeDamageAmplify(int _tier) => (3 == _tier) ? 0.5f : (2 == _tier) ? 0.3f : 0.2f;
 }

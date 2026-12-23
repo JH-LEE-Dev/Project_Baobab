@@ -3645,6 +3645,9 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
         if (false == isKeyRecordActive || null == inputManager || null == inputManager.inputReader) return;
 
+        // 적용하지 않은 초기화가 남으면, 나중에 저장할 때 못 읽었던 파일의 예전 키를 지운다.
+        inputManager.DiscardUnappliedReset();
+
         IReadOnlyList<ERebindableAction> _actions = inputManager.GetRebindableActions();
         bool _bChanged = false;
 

@@ -534,4 +534,10 @@ public class InputManager : MonoBehaviour
     {
         inputReader.ResetAllBindings();
     }
+
+    /// <summary>적용하지 않은 전체 초기화를 없던 일로 합니다. 옵션 창이 키를 되돌릴 때 함께 부릅니다.</summary>
+    public void DiscardUnappliedReset()
+    {
+        inputReader?.DiscardUnappliedReset();
+    }
 }
