@@ -659,6 +659,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
         Transform _target = _row.transform;
         EOptionPreviewScene _scene = EOptionPreviewScene.Fire;
         if (IsRow(crosshairBrightnessSlider, _target)) _scene = EOptionPreviewScene.Crosshair;
+        else if (IsRow(bloomSlider, _target)) _scene = EOptionPreviewScene.Constellation;
         else if (IsRow(characterHighlightSelector, _target) || IsRow(characterHighlightColorSelector, _target)) _scene = EOptionPreviewScene.Highlight;
 
         optionPreview.SetScene(_scene);

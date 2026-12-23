@@ -1,15 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// 옵션 미리보기 창의 텍스처를 시안 재료(촬영 PNG)에서 만듭니다. 아트가 바뀌면 시안 폴더의 img를 다시 만든 뒤 실행합니다.
 /// - 모닥불 300장: 색 번호를 8×8 조각으로 나눠 같은 조각은 한 번만 저장(FireTiles) + 조각 번호 지도(FireMap) + 색표
 /// - 블룸 층: 색 번호(RG16) + 색표
 /// - 나머지: 압축 없는 그대로의 그림
-/// - 색보정 표의 재료(대비·명암 색·채도 곡선까지 계산한 값): Grade.bytes
+/// - 색보정 표의 재료(대비·명암 색·채도 곡선까지 계산한 값, 1·3스테이지): Grade.bytes
+/// - 별 연결고리 장면: 바탕 270장(별 연결고리 곁에 모닥불, 모닥불과 같은 조각 방식) + 연결고리 메쉬(프리팹으로 만든 것)
 /// </summary>
 public static class OptionPreviewTextureBuilder
 {
@@ -21,6 +26,14 @@ public static class OptionPreviewTextureBuilder
     private const int FireFrameHeight = 192;
     private const int FireColumns = 20;
     private const int FireRows = 15;
+    // 별 연결고리 바탕: 9초(초당 30장). 프레임 크기와 가로 장 수는 모닥불과 같다.
+    private const int StarRows = 14;
+    private const int StarFrames = 270;
+    private const string LinePrefabPath = "Assets/Prefabs/VFX/Constellation/VFX_ConstellationDottedLine.prefab";
+    private const string StarProfilePath = "Assets/Prefabs/Objects/Camera/Camera/Stage3 Grading Profile.asset";
+    // 촬영한 창 한가운데의 월드 좌표
+    private const float StarCenterX = 27.4375f;
+    private const float StarCenterY = 31f;
     private const int TileSize = 8;
     private const int FrameTilesX = (FireFrameWidth + TileSize - 1) / TileSize;     // 15 (남는 4칸은 번호 0)
     private const int FrameTilesY = FireFrameHeight / TileSize;                     // 24
@@ -30,6 +43,7 @@ public static class OptionPreviewTextureBuilder
     private class Meta
     {
         public MetaEntry b;
+        public MetaEntry s;     // 별 연결고리 바탕
     }
 
     [Serializable]
@@ -37,6 +51,7 @@ public static class OptionPreviewTextureBuilder
     {
         public float m;     // 블룸 층의 최댓값(선형)
         public float mc;    // 크로스헤어 블룸 층의 최댓값(선형)
+        // s에서는 m이 밝은 색(1 초과)을 나눈 배율
     }
 
     [MenuItem("Tools/Option Preview/Rebuild Textures")]
@@ -49,7 +64,9 @@ public static class OptionPreviewTextureBuilder
         }
         Directory.CreateDirectory(OutputRoot);
 
-        BuildFireTiles("fx_b", "FireTiles", "FireMap", "FirePalette");
+        BuildFireTiles("fx_b", "FireTiles", "FireMap", "FirePalette", FireRows, FireColumns * FireRows, null, null);
+        BuildFireTiles("star_fx", "StarTiles", "StarMap", "StarPalette", StarRows, StarFrames, "star_above", "StarAbove");
+        BuildStarLine();
         BuildIndexed("glow_b", "GlowIndex", "GlowPalette");
 
         Copy("base_b", "FireBase", true, FilterMode.Point);
@@ -93,25 +110,26 @@ public static class OptionPreviewTextureBuilder
 
     private static void BuildIndexed(string _source, string _indexName, string _paletteName)
     {
-        if (false == TryBuildCodes(_source, _paletteName, out Color32[] _indices, out int _width, out int _height)) return;
+        if (false == TryBuildCodes(_source, _paletteName, null, null, out Color32[] _indices, out int _width, out int _height)) return;
 
         Save(_indices, _width, _height, _indexName);
         Import(_indexName, false, FilterMode.Point, TextureImporterFormat.RG16);
     }
 
     // 좌표는 셰이더처럼 위에서 아래로 센다. 픽셀 배열은 아래 줄부터라 읽고 쓸 때 뒤집는다.
-    private static void BuildFireTiles(string _source, string _tilesName, string _mapName, string _paletteName)
+    private static void BuildFireTiles(string _source, string _tilesName, string _mapName, string _paletteName, int _rows, int _frames,
+        string _aboveSource, string _abovePaletteName)
     {
-        if (false == TryBuildCodes(_source, _paletteName, out Color32[] _codes, out int _width, out int _height)) return;
+        if (false == TryBuildCodes(_source, _paletteName, _aboveSource, _abovePaletteName, out Color32[] _codes, out int _width, out int _height)) return;
 
-        if (FireFrameWidth * FireColumns != _width || FireFrameHeight * FireRows != _height)
+        if (FireFrameWidth * FireColumns != _width || FireFrameHeight * _rows != _height)
         {
-            Debug.LogError($"[OptionPreview] {_source}의 크기가 {_width}x{_height}라 모닥불 프레임으로 나눌 수 없습니다.");
+            Debug.LogError($"[OptionPreview] {_source}의 크기가 {_width}x{_height}라 프레임으로 나눌 수 없습니다.");
             return;
         }
 
         int _mapWidth = FrameTilesX * FireColumns;
-        int _mapHeight = FrameTilesY * FireRows;
+        int _mapHeight = FrameTilesY * _rows;
         Color32[] _map = new Color32[_mapWidth * _mapHeight];
         Dictionary<string, int> _lookup = new Dictionary<string, int>(32768);
         List<string> _tiles = new List<string>(32768);
@@ -120,6 +138,13 @@ public static class OptionPreviewTextureBuilder
         {
             for (int _mx = 0; _mapWidth > _mx; _mx++)
             {
+                // 마지막 줄의 남는 칸은 첫 조각을 가리킨다(조각 수에 더하지 않는다).
+                if (_frames <= ((_my / FrameTilesY) * FireColumns) + (_mx / FrameTilesX))
+                {
+                    _map[((_mapHeight - 1 - _my) * _mapWidth) + _mx] = Encode(0);
+                    continue;
+                }
+
                 int _left = ((_mx / FrameTilesX) * FireFrameWidth) + ((_mx % FrameTilesX) * TileSize);
                 int _top = ((_my / FrameTilesY) * FireFrameHeight) + ((_my % FrameTilesY) * TileSize);
                 for (int y = 0; TileSize > y; y++)
@@ -172,11 +197,11 @@ public static class OptionPreviewTextureBuilder
         Import(_tilesName, false, FilterMode.Point, TextureImporterFormat.RG16);
         Import(_mapName, false, FilterMode.Point, TextureImporterFormat.RG16);
         Debug.Log($"[OptionPreview] {_source}: 조각 {_tiles.Count}개");
-        VerifyFireTiles(_codes, _width, _height, _tilesName, _mapName);
+        VerifyFireTiles(_codes, _width, _height, _tilesName, _mapName, _frames);
     }
 
     // 저장한 지도와 조각으로 시트를 다시 조립해 원본 색 번호와 모두 같은지 확인한다.
-    private static void VerifyFireTiles(Color32[] _codes, int _width, int _height, string _tilesName, string _mapName)
+    private static void VerifyFireTiles(Color32[] _codes, int _width, int _height, string _tilesName, string _mapName, int _frames)
     {
         Texture2D _tiles = LoadFile(OutputRoot + _tilesName + ".png");
         Texture2D _map = LoadFile(OutputRoot + _mapName + ".png");
@@ -189,6 +214,7 @@ public static class OptionPreviewTextureBuilder
             {
                 int _frameX = x % FireFrameWidth;
                 int _frameY = y % FireFrameHeight;
+                if (_frames <= ((y / FireFrameHeight) * FireColumns) + (x / FireFrameWidth)) continue;
                 int _mx = ((x / FireFrameWidth) * FrameTilesX) + (_frameX / TileSize);
                 int _my = ((y / FireFrameHeight) * FrameTilesY) + (_frameY / TileSize);
                 int _index = Decode(_mapPixels[((_map.height - 1 - _my) * _map.width) + _mx]);
@@ -215,25 +241,38 @@ public static class OptionPreviewTextureBuilder
     }
 
     // 색이 65536가지를 넘지 않는 그림을 색 번호(R: 낮은 8비트, G: 높은 8비트)와 색표(가로 256)로 나눈다. 색표는 여기서 저장한다.
-    private static bool TryBuildCodes(string _source, string _paletteName, out Color32[] _codes, out int _width, out int _height)
+    // _aboveSource가 있으면 같은 자리의 두 색을 한 짝으로 세고, 번호가 같은 색표를 하나 더 저장한다.
+    private static bool TryBuildCodes(string _source, string _paletteName, string _aboveSource, string _abovePaletteName,
+        out Color32[] _codes, out int _width, out int _height)
     {
         Texture2D _texture = Load(_source);
         Color32[] _pixels = _texture.GetPixels32();
         _width = _texture.width;
         _height = _texture.height;
         UnityEngine.Object.DestroyImmediate(_texture);
+        Color32[] _abovePixels = null;
+        if (null != _aboveSource)
+        {
+            Texture2D _aboveTexture = Load(_aboveSource);
+            _abovePixels = _aboveTexture.GetPixels32();
+            UnityEngine.Object.DestroyImmediate(_aboveTexture);
+        }
         Color32[] _indices = new Color32[_pixels.Length];
-        Dictionary<int, int> _lookup = new Dictionary<int, int>(32768);
+        Dictionary<long, int> _lookup = new Dictionary<long, int>(32768);
         List<Color32> _palette = new List<Color32>(32768);
+        List<Color32> _abovePalette = new List<Color32>(32768);
         for (int i = 0; _pixels.Length > i; i++)
         {
             Color32 _color = _pixels[i];
-            int _key = _color.r | (_color.g << 8) | (_color.b << 16) | (_color.a << 24);
+            Color32 _above = (null != _abovePixels) ? _abovePixels[i] : default;
+            long _key = (uint)(_color.r | (_color.g << 8) | (_color.b << 16) | (_color.a << 24))
+                | ((long)(_above.r | (_above.g << 8) | (_above.b << 16)) << 32);
             if (false == _lookup.TryGetValue(_key, out int _index))
             {
                 _index = _palette.Count;
                 _lookup.Add(_key, _index);
                 _palette.Add(_color);
+                _abovePalette.Add(_above);
             }
             _indices[i] = Encode(_index);
         }
@@ -252,6 +291,12 @@ public static class OptionPreviewTextureBuilder
 
         Save(_table, 256, _rows, _paletteName);
         Import(_paletteName, true, FilterMode.Point, TextureImporterFormat.RGBA32);
+        if (null != _abovePixels)
+        {
+            _abovePalette.CopyTo(_table);
+            Save(_table, 256, _rows, _abovePaletteName);
+            Import(_abovePaletteName, true, FilterMode.Point, TextureImporterFormat.RGBA32);
+        }
         Debug.Log($"[OptionPreview] {_source}: 색 {_palette.Count}가지");
         return true;
     }
@@ -307,8 +352,76 @@ public static class OptionPreviewTextureBuilder
         _importer.SaveAndReimport();
     }
 
+    // 연결고리는 게임 프리팹이 만드는 메쉬를 그대로 창의 아트 픽셀 좌표(왼쪽 위 0, 아래가 +)로 옮겨 저장한다.
+    private static void BuildStarLine()
+    {
+        string[] _lines = File.ReadAllLines(SourceRoot + "img/star_nodes.txt");
+        List<ConstellationNode> _nodes = new List<ConstellationNode>(_lines.Length);
+        foreach (string _line in _lines)
+        {
+            string[] _values = _line.Split(' ');
+            if (2 > _values.Length) continue;
+
+            Vector3 _position = new Vector3(float.Parse(_values[0], CultureInfo.InvariantCulture), float.Parse(_values[1], CultureInfo.InvariantCulture), 0f);
+            _nodes.Add(new ConstellationNode(_position, false));
+        }
+
+        UnityEngine.SceneManagement.Scene _scene = EditorSceneManager.NewPreviewScene();
+        try
+        {
+            GameObject _prefab = AssetDatabase.LoadAssetAtPath<GameObject>(LinePrefabPath);
+            GameObject _instance = (GameObject)PrefabUtility.InstantiatePrefab(_prefab, _scene);
+            _instance.GetComponent<ConstellationDottedLine>().SetNodes(_nodes, true);
+            Mesh _source = _instance.GetComponent<MeshFilter>().sharedMesh;
+
+            List<Vector3> _vertices = new List<Vector3>(_source.vertexCount);
+            List<Vector3> _normals = new List<Vector3>(_source.vertexCount);
+            List<Vector2> _uv0 = new List<Vector2>(_source.vertexCount);
+            List<Vector2> _uv1 = new List<Vector2>(_source.vertexCount);
+            List<Color> _colors = new List<Color>(_source.vertexCount);
+            _source.GetVertices(_vertices);
+            _source.GetNormals(_normals);
+            _source.GetUVs(0, _uv0);
+            _source.GetUVs(1, _uv1);
+            _source.GetColors(_colors);
+            for (int i = 0; _vertices.Count > i; i++)
+            {
+                _vertices[i] = new Vector3(((_vertices[i].x - StarCenterX) * 32f) + 50f, 88f - ((_vertices[i].y - StarCenterY) * 32f), 0f);
+                _normals[i] = new Vector3(_normals[i].x, -_normals[i].y, 0f);
+            }
+
+            // 있던 에셋은 바로 고쳐 쓴다(guid 유지). CopySerialized는 올라가 있는 정점 버퍼를 갱신하지 않는다.
+            string _path = OutputRoot + "StarLine.asset";
+            Mesh _asset = AssetDatabase.LoadAssetAtPath<Mesh>(_path);
+            bool _isNew = null == _asset;
+            if (true == _isNew) _asset = new Mesh { name = "StarLine" };
+            _asset.Clear();
+            _asset.SetVertices(_vertices);
+            _asset.SetNormals(_normals);
+            _asset.SetUVs(0, _uv0);
+            _asset.SetUVs(1, _uv1);
+            _asset.SetColors(_colors);
+            _asset.SetTriangles(_source.triangles, 0);
+            _asset.UploadMeshData(false);
+            if (true == _isNew)
+            {
+                AssetDatabase.CreateAsset(_asset, _path);
+            }
+            else
+            {
+                EditorUtility.SetDirty(_asset);
+                AssetDatabase.SaveAssetIfDirty(_asset);
+            }
+            Debug.Log($"[OptionPreview] 연결고리 메쉬: 정점 {_vertices.Count}개");
+        }
+        finally
+        {
+            EditorSceneManager.ClosePreviewScene(_scene);
+        }
+    }
+
     // 시안의 색보정 표 재료와 같은 계산(게임 URP 순서: 대비 +8 → 1스테이지 명암 색 → 채도 곡선). 채도만 게임에서 곱한다.
-    // 앞에 블룸 배율 둘을 적고, 표의 칸마다 색(3), 밝기, 채도 배율의 5개 값을 적는다.
+    // 앞에 블룸 배율 셋과 별 장면 한가운데를 적고, 표의 칸마다 색(3), 밝기, 채도 배율의 5개 값을 적는다(1스테이지, 3스테이지 순서).
     private static void BuildGrade()
     {
         Meta _meta = JsonUtility.FromJson<Meta>(File.ReadAllText(SourceRoot + "meta.json"));
@@ -330,6 +443,9 @@ public static class OptionPreviewTextureBuilder
         {
             _writer.Write(_meta.b.m);
             _writer.Write(_meta.b.mc);
+            _writer.Write(_meta.s.m);
+            _writer.Write(StarCenterX);
+            _writer.Write(StarCenterY);
             for (int b = 0; LutSize > b; b++)
             {
                 for (int g = 0; LutSize > g; g++)
@@ -360,10 +476,58 @@ public static class OptionPreviewTextureBuilder
                     }
                 }
             }
+            WriteStarGrade(_writer, _linear);
             _writer.Flush();
             File.WriteAllBytes(OutputRoot + "Grade.bytes", _stream.ToArray());
         }
         AssetDatabase.ImportAsset(OutputRoot + "Grade.bytes");
+    }
+
+    // 3스테이지 표: 대비 +8 → 어두운 곳 색(ShadowsMidtonesHighlights) → 색조별 채도(HueVsSat). 값은 프로필에서 읽는다.
+    private static void WriteStarGrade(BinaryWriter _writer, double[] _linear)
+    {
+        VolumeProfile _profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(StarProfilePath);
+        if (false == _profile.TryGet(out ShadowsMidtonesHighlights _smh) || false == _profile.TryGet(out ColorCurves _curves))
+        {
+            throw new InvalidOperationException("[OptionPreview] 3스테이지 색보정 프로필에 필요한 항목이 없습니다: " + StarProfilePath);
+        }
+
+        (Vector4 _shadows, Vector4 _midtones, Vector4 _highlights) = ColorUtils.PrepareShadowsMidtonesHighlights(
+            _smh.shadows.value, _smh.midtones.value, _smh.highlights.value);
+
+        for (int b = 0; LutSize > b; b++)
+        {
+            for (int g = 0; LutSize > g; g++)
+            {
+                for (int r = 0; LutSize > r; r++)
+                {
+                    Vector3 _color = new Vector3((float)_linear[r], (float)_linear[g], (float)_linear[b]);
+                    float _luma = (float)Luminance(_color.x, _color.y, _color.z);
+                    float _shadowFactor = 1f - SmoothRange(_smh.shadowsStart.value, _smh.shadowsEnd.value, _luma);
+                    float _highlightFactor = SmoothRange(_smh.highlightsStart.value, _smh.highlightsEnd.value, _luma);
+                    Vector3 _weight = ((Vector3)_shadows * _shadowFactor)
+                        + ((Vector3)_midtones * (1f - _shadowFactor - _highlightFactor))
+                        + ((Vector3)_highlights * _highlightFactor);
+                    _color = Vector3.Scale(_color, _weight);
+
+                    Color.RGBToHSV(new Color(_color.x, _color.y, _color.z), out float _hue, out _, out _);
+                    float _saturationScale = _curves.hueVsSat.value.Evaluate(_hue) * 2f;
+
+                    _writer.Write(_color.x);
+                    _writer.Write(_color.y);
+                    _writer.Write(_color.z);
+                    _writer.Write((float)Luminance(_color.x, _color.y, _color.z));
+                    _writer.Write(_saturationScale);
+                }
+            }
+        }
+    }
+
+    // HLSL smoothstep
+    private static float SmoothRange(float _from, float _to, float _value)
+    {
+        float _t = Mathf.Clamp01((_value - _from) / (_to - _from));
+        return _t * _t * (3f - (2f * _t));
     }
 
     private static double Luminance(double _r, double _g, double _b)

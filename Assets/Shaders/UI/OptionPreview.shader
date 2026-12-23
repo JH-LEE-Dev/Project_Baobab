@@ -79,7 +79,9 @@ Shader "UI/OptionPreview"
             // 모닥불 바탕·크로스헤어 바탕(뜬 눈 | 감은 눈), 크로스헤어 모양, 강조 장면(바닥 | 캐릭터 | 감은 눈 캐릭터 | 나무)
             Texture2D _FireBase, _CrossBase, _CrossMask, _Highlight;
             sampler2D _CrossGlow;
-            sampler3D _Lut;
+            sampler3D _Lut, _StarLut;
+            // 블룸 효과 장면: OptionPreviewBloom이 그린 그림판과 블룸 층(첫 줄이 창의 위쪽)
+            sampler2D _StarScene, _StarBloom;
 
             float _Ev, _Bloom, _Chroma, _Frame, _Cross, _Mix, _SceneFrom, _SceneTo, _Blink;
             float _GlowScale, _CrossGlowScale, _HighlightMode;
@@ -91,7 +93,8 @@ Shader "UI/OptionPreview"
             static const float2 SCENE = float2(116.0, 192.0);   // 창(100x176)보다 사방 8칸 넓다
             static const float2 HALF = float2(58.0, 96.0);
             static const float MARGIN = 8.0;
-            static const float HOT_SCALE = 6.2;                 // 색표의 밝은 색(1 초과) 배율
+            static const float HOT_SCALE = 2.2;                 // 색표의 밝은 색(1 초과) 배율
+            static const float STAR_BLOOM = 5.0;                // 게임 블룸 세기
             static const uint FIRE_COLUMNS = 20;
             static const int2 FIRE_TILES = int2(15, 24);        // 한 프레임의 조각 수
             static const int FIRE_MAP_HEIGHT = 360;             // 24칸 × 15행
@@ -155,7 +158,7 @@ Shader "UI/OptionPreview"
                 return Palette(_FireTiles, _FirePalette, p, (int)(_FireTiles_TexelSize.w + 0.5));
             }
 
-            // 장면 0 모닥불, 1 캐릭터 강조, 2 크로스헤어
+            // 장면 0 모닥불, 1 캐릭터 강조, 2 크로스헤어, 3 별 연결고리
             float3 HighlightScene(int2 p)
             {
                 int2 charTile = int2(p.x + ((0.5 < _Blink) ? 232 : 116), p.y);
@@ -193,7 +196,11 @@ Shader "UI/OptionPreview"
                 int2 blinkCell = cell + int2((0.5 < _Blink) ? 116 : 0, 0);
                 float3 result = float3(0.0, 0.0, 0.0);
 
-                if (1 == s)
+                if (3 == s)
+                {
+                    result = tex2Dlod(_StarScene, float4(u, 0.0, 0.0)).rgb;
+                }
+                else if (1 == s)
                 {
                     result = HighlightScene(cell);
                 }
@@ -222,6 +229,7 @@ Shader "UI/OptionPreview"
             float3 Halo(int s, float2 u)
             {
                 if (1 == s) return float3(0.0, 0.0, 0.0);
+                if (3 == s) return tex2Dlod(_StarBloom, float4(u, 0.0, 0.0)).rgb * STAR_BLOOM * _Bloom;
 
                 float2 q = clamp(ScenePoint(s, u) / 2.0, 0.5, HALF - 0.5);
                 if (2 == s)
@@ -252,10 +260,14 @@ Shader "UI/OptionPreview"
                 else m = Mini(s, w);
                 m += Halo(s, w);
 
-                float2 v = abs(w - 0.5) * 0.45;
-                float f = 1.0 - dot(v, v);
-                m = saturate(m * lerp(float3(0.03, 0.1, 0.06), float3(1.0, 1.0, 1.0), f * f) * exp2(_Ev));
-                return tex3Dlod(_Lut, float4((m * 31.0 + 0.5) / 32.0, 0.0)).rgb;
+                // 비네트는 스테이지마다 다르다(1스테이지: 0.15, 부드러움 0.4 / 3스테이지: 0.22, 0.45)
+                bool star = 3 == s;
+                float2 v = abs(w - 0.5) * (star ? 0.66 : 0.45);
+                float f = pow(saturate(1.0 - dot(v, v)), star ? 2.25 : 2.0);
+                float3 vignette = star ? float3(0.02, 0.03, 0.12) : float3(0.03, 0.1, 0.06);
+                m = saturate(m * lerp(vignette, float3(1.0, 1.0, 1.0), f) * exp2(_Ev));
+                float4 lut = float4((m * 31.0 + 0.5) / 32.0, 0.0);
+                return star ? tex3Dlod(_StarLut, lut).rgb : tex3Dlod(_Lut, lut).rgb;
             }
 
             float4 frag(v2f IN) : SV_Target
