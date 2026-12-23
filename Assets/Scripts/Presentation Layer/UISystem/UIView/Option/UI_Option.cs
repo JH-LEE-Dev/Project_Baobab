@@ -1068,7 +1068,7 @@ public class UI_Option : MonoBehaviour, IUIDepthCloseable
 
         if (true == _playSound)
         {
-            Sound.PlayUI(SoundID.MainClick);
+            Sound.PlayUI(SoundID.ResultUIClose);
             if (null != closeButton)
             {
                 closeButton.PlayClickFeedback();
