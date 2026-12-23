@@ -62,3 +62,21 @@ MonoBehaviour:
   - {fileID: 7455346980891365263, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
   - {fileID: -1887482027478064353, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
   axeDanceMaterial: {fileID: 2100000, guid: e880c8cc906e30a49a8f8e63742acf0b, type: 2}
+  axeDanceShadowFrames:
+  - {fileID: 5078122810983492900, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: -4918011099817948180, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: 1467867075101852697, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: 5522598245131666842, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: 2333890513385192793, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: -7239181022633986408, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: -5761795622846048988, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: 4453885281400155409, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: -1888310105935303592, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: 1700614695963235721, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: 1821884842033826212, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: -1532496231342988690, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: 3282296225503857245, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: -1045375376286304693, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: -7552896146174094565, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  - {fileID: 8386326213047835192, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
+  axeDanceShadowMaterial: {fileID: 2100000, guid: f1d5d17c7e214ff4493987030f81849d, type: 2}

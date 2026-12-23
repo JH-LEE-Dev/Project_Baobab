@@ -47,4 +47,7 @@ public class NGPlusVfxSet : ScriptableObject
     [Header("도끼군무 (AxeControl 시트 16방향, 0번이 화면 안쪽을 보고 시계 방향)")]
     public Sprite[] axeDanceFrames;
     public Material axeDanceMaterial;
+    // 도끼 바로 아래 땅에 지는 그림자(AxeControl_Shadow 시트, 순서는 위와 같다). 재질은 드론·부메랑 그림자와 같은 것. 없으면 그림자 없이 그린다.
+    public Sprite[] axeDanceShadowFrames;
+    public Material axeDanceShadowMaterial;
 }

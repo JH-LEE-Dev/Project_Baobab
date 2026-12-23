@@ -17,6 +17,7 @@ using UnityEngine;
 public sealed class NGPlusAxeDanceSystem : MonoBehaviour
 {
     private const string SortingLayerName = "Objects"; // 나무·캐릭터·드론과 같은 층
+    private const string ShadowSortingLayerName = "TreeShadow"; // 드론·부메랑 그림자와 같은 층
     private const int FrameCount = 16;
 
     private const float HoverHeight = 0.45f;
@@ -82,6 +83,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
     private const float UltimateBuryTime = 0.2f;
 
     private const float TreeMaxRadius = 0.75f;
+    private const float DismissTime = 0.25f; // 원정이 끝날 때 줄어들며 사라지는 시간(부메랑과 같다)
 
     private enum State
     {
@@ -104,6 +106,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
     {
         public SpriteRenderer renderer;
         public CustomSortable sortable;
+        public SpriteRenderer shadow; // 바로 아래 땅에 지는 그림자. 그림이 없으면 null
         public int frame;
         public int index;
         public bool bFocuses;      // 플레이어 평타를 따라가는 도끼
@@ -158,10 +161,12 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
     private InDungeonObjectManager manager;
     private Character character;
     private Sprite[] frames;
+    private Sprite[] shadowFrames;
     private int treeLayerMask;
     private int tier;
     private System.Random random;
     private bool bRunning;
+    private float dismissLeft; // 0보다 크면 줄어들며 사라지는 중
     private float clock; // 귀환 경고창이 떠 있는 동안에는 흐르지 않는다
 
     private TreeObj focusTree;
@@ -236,9 +241,11 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         tier = _tier;
         treeLayerMask = _treeLayerMask;
         frames = null != _vfx && null != _vfx.axeDanceFrames && FrameCount == _vfx.axeDanceFrames.Length ? _vfx.axeDanceFrames : null;
+        shadowFrames = null != frames && null != _vfx.axeDanceShadowMaterial && null != _vfx.axeDanceShadowFrames && FrameCount == _vfx.axeDanceShadowFrames.Length ? _vfx.axeDanceShadowFrames : null;
 
         int count = NGPlusTuning.AxeDanceCount(_tier);
         int layer = SortingLayer.NameToID(SortingLayerName);
+        int shadowLayer = SortingLayer.NameToID(ShadowSortingLayerName);
         while (axes.Count < count)
         {
             SpriteRenderer sprite = new GameObject("Axe").AddComponent<SpriteRenderer>();
@@ -250,7 +257,16 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
             sortable.Initialize(sprite.transform, new[] { sprite });
             // 꺼 두어도 ManualLateUpdate는 그대로 된다. 켜 두면 캐릭터 가림 실루엣이 지나가는 도끼를 가림 물체(나무·바위 등)로 센다.
             sortable.enabled = false;
-            axes.Add(new Axe { renderer = sprite, sortable = sortable, index = axes.Count, frame = -1, bFocuses = axes.Count < NGPlusTuning.AxeDanceFocusCount });
+            SpriteRenderer shadow = null;
+            if (null != shadowFrames)
+            {
+                shadow = new GameObject("AxeShadow").AddComponent<SpriteRenderer>();
+                shadow.transform.SetParent(transform, false);
+                shadow.sharedMaterial = _vfx.axeDanceShadowMaterial;
+                shadow.sortingLayerID = shadowLayer;
+                shadow.enabled = false;
+            }
+            axes.Add(new Axe { renderer = sprite, sortable = sortable, shadow = shadow, index = axes.Count, frame = -1, bFocuses = axes.Count < NGPlusTuning.AxeDanceFocusCount });
         }
     }
 
@@ -276,11 +292,19 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
             EnterRoam(axe, CoastTime);
             axe.coastUntil = CoastTime;
             Draw(axe);
-            axe.renderer.enabled = null != frames;
+            SetVisible(axe, null != frames);
         }
     }
 
     private void Clear()
+    {
+        Halt();
+        dismissLeft = 0f;
+        for (int i = 0; i < axes.Count; i++) SetVisible(axes[i], false);
+    }
+
+    // 베기를 모두 끝낸다. 그림은 그대로 둔다.
+    private void Halt()
     {
         bRunning = false;
         bUltimate = false;
@@ -289,20 +313,42 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         ultimateHits.Clear();
         for (int i = 0; i < axes.Count; i++)
         {
-            axes[i].renderer.enabled = false;
             axes[i].target = null;
             axes[i].hits.Clear();
         }
     }
 
-    private void Update()
+    // 그 자리에서 줄어들며 사라진다. 다 줄면 숨긴다.
+    private void TickDismiss()
     {
-        if (false == bRunning) return;
-
-        // 원정이 끝났거나 쓰러지면 거둔다. 귀환 경고창이 떠 있는 동안은 그 자리에 멈춰 있는다(드론·부메랑과 같다).
-        if (null == manager || null == character || true == character.bDead || ERunEndState.None != manager.RunEndState)
+        dismissLeft -= Time.deltaTime;
+        if (dismissLeft <= 0f)
         {
             Clear();
+            return;
+        }
+
+        Vector3 scale = Vector3.one * (dismissLeft / DismissTime);
+        for (int i = 0; i < axes.Count; i++)
+        {
+            axes[i].renderer.transform.localScale = scale;
+            if (null != axes[i].shadow) axes[i].shadow.transform.localScale = scale;
+        }
+    }
+
+    private void Update()
+    {
+        if (false == bRunning)
+        {
+            if (0f < dismissLeft) TickDismiss();
+            return;
+        }
+
+        // 원정이 끝났거나 쓰러지면 부메랑처럼 줄어들며 사라진다. 귀환 경고창이 떠 있는 동안은 그 자리에 멈춰 있는다(드론·부메랑과 같다).
+        if (null == manager || null == character || true == character.bDead || ERunEndState.None != manager.RunEndState)
+        {
+            Halt();
+            dismissLeft = DismissTime;
             return;
         }
         if (true == manager.bStarGazeSuspendedByGameEnd) return;
@@ -919,6 +965,15 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
 
     // // 그림
 
+    private static void SetVisible(Axe _axe, bool _bVisible)
+    {
+        _axe.renderer.enabled = _bVisible;
+        _axe.renderer.transform.localScale = Vector3.one;
+        if (null == _axe.shadow) return;
+        _axe.shadow.enabled = _bVisible;
+        _axe.shadow.transform.localScale = Vector3.one;
+    }
+
     private void Draw(Axe _axe)
     {
         float bob = Mathf.Sin(clock * BobSpeed + _axe.bobPhase) * BobHeight * _axe.bobWeight;
@@ -926,6 +981,8 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         _axe.renderer.transform.position = new Vector3(_axe.position.x, _axe.position.y + height, 0f);
         _axe.sortable.SetHeight(height);
         _axe.sortable.ManualLateUpdate();
+        // 도끼가 떠오르거나 내리꽂혀도 그림자는 땅 위 자리에 남는다
+        if (null != _axe.shadow) _axe.shadow.transform.position = new Vector3(_axe.position.x, _axe.position.y, 0f);
         if (null == frames) return;
 
         // 0번은 도끼머리가 화면 안쪽, 4번은 오른쪽, 8번은 앞쪽, 12번은 왼쪽을 본다
@@ -934,6 +991,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
 
         _axe.frame = frame;
         _axe.renderer.sprite = frames[frame];
+        if (null != _axe.shadow) _axe.shadow.sprite = shadowFrames[frame];
     }
 
     private static void Turn(Axe _axe, Vector2 _isoDirection, float _dt)
