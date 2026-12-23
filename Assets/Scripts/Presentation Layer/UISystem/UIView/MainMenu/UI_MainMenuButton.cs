@@ -124,6 +124,9 @@ public class UI_MainMenuButton : Selectable,
 
     public bool IsPointerHovered => isPointerHovered;
     public bool IsLocked => isLocked;
+    public bool IsDisappearing => isDisappearing;
+    public RectTransform DotRect => dotTarget;
+    public RectTransform TextRect => textTarget;
 
     // 지연 호출 트윈 핸들 (중복 실행 방지 및 킬 관리용)
     private Tween delayedDisappearTween;

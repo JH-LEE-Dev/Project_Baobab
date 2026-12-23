@@ -94,12 +94,14 @@ public static class GamePaths
     private const string GAME_SAVE_TEMP_FILE_NAME = "SaveData_Full.dat.tmp";
     private const string GAME_SAVE_CLOUD_TOMBSTONE_FILE_NAME = "SaveData_Full.cloud-deleted";
     private const string NEW_GAME_PLUS_UNLOCK_FILE_NAME = "NewGamePlusUnlocked_Full.flag";
+    private const string NEW_GAME_PLUS_REVEALED_FILE_NAME = "NewGamePlusRevealed_Full.flag";
 #else
     private const string GAME_SAVE_FILE_NAME = "SaveData.dat";
     private const string GAME_SAVE_BACKUP_FILE_NAME = "SaveData.dat.bak";
     private const string GAME_SAVE_TEMP_FILE_NAME = "SaveData.dat.tmp";
     private const string GAME_SAVE_CLOUD_TOMBSTONE_FILE_NAME = "SaveData.cloud-deleted";
     private const string NEW_GAME_PLUS_UNLOCK_FILE_NAME = "NewGamePlusUnlocked.flag";
+    private const string NEW_GAME_PLUS_REVEALED_FILE_NAME = "NewGamePlusRevealed.flag";
 #endif
 
     /// <summary>
@@ -217,6 +219,12 @@ public static class GamePaths
     /// 본편 세이브 밖에 따로 남긴다(SaveManager가 쓰고 읽는다). 내용은 의미 없고 있기만 하면 해금이다.
     /// </summary>
     public static string NewGamePlusUnlockFile => Path.Combine(SaveFolder, NEW_GAME_PLUS_UNLOCK_FILE_NAME);
+
+    /// <summary>
+    /// 메인 메뉴에서 새 게임+ 해금 연출을 이미 보여 줬다는 표식(NGPlusUnlockReveal). 있으면 다시 재생하지 않는다.
+    /// 해금 여부와는 무관하다(해금은 NewGamePlusUnlockFile). 내용은 의미 없다.
+    /// </summary>
+    public static string NewGamePlusRevealedFile => Path.Combine(SaveFolder, NEW_GAME_PLUS_REVEALED_FILE_NAME);
 
     /// <summary>환경설정 (평문 JSON)</summary>
     public static string SettingsFile => Path.Combine(SaveFolder, SETTINGS_FILE_NAME);
