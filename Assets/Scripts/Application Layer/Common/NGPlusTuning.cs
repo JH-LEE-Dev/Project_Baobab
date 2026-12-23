@@ -5,6 +5,14 @@
 /// </summary>
 public static class NGPlusTuning
 {
+    // ── 무기 기본 공격력 (특성을 하나도 찍지 않았을 때의 피해) ──
+    // 본편은 Character 프리팹 값을 쓰고 새 게임+는 이 값을 쓴다. 넣는 곳은 StatComponent.Initialize 끝이다.
+    // 최종 피해 = 이 값 x 기본 공격력 증가 배율 x 무기별 데미지 특성 배율.
+    public const float AxeBaseDamage = 1f;
+    public const float ShockWaveBaseDamage = 2f; // 충격파+와 소형 폭발
+    public const float BoomerangBaseDamage = 10f; // 부메랑+
+    public const float DroneBaseDamage = 10f; // 벌목 로봇+의 관통과 감전 파동
+
     // ── 충격파+ 소형 폭발 ──
     // 충격파가 지나온 자리(등각 공간 부채꼴)에 타일 칸당 이만큼 폭발을 남긴다. 범위가 커지면 면적만큼 개수도 늘어 밀도는 그대로다.
     public const float ExplosionsPerTile = 0.5f;
