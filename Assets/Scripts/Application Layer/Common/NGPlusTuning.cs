@@ -111,7 +111,7 @@ public static class NGPlusTuning
     public const float AxeDanceFocusNextRange = 4f;
     // 자유 공격이 타겟을 고르는 범위(기준 화면 비율)
     public const float AxeDanceTargetArea = 0.95f;
-    // 필살 일격: 타격 횟수(마지막 한 번은 내리꽂기, 나머지는 방향을 바꿔 쓸고 지나가기)와 씨앗+의 범위(등각 반지름, 나무+는 기준 화면 전체). 임시 값
+    // 필살 일격: 나무 한 그루가 맞는 타수(난무·회오리·몰아 베기에 나눠 준다)와 씨앗+의 범위(등각 반지름, 나무+는 기준 화면 전체). 임시 값
     public const int AxeDanceUltimateHits = 5;
-    public const float AxeDanceUltimateRadius = 8f;
+    public const float AxeDanceUltimateRadius = 6f;
 }

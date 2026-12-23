@@ -1,0 +1,283 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// <summary>
+/// [새 게임+ 전용] 도끼군무에 맞은 나무를 띄우고 휘게 보인다. 튀어 오름(중력)과 휨(용수철)만 계산하고, 그리는 동안에만 그림을 옮긴다.
+///
+/// 원리는 본편 지진의 QuakeObjectRide와 같다. 화면을 그리기 직전(beginContextRendering)에 나무의 Visual을 정수 픽셀만큼 올리고
+/// 밑동(Visual 원점) 기준으로 기울였다가, 다 그린 직후(endContextRendering)에 원래 값으로 되돌린다. 게임 코드는 늘 원래 자리만 본다.
+/// 그림자(Shadow)는 Visual 밖에 있어 땅에 남는다.
+///
+/// [셰이더에 옮긴 높이를 알린다] 나무 셰이더(TreeWindSway.hlsl)는 피봇 자리로 바람 위상을 정한다. 옮긴 픽셀을 z에 (픽셀 × 16) / 4096으로 담고
+/// 전역값 _QuakeShakeD.x를 그리는 동안만 켜면 셰이더가 원래 자리를 되찾는다. 새 게임+에서는 지진이 돌지 않아 이 값을 같이 쓰는 곳이 없다.
+/// 회전은 Visual 원점(모든 렌더러의 피봇)을 중심으로 하므로 피봇이 옮겨지지 않아 따로 알릴 것이 없다.
+/// </summary>
+public sealed class NGPlusTreeRide
+{
+    private const float PixelsPerUnit = 32f;
+    private const float Gravity = 1050f;       // px/초²
+    private const float LeanStiffness = 190f;  // 휨 복원
+    private const float LeanDamping = 9f;      // 휨 감쇠
+    private const float LeanSlope = 50f;       // 휨 값 LeanSlope당 높이 1에 가로 1만큼 기운다
+    private const float BounceSpeed = 70f;     // 이보다 빠르게 떨어지면 한 번 더 작게 튄다(px/초)
+    private const float BounceRatio = 0.3f;
+    private const float RideZStep = 1f / 4096f; // TreeWindSway.hlsl QUAKE_RIDE_Z_STEP과 같다
+    private const int RideCodeBase = 16;        // TreeWindSway.hlsl QUAKE_RIDE_CODE_BASE와 같다
+    private const int Capacity = 512;
+
+    private struct Rider
+    {
+        public TreeObj tree;
+        public int reuse;
+        public Transform visual;
+        public float height;    // 떠 있는 높이(px)
+        public float speed;     // 오르내리는 속도(px/초, 위가 +)
+        public float lean;      // 휨(오른쪽이 +)
+        public float leanSpeed;
+    }
+
+    private static readonly int RideGlobalId = Shader.PropertyToID("_QuakeShakeD");
+    private static readonly Vector4 RideOn = new Vector4(1f, 0f, 0f, 0f);
+
+    //내부 의존성
+    private readonly List<Rider> riders = new List<Rider>(Capacity);
+    private readonly Dictionary<TreeObj, int> indices = new Dictionary<TreeObj, int>(Capacity);
+    // 지금 옮겨 둔 트랜스폼과 옮기기 전 값(되돌릴 때 그대로 쓴다)
+    private readonly List<Transform> shifted = new List<Transform>(Capacity);
+    private readonly List<Vector3> savedPosition = new List<Vector3>(Capacity);
+    private readonly List<Quaternion> savedRotation = new List<Quaternion>(Capacity);
+    private readonly System.Action<ScriptableRenderContext, List<Camera>> onBegin;
+    private readonly System.Action<ScriptableRenderContext, List<Camera>> onEnd;
+
+    //상태 변수
+    private bool bSubscribed;
+    private bool bApplied;
+
+    public int Count => riders.Count;
+
+    public NGPlusTreeRide()
+    {
+        // 구독·해제는 할당이 생기므로, 처음 옮길 나무가 생길 때 구독해 던전이 정리될 때(Clear)까지 둔다. 옮길 나무가 없으면 바로 돌아간다.
+        onBegin = OnBeginRendering;
+        onEnd = OnEndRendering;
+    }
+
+    /// <summary>위로 _speed(px/초)만큼 튀어 오르게 한다. 이미 더 빠르게 오르는 중이면 그대로 둔다.</summary>
+    public void Hop(TreeObj _tree, float _speed)
+    {
+        int index = Find(_tree);
+        if (0 > index) return;
+        Rider rider = riders[index];
+        rider.speed = Mathf.Max(rider.speed, _speed);
+        riders[index] = rider;
+    }
+
+    /// <summary>오르내리는 속도를 _speed(px/초, 음수면 내리찍기)로 정한다.</summary>
+    public void SetSpeed(TreeObj _tree, float _speed)
+    {
+        int index = Find(_tree);
+        if (0 > index) return;
+        Rider rider = riders[index];
+        rider.speed = _speed;
+        riders[index] = rider;
+    }
+
+    /// <summary>_height(px) 위에 떠 있게 붙든다. 매 프레임 불러야 유지된다.</summary>
+    public void Hold(TreeObj _tree, float _height)
+    {
+        int index = Find(_tree);
+        if (0 > index) return;
+        Rider rider = riders[index];
+        rider.height = Mathf.Max(rider.height, _height);
+        rider.speed = Mathf.Max(0f, rider.speed) * 0.8f;
+        riders[index] = rider;
+    }
+
+    /// <summary>떠 있는 높이에 _pixels를 더한다(떠 있는 나무가 베일 때 조금 더 들린다).</summary>
+    public void Raise(TreeObj _tree, float _pixels)
+    {
+        int index = Find(_tree);
+        if (0 > index) return;
+        Rider rider = riders[index];
+        rider.height += _pixels;
+        riders[index] = rider;
+    }
+
+    /// <summary>휘는 속도를 더한다.</summary>
+    public void Push(TreeObj _tree, float _leanSpeed)
+    {
+        int index = Find(_tree);
+        if (0 > index) return;
+        Rider rider = riders[index];
+        rider.leanSpeed += _leanSpeed;
+        riders[index] = rider;
+    }
+
+    /// <summary>휘는 속도를 _leanSpeed로 정한다.</summary>
+    public void SetPush(TreeObj _tree, float _leanSpeed)
+    {
+        int index = Find(_tree);
+        if (0 > index) return;
+        Rider rider = riders[index];
+        rider.leanSpeed = _leanSpeed;
+        riders[index] = rider;
+    }
+
+    /// <summary>지금 그림이 떠 있는 높이(px).</summary>
+    public float HeightOf(TreeObj _tree) => null != _tree && indices.TryGetValue(_tree, out int index) && _tree.ReuseCount == riders[index].reuse ? riders[index].height : 0f;
+
+    /// <summary>지금 그림이 높이 _up(px)에서 옆으로 밀린 거리(px, 오른쪽이 +).</summary>
+    public float ShiftOf(TreeObj _tree, float _up) => null != _tree && indices.TryGetValue(_tree, out int index) && _tree.ReuseCount == riders[index].reuse ? riders[index].lean / LeanSlope * _up : 0f;
+
+    /// <summary>_dt만큼 튀어 오름과 휨을 진행한다. 제자리로 돌아왔거나 사라진 나무는 뺀다.</summary>
+    public void Tick(float _dt)
+    {
+        // 그리던 중 예외로 되돌리지 못했으면 게임 코드가 돌기 전에 되돌린다
+        Restore();
+
+        for (int i = riders.Count - 1; 0 <= i; i--)
+        {
+            Rider rider = riders[i];
+            if (false == IsPresent(rider)) { RemoveAt(i); continue; }
+
+            if (0f != rider.speed || 0f < rider.height)
+            {
+                rider.speed -= Gravity * _dt;
+                rider.height += rider.speed * _dt;
+                if (0f >= rider.height)
+                {
+                    rider.height = 0f;
+                    rider.speed = rider.speed < -BounceSpeed ? -rider.speed * BounceRatio : 0f;
+                }
+            }
+            if (0f != rider.leanSpeed || 0f != rider.lean)
+            {
+                rider.leanSpeed += (-rider.lean * LeanStiffness - rider.leanSpeed * LeanDamping) * _dt;
+                rider.lean += rider.leanSpeed * _dt;
+                if (1f > Mathf.Abs(rider.leanSpeed) && 0.1f > Mathf.Abs(rider.lean)) rider.leanSpeed = rider.lean = 0f;
+            }
+
+            if (0f == rider.height && 0f == rider.speed && 0f == rider.lean && 0f == rider.leanSpeed) { RemoveAt(i); continue; }
+            riders[i] = rider;
+        }
+    }
+
+    /// <summary>옮겨 둔 것을 되돌리고 모두 잊는다. 전역값은 조건 없이 끈다.</summary>
+    public void Clear()
+    {
+        Restore();
+        Subscribe(false);
+        riders.Clear();
+        indices.Clear();
+        Shader.SetGlobalVector(RideGlobalId, Vector4.zero);
+    }
+
+    // // 내부
+
+    // 나무의 자리 번호. 없으면 더한다. 맞힐 수 없는 모습이거나 자리가 없으면 -1.
+    private int Find(TreeObj _tree)
+    {
+        if (null == _tree) return -1;
+        if (indices.TryGetValue(_tree, out int index))
+        {
+            if (_tree.ReuseCount == riders[index].reuse) return index;
+            RemoveAt(index);
+        }
+
+        if (Capacity <= riders.Count || true == _tree.IsPooled || false == _tree.gameObject.activeInHierarchy) return -1;
+        TreeVisualComponent visualComponent = _tree.treeVisualComponent;
+        if (null == visualComponent || null == visualComponent.baseVisualObj) return -1;
+        Transform visual = visualComponent.baseVisualObj.transform.parent;
+        if (null == visual || visual == _tree.transform) return -1;
+
+        indices.Add(_tree, riders.Count);
+        riders.Add(new Rider { tree = _tree, reuse = _tree.ReuseCount, visual = visual });
+        Subscribe(true);
+        return riders.Count - 1;
+    }
+
+    private void RemoveAt(int _index)
+    {
+        indices.Remove(riders[_index].tree);
+        int last = riders.Count - 1;
+        if (_index != last)
+        {
+            riders[_index] = riders[last];
+            indices[riders[_index].tree] = _index;
+        }
+        riders.RemoveAt(last);
+    }
+
+    private static bool IsPresent(in Rider _rider)
+    {
+        return null != _rider.tree && null != _rider.visual && _rider.reuse == _rider.tree.ReuseCount && false == _rider.tree.IsPooled && true == _rider.tree.gameObject.activeInHierarchy;
+    }
+
+    private void Subscribe(bool _bOn)
+    {
+        if (_bOn == bSubscribed) return;
+        bSubscribed = _bOn;
+        if (true == _bOn)
+        {
+            RenderPipelineManager.beginContextRendering += onBegin;
+            RenderPipelineManager.endContextRendering += onEnd;
+        }
+        else
+        {
+            RenderPipelineManager.beginContextRendering -= onBegin;
+            RenderPipelineManager.endContextRendering -= onEnd;
+        }
+    }
+
+    private void OnBeginRendering(ScriptableRenderContext _context, List<Camera> _cameras) => Apply();
+
+    private void OnEndRendering(ScriptableRenderContext _context, List<Camera> _cameras) => Restore();
+
+    private void Apply()
+    {
+        if (true == bApplied || 0 == riders.Count) return;
+        bApplied = true;
+
+        for (int i = 0; i < riders.Count; i++)
+        {
+            Rider rider = riders[i];
+            if (false == IsPresent(rider)) continue;
+
+            int pixels = Mathf.Max(0, Mathf.RoundToInt(rider.height));
+            float angle = -Mathf.Atan(rider.lean / LeanSlope) * Mathf.Rad2Deg;
+            if (0 == pixels && 0.05f > Mathf.Abs(angle)) continue;
+
+            Transform visual = rider.visual;
+            shifted.Add(visual);
+            savedPosition.Add(visual.localPosition);
+            savedRotation.Add(visual.localRotation);
+
+            Vector3 position = visual.position;
+            position.y += pixels / PixelsPerUnit;
+            position.z += pixels * RideCodeBase * RideZStep;
+            visual.position = position;
+            visual.localRotation = savedRotation[savedRotation.Count - 1] * Quaternion.Euler(0f, 0f, angle);
+        }
+
+        if (0 < shifted.Count) Shader.SetGlobalVector(RideGlobalId, RideOn);
+    }
+
+    private void Restore()
+    {
+        if (false == bApplied) return;
+        bApplied = false;
+        if (0 == shifted.Count) return;
+
+        for (int i = shifted.Count - 1; 0 <= i; i--)
+        {
+            if (null == shifted[i]) continue;
+            shifted[i].localPosition = savedPosition[i];
+            shifted[i].localRotation = savedRotation[i];
+        }
+        shifted.Clear();
+        savedPosition.Clear();
+        savedRotation.Clear();
+        Shader.SetGlobalVector(RideGlobalId, Vector4.zero);
+    }
+}
