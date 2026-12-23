@@ -12,7 +12,7 @@ public enum AbilityCostTier
     T
 }
 
-public sealed class AbilityCostFilter : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+public sealed class AbilityCostFilter : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
 {
     private const float TransitionDuration = 0.4f;
     private const float LabelPopDuration = 0.16f;
@@ -62,7 +62,6 @@ public sealed class AbilityCostFilter : MonoBehaviour, IPointerEnterHandler, IPo
         button.targetGraphic = hitImage;
         button.transition = Selectable.Transition.None;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
-        button.onClick.AddListener(Press);
 
         iconRect = CreateImage("Sorting Icon", icon).rectTransform;
         tierLabel = CreateImage("Price Tier", tierSprites[0]);
@@ -141,6 +140,15 @@ public sealed class AbilityCostFilter : MonoBehaviour, IPointerEnterHandler, IPo
     {
         pointerInside = false;
         RefreshHover();
+    }
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (owner == null || !owner.IsMouseKeyboardControlMode ||
+            eventData.button != PointerEventData.InputButton.Left || AbilityNode.IsDraggedClick(eventData))
+            return;
+
+        Press();
     }
 
     internal void SetGamepadMode(bool enabled, EGamepadIconSet iconSet)

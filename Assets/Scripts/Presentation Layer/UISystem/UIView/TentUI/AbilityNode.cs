@@ -13,6 +13,8 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     private const float AbilityFrameHeight = 32f;    // 프레임(Ability_Base) 높이(px)
     private const float AbilityFrameBottomBorder = 3f; // 프레임 아래 테두리 줄 수. 1레벨부터 항상 칠한다
 
+    private const float DefaultClickCancelDragThreshold = 8f;
+
     [Header("Node Data")]
     [SerializeField] private SkillType skillType = SkillType.None;
     [SerializeField] private string displayName;
@@ -50,7 +52,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     [SerializeField] private string masterJellyMotionTag = "UIMasterJelly";
     [SerializeField] private string nonPassClickMotionTag = "UIClick_Nonpass";
     [SerializeField] private bool resetCurrentMotionBeforePlay = false;
-    [SerializeField] private float clickCancelDragThreshold = 8f;
+    [SerializeField] private float clickCancelDragThreshold = DefaultClickCancelDragThreshold;
 
     private UI_TentAbilityComponent owner;
     private bool canApplyVisual;
@@ -943,7 +945,7 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
             return;
         }
 
-        if (IsDraggedClick(eventData))
+        if (IsDraggedClick(eventData, clickCancelDragThreshold))
             return;
 
         SubmitLevelUpRequest(true);
@@ -1006,17 +1008,16 @@ public class AbilityNode : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     }
 #endif
 
-    private bool IsDraggedClick(PointerEventData _eventData)
+    internal static bool IsDraggedClick(PointerEventData _eventData, float _threshold = DefaultClickCancelDragThreshold)
     {
         if (_eventData == null)
             return false;
 
-        float threshold = Mathf.Max(0f, clickCancelDragThreshold);
-        if (threshold <= 0f)
+        if (_threshold <= 0f)
             return false;
 
         Vector2 dragDelta = _eventData.position - _eventData.pressPosition;
-        return dragDelta.sqrMagnitude > threshold * threshold;
+        return dragDelta.sqrMagnitude > _threshold * _threshold;
     }
 
     public void PlayClickRequestMotion()
