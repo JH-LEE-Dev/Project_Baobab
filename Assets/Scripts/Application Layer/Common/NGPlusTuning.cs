@@ -5,6 +5,14 @@
 /// </summary>
 public static class NGPlusTuning
 {
+    // ── 무기 기본 공격력 (특성을 하나도 찍지 않았을 때의 피해) ──
+    // 본편은 Character 프리팹 값을 쓰고 새 게임+는 이 값을 쓴다. 넣는 곳은 StatComponent.Initialize 끝이다.
+    // 최종 피해 = 이 값 x 기본 공격력 증가 배율 x 무기별 데미지 특성 배율.
+    public const float AxeBaseDamage = 1f;
+    public const float ShockWaveBaseDamage = 2f; // 충격파+와 소형 폭발
+    public const float BoomerangBaseDamage = 10f; // 부메랑+
+    public const float DroneBaseDamage = 10f; // 벌목 로봇+의 관통과 감전 파동
+
     // ── 충격파+ 소형 폭발 ──
     // 충격파가 지나온 자리(등각 공간 부채꼴)에 타일 칸당 이만큼 폭발을 남긴다. 범위가 커지면 면적만큼 개수도 늘어 밀도는 그대로다.
     public const float ExplosionsPerTile = 0.5f;
@@ -69,4 +77,20 @@ public static class NGPlusTuning
     public static float SporeFieldTickDamage(int _tier) => (3 == _tier) ? 2000f : (2 == _tier) ? 250f : 40f;
     public static float SporeFieldDuration(int _tier) => (3 == _tier) ? 8f : (2 == _tier) ? 6f : 4f;
     public static float SporeDamageAmplify(int _tier) => (3 == _tier) ? 0.5f : (2 == _tier) ? 0.3f : 0.2f;
+
+    // ── 별비 씨앗+/꽃+/나무+ (3스테이지 전리품 - 벌목해 충전하면 블랙홀이 체력이 적은 나무를 빨아들인다) ──
+    // 발동 게이지(100)와 성장 시점(프레스티지 9/11)은 본편 유성우 값(InDungeonObjectManager)을 그대로 쓴다.
+    // 벌목 한 번의 충전량(둘 다 포함)
+    public const int BlackHoleChargeMin = 3;
+    public const int BlackHoleChargeMax = 5;
+    // 자리 고르기: 이 반지름(등각 거리) 안의 나무 수로 밀집을 재고, 가장 빽빽한 곳의 이 비율 이상이면 밀집했다고 본다.
+    public const float BlackHoleDenseRadius = 3f;
+    public const float BlackHoleDenseRatio = 0.7f;
+
+    // 이 체력 비율 이하인 나무를 삼킨다
+    public static float BlackHoleExecuteRatio(int _tier) => (3 == _tier) ? 0.5f : (2 == _tier) ? 0.3f : 0.2f;
+    // 떠 있는 시간(초). 처음 1.5초 동안 자라는 것까지 포함한다.
+    public static float BlackHoleDuration(int _tier) => (3 == _tier) ? 10f : (2 == _tier) ? 9f : 8f;
+    // 범위 타원의 가로 반지름(월드, 1 = 32px → 128 / 160 / 224px)
+    public static float BlackHoleRadius(int _tier) => (3 == _tier) ? 7f : (2 == _tier) ? 5f : 4f;
 }

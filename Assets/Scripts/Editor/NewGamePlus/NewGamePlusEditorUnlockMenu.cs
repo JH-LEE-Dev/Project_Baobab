@@ -2,8 +2,8 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Tools/새 게임+/에디터에서 해금 - 에디터에서 늘 잠겨 있는 새 게임+를 켜고 끄는 토글입니다(NewGamePlusEditorUnlock).
-/// 켜면 메인 메뉴의 새 게임+ 버튼이 풀려 평소처럼 눌러 들어갈 수 있습니다. 빌드 동작과는 무관합니다.
+/// Tools/새 게임+/에디터에서 해금 - 에디터에서 숨어 있는 새 게임+ 버튼을 켜고 끄는 토글입니다(NewGamePlusEditorUnlock).
+/// 켜면 메인 메뉴에 새 게임+ 버튼이 풀린 채로 보여 평소처럼 눌러 들어갈 수 있습니다. 빌드 동작과는 무관합니다.
 /// 플레이 중에 바꾸면 떠 있는 메인 메뉴 버튼에 바로 반영합니다.
 /// </summary>
 public static class NewGamePlusEditorUnlockMenu

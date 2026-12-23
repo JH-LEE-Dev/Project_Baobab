@@ -1,6 +1,7 @@
 using System;
 using Unity.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 
 /// <summary>옵션 미리보기 창의 장면. 값은 셰이더의 장면 번호와 같습니다.</summary>
@@ -8,7 +9,8 @@ public enum EOptionPreviewScene
 {
     Fire = 0,
     Highlight = 1,
-    Crosshair = 2
+    Crosshair = 2,
+    Constellation = 3
 }
 
 /// <summary>
@@ -16,16 +18,34 @@ public enum EOptionPreviewScene
 /// 찍어 둔 장면을 UI 셰이더(UI/OptionPreview) 한 장으로 그리고, 설정값은 읽기만 합니다.
 /// 시간 정지(ESC) 중에도 움직여야 하므로 unscaledDeltaTime을 씁니다. 창이 보일 때만 Update가 돕니다.
 /// 텍스처는 옵션을 열 때 비동기로 불러오고 닫으면 내립니다.
+/// 별 연결고리 장면(블룸 효과 줄)만 작은 그림판에 바탕·안개·연결고리를 그리고 블룸을 계산합니다(UI/OptionPreviewBloom).
+/// 그림판은 그 장면이 보이거나 넘어가는 동안에만 만들어 둡니다.
 /// </summary>
 public class UI_OptionPreview : MonoBehaviour
 {
     private const string ResourceRoot = "OptionPreview/";
     private const int GradeAssetIndex = 10;
-    private const int GradeHeader = 2;          // 블룸 배율 둘
+    private const int StarTextureIndex = 11;    // StarTiles, StarMap, StarPalette, StarAbove
+    private const int StarLineIndex = 15;
+    private const int GradeHeader = 5;          // 블룸 배율 셋(모닥불, 크로스헤어, 별 바탕), 별 장면 한가운데의 월드 x·y
     private const int GradeStride = 5;          // 색(3), 밝기, 채도 배율
     private const int LutSize = 32;
+    private const int GradeTableLength = LutSize * LutSize * LutSize * GradeStride;     // 1스테이지 표 다음에 3스테이지 표
     private const int FrameCount = 300;         // 10초 반복
     private const float FramesPerSecond = 30f;
+    private const int StarFrameCount = 270;     // 9초 반복(초당 30장)
+    private const int StarSceneWidth = 300;     // 창 안쪽(100x176)의 3배. 연결고리의 점이 아트 격자에 맞지 않는다.
+    private const int StarSceneHeight = 528;
+    // 게임 블룸(Global Post Process Volume Profile 2)의 값. 세기는 셰이더의 STAR_BLOOM.
+    private const int BloomMipCount = 6;
+    private const float BloomThreshold = 1.345f;
+    private const float BloomScatter = 0.7f;
+    private const int BasePass = 0;
+    private const int LinePass = 1;
+    private const int PrefilterPass = 2;
+    private const int BlurHorizontalPass = 3;
+    private const int BlurVerticalPass = 4;
+    private const int UpsamplePass = 5;
     private const float MaxStep = 0.05f;
     private const float FollowRate = 16f;
     private const float FollowSnap = 0.2f;
@@ -47,7 +67,8 @@ public class UI_OptionPreview : MonoBehaviour
     private static readonly string[] AssetNames =
     {
         "FireTiles", "FireMap", "FirePalette", "GlowIndex", "GlowPalette",
-        "FireBase", "CrossBase", "CrossMask", "CrossGlow", "Highlight", "Grade"
+        "FireBase", "CrossBase", "CrossMask", "CrossGlow", "Highlight", "Grade",
+        "StarTiles", "StarMap", "StarPalette", "StarAbove", "StarLine"
     };
 
     private static readonly int[] TextureIds =
@@ -74,6 +95,38 @@ public class UI_OptionPreview : MonoBehaviour
     private static readonly int HighlightColorId = Shader.PropertyToID("_HighlightColor");
     private static readonly int OffsetId = Shader.PropertyToID("_Offset");
     private static readonly int ScreenId = Shader.PropertyToID("_Screen");
+    private static readonly int StarLutId = Shader.PropertyToID("_StarLut");
+    private static readonly int StarSceneId = Shader.PropertyToID("_StarScene");
+    private static readonly int StarBloomId = Shader.PropertyToID("_StarBloom");
+
+    // UI/OptionPreviewBloom
+    private static readonly int[] StarTextureIds =
+    {
+        Shader.PropertyToID("_StarTiles"), Shader.PropertyToID("_StarMap"), Shader.PropertyToID("_StarPalette"),
+        Shader.PropertyToID("_StarAbove")
+    };
+    private static readonly int StarFrameId = Shader.PropertyToID("_StarFrame");
+    private static readonly int StarHotId = Shader.PropertyToID("_StarHot");
+    private static readonly int StarCenterId = Shader.PropertyToID("_StarCenter");
+    private static readonly int PreviewTimeId = Shader.PropertyToID("_PreviewTime");
+    private static readonly int SourceId = Shader.PropertyToID("_Source");
+    private static readonly int LowId = Shader.PropertyToID("_Low");
+    private static readonly int DestId = Shader.PropertyToID("_Dest");
+    private static readonly int TexelId = Shader.PropertyToID("_Texel");
+    private static readonly int ScatterId = Shader.PropertyToID("_Scatter");
+
+    // 게임 재질에서 읽어 오는 값(재질은 고치지 않는다)
+    private static readonly string[] HazeVectors = { "_HazeColor", "_HazeDrift" };
+    private static readonly string[] HazeFloats =
+    {
+        "_HazeMaxAlpha", "_HazeScale", "_HazeCoverage", "_HazeSoftness", "_HazeEvolve", "_HazeWarp", "_HazeSteps"
+    };
+    private static readonly string[] LineVectors = { "_ShimmerColor" };
+    private static readonly string[] LineFloats =
+    {
+        "_EmissionIntensity", "_EdgeFadeLength", "_PulseSpeed", "_TwinkleSpeed", "_ColorShiftSpeed", "_EnablePingPong",
+        "_FlowSpeed", "_FlowWidth", "_FlowIntensity", "_EnablePixelWave", "_WaveSpeed", "_WaveFrequency", "_WaveAmplitudePixels"
+    };
 
     // 흔들림에 쓰는 1차원 그레이디언트 잡음 두 줄
     private static readonly float[] ShakeGradients = CreateShakeGradients();
@@ -86,6 +139,9 @@ public class UI_OptionPreview : MonoBehaviour
     //외부 의존성
     [SerializeField] private RawImage screen;
     [SerializeField] private Shader previewShader;
+    [SerializeField] private Shader bloomShader;
+    [SerializeField, Tooltip("3스테이지 안개 재질(값만 읽음)")] private Material hazeMaterial;
+    [SerializeField, Tooltip("별 연결고리 재질(값만 읽음)")] private Material lineMaterial;
 
     private SettingsManager settings;
 
@@ -95,6 +151,14 @@ public class UI_OptionPreview : MonoBehaviour
     private Material material;
     private Texture3D lutTexture;
     private NativeArray<float> gradeTable;
+    private Texture3D starLutTexture;
+    private Material bloomMaterial;
+    private CommandBuffer commands;
+    private MaterialPropertyBlock drawBlock;
+    private Mesh starLine;
+    private RenderTexture starScene;
+    private readonly RenderTexture[] bloomDown = new RenderTexture[BloomMipCount];
+    private readonly RenderTexture[] bloomUp = new RenderTexture[BloomMipCount];
     private readonly System.Random random = new System.Random();    // 게임의 난수 흐름을 건드리지 않는다
 
     // 값 따라가기: 색수차, 명도, 채도, 블룸, 흔들림, 크로스헤어
@@ -114,6 +178,7 @@ public class UI_OptionPreview : MonoBehaviour
     private bool needsSnap = true;
     private bool isChromaFocused = false;
     private bool isShakeFocused = false;
+    private bool isStarStageOn = false;
     private EOptionPreviewScene scene = EOptionPreviewScene.Fire;
     private EOptionPreviewScene sceneFrom = EOptionPreviewScene.Fire;
     private EOptionPreviewScene sceneTo = EOptionPreviewScene.Fire;
@@ -159,6 +224,15 @@ public class UI_OptionPreview : MonoBehaviour
             material = new Material(previewShader) { hideFlags = HideFlags.HideAndDontSave };
             material.SetVector(ScreenId, InnerRect);
         }
+        if (null == bloomMaterial && null != bloomShader && null != hazeMaterial && null != lineMaterial)
+        {
+            bloomMaterial = new Material(bloomShader) { hideFlags = HideFlags.HideAndDontSave };
+            CopyValues(hazeMaterial, HazeVectors, HazeFloats);
+            CopyValues(lineMaterial, LineVectors, LineFloats);
+            bloomMaterial.SetFloat(ScatterId, Mathf.Lerp(0.05f, 0.95f, BloomScatter));
+            commands = new CommandBuffer { name = "OptionPreviewBloom" };
+            drawBlock = new MaterialPropertyBlock();
+        }
         if (null != screen)
         {
             screen.material = material;
@@ -190,6 +264,7 @@ public class UI_OptionPreview : MonoBehaviour
         if (false == _bVisible)
         {
             screen.enabled = false;
+            ReleaseStarStage();
             return;
         }
 
@@ -241,6 +316,7 @@ public class UI_OptionPreview : MonoBehaviour
         enabled = false;
         isFrozen = false;
         if (null != screen) screen.enabled = false;
+        DestroyStarStage();
 
         if (true == isReady)
         {
@@ -250,12 +326,23 @@ public class UI_OptionPreview : MonoBehaviour
             {
                 for (int i = 0; TextureIds.Length > i; i++) material.SetTexture(TextureIds[i], null);
                 material.SetTexture(LutId, null);
+                material.SetTexture(StarLutId, null);
             }
+            if (null != bloomMaterial)
+            {
+                for (int i = 0; StarTextureIds.Length > i; i++) bloomMaterial.SetTexture(StarTextureIds[i], null);
+            }
+            starLine = null;
         }
         if (null != lutTexture)
         {
             Destroy(lutTexture);
             lutTexture = null;
+        }
+        if (null != starLutTexture)
+        {
+            Destroy(starLutTexture);
+            starLutTexture = null;
         }
         if (true == isHolding)
         {
@@ -298,6 +385,47 @@ public class UI_OptionPreview : MonoBehaviour
         if (0.0005f > Mathf.Abs(chromaAmount - _chromaTarget)) chromaAmount = _chromaTarget;
 
         Write(_data, _snap);
+
+        if (EOptionPreviewScene.Constellation == sceneTo || (EOptionPreviewScene.Constellation == sceneFrom && 1f > sceneMix))
+        {
+            DrawStarStage((float)elapsed, (int)(elapsed * FramesPerSecond) % StarFrameCount);
+        }
+        else
+        {
+            ReleaseStarStage();
+        }
+    }
+
+    /// <summary>별 연결고리 장면의 그림판과 블룸 층을 그립니다. 정한 시각·바탕 프레임의 모습을 확인할 때도 씁니다.</summary>
+    public void DrawStarStage(float _time, int _frame)
+    {
+        if (false == isReady || null == bloomMaterial) return;
+
+        PrepareStarStage();
+        bloomMaterial.SetFloat(PreviewTimeId, _time);
+        bloomMaterial.SetFloat(StarFrameId, _frame);
+
+        commands.Clear();
+        commands.SetRenderTarget(starScene, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
+        drawBlock.Clear();
+        commands.DrawProcedural(Matrix4x4.identity, bloomMaterial, BasePass, MeshTopology.Triangles, 3, 1, drawBlock);
+        commands.DrawMesh(starLine, Matrix4x4.identity, bloomMaterial, 0, LinePass);
+
+        float _threshold = Mathf.GammaToLinearSpace(BloomThreshold);
+        AddBlit(starScene, bloomDown[0], PrefilterPass, new Vector2(_threshold, _threshold * 0.5f), null);
+        for (int i = 1; BloomMipCount > i; i++)
+        {
+            AddBlit(bloomDown[i - 1], bloomUp[i], BlurHorizontalPass, Vector2.zero, null);
+            AddBlit(bloomUp[i], bloomDown[i], BlurVerticalPass, Vector2.zero, null);
+        }
+        for (int i = BloomMipCount - 2; 0 <= i; i--)
+        {
+            AddBlit(bloomDown[i], bloomUp[i], UpsamplePass, Vector2.zero, (BloomMipCount - 2 == i) ? bloomDown[i + 1] : bloomUp[i + 1]);
+        }
+
+        RenderTexture _previous = RenderTexture.active;
+        Graphics.ExecuteCommandBuffer(commands);
+        RenderTexture.active = _previous;
     }
 
     //내부 메서드
@@ -419,12 +547,13 @@ public class UI_OptionPreview : MonoBehaviour
             material.SetVector(OffsetId, _offset);
         }
 
-        // 1.08: 1스테이지의 채도 +8. 표는 새로 만들었거나 채도 값이 바뀐 프레임에만 다시 채운다.
+        // 1.08: 게임의 채도 +8(1·3스테이지 공통). 표는 새로 만들었거나 채도 값이 바뀐 프레임에만 다시 채운다.
         float _saturation = saturationValue * 0.0108f;
         if (lutSaturation != _saturation)
         {
             lutSaturation = _saturation;
-            FillLut(_saturation);
+            FillLut(lutTexture, GradeHeader, _saturation);
+            FillLut(starLutTexture, GradeHeader + GradeTableLength, _saturation);
         }
     }
 
@@ -436,10 +565,9 @@ public class UI_OptionPreview : MonoBehaviour
         material.SetFloat(_id, _value);
     }
 
-    private void FillLut(float _saturation)
+    private void FillLut(Texture3D _lut, int _offset, float _saturation)
     {
-        NativeArray<Color32> _pixels = lutTexture.GetPixelData<Color32>(0);
-        int _offset = GradeHeader;
+        NativeArray<Color32> _pixels = _lut.GetPixelData<Color32>(0);
         for (int i = 0; _pixels.Length > i; i++)
         {
             float _luma = gradeTable[_offset + 3];
@@ -451,7 +579,112 @@ public class UI_OptionPreview : MonoBehaviour
                 255);
             _offset += GradeStride;
         }
-        lutTexture.Apply(false, false);
+        _lut.Apply(false, false);
+    }
+
+    private static Texture3D CreateLut()
+    {
+        return new Texture3D(LutSize, LutSize, LutSize, TextureFormat.RGBA32, false, true)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+    }
+
+    private void CopyValues(Material _source, string[] _vectors, string[] _floats)
+    {
+        for (int i = 0; _vectors.Length > i; i++) bloomMaterial.SetVector(_vectors[i], _source.GetVector(_vectors[i]));
+        for (int i = 0; _floats.Length > i; i++) bloomMaterial.SetFloat(_floats[i], _source.GetFloat(_floats[i]));
+    }
+
+    // 게임과 같은 HDR 정밀도(R11G11B10)를 쓴다.
+    private static RenderTexture CreateTarget(int _width, int _height)
+    {
+        RenderTextureFormat _format = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGB111110Float)
+            ? RenderTextureFormat.RGB111110Float
+            : RenderTextureFormat.DefaultHDR;
+        return new RenderTexture(_width, _height, 0, _format)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+    }
+
+    // 그림판은 처음 쓸 때 만들고, 장면에서 벗어나면 그래픽 메모리만 내렸다가 다시 올린다.
+    private void PrepareStarStage()
+    {
+        if (null == starScene)
+        {
+            starScene = CreateTarget(StarSceneWidth, StarSceneHeight);
+            int _width = StarSceneWidth;
+            int _height = StarSceneHeight;
+            for (int i = 0; BloomMipCount > i; i++)
+            {
+                _width = Mathf.Max(1, _width >> 1);
+                _height = Mathf.Max(1, _height >> 1);
+                bloomDown[i] = CreateTarget(_width, _height);
+                bloomUp[i] = CreateTarget(_width, _height);
+            }
+        }
+        if (true == isStarStageOn && true == starScene.IsCreated()) return;
+
+        isStarStageOn = true;
+        starScene.Create();
+        for (int i = 0; BloomMipCount > i; i++)
+        {
+            bloomDown[i].Create();
+            bloomUp[i].Create();
+        }
+        material.SetTexture(StarSceneId, starScene);
+        material.SetTexture(StarBloomId, bloomUp[0]);
+    }
+
+    private void ReleaseStarStage()
+    {
+        if (false == isStarStageOn) return;
+
+        isStarStageOn = false;
+        if (null != material)
+        {
+            material.SetTexture(StarSceneId, null);
+            material.SetTexture(StarBloomId, null);
+        }
+        if (null != starScene) starScene.Release();
+        for (int i = 0; BloomMipCount > i; i++)
+        {
+            if (null != bloomDown[i]) bloomDown[i].Release();
+            if (null != bloomUp[i]) bloomUp[i].Release();
+        }
+    }
+
+    private void DestroyStarStage()
+    {
+        ReleaseStarStage();
+        if (null == starScene) return;
+
+        Destroy(starScene);
+        starScene = null;
+        for (int i = 0; BloomMipCount > i; i++)
+        {
+            Destroy(bloomDown[i]);
+            Destroy(bloomUp[i]);
+            bloomDown[i] = null;
+            bloomUp[i] = null;
+        }
+    }
+
+    // _threshold는 기준 통과 단계만, _low는 올려 섞기 단계만 씁니다.
+    private void AddBlit(RenderTexture _source, RenderTexture _target, int _pass, Vector2 _threshold, RenderTexture _low)
+    {
+        drawBlock.Clear();
+        drawBlock.SetTexture(SourceId, _source);
+        if (null != _low) drawBlock.SetTexture(LowId, _low);
+        drawBlock.SetVector(DestId, new Vector4(1f / _target.width, 1f / _target.height, _threshold.x, _threshold.y));
+        drawBlock.SetVector(TexelId, new Vector4(1f / _source.width, 1f / _source.height, 0f, 0f));
+        commands.SetRenderTarget(_target, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
+        commands.DrawProcedural(Matrix4x4.identity, bloomMaterial, _pass, MeshTopology.Triangles, 3, 1, drawBlock);
     }
 
     private static byte ToByte(float _value)
@@ -488,7 +721,8 @@ public class UI_OptionPreview : MonoBehaviour
         requests = new ResourceRequest[AssetNames.Length];
         for (int i = 0; AssetNames.Length > i; i++)
         {
-            requests[i] = Resources.LoadAsync(ResourceRoot + AssetNames[i], (GradeAssetIndex == i) ? typeof(TextAsset) : typeof(Texture2D));
+            Type _type = (GradeAssetIndex == i) ? typeof(TextAsset) : (StarLineIndex == i) ? typeof(Mesh) : typeof(Texture2D);
+            requests[i] = Resources.LoadAsync(ResourceRoot + AssetNames[i], _type);
             requests[i].completed += cachedOnLoaded;
         }
     }
@@ -539,13 +773,18 @@ public class UI_OptionPreview : MonoBehaviour
         material.SetFloat(GlowScaleId, gradeTable[0]);
         material.SetFloat(CrossGlowScaleId, gradeTable[1]);
 
-        lutTexture = new Texture3D(LutSize, LutSize, LutSize, TextureFormat.RGBA32, false, true)
+        starLine = (Mesh)requests[StarLineIndex].asset;
+        if (null != bloomMaterial)
         {
-            filterMode = FilterMode.Bilinear,
-            wrapMode = TextureWrapMode.Clamp,
-            hideFlags = HideFlags.HideAndDontSave
-        };
+            for (int i = 0; StarTextureIds.Length > i; i++) bloomMaterial.SetTexture(StarTextureIds[i], (Texture2D)requests[StarTextureIndex + i].asset);
+            bloomMaterial.SetFloat(StarHotId, gradeTable[2]);
+            bloomMaterial.SetVector(StarCenterId, new Vector4(gradeTable[3], gradeTable[4], 0f, 0f));
+        }
+
+        lutTexture = CreateLut();
+        starLutTexture = CreateLut();
         material.SetTexture(LutId, lutTexture);
+        material.SetTexture(StarLutId, starLutTexture);
         lutSaturation = -1f;    // 새 표는 다음 Step에서 채운다
 
         isReady = true;
@@ -594,6 +833,16 @@ public class UI_OptionPreview : MonoBehaviour
         {
             Destroy(material);
             material = null;
+        }
+        if (null != bloomMaterial)
+        {
+            Destroy(bloomMaterial);
+            bloomMaterial = null;
+        }
+        if (null != commands)
+        {
+            commands.Release();
+            commands = null;
         }
         settings = null;
     }

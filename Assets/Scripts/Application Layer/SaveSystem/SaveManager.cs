@@ -663,15 +663,62 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     /// <summary>
     /// 메인 메뉴의 새 게임+ 버튼을 보일지. 엔딩을 한 번이라도 봤으면 해금이다.
     /// 새 게임+·새로하기는 세이브를 지우므로 세이브 밖 표식(GamePaths.NewGamePlusUnlockFile)도 함께 본다.
-    /// 에디터에서는 이 PC의 해금 기록과 상관없이 늘 잠겨 있고, Tools/새 게임+/에디터에서 해금 토글로만 열린다(NewGamePlusEditorUnlock).
+    /// 에디터에서는 이 PC의 해금 기록과 상관없이 숨어 있고, Tools/새 게임+/에디터에서 해금 토글을 켜거나
+    /// 이번 플레이에서 엔딩을 봤을 때만 보인다(NewGamePlusEditorUnlock).
     /// </summary>
     public bool IsNewGamePlusUnlocked()
     {
         if (false == BuildInfo.IsNewGamePlusAvailable) return false;
 #if UNITY_EDITOR
-        return NewGamePlusEditorUnlock.IsOn;
+        return NewGamePlusEditorUnlock.IsOn || NewGamePlusEditorUnlock.bEndingSeenThisPlay;
 #else
         return HasNewGamePlusUnlockRecord();
+#endif
+    }
+
+    // 표식 파일을 쓰지 못한 경우에도 이번 실행에서는 해금 연출을 되풀이하지 않는다.
+    private bool bNewGamePlusRevealedThisRun;
+
+    /// <summary>
+    /// 새 게임+가 해금됐는데 메인 메뉴에서 해금 연출을 아직 보여 주지 않았는지.
+    /// 엔딩 뒤 메뉴로 돌아오기 전에 게임을 껐거나, 이 연출이 생기기 전에 엔딩을 본 경우에도 다음 메인 메뉴에서 한 번 보여 준다.
+    /// 에디터에서는 이번 플레이에서 엔딩을 봤을 때만 재생하고, 이 PC의 표식 파일은 읽지도 쓰지도 않는다(빌드와 세이브 폴더를 함께 쓴다).
+    /// </summary>
+    public bool IsNewGamePlusRevealPending()
+    {
+        if (true == bNewGamePlusRevealedThisRun || false == IsNewGamePlusUnlocked()) return false;
+#if UNITY_EDITOR
+        return NewGamePlusEditorUnlock.bEndingSeenThisPlay;
+#else
+        if (true == HasNewGamePlusRevealedFile()) return false;
+
+        // 이미 새 게임+를 하고 있는 세이브(다른 PC에서 받은 클라우드 세이브 등)에는 해금을 새로 알리지 않는다.
+        PeekSaveFlags(out _, out bool bNewGamePlusOnDisk);
+        return false == bNewGamePlusOnDisk;
+#endif
+    }
+
+    private static bool HasNewGamePlusRevealedFile()
+    {
+        try
+        {
+            return File.Exists(GamePaths.NewGamePlusRevealedFile);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>메인 메뉴가 해금 연출을 보여 줬다(버튼이 풀린 순간). 이후로는 처음부터 풀린 채로 보인다.</summary>
+    public void MarkNewGamePlusRevealed()
+    {
+        bNewGamePlusRevealedThisRun = true;
+#if !UNITY_EDITOR
+        if (false == SafeFileIO.TryWriteAllText(GamePaths.NewGamePlusRevealedFile, "1", out Exception error))
+        {
+            Debug.LogError(GamePaths.Redact($"[SaveManager] Failed to write the new game plus revealed file: {error?.Message}"));
+        }
 #endif
     }
 
@@ -1101,6 +1148,11 @@ public class SaveManager : MonoBehaviour, IMainMenuSaveSystem, ISaveCheckSystem
     public void MarkEndingSeen()
     {
         bEndingSeen = true;
+#if UNITY_EDITOR
+        // 에디터에서 엔딩을 볼 때마다 메인 메뉴의 해금 연출을 확인할 수 있게 한다.
+        NewGamePlusEditorUnlock.bEndingSeenThisPlay = true;
+        bNewGamePlusRevealedThisRun = false;
+#endif
 
         // 새 게임+ 해금(세이브 밖 표식). 자동저장 설정과 무관하게 남긴다.
         WriteNewGamePlusUnlockFile();

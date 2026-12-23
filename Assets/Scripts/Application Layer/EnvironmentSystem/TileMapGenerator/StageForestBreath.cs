@@ -36,8 +36,8 @@ public class StageForestBreath : MonoBehaviour
 
     private static StageForestBreath current;
 
-    // [새 게임+ 유성우 물결] 유성우(NGPlusStarWave)가 도는 동안 물결 전역값을 넘겨받는다. 그동안 이 스테이지의 숨결 물결은 쉬고,
-    // 숨결이 없는 스테이지(1·2·4)에서도 같은 전역값으로 나무·물·꽃 장식이 물결에 물든다. 일반 모드에서는 켜지지 않는다.
+    // [엔딩 전환 물결] 엔딩 오솔길의 전환 물결(EndingStageAmbience)이 도는 동안 물결 전역값을 넘겨받는다. 그동안 이 스테이지의 숨결 물결은 쉬고,
+    // 숨결이 없는 스테이지(1·2·4)에서도 같은 전역값으로 나무·물·꽃 장식이 물결에 물든다. 던전에서는 켜지지 않는다.
     private static bool bOverride;
     private static ForestBreathSettings overrideSettings;
     private static Vector2 overrideOrigin;
@@ -95,7 +95,7 @@ public class StageForestBreath : MonoBehaviour
     }
 
     /// <summary>
-    /// [새 게임+ 유성우 물결] 물결 전역값을 넘겨받는다. 이 스테이지의 숨결 물결이 돌고 있었으면 끝내고, _look의 모양 값(폭·밝기·색)을 전역값에 쓴다.
+    /// [엔딩 전환 물결] 물결 전역값을 넘겨받는다. 이 스테이지의 숨결 물결이 돌고 있었으면 끝내고, _look의 모양 값(폭·밝기·색)을 전역값에 쓴다.
     /// 물결 자리는 SetOverrideWave로 매 프레임 넘기고, 끝나면 EndOverride로 돌려준다.
     /// </summary>
     public static void BeginOverride(ForestBreathSettings _look)

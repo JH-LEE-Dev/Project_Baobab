@@ -354,6 +354,9 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
         baseDroneActiveDuration = droneActiveDuration;
         baseDroneDamageInterval = droneDamageInterval;
         baseDroneChainRange = droneChainRange;
+
+        // 새 게임+는 무기 기본 공격력을 프리팹 대신 전용 값으로 시작한다. 일반 모드는 위에서 잡은 프리팹 값 그대로다.
+        if (NewGamePlusMode.IsActive) SetNGPlusWeaponBaseDamage(NGPlusTuning.AxeBaseDamage, NGPlusTuning.ShockWaveBaseDamage, NGPlusTuning.BoomerangBaseDamage, NGPlusTuning.DroneBaseDamage);
     }
 
     public void IncreaseAxeDamage(float _amount)
@@ -894,6 +897,15 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     }
 
     // ── 새 게임+ 전용 무기 ──
+    // 무기 기본 공격력을 새 게임+ 값으로 바꾼다. 특성이 적용되기 전인 Initialize 끝에서 한 번만 부른다.
+    private void SetNGPlusWeaponBaseDamage(float _axe, float _shockWave, float _boomerang, float _drone)
+    {
+        baseAxeDamage = axeDamage = _axe;
+        baseShockWaveDamage = shockWaveDamage = _shockWave;
+        baseBoomerangDamage = boomerangDamage = _boomerang;
+        baseDroneDamage = droneDamage = _drone;
+    }
+
     public void ActivateShockWavePlus(bool _boolean) { bShockWavePlus = _boolean; }
     public void ActivateShockWavePlusExplosion(bool _boolean) { bShockWavePlusExplosion = _boolean; }
 

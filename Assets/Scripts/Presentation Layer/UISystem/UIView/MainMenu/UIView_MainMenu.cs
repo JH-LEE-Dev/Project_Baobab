@@ -129,6 +129,16 @@ public class UIView_MainMenu : UIView
         return null != saveSystem && true == saveSystem.IsNewGamePlusUnlocked();
     }
 
+    public bool IsNewGamePlusRevealPending()
+    {
+        return null != saveSystem && true == saveSystem.IsNewGamePlusRevealPending();
+    }
+
+    public void MarkNewGamePlusRevealed()
+    {
+        saveSystem?.MarkNewGamePlusRevealed();
+    }
+
     public override void Initialize(UIViewContext _ctx)
     {
         base.Initialize(_ctx);

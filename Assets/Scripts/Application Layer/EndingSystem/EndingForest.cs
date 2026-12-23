@@ -47,7 +47,7 @@ public class EndingForest : MonoBehaviour
     [SerializeField] private int stageBandRows = 18;
     [Tooltip("전환 물결이 퍼지는 빠르기(땅 거리/초). 차가 달린 거리만큼은 따로 더해 물결이 늘 차보다 앞서 퍼진다.")]
     [SerializeField] private float transitionWaveSpeed = 7f;
-    [Tooltip("땅이 숲의 숨결을 직접 그리지 않는 스테이지에서 물결 빛을 바닥 위에 겹쳐 그리는 머티리얼(새 게임+ 별빛 물결과 같은 M_NGPlusStarWaveGround).")]
+    [Tooltip("땅이 숲의 숨결을 직접 그리지 않는 스테이지에서 물결 빛을 바닥 위에 겹쳐 그리는 머티리얼(M_NGPlusStarWaveGround).")]
     [SerializeField] private Material transitionWaveGroundMaterial;
     [Tooltip("전환 물결 빛 띠가 땅을 밝히는 세기(0~1, 숲의 숨결 groundSheen). 칸이 바뀌는 자리가 가장 밝아 바뀌는 순간이 빛에 잠긴다.")]
     [SerializeField, Range(0f, 1f)] private float waveGroundSheen = 0.45f;
