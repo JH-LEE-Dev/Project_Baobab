@@ -101,6 +101,9 @@ public class LootGrowthVisualData : ScriptableObject
             return 0;
         }
 
+        // [새 게임+] 효과가 바뀐 전리품은 전용 증가량 줄을 쓴다.
+        if (NewGamePlusMode.IsActive && NGPlusLootText.TryGetChangeRows(_lootType, _fromTier, _toTier, _result)) return _result.Count;
+
         int _cursor = _toTier;
 
         while (_fromTier < _cursor)

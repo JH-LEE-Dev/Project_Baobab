@@ -828,6 +828,17 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
         TakeDamageInternal(_damage, false, _bCritical, false);
     }
 
+    /// <summary>
+    /// 새 게임+ 블랙홀이 삼킨 나무. 피해·회생 없이 지금 모습 그대로 쓰러진 것으로 처리한다(보석 단계로 되살아나지 않는다).
+    /// </summary>
+    public void DieByNGPlusBlackHole()
+    {
+        if (true == bDead || true == IsPooled || false == bCanApplyDamage) return;
+
+        bDead = true;
+        TreeDeadEvent?.Invoke(this);
+    }
+
     /// <summary>타격음 없이 피해를 주되, 치명타면(_bCritical) 피격 플래시를 빨간색으로 번쩍인다(드론 치명타 적용 특성).</summary>
     public void TakeDamageWithoutHitSound(float _damage, bool _bCritical)
     {

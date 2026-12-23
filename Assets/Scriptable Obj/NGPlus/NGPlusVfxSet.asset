@@ -40,3 +40,7 @@ MonoBehaviour:
   teleportPetalMaterial: {fileID: 2100000, guid: 4f18c80d81044b96b598127c49ea82f0, type: 2}
   teleportGhostMaterial: {fileID: 2100000, guid: bb53c25bcee14513b102f3c9270445e0, type: 2}
   teleportLightMaterial: {fileID: 2100000, guid: 7a1e5c0b94d24f3fa6b8d2c1e07f9b35, type: 2}
+  blackHoleMaterial: {fileID: 2100000, guid: e48bc5d539181b547ad53f2f3dd85815, type: 2}
+  blackHoleTreeMaterial: {fileID: 2100000, guid: 521b244ea66a8d94f9b658e617183a76, type: 2}
+  blackHoleDustMaterial: {fileID: 2100000, guid: e1b1b1b5e0fb28c48b0872fcebda7ce2, type: 2}
+  blackHolePoolMaterial: {fileID: 2100000, guid: e43f58afaea69c14d828e2d65a17b3ca, type: 2}

@@ -294,7 +294,7 @@ public class EndingStageAmbience
         return reach;
     }
 
-    // 새 게임+ 별빛 물결(NGPlusStarWave)과 같이 화면을 덮는 사각형 하나에 땅 물결 머티리얼을 씌운다.
+    // 화면을 덮는 사각형 하나에 땅 물결 머티리얼을 씌운다.
     private void ShowOverlay(Material _material)
     {
         if (null == overlayRenderer)
