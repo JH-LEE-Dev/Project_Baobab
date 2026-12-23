@@ -37,4 +37,10 @@ public class NGPlusVfxSet : ScriptableObject
     public Material teleportGhostMaterial;
     // 건너가는 빛줄기와 발밑 고리(정점 알파 = 발광 세기)
     public Material teleportLightMaterial;
+
+    [Header("블랙홀 (본체·일렁임 / 빨려 드는 나무 / 별가루·빛 꼬리 / 바닥 웅덩이)")]
+    public Material blackHoleMaterial;
+    public Material blackHoleTreeMaterial;
+    public Material blackHoleDustMaterial;
+    public Material blackHolePoolMaterial;
 }

@@ -138,6 +138,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // [새 게임+ 전용] 새 게임+에서는 이 전리품이 폭발 + 몽글포자 장판으로 바뀐다(NGPlusSporeFieldSystem, 수치는 NGPlusTuning). 비어 있으면 연출 없이 판정만 돈다.
     [SerializeField, Tooltip("새 게임+ 몽글포자 장판 재질(NGPlusSporeField 셰이더)")]
     private Material ngPlusSporeFieldMaterial;
+    // [새 게임+ 전용] 새 게임+에서는 별빛 나침반이 블랙홀로 바뀐다(NGPlusBlackHoleSystem, 수치는 NGPlusTuning). 비어 있으면 연출 없이 판정만 돈다.
+    [SerializeField, Tooltip("새 게임+ 연출 묶음(블랙홀 재질)")]
+    private NGPlusVfxSet ngPlusVfx;
 
     // "별빛 나침반" - "3-2"(StarrootForest_2)에서 확률 드랍, "3-3"(StarrootForest_3) 이후 모든 숲에서 구제 보장.
     // 한 곳에서 획득하면 다른 숲에서는 더 이상 드랍되지 않는다(영구 플래그).
@@ -182,35 +185,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     [SerializeField, Range(PresentationLayer.VFX.VFX_StarRain.MinDuration, PresentationLayer.VFX.VFX_StarRain.MaxDuration)] private float meteorShowerTier3Duration = 5f;
     [SerializeField, Range(1, PresentationLayer.VFX.VFX_StarRain.MaxCount)] private int meteorShowerTier3Count = 25;
 
-    // [새 게임+ 전용] 별빛 물결 유성우(NGPlusStarWave). 발동하면 숲의 숨결 물결이 화면을 한쪽에서 반대쪽으로 쓸고 지나가고,
-    // 유성이 그 앞머리를 따라 화면 전체에 빽빽하게 떨어진다. 유성 하나하나가 일반 유성우와 같은 피해(단계별 Damage)·범위(meteorImpactRange)로 때린다.
-    // 낙하 사정거리 대신 발동 순간의 화면 전체가 범위다. 단계별 지속시간·유성 수는 밸런스 작업 전 임시값이다. 일반 모드는 읽지 않는다.
-    [Header("새 게임+ 별빛 물결 유성우")]
-    [SerializeField, Range(PresentationLayer.VFX.VFX_StarRain.MinDuration, PresentationLayer.VFX.VFX_StarRain.MaxDuration), Tooltip("I단계 지속시간(초) - 물결이 화면을 다 지나가는 시간")]
-    private float ngPlusMeteorShowerTier1Duration = 5f;
-    [SerializeField, Range(PresentationLayer.VFX.VFX_StarRain.MinDuration, PresentationLayer.VFX.VFX_StarRain.MaxDuration)] private float ngPlusMeteorShowerTier2Duration = 5.5f;
-    [SerializeField, Range(PresentationLayer.VFX.VFX_StarRain.MinDuration, PresentationLayer.VFX.VFX_StarRain.MaxDuration)] private float ngPlusMeteorShowerTier3Duration = 6f;
-    [SerializeField, Range(1, PresentationLayer.VFX.VFX_StarRain.WaveMaxCount), Tooltip("I단계 유성 수(화면 전체)")]
-    private int ngPlusMeteorShowerTier1Count = 80;
-    [SerializeField, Range(1, PresentationLayer.VFX.VFX_StarRain.WaveMaxCount)] private int ngPlusMeteorShowerTier2Count = 100;
-    [SerializeField, Range(1, PresentationLayer.VFX.VFX_StarRain.WaveMaxCount)] private int ngPlusMeteorShowerTier3Count = 120;
-    [SerializeField, Tooltip("별빛 물결 모양(폭·밝기·색). 폭·빠르기는 3스테이지 숲의 숨결과 같고, 밝기는 유성우답게 더 화려하게 올렸다. 사이 시간·땅 머티리얼은 쓰지 않는다.")]
-    private ForestBreathSettings ngPlusMeteorWaveLook = new ForestBreathSettings
-    {
-        flowerBrightness = 2.4f,
-        decoBrightness = 1.5f,
-        waterSparkleCoverage = 1f,
-        shoreGlow = 1f,
-        surfaceSheen = 0.18f,
-        treeStarBrightness = 9f,
-        treeBrightness = 0.9f,
-        groundGlowColor = new Color(0.7f, 0.9f, 1f, 1f),
-        groundSheen = 0.14f,
-        groundGlintCoverage = 0.7f,
-        groundGlintBrightness = 2.6f,
-    };
-    [SerializeField, Tooltip("땅이 숲의 숨결을 직접 그리지 않는 스테이지(1·2·4)에서 바닥 위에 겹쳐 그리는 머티리얼(NGPlusStarWaveGround)")]
-    private Material ngPlusMeteorWaveGroundMaterial;
     // 이번 숲 방문에 적용되는 단계(0이면 효과 없음). 숲에 들어올 때 정하고 방문 도중에는 바꾸지 않는다.
     private int starCompassTierThisRun;
     // 유성우 스택(0~meteorShowerMaxStack). 원정이 끝나도(마을 귀환·재도전 포함) 유지되고 세이브에 저장된다.
@@ -220,9 +194,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // 던전 정리 때 올라간다. 쏟아지던 유성우가 다음 맵의 나무를 때리지 않게 한다.
     private int meteorShowerVersion = 0;
     // 유성우 한 번의 낙하 목록(이펙트와 같은 시드로 계산)과 처리 여부. 유성우는 한 번에 하나만 쏟아지므로 재사용한다.
-    // 새 게임+ 별빛 물결 유성우는 WaveMaxCount개까지 쓴다(일반 유성우는 앞의 MaxCount개만).
-    private readonly PresentationLayer.VFX.StarRainImpact[] meteorImpacts = new PresentationLayer.VFX.StarRainImpact[PresentationLayer.VFX.VFX_StarRain.WaveMaxCount];
-    private readonly bool[] meteorImpactDone = new bool[PresentationLayer.VFX.VFX_StarRain.WaveMaxCount];
+    private readonly PresentationLayer.VFX.StarRainImpact[] meteorImpacts = new PresentationLayer.VFX.StarRainImpact[PresentationLayer.VFX.VFX_StarRain.MaxCount];
+    private readonly bool[] meteorImpactDone = new bool[PresentationLayer.VFX.VFX_StarRain.MaxCount];
 
     /// <summary>유성우 게이지(0~1).</summary>
     public float MeteorShowerCharge => (float)meteorShowerStack / GetMeteorShowerMaxStack();
@@ -799,7 +772,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     //
     // NPCPauseRequestedEvent / FlyingItemPauseRequestedEvent와 완전히 같은 생애주기를 따른다.
     // (GameEnd에서 세우고, 경고창을 취소한 경우에만 AbortGameEnd에서 되돌린다)
-    private bool bStarGazeSuspendedByGameEnd = false;
+    internal bool bStarGazeSuspendedByGameEnd = false;
 
     // [본편] 원정이 끝난 순간(귀환 확정 · 쓰러짐)부터 숲의 나무가 피해를 받지 않게 막았는지(FreezeTreesForRunEnd).
     // 막은 뒤에 새로 돋는 나무도 같이 막는다(SpawnTreeAt). 다음 원정의 ClearObjManager가 되돌리고, 나무 표시는 풀 반환 때 ResetTree가 푼다.
@@ -1005,6 +978,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         bStarCompassSpawnedThisRun = false;
         starCompassTreeKillCount = 0;
         starCompassTierThisRun = GetLootGrowthTier(LootType.StarCompass);
+        // [새 게임+] 블랙홀도 첫 발동 전에 만들어 둔다.
+        if (NewGamePlusMode.IsActive && 0 < starCompassTierThisRun) NGPlusBlackHoleSystem.Prepare(this, inDungeonVFXManager, environmentProvider?.tilemapDataProvider, treeLayerForExplosion.value, ngPlusVfx);
         BeginMeteorShowerVisit();
 
         bObsidianCharmSpawnedThisRun = false;
@@ -1741,10 +1716,10 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // 쏟아지던 유성우("별빛 나침반" 효과)도 멈춘다.
         meteorShowerVersion++;
         bMeteorShowerActive = false;
-        // 새 게임+ 별빛 물결도 바로 끝낸다(숲의 숨결 전역값을 돌려준다).
-        NGPlusStarWave.End();
         // 새 게임+ 폭발·몽글포자 장판도 지운다. 일반 모드에서는 만들어지지 않아 아무것도 하지 않는다.
         NGPlusSporeFieldSystem.StopAll();
+        // 새 게임+ 블랙홀도 마찬가지다(아직 쏟지 않은 원목도 버린다).
+        NGPlusBlackHoleSystem.StopAll();
         // 퍼지던 지진("흑요 부적" 효과)도 더 때리지 않는다. 바닥 물결 연출은 EnvironmentSystem이 맵을 바꿀 때 멈춘다.
         quakeVersion++;
         // 지진에 쓰러져 공중에 떠 있던 나무 대역은 터뜨리지 않고 숨긴다.
@@ -2456,7 +2431,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     }
 
     // 나무 등급별 원목 드랍 배율(treeGradeStatMultiplierDatas에 없는 등급은 1배).
-    private float GetTreeGradeDropMultiplier(TreeGrade _grade)
+    internal float GetTreeGradeDropMultiplier(TreeGrade _grade)
     {
         if (treeGradeStatMultiplierDatas != null)
         {
@@ -2476,6 +2451,9 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // 쓰러질 때(OnTreeDead)와 다음 단계로 변할 때(OnTreeGemTransformed, 직전 단계 원목) 모두 이 길로 같은 원목을 뿌린다.
     private void SpawnTreeStageLogs(TreeObj _treeObj, int _gemStage, TreeGrade _grade, float _dropMultiplier)
     {
+        // [새 게임+] 블랙홀이 삼킨 나무의 원목은 블랙홀이 닫힐 때 나온다.
+        if (NewGamePlusMode.IsActive && NGPlusBlackHoleSystem.TryKeepLogs(_treeObj, _gemStage, _grade)) return;
+
         if (0 < _gemStage)
         {
             // 보석 나무 원목은 단계가 높을수록 더 높이 튄다(비행 시간·착지 자리는 그대로). 다이아 이상은 튄 원목마다 잔광 꼬리가 붙는다.
@@ -3815,7 +3793,12 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // 넘친 몫은 버린다(발동하면 0부터 다시 찬다).
     private void ChargeMeteorShower()
     {
+        // [새 게임+] 블랙홀이 떠 있는 동안, 그리고 블랙홀이 삼킨 나무로는 차지 않는다.
+        if (NewGamePlusMode.IsActive && NGPlusBlackHoleSystem.BlocksCharge) return;
+
         int maxStack = GetMeteorShowerMaxStack();
+        if (NewGamePlusMode.IsActive) meteorShowerStack = NGPlusBlackHoleSystem.AddCharge(meteorShowerStack, maxStack);
+        else
         meteorShowerStack = Mathf.Min(maxStack, meteorShowerStack + RollStackGain(meteorShowerStackPerKillMin, meteorShowerStackPerKillMax));
 
         if (meteorShowerStack < maxStack)
@@ -3831,8 +3814,12 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // (경고창 "아니오"로 돌아오면 이 숲에서, "예"면 가득 찬 스택이 넘어가 다음 숲의 첫 처치에서).
         if (bStarGazeSuspendedByGameEnd || character == null || character.bDead) return;
 
+        // [새 게임+] 유성우 대신 블랙홀을 연다. 앞 블랙홀이 원목을 쏟는 중이면 가득 찬 채 다음 처치를 기다린다.
+        if (NewGamePlusMode.IsActive && NGPlusBlackHoleSystem.IsBusy) return;
+
         meteorShowerStack = 0;
-        StartCoroutine(NewGamePlusMode.IsActive ? NGPlusMeteorShowerRoutine(starCompassTierThisRun) : MeteorShowerRoutine(starCompassTierThisRun));
+        if (NewGamePlusMode.IsActive) { MeteorShowerStartedEvent?.Invoke(NGPlusBlackHoleSystem.Begin(starCompassTierThisRun, character.transform.position)); return; }
+        StartCoroutine(MeteorShowerRoutine(starCompassTierThisRun));
     }
 
     // 숲 방문 시작. 스택은 지난 원정에서 이어 가고(발동 목표 범위로만 자른다), 지금 스택을 HUD에 알린다.
@@ -3917,74 +3904,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
 
         bMeteorShowerActive = false;
-    }
-
-    /// <summary>
-    /// [새 게임+ 전용] 별빛 물결 유성우. 발동 순간의 화면을 기준으로 화면 밖에서 출발한 숲의 숨결 물결이 화면을 쓸고 지나가고,
-    /// 유성이 그 앞머리를 따라 화면 전체에 떨어진다(NGPlusStarWave). 낙하 목록 하나를 이펙트와 판정이 같이 쓰고, 유성마다 착지 자리에서 피해를 준다.
-    /// 시계·발동 연출·소리·판정 규칙(귀환 절차 중·쓰러진 뒤엔 피해 없음, 던전 정리 때 멈춤)은 일반 유성우와 같다.
-    /// 유성이 모두 떨어지면 게이지가 다시 차기 시작하고, 물결은 화면을 다 지나갈 때까지 이어진다.
-    /// </summary>
-    private IEnumerator NGPlusMeteorShowerRoutine(int _tier)
-    {
-        int version = meteorShowerVersion;
-        bMeteorShowerActive = true;
-
-        float damage = (3 == _tier) ? meteorShowerTier3Damage : (2 == _tier) ? meteorShowerTier2Damage : meteorShowerTier1Damage;
-        float duration = Mathf.Clamp((3 == _tier) ? ngPlusMeteorShowerTier3Duration : (2 == _tier) ? ngPlusMeteorShowerTier2Duration : ngPlusMeteorShowerTier1Duration,
-            PresentationLayer.VFX.VFX_StarRain.MinDuration, PresentationLayer.VFX.VFX_StarRain.MaxDuration);
-        int requestedCount = (3 == _tier) ? ngPlusMeteorShowerTier3Count : (2 == _tier) ? ngPlusMeteorShowerTier2Count : ngPlusMeteorShowerTier1Count;
-
-        int seed = UnityEngine.Random.Range(1, int.MaxValue);
-        Vector3 origin = null != character ? character.transform.position : Vector3.zero;
-        int impactCount = NGPlusStarWave.BuildImpacts(origin, duration, requestedCount, seed, ngPlusMeteorWaveLook, meteorImpacts);
-        System.Array.Clear(meteorImpactDone, 0, meteorImpactDone.Length);
-
-        inDungeonVFXManager?.PlayStarRainWaveVFX(origin, meteorImpacts, impactCount, seed, _tier, NGPlusStarWave.WaveOrigin);
-        int waveId = NGPlusStarWave.Begin(ngPlusMeteorWaveLook, ngPlusMeteorWaveGroundMaterial);
-        Sound.Play(SoundID.SFXShootingStar1, origin);
-        Sound.Play(SoundID.SFXShootingStar2, origin);
-        Sound.Play(SoundID.SFXShootingStarChime, origin);
-        MeteorShowerStartedEvent?.Invoke(duration);
-
-        // 일반 유성우와 같은 이유로 첫 유성은 다음 프레임부터 떨어뜨리고, 이펙트와 같은 시계로 센다.
-        yield return null;
-
-        float elapsed = Time.deltaTime;
-        int processedCount = 0;
-
-        while (processedCount < impactCount || elapsed < duration)
-        {
-            // 던전을 떠났으면(나무 정리) 다음 맵의 나무를 때리지 않고 끝낸다. 물결과 bMeteorShowerActive는 정리 쪽이 끈다.
-            if (version != meteorShowerVersion) yield break;
-
-            NGPlusStarWave.Tick(waveId, elapsed);
-
-            for (int i = 0; i < impactCount; i++)
-            {
-                if (meteorImpactDone[i] || meteorImpacts[i].time > elapsed) continue;
-
-                meteorImpactDone[i] = true;
-                processedCount++;
-
-                if (bStarGazeSuspendedByGameEnd || character == null || character.bDead) continue;
-
-                MeteorImpactEvent?.Invoke(meteorImpacts[i].position);
-                ApplyMeteorImpactDamage(meteorImpacts[i].position, damage);
-            }
-
-            yield return null;
-            elapsed += Time.deltaTime;
-        }
-
-        bMeteorShowerActive = false;
-
-        // 물결 꼬리가 화면을 다 지나갈 때까지 이어 간다(판정은 끝났다).
-        while (version == meteorShowerVersion && NGPlusStarWave.Tick(waveId, elapsed))
-        {
-            yield return null;
-            elapsed += Time.deltaTime;
-        }
     }
 
     // 유성 하나의 피해 판정. 착지 위치 기준 등각 타원 범위의 나무를 때린다(포자 대폭발과 같은 방식).

@@ -9,7 +9,7 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
 
     // 외부 의존성
     [SerializeField] private LogItem logItemPrefab;
-    [SerializeField] private LogItemTypeDataBase logItemTypeDataBase;
+    [SerializeField] internal LogItemTypeDataBase logItemTypeDataBase;
     [SerializeField] private List<LogDropCntData> logDropCntDatas;
 
     [Header("Gem Aura")]
@@ -20,8 +20,8 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
 
     private Dictionary<LogState, IObjectPool<ItemAuraEffectController>> auraPools;
     // TreeGrade.Fascinating 이상인 나무는 종류(TreeType)와 무관하게 이 범위로 드랍 개수가 고정된다.
-    [SerializeField] private int highGradeDropCntMin = 4;
-    [SerializeField] private int highGradeDropCntMax = 7;
+    [SerializeField] internal int highGradeDropCntMin = 4;
+    [SerializeField] internal int highGradeDropCntMax = 7;
     // 새 게임+ 전용 드랍 수(TreeBalanceData_NGPlus). 새 게임+일 때만 Initialize에서 위 세 값을 이것으로 바꾼다. 비우면 일반 값.
     [SerializeField] private TreeBalanceData ngPlusTreeBalanceData;
 
@@ -685,7 +685,7 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
     }
 
     // 원목 하나를 풀에서 꺼내 날린다(예전 SpawnLogItem 루프 안에서 하던 일 그대로).
-    private LogItem LaunchLog(LogItemTypeData _typeData, LogState _logState, Vector3 _startPos, Vector3 _endPos, float _height, float _rotation, float _heightScale)
+    internal LogItem LaunchLog(LogItemTypeData _typeData, LogState _logState, Vector3 _startPos, Vector3 _endPos, float _height, float _rotation, float _heightScale)
     {
         LogItem logItem = logPool.Get();
 
@@ -760,7 +760,7 @@ public class LogItemController : MonoBehaviour, ILogItemControllerCH, ILogItemAu
         if (measuredSize > 0f) tileWorldSize = measuredSize;
     }
 
-    private LogDropCntData GetDropCntData(TreeType _type)
+    internal LogDropCntData GetDropCntData(TreeType _type)
     {
         for (int i = 0; i < logDropCntDatas.Count; i++)
         {
