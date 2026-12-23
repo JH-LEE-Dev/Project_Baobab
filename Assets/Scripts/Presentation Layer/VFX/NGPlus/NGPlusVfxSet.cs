@@ -43,4 +43,8 @@ public class NGPlusVfxSet : ScriptableObject
     public Material blackHoleTreeMaterial;
     public Material blackHoleDustMaterial;
     public Material blackHolePoolMaterial;
+
+    [Header("도끼군무 (AxeControl 시트 16방향, 0번이 화면 안쪽을 보고 시계 방향)")]
+    public Sprite[] axeDanceFrames;
+    public Material axeDanceMaterial;
 }

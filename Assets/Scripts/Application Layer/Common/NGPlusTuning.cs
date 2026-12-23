@@ -91,4 +91,27 @@ public static class NGPlusTuning
     public static float BlackHoleDuration(int _tier) => (3 == _tier) ? 10f : (2 == _tier) ? 9f : 8f;
     // 범위 타원의 가로 반지름(월드, 1 = 32px → 128 / 160 / 224px)
     public static float BlackHoleRadius(int _tier) => (3 == _tier) ? 7f : (2 == _tier) ? 5f : 4f;
+
+    // ── 용암 씨앗+/나무+ (4스테이지 전리품 - 도끼군무, 꽃 단계 없음) ──
+    // 불씨 충전(불씨당 1 ~ 2, 100에 발동)·발동 쿨타임·성장 시점(프레스티지 11)은 본편 지진 값(InDungeonObjectManager)을 그대로 쓴다.
+    public const int AxeDanceCountTier3 = 10;
+    public static int AxeDanceCount(int _tier) => (3 == _tier) ? AxeDanceCountTier3 : 5;
+    // 플레이어 평타를 따라 집중 공격하는 도끼 수. 나머지는 늘 자유롭게 벤다.
+    public const int AxeDanceFocusCount = 5;
+    // 베기 피해(최대 체력 비율). 필살 일격의 한 타도 같은 값이다.
+    public static float AxeDanceDamageRatio(int _tier) => (3 == _tier) ? 0.07f : 0.03f;
+    // 도끼마다 따로 도는 공격 쿨타임(초)
+    public const float AxeDanceCooldownMin = 4f;
+    public const float AxeDanceCooldownMax = 5f;
+    // 타겟에서 진행 방향으로 뻗는 직선 범위의 길이와 반폭(등각 거리). 임시 값
+    public const float AxeDanceStrikeReach = 3.2f;
+    public const float AxeDanceStrikeHalfWidth = 0.6f;
+    // 마지막 평타 적중 뒤 이 시간(초)까지 집중한다. 그 나무가 쓰러지면 이 거리(등각) 안의 나무로 잇는다. 임시 값
+    public const float AxeDanceFocusHold = 2f;
+    public const float AxeDanceFocusNextRange = 4f;
+    // 자유 공격이 타겟을 고르는 범위(기준 화면 비율)
+    public const float AxeDanceTargetArea = 0.95f;
+    // 필살 일격: 타격 횟수(마지막 한 번은 내리꽂기, 나머지는 방향을 바꿔 쓸고 지나가기)와 씨앗+의 범위(등각 반지름, 나무+는 기준 화면 전체). 임시 값
+    public const int AxeDanceUltimateHits = 5;
+    public const float AxeDanceUltimateRadius = 8f;
 }

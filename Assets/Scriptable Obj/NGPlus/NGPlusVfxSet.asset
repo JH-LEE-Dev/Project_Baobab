@@ -44,3 +44,21 @@ MonoBehaviour:
   blackHoleTreeMaterial: {fileID: 2100000, guid: 521b244ea66a8d94f9b658e617183a76, type: 2}
   blackHoleDustMaterial: {fileID: 2100000, guid: e1b1b1b5e0fb28c48b0872fcebda7ce2, type: 2}
   blackHolePoolMaterial: {fileID: 2100000, guid: e43f58afaea69c14d828e2d65a17b3ca, type: 2}
+  axeDanceFrames:
+  - {fileID: -1727021300444329071, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: 3237318312733392384, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: 4776086750491745491, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: -465290732737530301, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: -5810380425179942996, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: -214583780035437692, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: -5109737600510455704, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: 5149101805980493941, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: -7498662953635603681, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: 609904555153254811, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: 4752096076536946386, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: 6728381308084298940, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: -8399217827095959915, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: 1788779476517380386, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: 7455346980891365263, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  - {fileID: -1887482027478064353, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
+  axeDanceMaterial: {fileID: 2100000, guid: e880c8cc906e30a49a8f8e63742acf0b, type: 2}

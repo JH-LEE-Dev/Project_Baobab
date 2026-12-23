@@ -985,6 +985,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         bObsidianCharmSpawnedThisRun = false;
         obsidianCharmTreeKillCount = 0;
         obsidianCharmTierThisRun = GetLootGrowthTier(LootType.ObsidianCharm);
+        // [새 게임+] 지진 대신 도끼군무를 쓴다. 도끼를 미리 만들어 숨겨 두고, 움직일 수 있게 되는 순간(NotifyCharacterActivatedForQuake) 나온다.
+        if (NewGamePlusMode.IsActive && 0 < obsidianCharmTierThisRun) NGPlusAxeDanceSystem.Prepare(this, obsidianCharmTierThisRun, treeLayerForExplosion.value, ngPlusVfx);
         BeginQuakeVisit();
 
         // 구제 임계값 - 이번 런에 구제 대상인 것만, 오래된 지역 것부터 "앞 전리품 뒤 다시 min~max그루"씩
@@ -1720,6 +1722,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         NGPlusSporeFieldSystem.StopAll();
         // 새 게임+ 블랙홀도 마찬가지다(아직 쏟지 않은 원목도 버린다).
         NGPlusBlackHoleSystem.StopAll();
+        // 새 게임+ 도끼군무의 도끼도 거둔다.
+        NGPlusAxeDanceSystem.StopAll();
         // 퍼지던 지진("흑요 부적" 효과)도 더 때리지 않는다. 바닥 물결 연출은 EnvironmentSystem이 맵을 바꿀 때 멈춘다.
         quakeVersion++;
         // 지진에 쓰러져 공중에 떠 있던 나무 대역은 터뜨리지 않고 숨긴다.
@@ -3680,6 +3684,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     public void PrewarmQuakeRipple()
     {
         if (0 >= obsidianCharmTierThisRun) return;
+        // [새 게임+] 지진이 일어나지 않으므로(도끼군무) 준비하지 않는다.
+        if (NewGamePlusMode.IsActive) return;
 
         environmentProvider.PrewarmQuakeRipple(GetPlayerStartPos(), HasQuakeCrackFlame(obsidianCharmTierThisRun));
     }
@@ -4007,6 +4013,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         bQuakeWaitingCooldown = false;
         quakeCooldownRemaining = Mathf.Max(0f, quakeCooldown);
         QuakeTriggeredEvent?.Invoke();
+        // [새 게임+] 지진 대신 도끼군무의 필살 일격이 나간다.
+        if (NewGamePlusMode.IsActive) { NGPlusAxeDanceSystem.Ultimate(); return; }
         StartCoroutine(QuakeRoutine(_tier));
     }
 
@@ -4028,6 +4036,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     public void NotifyCharacterActivatedForQuake()
     {
         bQuakeCharacterActivated = true;
+        // [새 게임+] 도끼군무의 도끼들이 나온다. 전리품이 없으면 아무 일도 없다.
+        if (NewGamePlusMode.IsActive) NGPlusAxeDanceSystem.Begin(character);
     }
 
     // 지진이 발동하는 스택. 버프 HUD 숫자·게이지 기준이다.

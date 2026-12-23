@@ -647,6 +647,9 @@ public class AttackComponent : PComponent
 
         if (bShockWaveTriggered) FireMasteryShockWave(centerPos, bAxeHit);
 
+        // [새 게임+ 전용] 도끼군무가 평타에 맞은 가장 가까운 나무로 타겟을 바꾼다. 전리품이 없으면 아무 일도 없다.
+        if (NewGamePlusMode.IsActive) NGPlusAxeDanceSystem.NotifySwingHit(shockWaveSourceTree);
+
         // [공격당 1회 충격파]
         // 마스터리가 없을 때의 충격파 판정이다. 원래 설계도 "가장 가까운 나무 하나를 기준으로
         // 공격당 한 번"이었다 - 다중 공격이 들어오기 전에는 이 판정이 nearestDamageable 블록 안에
