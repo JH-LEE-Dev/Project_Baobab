@@ -7,16 +7,16 @@
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
             "gridX": -15,
-            "gridY": -6,
+            "gridY": -2,
             "parents": [
                 {
-                    "skillType": "RemoteLogTransport",
+                    "skillType": "SpeciesImprovement",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
                 },
                 {
-                    "skillType": "SpeciesImprovement",
+                    "skillType": "AutoLoadInRestArea",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -280,11 +280,11 @@
             "descriptionLocId": 0,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
-            "gridX": -13,
+            "gridX": -15,
             "gridY": -8,
             "parents": [
                 {
-                    "skillType": "MovementSpeed3",
+                    "skillType": "PickupRange4",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -428,7 +428,7 @@
             "descriptionLocId": 0,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
-            "gridX": -15,
+            "gridX": -13,
             "gridY": -8,
             "parents": [
                 {
@@ -764,10 +764,10 @@
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
             "gridX": -15,
-            "gridY": -2,
+            "gridY": -4,
             "parents": [
                 {
-                    "skillType": "AutoLoadInRestArea",
+                    "skillType": "RemoteLogTransport",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -798,7 +798,7 @@
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
             "gridX": -15,
-            "gridY": -4,
+            "gridY": -6,
             "parents": [
                 {
                     "skillType": "Repair1",
@@ -814,11 +814,11 @@
             "descriptionLocId": 0,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
-            "gridX": -11,
-            "gridY": -6,
+            "gridX": -9,
+            "gridY": -4,
             "parents": [
                 {
-                    "skillType": "MovementSpeed2",
+                    "skillType": "MovementSpeed",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -831,11 +831,11 @@
             "descriptionLocId": 0,
             "levelBadge": "III",
             "requiredPrestigeLevel": 0,
-            "gridX": -13,
+            "gridX": -11,
             "gridY": -6,
             "parents": [
                 {
-                    "skillType": "PickupRange2",
+                    "skillType": "MovementSpeed3",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -848,11 +848,11 @@
             "descriptionLocId": 0,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
-            "gridX": -15,
-            "gridY": -10,
+            "gridX": -13,
+            "gridY": -6,
             "parents": [
                 {
-                    "skillType": "InventoryExpansion2",
+                    "skillType": "PickupRange3",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -1584,6 +1584,12 @@
             "gridX": -13,
             "gridY": -4,
             "parents": [
+                {
+                    "skillType": "StaminaRecover",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
                 {
                     "skillType": "AutoLoadInRestArea",
                     "usePivot": false,
@@ -3456,23 +3462,6 @@
             ]
         },
         {
-            "skillType": "MovementSpeed2",
-            "nameLocId": 244,
-            "descriptionLocId": 0,
-            "levelBadge": "II",
-            "requiredPrestigeLevel": 0,
-            "gridX": -9,
-            "gridY": -4,
-            "parents": [
-                {
-                    "skillType": "MovementSpeed",
-                    "usePivot": false,
-                    "pivotX": 0,
-                    "pivotY": 0
-                }
-            ]
-        },
-        {
             "skillType": "EfficientMovement2",
             "nameLocId": 245,
             "descriptionLocId": 0,
@@ -3482,7 +3471,7 @@
             "gridY": -4,
             "parents": [
                 {
-                    "skillType": "MovementSpeed2",
+                    "skillType": "MovementSpeed3",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -3527,7 +3516,7 @@
             "skillType": "AutoLoadInRestArea",
             "nameLocId": 256,
             "descriptionLocId": 0,
-            "levelBadge": "None",
+            "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -13,
             "gridY": -2,
