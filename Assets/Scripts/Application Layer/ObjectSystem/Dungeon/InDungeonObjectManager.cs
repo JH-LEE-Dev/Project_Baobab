@@ -2059,9 +2059,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
                 bShouldSpawnSporePotion = pityTreeKillCount >= sporePotionPityThreshold;
             }
 
-            // [새 게임+] 2-3을 졸업하기 전에 반드시 얻게 한다.
-            if (NewGamePlusMode.IsActive) bShouldSpawnSporePotion |= NGPlusSporeFieldSystem.IsLootGuaranteed(currentForestType, sporePotionFluffyTreeKillCount);
-
             if (bShouldSpawnSporePotion)
             {
                 lootManager.SpawnLootItem(deadPos, LootType.SporePotion, character.centerTransform);

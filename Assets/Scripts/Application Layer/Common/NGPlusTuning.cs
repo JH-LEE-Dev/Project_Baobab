@@ -70,8 +70,6 @@ public static class NGPlusTuning
     public const float SporeFieldRange = SporeBurstRange * 1.5f;
     // 장판이 피해를 주는 간격(초)
     public const float SporeFieldTickPeriod = 0.5f;
-    // 2-3에서 이만큼 베면 전리품이 반드시 떨어진다(본편 구제 드랍의 최대 그루 수와 같다).
-    public const int SporeSeedGuaranteeKills = 5;
 
     public static float SporeBurstDamage(int _tier) => (3 == _tier) ? 5000f : (2 == _tier) ? 500f : 50f;
     public static float SporeFieldTickDamage(int _tier) => (3 == _tier) ? 2000f : (2 == _tier) ? 250f : 40f;

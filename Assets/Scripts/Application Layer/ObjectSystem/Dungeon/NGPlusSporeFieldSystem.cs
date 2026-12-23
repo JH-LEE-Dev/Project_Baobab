@@ -62,15 +62,6 @@ public sealed class NGPlusSporeFieldSystem : MonoBehaviour
         VFX_NGPlusSporeField.StopAll();
     }
 
-    /// <summary>
-    /// 2-3에서는 이 전리품을 반드시 얻고 졸업하도록, 이번 방문에서 이만큼 베면 확률과 무관하게 떨어뜨린다
-    /// (본편은 3-1부터 보장한다). _killCount는 이번 방문에서 드랍 굴림을 한 나무 수.
-    /// </summary>
-    public static bool IsLootGuaranteed(ForestType _forest, int _killCount)
-    {
-        return ForestType.FluffySporeForest_3 == _forest && NGPlusTuning.SporeSeedGuaranteeKills <= _killCount;
-    }
-
     private static NGPlusSporeFieldSystem GetOrCreate()
     {
         if (null == instance) instance = new GameObject("[NGPlus] SporeFieldSystem").AddComponent<NGPlusSporeFieldSystem>();
