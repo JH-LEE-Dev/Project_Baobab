@@ -3589,7 +3589,7 @@
             "skillType": "AutoLoadInRestArea",
             "nameLocId": 256,
             "descriptionLocId": 0,
-            "levelBadge": "None",
+            "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -13,
             "gridY": -2,

@@ -30,7 +30,7 @@ MonoBehaviour:
         type: 3
         baseValue: 1
         manualValues: []
-    prerequisiteSkills: 90000000c7000000
+    prerequisiteSkills: c700000075000000
   - skillType: 217
     maxLevel: 3
     cost:
@@ -282,7 +282,7 @@ MonoBehaviour:
         type: 3
         baseValue: 2
         manualValues: []
-    prerequisiteSkills: b0000000
+    prerequisiteSkills: d0000000
   - skillType: 201
     maxLevel: 1
     cost:
@@ -768,7 +768,7 @@ MonoBehaviour:
         type: 3
         baseValue: 1
         manualValues: []
-    prerequisiteSkills: 75000000
+    prerequisiteSkills: 90000000
   - skillType: 174
     maxLevel: 1
     cost:
@@ -815,7 +815,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 10000000000
+        baseValue: 500000
         manualValues: []
       carrotCurve:
         type: 3
@@ -825,9 +825,9 @@ MonoBehaviour:
     - skillCommandType: 34
       amountCurve:
         type: 3
-        baseValue: 9
+        baseValue: 10
         manualValues: []
-    prerequisiteSkills: 68000000
+    prerequisiteSkills: 1c000000
   - skillType: 177
     maxLevel: 1
     cost:
@@ -845,7 +845,7 @@ MonoBehaviour:
         type: 3
         baseValue: 150
         manualValues: []
-    prerequisiteSkills: 6a000000
+    prerequisiteSkills: b0000000
   - skillType: 178
     maxLevel: 5
     cost:
@@ -863,7 +863,7 @@ MonoBehaviour:
         type: 3
         baseValue: 140
         manualValues: []
-    prerequisiteSkills: c8000000
+    prerequisiteSkills: b1000000
   - skillType: 179
     maxLevel: 5
     cost:
@@ -1527,7 +1527,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 50000000
+        baseValue: 75000000
         manualValues: []
       carrotCurve:
         type: 3
@@ -1599,7 +1599,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 50000000
+        baseValue: 5000000
         manualValues: []
       carrotCurve:
         type: 3
@@ -1611,7 +1611,7 @@ MonoBehaviour:
         type: 3
         baseValue: 1
         manualValues: []
-    prerequisiteSkills: 75000000
+    prerequisiteSkills: 5d00000075000000
   - skillType: 145
     maxLevel: 5
     cost:
@@ -1699,7 +1699,7 @@ MonoBehaviour:
     - skillCommandType: 138
       amountCurve:
         type: 3
-        baseValue: 1
+        baseValue: 2
         manualValues: []
     prerequisiteSkills: 06010000
   - skillType: 244
@@ -1825,7 +1825,7 @@ MonoBehaviour:
     - skillCommandType: 143
       amountCurve:
         type: 3
-        baseValue: 6
+        baseValue: 20
         manualValues: []
     prerequisiteSkills: 06010000
   - skillType: 251
@@ -2793,7 +2793,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 30000
+        baseValue: 100000
         manualValues:
         - 30000
         - 50000
@@ -2816,7 +2816,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 100000
+        baseValue: 300000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2834,7 +2834,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 30000
+        baseValue: 50000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2888,7 +2888,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 100000
+        baseValue: 150000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2906,7 +2906,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 200000
+        baseValue: 250000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2934,7 +2934,7 @@ MonoBehaviour:
     - skillCommandType: 138
       amountCurve:
         type: 3
-        baseValue: 1
+        baseValue: 2
         manualValues: []
     prerequisiteSkills: 34000000
   - skillType: 262
@@ -2942,7 +2942,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 200000
+        baseValue: 300000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2952,7 +2952,7 @@ MonoBehaviour:
     - skillCommandType: 74
       amountCurve:
         type: 3
-        baseValue: 80
+        baseValue: 50
         manualValues: []
     prerequisiteSkills: 05010000
   - skillType: 263
@@ -2960,7 +2960,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 200000
+        baseValue: 300000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3240,7 +3240,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 200000
+        baseValue: 250000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3276,7 +3276,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 200000
+        baseValue: 250000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3294,7 +3294,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 200000
+        baseValue: 250000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3330,7 +3330,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 250000
+        baseValue: 400000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3348,7 +3348,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 1500000
+        baseValue: 2500000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3389,7 +3389,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 1000000
+        baseValue: 2500000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3399,7 +3399,7 @@ MonoBehaviour:
     - skillCommandType: 9
       amountCurve:
         type: 3
-        baseValue: 300
+        baseValue: 400
         manualValues: []
     prerequisiteSkills: 3b0000003a000000
   - skillType: 97
@@ -3407,7 +3407,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 20000000
+        baseValue: 50000000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3417,7 +3417,7 @@ MonoBehaviour:
     - skillCommandType: 9
       amountCurve:
         type: 3
-        baseValue: 3000
+        baseValue: 4000
         manualValues: []
     prerequisiteSkills: 60000000
   - skillType: 98
@@ -3427,16 +3427,16 @@ MonoBehaviour:
         type: 0
         baseValue: 0
         manualValues:
-        - 1000000
-        - 2000000
         - 3000000
         - 4000000
-        - 5000000
-        - 7000000
-        - 9000000
-        - 11000000
-        - 13000000
-        - 15000000
+        - 6000000
+        - 8000000
+        - 10000000
+        - 12000000
+        - 14000000
+        - 16000000
+        - 18000000
+        - 20000000
       carrotCurve:
         type: 3
         baseValue: 0
@@ -3453,7 +3453,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 1000000
+        baseValue: 2000000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3471,7 +3471,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 2000000
+        baseValue: 4000000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3489,7 +3489,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 150000
+        baseValue: 200000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3556,24 +3556,6 @@ MonoBehaviour:
         baseValue: 100
         manualValues: []
     prerequisiteSkills: 42000000
-  - skillType: 104
-    maxLevel: 4
-    cost:
-      moneyCurve:
-        type: 3
-        baseValue: 300000
-        manualValues: []
-      carrotCurve:
-        type: 3
-        baseValue: 0
-        manualValues: []
-    skillTypes:
-    - skillCommandType: 34
-      amountCurve:
-        type: 3
-        baseValue: 6
-        manualValues: []
-    prerequisiteSkills: 1c000000
   - skillType: 105
     maxLevel: 1
     cost:
@@ -3591,7 +3573,7 @@ MonoBehaviour:
         type: 3
         baseValue: 30
         manualValues: []
-    prerequisiteSkills: 68000000
+    prerequisiteSkills: b0000000
   - skillType: 106
     maxLevel: 1
     cost:
