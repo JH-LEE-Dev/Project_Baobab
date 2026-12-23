@@ -2002,6 +2002,7 @@ public class HUD_LootReveal : MonoBehaviour
     private string GetNameKey(LootType _type, int _tier)
     {
         if (NewGamePlusMode.IsActive && LootType.LostAndFoundBox == _type) return NGPlusLootText.GetPinwheelNameKey(_tier);
+        if (NewGamePlusMode.IsActive && LootType.SporePotion == _type) return NGPlusLootText.GetSporeNameKey(_tier);
         switch (_type)
         {
             case LootType.LostAndFoundBox:  return lostAndFoundBoxNameKeys[_tier - 1];
@@ -2016,6 +2017,7 @@ public class HUD_LootReveal : MonoBehaviour
     private string GetDescKey(LootType _type, int _tier)
     {
         if (NewGamePlusMode.IsActive && LootType.LostAndFoundBox == _type) return NGPlusLootText.GetPinwheelDescKey(_tier);
+        if (NewGamePlusMode.IsActive && LootType.SporePotion == _type) return NGPlusLootText.GetSporeDescKey(_tier);
         switch (_type)
         {
             case LootType.LostAndFoundBox:  return lostAndFoundBoxDescKeys[_tier - 1];

@@ -7,8 +7,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: M_NGPlusMycelium
-  m_Shader: {fileID: 4800000, guid: 2898d7b8bb728044d9fe161e8a5a30eb, type: 3}
+  m_Name: M_NGPlusSporeField
+  m_Shader: {fileID: 4800000, guid: 035d8ae0277f36249b1b32ed05a68ded, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -27,6 +27,11 @@ Material:
     m_Floats:
     - _GlowMax: 3
     - _GlowMin: 1
-    m_Colors: []
+    - _Now: 0
+    - _TickPeriod: 0.5
+    m_Colors:
+    - _ColBase: {r: 0.77, g: 0.96999997, b: 0.74, a: 1}
+    - _ColDeep: {r: 0.56, g: 0.85, b: 0.53999996, a: 1}
+    - _ColHot: {r: 0.96, g: 1, b: 0.94, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

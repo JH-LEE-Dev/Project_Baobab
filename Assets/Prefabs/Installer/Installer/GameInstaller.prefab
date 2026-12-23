@@ -4063,15 +4063,7 @@ MonoBehaviour:
   sporeBigExplosionTier3Damage: 1000
   sporeBigExplosionTier3Chance: 0.1
   sporeBigExplosionTier3DamageAmplify: 0.5
-  ngPlusMyceliumTier1Links: 6
-  ngPlusMyceliumTier2Links: 9
-  ngPlusMyceliumTier3Links: 12
-  ngPlusMyceliumTier1Reach: 6
-  ngPlusMyceliumTier2Reach: 7
-  ngPlusMyceliumTier3Reach: 8
-  ngPlusMyceliumHopMax: 3
-  ngPlusMyceliumGrowSpeed: 6
-  ngPlusMyceliumMaterial: {fileID: 2100000, guid: c47fa973b770bc94d9f566fb1fa4054d, type: 2}
+  ngPlusSporeFieldMaterial: {fileID: 2100000, guid: 4a389ba095ddb7a45bb1792d7dfc827f, type: 2}
   starCompassDropChance: 0.05
   starCompassDropChanceIncreasePerKill: 0.005
   starCompassTier2PrestigeLevel: 9

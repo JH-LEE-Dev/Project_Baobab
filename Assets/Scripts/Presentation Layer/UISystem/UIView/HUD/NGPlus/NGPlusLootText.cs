@@ -1,6 +1,7 @@
 /// <summary>
-/// [새 게임+ 전용] 바람개비 전리품의 이름·설명·성장 문구. 새 게임+에서는 이 전리품이 바람개비 씨앗+/꽃+/나무+가 되고
-/// 대시가 순간이동으로 바뀌므로, 전리품 창이 본편 키 대신 여기 키를 쓴다(LootTooltipUI.json).
+/// [새 게임+ 전용] 새 게임+에서 효과가 바뀌는 전리품의 이름·설명·성장 문구. 전리품 창이 본편 키 대신 여기 키를 쓴다(LootTooltipUI.json).
+///  - 바람개비 씨앗+/꽃+/나무+: 대시가 순간이동으로 바뀐다.
+///  - 몽글 씨앗+/꽃+/나무+: 포자 대폭발이 폭발 + 몽글포자 장판으로 바뀐다(성장 문구는 본편 그대로 맞다).
 /// </summary>
 public static class NGPlusLootText
 {
@@ -17,6 +18,15 @@ public static class NGPlusLootText
         "desc_lostandfoundbox_ngplus_t1", "desc_lostandfoundbox_ngplus_t2", "desc_lostandfoundbox_ngplus_t3",
     };
 
+    private static readonly string[] sporeNameKeys =
+    {
+        "name_sporepotion_ngplus_t1", "name_sporepotion_ngplus_t2", "name_sporepotion_ngplus_t3",
+    };
+    private static readonly string[] sporeDescKeys =
+    {
+        "desc_sporepotion_ngplus_t1", "desc_sporepotion_ngplus_t2", "desc_sporepotion_ngplus_t3",
+    };
+
     // _tier는 1~3
     public static string GetPinwheelNameKey(int _tier)
     {
@@ -27,6 +37,18 @@ public static class NGPlusLootText
     public static string GetPinwheelDescKey(int _tier)
     {
         return descKeys[_tier - 1];
+    }
+
+    // _tier는 1~3
+    public static string GetSporeNameKey(int _tier)
+    {
+        return sporeNameKeys[_tier - 1];
+    }
+
+    // _tier는 1~3
+    public static string GetSporeDescKey(int _tier)
+    {
+        return sporeDescKeys[_tier - 1];
     }
 
     public static bool IsDashChargesRow(string _locKey)
