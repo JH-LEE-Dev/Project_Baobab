@@ -281,6 +281,8 @@ public class InDungeonVFXManager : MonoBehaviour
 
     public void Initialize()
     {
+        if (NewGamePlusMode.IsActive) NGPlusSharedValues.ApplyTreeHeatArea(ref treeHeatIndicatorRadius, ref treeHeatIndicatorLeadTime);
+
         if (vfxComponent != null)
         {
             vfxComponent.Initialize();

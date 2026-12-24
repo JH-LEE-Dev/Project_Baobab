@@ -163,6 +163,7 @@ public class EmberItemController : MonoBehaviour
     {
         character = _character;
         environmentProvider = _environmentProvider;
+        if (NewGamePlusMode.IsActive) NGPlusSharedValues.ApplyEmber(ref overheatPerEmber, ref initialEmbersPerTree, ref naturalSpawnInterval, ref dropCountMin, ref dropCountMax, ref droppedLifetime);
 
         vfxComponent = GetComponent<VFXComponent>();
         if (vfxComponent != null) vfxComponent.Initialize();
@@ -739,6 +740,7 @@ public class EmberItemController : MonoBehaviour
     /// </summary>
     public float GetGainEfficiency(float _overheatValue)
     {
+        if (NewGamePlusMode.IsActive) return NGPlusTuning.EmberGainEfficiency(_overheatValue);
         if (_overheatValue >= 140f) return 0.00025f;
         if (_overheatValue >= 130f) return 0.0005f;
         if (_overheatValue >= 120f) return 0.001f;

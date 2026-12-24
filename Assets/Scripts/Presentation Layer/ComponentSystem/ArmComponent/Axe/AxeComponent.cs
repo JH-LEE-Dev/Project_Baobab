@@ -329,6 +329,7 @@ public class AxeComponent : WeaponComponent, IAxeComponent
             // 공격 성공 시 콤보 누적 및 타이머 초기화 (최대 10중첩)
             attackComboStack = Mathf.Min(attackComboStack + 1, MAX_ATTACK_COMBO_STACK);
             comboResetTimer = COMBO_RESET_TIME;
+            if (NewGamePlusMode.IsActive) { attackComboStack = NGPlusAxeRules.CountRhythm(gameObject, attackComboStack); comboResetTimer = NGPlusTuning.AttackRhythmHoldSeconds; }
 
             // 최대 중첩에서 유지 타격으로 시간만 갱신돼도 HUD가 유지 시간을 다시 채울 수 있게 매 타격 알린다
             AttackComboChangedEvent?.Invoke(attackComboStack, false);

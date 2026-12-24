@@ -1,6 +1,9 @@
+using UnityEngine;
+
 /// <summary>
-/// 새 게임+ 전용 무기(충격파+ 소형 폭발, 부메랑+, 벌목 로봇+)의 고정 수치.
-/// 특성으로 바뀌지 않는 규칙 값만 모아 둔다(특성으로 바뀌는 값은 StatComponent). 일반 모드는 이 값을 읽지 않는다.
+/// 새 게임+ 전용 고정 수치(무기·과열·전리품·스테이지 기믹). 새 게임+의 공격 관련 수치는 여기만 고치면 되고 본편에는 영향이 없다.
+/// 특성으로 바뀌지 않는 시작 값·규칙 값만 모아 둔다(특성으로 바뀌는 값은 StatComponent). 일반 모드는 이 값을 읽지 않는다.
+/// "본편에서 복사"라고 적힌 값은 2026-12-24에 본편 값을 그대로 옮긴 것이다. 그 뒤로 본편 값을 고쳐도 따라오지 않는다.
 /// 프리팹에 직렬화하지 않아 정식 스탯 기준값(GameStatBuildGuard)과 무관하다.
 /// </summary>
 public static class NGPlusTuning
@@ -12,6 +15,55 @@ public static class NGPlusTuning
     public const float ShockWaveBaseDamage = 2f; // 충격파+와 소형 폭발
     public const float BoomerangBaseDamage = 30f; // 부메랑+
     public const float DroneBaseDamage = 10f; // 벌목 로봇+의 관통과 감전 파동
+
+    // ── 무기 공통 시작 값 (본편에서 복사 - Character 프리팹의 StatComponent) ──
+    // 특성은 이 값 위에 쌓인다. 넣는 곳은 NGPlusSharedValues.ApplyWeaponStats이다.
+    public const float AxeCoolTime = 0.6f; // 도끼 공격 간격(초)
+    public const float AxeRangeMultiplier = 1f;
+    public const float AxeDurability = 32f;
+    public const float AxeDurabilityDecAmount = 1f; // 한 번 휘둘러 맞힐 때 닳는 내구도
+    public const float CriticalChance = 0f; // 치명타 확률(0~1, 0.1 = 10%)
+    public const float CriticalDamageMul = 2f; // 치명타 피해 배율
+    public const float ShockWaveSpeed = 3f;
+    public const float ShockWaveDuration = 0.25f;
+    public const float ShockWaveCreateDelay = 0f;
+    public const float BoomerangHitRadius = 0.5f;
+    public const float BoomerangCooldown = 5f; // 부메랑+가 모두 돌아온 뒤 다시 나오기까지(초)
+    public const float DroneAttackRange = 3f;
+    public const float DroneActiveDuration = 3f;
+    public const float DroneDamageInterval = 1f;
+
+    // ── 도끼 평타 판정 (본편에서 복사 - Character 프리팹의 AttackComponent) ──
+    public const float AxeEllipseRadius = 1.25f; // 타원 판정 반지름
+    public const float AxeHalfAngle = 55f; // 부채꼴 반각(도). 바닥 표시기의 각도는 재질 값이라 따라 바뀌지 않는다
+    public const float AxeHitRadiusLeniency = 1.1f; // 표시선보다 넉넉하게 보는 반지름 배율
+    public const float AxeHitAngleLeniency = 8f; // 표시선보다 넉넉하게 보는 각도(도)
+
+    // ── 도끼 특성의 조건 (본편에서 복사 - AxeComponent · AttackComponent) ──
+    public const int AttackRhythmMaxStack = 10; // "벌목 리듬" 최대 중첩
+    public const float AttackRhythmHoldSeconds = 3f; // "벌목 리듬"이 풀리기까지(초)
+    public const float WeakPointHealthRatio = 0.5f; // "약점 타격"이 붙는 체력 비율(이하)
+
+    // ── 회전 베기 (본편에서 복사 - AttackComponent) ──
+    public const int WhirlwindSwingInterval = 3; // 몇 번째 스윙마다 나가는지
+    public const float WhirlwindRangeMultiplier = 2f;
+    public const float WhirlwindDamageMultiplier = 1.5f;
+
+    // ── 과열 (본편에서 복사 - Character 프리팹의 StatComponent) ──
+    public const float OverheatMaxValue = 100f;
+    public const float OverheatDamagePerLevel = 0.02f; // 피해 배율 = 1 + 과열 x 값
+    public const float OverheatAxeAttackSpeedPerLevel = 0.002f; // 도끼 공격속도 배율 = 1 + 과열 x 값
+    // 화상 구간이 바뀌는 과열 수치와 구간별 틱 피해(실제 들어간 피해 대비). 부를 때마다 새 배열을 준다.
+    public static int[] CreateOverheatTierThresholds() => new int[] { 34, 67, 100 };
+    public static float[] CreateOverheatBurnRatios() => new float[] { 0.02f, 0.03f, 0.04f, 0.05f };
+    public const int OverheatBurnTickCount = 6;
+    public const float OverheatBurnTickInterval = 0.5f;
+    // 과열 충격파: 유지시간 배율 = 기본값 + 과열 x 1당 값
+    public const float ShockWaveOverheatDurationBase = 1f;
+    public const float ShockWaveOverheatDurationPerLevel = 0.008f;
+    // 과열 부메랑: 판정 범위 배율 = 1 + 과열 x 값, 쿨타임 배율
+    public const float BoomerangOverheatHitRadiusPerLevel = 0.008f;
+    public const float BoomerangOverheatCooldownMul = 0.5f;
 
     // ── 충격파+ 소형 폭발 ──
     // 충격파가 지나온 자리(등각 공간 부채꼴)에 타일 칸당 이만큼 폭발을 남긴다. 범위가 커지면 면적만큼 개수도 늘어 밀도는 그대로다.
@@ -48,7 +100,11 @@ public static class NGPlusTuning
     public const float RobotPulseOverheatPerLevel = 0.01f; // 과열: 파동 범위 x (1 + 과열 x 값)
 
     // ── 텔레포트 (바람개비 전리품 - 숲과 마을에서 대시를 대신한다) ──
-    // 횟수·충전 시간은 본편 대시 값(Character 프리팹)을 그대로 쓴다. 거리는 대시와 같은 칸 기준(그리드 축 한 칸).
+    // 거리는 대시와 같은 칸 기준(그리드 축 한 칸).
+    // 저장 횟수와 1회 충전 시간(초)은 본편 대시에서 복사했다. 충전 시간·횟수를 바꾸면 전리품 문구(desc_lostandfoundbox_ngplus_t1~3)와
+    // 성장 줄(LootGrowthVisualData의 dash_cooldown 수치)도 새 게임+ 몫을 따로 맞춰야 한다.
+    public static int TeleportMaxCharges(int _tier) => (3 == _tier) ? 2 : 1;
+    public static float TeleportRechargeSeconds(int _tier) => (3 == _tier) ? 2.5f : (2 == _tier) ? 3f : 4f;
     public const float TeleportTilesTier1 = 3f;
     public const float TeleportTilesTier2 = 4f;
     public const float TeleportTilesTier3 = 5f;
@@ -64,7 +120,8 @@ public static class NGPlusTuning
     public const float DroneTeleportStaggerMax = 0.1f;
 
     // ── 몽글 씨앗+/꽃+/나무+ (2스테이지 전리품 - 벌목하면 확률로 폭발하고 몽글포자 장판이 깔린다) ──
-    // 발동 확률(5/7.5/10%)과 성장 시점(프레스티지 8/10)은 본편 포자 대폭발 값(InDungeonObjectManager)을 그대로 쓴다.
+    // 벌목할 때 발동 확률(본편 포자 대폭발에서 복사). 성장 시점은 아래 "전리품 획득·성장"에 있다.
+    public static float SporeBurstChance(int _tier) => (3 == _tier) ? 0.1f : (2 == _tier) ? 0.075f : 0.05f;
     // 범위는 등각 타원의 가로 반지름(칸 가로폭 단위). 폭발은 본편 포자 대폭발과 같고 장판은 그 1.5배다.
     public const float SporeBurstRange = 2.5f;
     public const float SporeFieldRange = SporeBurstRange * 1.5f;
@@ -77,7 +134,8 @@ public static class NGPlusTuning
     public static float SporeDamageAmplify(int _tier) => (3 == _tier) ? 0.5f : (2 == _tier) ? 0.3f : 0.2f;
 
     // ── 별비 씨앗+/꽃+/나무+ (3스테이지 전리품 - 벌목해 충전하면 블랙홀이 체력이 적은 나무를 빨아들인다) ──
-    // 발동 게이지(100)와 성장 시점(프레스티지 9/11)은 본편 유성우 값(InDungeonObjectManager)을 그대로 쓴다.
+    // 발동에 필요한 게이지(본편 유성우에서 복사). 성장 시점은 아래 "전리품 획득·성장"에 있다.
+    public const int BlackHoleGaugeMax = 100;
     // 벌목 한 번의 충전량(둘 다 포함)
     public const int BlackHoleChargeMin = 3;
     public const int BlackHoleChargeMax = 5;
@@ -93,7 +151,11 @@ public static class NGPlusTuning
     public static float BlackHoleRadius(int _tier) => (3 == _tier) ? 7f : (2 == _tier) ? 5f : 4f;
 
     // ── 용암 씨앗+/나무+ (4스테이지 전리품 - 도끼군무, 꽃 단계 없음) ──
-    // 불씨 충전(불씨당 1 ~ 2, 100에 발동)·발동 쿨타임·성장 시점(프레스티지 11)은 본편 지진 값(InDungeonObjectManager)을 그대로 쓴다.
+    // 필살 일격의 게이지·불씨 1개당 충전량·발동 쿨타임(본편 지진에서 복사). 성장 시점은 아래 "전리품 획득·성장"에 있다.
+    public const int AxeDanceGaugeMax = 100;
+    public const int AxeDanceChargePerEmberMin = 1;
+    public const int AxeDanceChargePerEmberMax = 2;
+    public const float AxeDanceUltimateCooldown = 15f;
     public const int AxeDanceCountTier3 = 10;
     public static int AxeDanceCount(int _tier) => (3 == _tier) ? AxeDanceCountTier3 : 5;
     // 플레이어 평타를 따라 집중 공격하는 도끼 수. 나머지는 늘 자유롭게 벤다.
@@ -116,4 +178,84 @@ public static class NGPlusTuning
     // 필살 일격: 나무 한 그루가 맞는 타수(난무·회오리·몰아 베기에 나눠 준다)와 씨앗+의 범위(등각 반지름, 나무+는 기준 화면 전체). 임시 값
     public const int AxeDanceUltimateHits = 5;
     public const float AxeDanceUltimateRadius = 6f;
+
+    // ── 전리품 획득·성장 (본편에서 복사 - GameInstaller 프리팹의 InDungeonObjectManager) ──
+    // DropChance: 대상 나무 한 그루의 획득 확률, DropChancePerKill: 못 얻을 때마다 더해지는 확률,
+    // PityMin/MaxKills: 구제 획득까지 베는 그루 수, Tier2/3Prestige: II·III단계가 되는 프레스티지 레벨.
+    public const float PinwheelDropChance = 0.1f; // 바람개비(텔레포트)
+    public const float PinwheelDropChancePerKill = 0.005f;
+    public const int PinwheelPityMinKills = 4;
+    public const int PinwheelPityMaxKills = 5;
+    public const int PinwheelTier2Prestige = 4;
+    public const int PinwheelTier3Prestige = 7;
+    public const float SporeDropChance = 0.05f; // 몽글
+    public const float SporeDropChancePerKill = 0.005f;
+    public const int SporePityMinKills = 4;
+    public const int SporePityMaxKills = 5;
+    public const int SporeTier2Prestige = 8;
+    public const int SporeTier3Prestige = 10;
+    public const float BlackHoleDropChance = 0.05f; // 별비(블랙홀)
+    public const float BlackHoleDropChancePerKill = 0.005f;
+    public const int BlackHolePityMinKills = 4;
+    public const int BlackHolePityMaxKills = 5;
+    public const int BlackHoleTier2Prestige = 9;
+    public const int BlackHoleTier3Prestige = 11;
+    public const float AxeDanceDropChance = 0.05f; // 용암(도끼군무, II단계 없음)
+    public const float AxeDanceDropChancePerKill = 0.005f;
+    public const int AxeDancePityMinKills = 4;
+    public const int AxeDancePityMaxKills = 5;
+    public const int AxeDanceTier3Prestige = 11;
+
+    // ── 스테이지 기믹: 포자막 폭발 (본편에서 복사 - InDungeonObjectManager) ──
+    public const float ShieldExplosionBaseDamage = 8f; // 폭발 한 번의 총 피해. 연타 수로 나눠 들어간다
+    public const float ShieldExplosionBaseRange = 1.5f;
+    public const int ShieldExplosionHits = 4; // 연타 수
+
+    // ── 스테이지 기믹: 별자리 발현·배리어 (본편에서 복사 - InDungeonObjectManager) ──
+    public const float ConstellationBaseDamage = 200f;
+    public const float ConstellationBlastRadius = 4f; // 바닥 타원의 가로 반지름. 별을 놓는 범위도 이 값을 따른다
+    public const float ConstellationHitInterval = 1f; // 별자리 잔상 사이 간격(초)
+    public const float BarrierDamageReduction = 1f; // 배리어가 막는 피해 비율(1 = 전부). "배리어 관통력"이 여기서 깎는다
+
+    // ── 스테이지 기믹: 나무 열기 (본편에서 복사 - Character · KnockBackState · TreeObj · InDungeonVFXManager) ──
+    public const float TreeHeatDamageMaxStaminaRatio = 0.15f; // 최대 피로도 대비 피해
+    public const float TreeHeatInvulnerableDuration = 3f; // 맞은 뒤 무적(초)
+    public const float TreeHeatStunDuration = 2f; // 기절(초)
+    public const float TreeHeatDelayMin = 3f; // 맞은 나무가 열기를 뿜기까지(초)
+    public const float TreeHeatDelayMax = 5f;
+    public const float TreeHeatRadius = 1.5f; // 판정과 바닥 예고 타원의 가로 반지름
+    public const float TreeHeatIndicatorLeadTime = 1.5f; // 뿜기 몇 초 전부터 예고 타원이 보이는지
+
+    // ── 스테이지 기믹: 불씨 (본편에서 복사 - GameInstaller 프리팹의 EmberItemController) ──
+    public const float EmberOverheatGain = 1f; // 불씨 1개로 오르는 과열
+    public const float EmberInitialPerTree = 0.1f; // 입장할 때 나무 한 그루당 평균 불씨 수
+    public const float EmberNaturalSpawnInterval = 10f; // 자연 생성 간격(초)
+    public const int EmberDropCountMin = 0; // 벌목으로 떨어지는 개수
+    public const int EmberDropCountMax = 2;
+    public const float EmberDroppedLifetime = 20f; // 떨어진 불씨가 사라지기까지(초)
+    // 과열이 오를수록 불씨 효율이 줄어든다: FalloffStart까지 1, FloorStart까지 지수 감소, 그 뒤 MinEfficiency, 90부터는 구간별 고정 값.
+    public const float EmberGainFalloffStart = 20f;
+    public const float EmberGainFloorStart = 75f;
+    public const float EmberGainMinEfficiency = 0.005f;
+
+    public static float EmberGainEfficiency(float _overheatValue)
+    {
+        if (_overheatValue >= 140f) return 0.00025f;
+        if (_overheatValue >= 130f) return 0.0005f;
+        if (_overheatValue >= 120f) return 0.001f;
+        if (_overheatValue >= 110f) return 0.0015f;
+        if (_overheatValue >= 100f) return 0.002f;
+        if (_overheatValue >= 90f) return 0.0025f;
+        if (_overheatValue <= EmberGainFalloffStart) return 1f;
+
+        float range = EmberGainFloorStart - EmberGainFalloffStart;
+        if (_overheatValue >= EmberGainFloorStart) return EmberGainMinEfficiency;
+
+        float t = (_overheatValue - EmberGainFalloffStart) / range;
+        return Mathf.Max(EmberGainMinEfficiency, Mathf.Pow(EmberGainMinEfficiency, t));
+    }
+
+    // ── 보석 나무 (본편에서 복사 - Tree 프리팹) ──
+    // 보석 단계(1 황금, 2 다이아, 3 무지개)로 되살아날 때 최대 체력 배율
+    public static float GemStageHealthMultiplier(int _stage) => (1 <= _stage && _stage <= 3) ? 1.5f : 1f;
 }
