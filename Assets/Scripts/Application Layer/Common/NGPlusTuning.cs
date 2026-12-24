@@ -109,6 +109,8 @@ public static class NGPlusTuning
     // 마지막 평타 적중 뒤 이 시간(초)까지 집중한다. 그 나무가 쓰러지면 이 거리(등각) 안의 나무로 잇는다. 임시 값
     public const float AxeDanceFocusHold = 2f;
     public const float AxeDanceFocusNextRange = 4f;
+    // 같은 나무를 베는 두 도끼 사이의 가장 짧은 간격(초). 한꺼번에 베지 않게 한다. 임시 값
+    public const float AxeDanceFocusGap = 0.45f;
     // 자유 공격이 타겟을 고르는 범위(기준 화면 비율)
     public const float AxeDanceTargetArea = 0.95f;
     // 필살 일격: 나무 한 그루가 맞는 타수(난무·회오리·몰아 베기에 나눠 준다)와 씨앗+의 범위(등각 반지름, 나무+는 기준 화면 전체). 임시 값
