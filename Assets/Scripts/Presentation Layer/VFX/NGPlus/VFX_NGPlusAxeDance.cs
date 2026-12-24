@@ -801,6 +801,8 @@ public sealed class VFX_NGPlusAxeDance
             Color32 color = levelColors[level + 1];
             for (int i = 0; i < runCounts[level]; i++) particlePainter.HLine(list[i].x0, list[i].x1, list[i].y, color);
         }
+        // 해시를 끈 버퍼라 사각형 수가 같으면 바뀌지 않은 것으로 본다. 그린 것이 있던 동안에는 매 프레임 올린다.
+        if (0 < particleVertexCount) particleVertexCount = -1;
         particlePainter.Commit(particleMesh, particleRenderer, ref particleHash, ref particleVertexCount);
     }
 

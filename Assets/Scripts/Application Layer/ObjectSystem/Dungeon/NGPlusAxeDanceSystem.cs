@@ -80,6 +80,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
 
     private const float TreeMaxRadius = 0.75f;
     private const float DismissTime = 0.25f; // 원정이 끝날 때 줄어들며 사라지는 시간(부메랑과 같다)
+    private const float StopTimeScale = 0.02f; // 순간 멈춤 동안의 게임 시간 배율(본편 지진과 같다)
 
     private enum State
     {
@@ -166,6 +167,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
     private System.Random random;
     private bool bRunning;
     private float dismissLeft; // 0보다 크면 줄어들며 사라지는 중
+    private float stopLeft; // 순간 멈춤이 풀릴 때까지 남은 실제 시간
     private float clock; // 귀환 경고창이 떠 있는 동안에는 흐르지 않는다
 
     private TreeObj focusTree;
@@ -231,6 +233,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
     private void OnDestroy()
     {
         if (instance == this) instance = null;
+        ReleaseStop();
         ride.Clear();
         if (null != vfx) vfx.Dispose();
     }
@@ -315,6 +318,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
     // 베기를 모두 끝낸다. 그림은 그대로 둔다.
     private void Halt()
     {
+        ReleaseStop();
         bRunning = false;
         bUltimate = false;
         focusTree = null;
@@ -354,6 +358,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
 
     private void Update()
     {
+        TickStop();
         if (false == bRunning)
         {
             // 들린 나무는 내려앉고 남은 불꽃은 마저 사라진다
@@ -375,8 +380,8 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
         clock += dt;
-        // 필살 일격이 순간 멈추는 동안에는 이펙트와 나무의 시계도 멈춘다
-        float fxStep = true == bUltimate && true == ultimate.IsStopped ? 0f : dt;
+        // 순간 멈춤 동안에는 이펙트와 나무의 시계를 완전히 멈춘다(게임 시간은 아주 느리게 흐른다)
+        float fxStep = 0f < stopLeft ? 0f : dt;
 
         // 이번에 쓰러지는 나무들의 타일맵 쓰기를 한 번에 반영한다(TreeTileWriteBatch 참고).
         TreeTileWriteBatch.Begin();
@@ -918,6 +923,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         {
             Axe axe = axes[i];
             axe.bSpin = false;
+            axe.trailLife = 0f;
             axe.trailWidth = 1f;
             axe.cooldown = Range(NGPlusTuning.AxeDanceCooldownMin, NGPlusTuning.AxeDanceCooldownMax);
             EnterRoam(axe, Range(0f, CoastTime));
@@ -930,6 +936,14 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
 
     void INGPlusAxeDanceHost.HitTree(TreeObj _tree, int _reuse, bool _bSound) => Damage(new Hit { tree = _tree, reuse = _reuse }, _bSound);
 
+    // 피해를 미룬 베기의 타격음. 높낮이는 본편 나무 타격음처럼 체력이 많이 줄었을수록 높다.
+    void INGPlusAxeDanceHost.PlayHitSound(TreeObj _tree)
+    {
+        float maxHealth = _tree.health.GetMaxHealth();
+        float lostRatio = 0f < maxHealth ? Mathf.Clamp01(1f - _tree.health.GetCurrentHealth() / maxHealth) : 0f;
+        Sound.Play(SoundID.TreeHit, _tree.transform.position, 1f, true, Mathf.Lerp(1f, 1.3f, lostRatio));
+    }
+
     void INGPlusAxeDanceHost.Shake(float _intensity, float _time)
     {
         if (null != CameraMoveController.Instance) CameraMoveController.Instance.ShakeCameraIfStronger(_intensity, _time);
@@ -938,6 +952,46 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
     void INGPlusAxeDanceHost.Kick(float _distance, float _time)
     {
         if (null != CameraMoveController.Instance) CameraMoveController.Instance.ShakeCameraKick(Vector3.down, _distance, _time, 0f, 0f);
+    }
+
+    bool INGPlusAxeDanceHost.IsStopped => 0f < stopLeft;
+
+    // // 순간 멈춤: 게임 전체를 멈춘다. 새 게임+ 규칙 6-6의 예외이며, 본편 지진(QuakeImpactFeedback)과 같은 방식과 안전장치를 쓴다.
+
+    void INGPlusAxeDanceHost.Stop(float _seconds)
+    {
+        // 일시정지·슬로우 모션 중이면 걸지 않는다(되돌릴 때 그쪽 배율을 덮어쓰게 된다)
+        if (0f >= _seconds || false == Mathf.Approximately(Time.timeScale, 1f)) return;
+
+        Time.timeScale = StopTimeScale;
+        stopLeft = _seconds;
+    }
+
+    private void TickStop()
+    {
+        if (0f >= stopLeft) return;
+
+        float scale = Time.timeScale;
+        // 일시정지 중이면 풀릴 때까지 기다린다
+        if (0f >= scale) return;
+        // 다른 곳(일시정지 해제 등)이 이미 배율을 정했다
+        if (false == Mathf.Approximately(scale, StopTimeScale))
+        {
+            stopLeft = 0f;
+            return;
+        }
+
+        stopLeft -= Time.unscaledDeltaTime;
+        if (0f < stopLeft) return;
+        stopLeft = 0f;
+        Time.timeScale = 1f;
+    }
+
+    private void ReleaseStop()
+    {
+        if (0f >= stopLeft) return;
+        stopLeft = 0f;
+        if (Mathf.Approximately(Time.timeScale, StopTimeScale)) Time.timeScale = 1f;
     }
 
     // // 그림

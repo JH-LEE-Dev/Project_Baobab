@@ -3,15 +3,15 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// [새 게임+ 전용] 도끼군무에 맞은 나무를 띄우고 휘게 보인다. 튀어 오름(중력)과 휨(용수철)만 계산하고, 그리는 동안에만 그림을 옮긴다.
+/// [새 게임+ 전용] 도끼군무에 맞은 나무를 띄우고 휘고 튕기게 보인다. 튀어 오름(중력), 휨(용수철), 튕김만 계산하고, 그리는 동안에만 그림을 옮긴다.
 ///
 /// 원리는 본편 지진의 QuakeObjectRide와 같다. 화면을 그리기 직전(beginContextRendering)에 나무의 Visual을 정수 픽셀만큼 올리고
-/// 밑동(Visual 원점) 기준으로 기울였다가, 다 그린 직후(endContextRendering)에 원래 값으로 되돌린다. 게임 코드는 늘 원래 자리만 본다.
+/// 밑동(Visual 원점) 기준으로 기울이고 눌렀다가, 다 그린 직후(endContextRendering)에 원래 값으로 되돌린다. 게임 코드는 늘 원래 자리만 본다.
 /// 그림자(Shadow)는 Visual 밖에 있어 땅에 남는다.
 ///
 /// [셰이더에 옮긴 높이를 알린다] 나무 셰이더(TreeWindSway.hlsl)는 피봇 자리로 바람 위상을 정한다. 옮긴 픽셀을 z에 (픽셀 × 16) / 4096으로 담고
 /// 전역값 _QuakeShakeD.x를 그리는 동안만 켜면 셰이더가 원래 자리를 되찾는다. 새 게임+에서는 지진이 돌지 않아 이 값을 같이 쓰는 곳이 없다.
-/// 회전은 Visual 원점(모든 렌더러의 피봇)을 중심으로 하므로 피봇이 옮겨지지 않아 따로 알릴 것이 없다.
+/// 회전과 눌림은 Visual 원점(모든 렌더러의 피봇)을 중심으로 하므로 피봇이 옮겨지지 않아 따로 알릴 것이 없다.
 /// </summary>
 public sealed class NGPlusTreeRide
 {
@@ -22,6 +22,12 @@ public sealed class NGPlusTreeRide
     private const float LeanSlope = 50f;       // 휨 값 LeanSlope당 높이 1에 가로 1만큼 기운다
     private const float BounceSpeed = 70f;     // 이보다 빠르게 떨어지면 한 번 더 작게 튄다(px/초)
     private const float BounceRatio = 0.3f;
+    private const float SquashSpeed = 90f;     // 이보다 빠르게 땅에 닿으면 눌린다(px/초)
+    private const float SquashTime = 0.16f;
+    private const float SquashAmount = 0.2f;
+    private const float JoltTime = 0.4f;       // 튕김: 밀렸다가 떨며 돌아오는 시간
+    private const float JoltDecay = 11f;
+    private const float JoltRate = 38f;
     private const float RideZStep = 1f / 4096f; // TreeWindSway.hlsl QUAKE_RIDE_Z_STEP과 같다
     private const int RideCodeBase = 16;        // TreeWindSway.hlsl QUAKE_RIDE_CODE_BASE와 같다
     private const int Capacity = 512;
@@ -35,6 +41,9 @@ public sealed class NGPlusTreeRide
         public float speed;     // 오르내리는 속도(px/초, 위가 +)
         public float lean;      // 휨(오른쪽이 +)
         public float leanSpeed;
+        public float squash;    // 눌림이 남은 시간(초)
+        public Vector2 jolt;    // 튕김으로 밀리는 거리(px)
+        public float joltLeft;  // 튕김이 남은 시간(초)
     }
 
     private static readonly int RideGlobalId = Shader.PropertyToID("_QuakeShakeD");
@@ -47,6 +56,7 @@ public sealed class NGPlusTreeRide
     private readonly List<Transform> shifted = new List<Transform>(Capacity);
     private readonly List<Vector3> savedPosition = new List<Vector3>(Capacity);
     private readonly List<Quaternion> savedRotation = new List<Quaternion>(Capacity);
+    private readonly List<Vector3> savedScale = new List<Vector3>(Capacity);
     private readonly System.Action<ScriptableRenderContext, List<Camera>> onBegin;
     private readonly System.Action<ScriptableRenderContext, List<Camera>> onEnd;
 
@@ -91,6 +101,7 @@ public sealed class NGPlusTreeRide
         Rider rider = riders[index];
         rider.height = Mathf.Max(rider.height, _height);
         rider.speed = Mathf.Max(0f, rider.speed) * 0.8f;
+        rider.squash = 0f;
         riders[index] = rider;
     }
 
@@ -101,6 +112,17 @@ public sealed class NGPlusTreeRide
         if (0 > index) return;
         Rider rider = riders[index];
         rider.height += _pixels;
+        riders[index] = rider;
+    }
+
+    /// <summary>_pixels(px)만큼 밀렸다가 떨며 제자리로 돌아오게 한다. 부를 때마다 처음부터 다시 튕긴다.</summary>
+    public void Jolt(TreeObj _tree, Vector2 _pixels)
+    {
+        int index = Find(_tree);
+        if (0 > index) return;
+        Rider rider = riders[index];
+        rider.jolt = _pixels;
+        rider.joltLeft = JoltTime;
         riders[index] = rider;
     }
 
@@ -148,9 +170,12 @@ public sealed class NGPlusTreeRide
                 if (0f >= rider.height)
                 {
                     rider.height = 0f;
+                    if (-SquashSpeed > rider.speed) rider.squash = SquashTime;
                     rider.speed = rider.speed < -BounceSpeed ? -rider.speed * BounceRatio : 0f;
                 }
             }
+            if (0f < rider.joltLeft) rider.joltLeft = Mathf.Max(0f, rider.joltLeft - _dt);
+            if (0f < rider.squash) rider.squash = Mathf.Max(0f, rider.squash - _dt);
             if (0f != rider.leanSpeed || 0f != rider.lean)
             {
                 rider.leanSpeed += (-rider.lean * LeanStiffness - rider.leanSpeed * LeanDamping) * _dt;
@@ -158,7 +183,7 @@ public sealed class NGPlusTreeRide
                 if (1f > Mathf.Abs(rider.leanSpeed) && 0.1f > Mathf.Abs(rider.lean)) rider.leanSpeed = rider.lean = 0f;
             }
 
-            if (0f == rider.height && 0f == rider.speed && 0f == rider.lean && 0f == rider.leanSpeed) { RemoveAt(i); continue; }
+            if (0f == rider.height && 0f == rider.speed && 0f == rider.lean && 0f == rider.leanSpeed && 0f == rider.squash && 0f == rider.joltLeft) { RemoveAt(i); continue; }
             riders[i] = rider;
         }
     }
@@ -244,20 +269,35 @@ public sealed class NGPlusTreeRide
             Rider rider = riders[i];
             if (false == IsPresent(rider)) continue;
 
-            int pixels = Mathf.Max(0, Mathf.RoundToInt(rider.height));
+            Vector2 jolt = Vector2.zero;
+            if (0f < rider.joltLeft)
+            {
+                float t = JoltTime - rider.joltLeft;
+                jolt = rider.jolt * (Mathf.Exp(-t * JoltDecay) * Mathf.Cos(t * JoltRate));
+            }
+            int side = Mathf.RoundToInt(jolt.x);
+            int pixels = Mathf.RoundToInt(rider.height + jolt.y);
             float angle = -Mathf.Atan(rider.lean / LeanSlope) * Mathf.Rad2Deg;
-            if (0 == pixels && 0.05f > Mathf.Abs(angle)) continue;
+            float squash = 0f < rider.squash ? Mathf.Sin(Mathf.PI * rider.squash / SquashTime) * SquashAmount : 0f;
+            if (0 == pixels && 0 == side && 0.05f > Mathf.Abs(angle) && 0.005f > squash) continue;
 
             Transform visual = rider.visual;
             shifted.Add(visual);
             savedPosition.Add(visual.localPosition);
             savedRotation.Add(visual.localRotation);
+            savedScale.Add(visual.localScale);
 
             Vector3 position = visual.position;
+            position.x += side / PixelsPerUnit;
             position.y += pixels / PixelsPerUnit;
             position.z += pixels * RideCodeBase * RideZStep;
             visual.position = position;
             visual.localRotation = savedRotation[savedRotation.Count - 1] * Quaternion.Euler(0f, 0f, angle);
+            if (0f < squash)
+            {
+                Vector3 scale = savedScale[savedScale.Count - 1];
+                visual.localScale = new Vector3(scale.x * (1f + squash), scale.y * (1f - squash), scale.z);
+            }
         }
 
         if (0 < shifted.Count) Shader.SetGlobalVector(RideGlobalId, RideOn);
@@ -274,10 +314,12 @@ public sealed class NGPlusTreeRide
             if (null == shifted[i]) continue;
             shifted[i].localPosition = savedPosition[i];
             shifted[i].localRotation = savedRotation[i];
+            shifted[i].localScale = savedScale[i];
         }
         shifted.Clear();
         savedPosition.Clear();
         savedRotation.Clear();
+        savedScale.Clear();
         Shader.SetGlobalVector(RideGlobalId, Vector4.zero);
     }
 }

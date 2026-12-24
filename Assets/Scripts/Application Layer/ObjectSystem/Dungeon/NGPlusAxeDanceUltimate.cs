@@ -7,8 +7,11 @@ public interface INGPlusAxeDanceHost
     IReadOnlyList<TreeObj> Trees { get; }
     bool CanHit(TreeObj _tree);
     void HitTree(TreeObj _tree, int _reuse, bool _bSound); // 한 타
+    void PlayHitSound(TreeObj _tree); // 피해 없이 나무 타격음만
     void Shake(float _intensity, float _time);
     void Kick(float _distance, float _time);
+    bool IsStopped { get; }     // 게임 전체가 순간 멈춘 동안
+    void Stop(float _seconds);  // 게임 전체를 실제 시간으로 _seconds초 멈춘다
 }
 
 /// <summary>
@@ -18,9 +21,10 @@ public interface INGPlusAxeDanceHost
 /// 나무마다 다섯 타를 정해진 박자에 나눠 준다. 덜 맞은 나무는 몰아 베기 첫 번째에서 밀린 타를 함께 받는다.
 ///   씨앗+: 난무(안 베이면 회오리) → 회오리 → 몰아 1 → 몰아 2 → 땅에 박힐 때
 ///   나무+: 난무·회오리 중 먼저 → 몰아 1 → 2 → 3 → 4
+/// 몰아 베는 도중 쓰러질 나무는 그 타부터 땅에 박힐 때까지 미룬다(WouldFall). 끝까지 베이고, 박히는 순간 한꺼번에 터진다.
 ///
 /// 자리는 월드 땅 좌표, "등각"은 세로를 두 배로 편 평면이다. 중심과 범위는 Begin에서 한 번 정하고 끝까지 바꾸지 않는다.
-/// 시간은 Tick(dt)로만 흐른다. 순간 멈춤은 이 시계와 이펙트 시계만 멈춘다(IsStopped).
+/// 시간은 Tick(dt)로만 흐른다. 순간 멈춤은 게임 전체를 멈추며(host.Stop), 그동안 이 시계는 흐르지 않는다.
 /// </summary>
 public sealed class NGPlusAxeDanceUltimate
 {
@@ -50,6 +54,12 @@ public sealed class NGPlusAxeDanceUltimate
     private const float WhirlSoundGap = 0.2f;
     private const float CutDelayPerDistance = 0.003f;
     private const float ThudDelayPerDistance = 0.0025f;
+    private const float FallDelay = 0.04f;       // 내리꽂힌 나무가 땅에 닿기까지. 미룬 타는 이때 들어간다
+    private const int FallsPerFrame = 8;         // 한 프레임에 미룬 타를 받는 나무 수(한꺼번에 쓰러지는 비용을 나눈다)
+    private const float LossMargin = 1.25f;      // 직전 타의 감소량으로 쓰러질지 가늠할 때의 여유(도중에 과열이 오를 수 있다)
+    private const float ShortFlash = 0.05f;      // 회오리와 몰아 베기의 번쩍임. 본편(0.15초)은 베는 간격보다 길어 나무가 내내 하얗게 덮인다
+    private const float WhirlJolt = 4f;          // 베이며 밀리는 거리(px). 도끼가 지나는 방향으로 민다
+    private const float CutJolt = 2f;
 
     /// <summary>도끼 한 자루. Begin 전에 자리를 채우고, Tick 뒤에 읽어 그린다.</summary>
     public sealed class Flyer
@@ -127,6 +137,8 @@ public sealed class NGPlusAxeDanceUltimate
         public int reuse;
         public int hits;
         public int routed;
+        public float loss;          // 한 타에 줄어든 가장 큰 체력(0이면 아직 모른다)
+        public float guardLoss;     // 배리어나 포자막이 있을 때 한 타에 줄어든 가장 큰 체력(음수면 아직 모른다)
         public float whirlTime;
     }
 
@@ -162,7 +174,6 @@ public sealed class NGPlusAxeDanceUltimate
     private Vector2 halfExtents;
     private float range;
     private float time;
-    private float stop;
     private float stopAt;
     private float whirlTime;    // 도끼가 모두 올라탄 뒤 흐른 시간(-1이면 아직)
     private float finishTime;   // 몰아 베기를 시작한 때(-1이면 아직)
@@ -172,15 +183,15 @@ public sealed class NGPlusAxeDanceUltimate
     private int beats;
     private int cutIndex;
     private int thudIndex;
+    private int fallIndex;
     private bool bGathered;
     private bool bHeld;
     private bool bThud;
     private bool bHome;
     private bool bCutSounded;
-    private bool bThudSounded;
+    private bool bFallSounded;
 
     public bool Running { get; private set; }
-    public bool IsStopped => 0f < stop;
     public Flyer this[int _index] => flyers[_index];
 
     public NGPlusAxeDanceUltimate(INGPlusAxeDanceHost _host, NGPlusTreeRide _ride, int _count)
@@ -206,13 +217,12 @@ public sealed class NGPlusAxeDanceUltimate
         halfExtents = _half;
         range = _range;
         time = 0f;
-        stop = 0f;
         stopAt = -1f;
         whirlTime = -1f;
         finishTime = -1f;
         whirlSoundAt = -1f;
-        joined = arrived = beats = cutIndex = thudIndex = 0;
-        bGathered = bHeld = bThud = bHome = bCutSounded = bThudSounded = false;
+        joined = arrived = beats = cutIndex = thudIndex = fallIndex = 0;
+        bGathered = bHeld = bThud = bHome = bCutSounded = bFallSounded = false;
         targets.Clear();
         targetIndices.Clear();
         finale.Clear();
@@ -268,7 +278,6 @@ public sealed class NGPlusAxeDanceUltimate
     public void Cancel()
     {
         Running = false;
-        stop = 0f;
         targets.Clear();
         targetIndices.Clear();
         finale.Clear();
@@ -277,12 +286,7 @@ public sealed class NGPlusAxeDanceUltimate
 
     public void Tick(float _dt)
     {
-        if (false == Running || 0f >= _dt) return;
-        if (0f < stop)
-        {
-            stop -= _dt;
-            return;
-        }
+        if (false == Running || 0f >= _dt || true == host.IsStopped) return;
         time += _dt;
 
         for (int i = 0; i < count && true == Running; i++)
@@ -514,9 +518,10 @@ public sealed class NGPlusAxeDanceUltimate
                 vfx.Impact(cut.tree, cut.heading, 0.62f);
                 vfx.HitFx(cut.tree, cut.heading, 1f);
             }
+            ride.Jolt(cut.tree, new Vector2(Mathf.Cos(cut.heading * Mathf.Deg2Rad) * 4.5f, Mathf.Sin(cut.heading * Mathf.Deg2Rad) * 2f));
             if (1 == _flyer.passed) ShakePixels(1.2f, 0.1f);
             bool bSounded = false;
-            BringUpTo(Find(cut.tree), 1, ref bSounded, true);
+            BringUpTo(Find(cut.tree), 1, ref bSounded, true, 0f);
             if (false == Running) return;
         }
 
@@ -595,7 +600,7 @@ public sealed class NGPlusAxeDanceUltimate
         if (0f <= stopAt && time >= stopAt)
         {
             stopAt = -1f;
-            stop = true == bBig ? 0.1f : 0.055f;
+            host.Stop(true == bBig ? 0.1f : 0.055f);
         }
 
         float spread = SpreadTime;
@@ -689,17 +694,21 @@ public sealed class NGPlusAxeDanceUltimate
                 if (0 > index) break;
                 Target target = targets[index];
                 if (time - target.whirlTime <= (0f > whirlTime ? 0.6f : 0.4f)) continue;
+                bool bFirst = 0f > target.whirlTime;
                 target.whirlTime = time;
                 targets[index] = target;
-                WhirlHit(tree, flyer, index);
+                WhirlHit(tree, flyer, index, bFirst);
+                // 이 베기에 쓰러진 나무는 다른 도끼가 다시 베지 않는다
+                if (false == Running || false == IsPresent(target.tree, target.reuse)) break;
             }
         }
     }
 
-    private void WhirlHit(TreeObj _tree, Flyer _flyer, int _target)
+    private void WhirlHit(TreeObj _tree, Flyer _flyer, int _target, bool _bFirst)
     {
         Vector2 p = Direction(_flyer.angle);
         float g = Angle(new Vector2(-p.y, p.x));
+        ride.Jolt(_tree, new Vector2(-p.y * WhirlJolt, 0f));
         ride.Push(_tree, -p.y * 260f);
         ride.SetSpeed(_tree, 170f);
         if (null != vfx)
@@ -723,7 +732,7 @@ public sealed class NGPlusAxeDanceUltimate
         int goal = true == bBig || 0 == targets[_target].hits ? 1 : 2;
         bool bSounded = time - whirlSoundAt < WhirlSoundGap;
         bool bBefore = bSounded;
-        BringUpTo(_target, goal, ref bSounded, true);
+        BringUpTo(_target, goal, ref bSounded, _bFirst, ShortFlash);
         if (bSounded != bBefore) whirlSoundAt = time;
     }
 
@@ -758,7 +767,7 @@ public sealed class NGPlusAxeDanceUltimate
         if (false == bHeld)
         {
             bHeld = true;
-            stop = true == bBig ? 0.075f : 0.04f;
+            host.Stop(true == bBig ? 0.075f : 0.04f);
             return;
         }
 
@@ -863,8 +872,9 @@ public sealed class NGPlusAxeDanceUltimate
             while (thudIndex < finale.Count && since - ThudTime >= finale[thudIndex].distance * ThudDelayPerDistance)
             {
                 Thud(finale[thudIndex++]);
-                if (false == Running) return;
             }
+            Fall(since - ThudTime);
+            if (false == Running) return;
         }
 
         // 도끼는 마지막으로 한 번 더 크게 휘돌고 흩어진다
@@ -911,8 +921,9 @@ public sealed class NGPlusAxeDanceUltimate
                 vfx.Chips(x, y, g, 6, 260f, 2.6f, spot.y * Ppu);
             }
         }
+        ride.Jolt(target.tree, new Vector2(CutJolt, 0f));
         ride.Push(target.tree, Range(-220f, 220f));
-        BringUpTo(_finale.target, true == bBig ? 2 : 3, ref bCutSounded, false);
+        BringUpTo(_finale.target, true == bBig ? 2 : 3, ref bCutSounded, true, ShortFlash);
     }
 
     private void SeedSecondCut()
@@ -941,7 +952,7 @@ public sealed class NGPlusAxeDanceUltimate
                 vfx.Chips(x, y, Range(0f, 360f), 8, 270f, 2.8f, spot.y * Ppu);
             }
             ride.Push(target.tree, (0f <= Mathf.Cos(g * Mathf.Deg2Rad) ? 1f : -1f) * 230f);
-            BringUpTo(finale[i].target, 4, ref bSounded, true);
+            BringUpTo(finale[i].target, 4, ref bSounded, true, ShortFlash);
             if (false == Running) return;
         }
     }
@@ -983,7 +994,7 @@ public sealed class NGPlusAxeDanceUltimate
                 }
                 ride.SetPush(target.tree, (0 != _beat % 2 ? 1f : -1f) * 260f);
             }
-            BringUpTo(finale[i].target, 3 + _beat, ref bSounded, true);
+            BringUpTo(finale[i].target, 3 + _beat, ref bSounded, true, ShortFlash);
             if (false == Running) return;
         }
     }
@@ -1038,7 +1049,21 @@ public sealed class NGPlusAxeDanceUltimate
                 vfx.AddBurn(target.tree, 0.6f, 1f);
             }
         }
-        if (false == bBig) BringUpTo(_finale.target, MaxHits, ref bThudSounded, false);
+    }
+
+    // 땅에 닿은 나무에 남은 타를 모두 준다. 미룬 나무는 이때 한꺼번에 쓰러진다.
+    private void Fall(float _time)
+    {
+        int left = FallsPerFrame;
+        while (0 < left && fallIndex < finale.Count && _time >= FallDelay + finale[fallIndex].distance * ThudDelayPerDistance)
+        {
+            int index = finale[fallIndex++].target;
+            if (MaxHits <= targets[index].hits || false == IsPresent(targets[index].tree, targets[index].reuse)) continue;
+
+            left--;
+            BringUpTo(index, MaxHits, ref bFallSounded, false, ShortFlash);
+            if (false == Running) return;
+        }
     }
 
     private void GoHome(float _time, float _dt)
@@ -1072,7 +1097,8 @@ public sealed class NGPlusAxeDanceUltimate
             Place(flyer, position, _dt, Mathf.Lerp(flyer.fromLift, 0f, Smooth(k)) + Mathf.Sin(k * Mathf.PI) * 0.35f, 3f);
         }
 
-        if (0.64f >= _time) return;
+        // 미룬 타를 다 주기 전에는 끝내지 않는다
+        if (0.64f >= _time || fallIndex < finale.Count) return;
         Running = false;
         for (int i = 0; i < count; i++)
         {
@@ -1114,35 +1140,62 @@ public sealed class NGPlusAxeDanceUltimate
         }
         if (TargetCapacity <= targets.Count) return -1;
         targetIndices.Add(_tree, targets.Count);
-        targets.Add(new Target { tree = _tree, reuse = _tree.ReuseCount, whirlTime = -9f });
+        targets.Add(new Target { tree = _tree, reuse = _tree.ReuseCount, guardLoss = -1f, whirlTime = -9f });
         return targets.Count - 1;
     }
 
     private int Routed(TreeObj _tree) => targetIndices.TryGetValue(_tree, out int index) && targets[index].reuse == _tree.ReuseCount ? targets[index].routed : 0;
 
-    // 나무가 _goal타를 채울 때까지 때린다. 한 박자에 타격음은 한 번만 낸다. 더 때릴 것이 없는 베기는 번쩍임만 남긴다.
-    private void BringUpTo(int _target, int _goal, ref bool _bSounded, bool _bFlashWhenDone)
+    // 나무가 _goal타를 채울 때까지 때린다. 한 박자에 타격음은 한 번만 낸다. 몰아 베는 동안(나무가 떠 있는 동안)에는 쓰러질 타를 미루고 타격음만 낸다.
+    // _bFlashWhenDone이면 때리지 않은 베기도 번쩍인다. _flash는 번쩍이는 시간(초)이고, 0이면 본편 번쩍임을 그대로 쓴다.
+    private void BringUpTo(int _target, int _goal, ref bool _bSounded, bool _bFlashWhenDone, float _flash)
     {
         if (0 > _target) return;
         Target target = targets[_target];
         int goal = Mathf.Min(MaxHits, _goal);
-        if (target.hits >= goal)
-        {
-            if (true == _bFlashWhenDone && true == IsPresent(target.tree, target.reuse)) target.tree.treeVisualComponent.PlayHitFlash();
-            return;
-        }
-
+        bool bHit = false;
         while (target.hits < goal && true == IsPresent(target.tree, target.reuse) && true == host.CanHit(target.tree))
         {
+            if (0f <= finishTime && false == bThud && true == WouldFall(target))
+            {
+                if (false == _bSounded) host.PlayHitSound(target.tree);
+                _bSounded = true;
+                break;
+            }
+
             target.hits++;
             targets[_target] = target;
             bool bSound = false == _bSounded;
             _bSounded = true;
+            bHit = true;
+            bool bGuarded = IsGuarded(target.tree);
+            float before = target.tree.health.GetCurrentHealth();
             host.HitTree(target.tree, target.reuse, bSound);
             // 벤 나무를 처리하는 도중 던전이 정리되면 장부가 비워진다
             if (false == Running) return;
+            if (false == IsPresent(target.tree, target.reuse)) return;
+
+            float lost = before - target.tree.health.GetCurrentHealth();
+            if (true == bGuarded) target.guardLoss = Mathf.Max(target.guardLoss, Mathf.Max(0f, lost));
+            else target.loss = Mathf.Max(target.loss, lost);
+            targets[_target] = target;
         }
+
+        if ((false == bHit && false == _bFlashWhenDone) || false == IsPresent(target.tree, target.reuse)) return;
+        if (0f < _flash) target.tree.treeVisualComponent.PlayTintFlash(Color.white, _flash);
+        else if (false == bHit) target.tree.treeVisualComponent.PlayHitFlash();
     }
+
+    // 한 타 더 맞으면 쓰러질 나무인지. 배율은 나무가 정하므로 직전 타에 실제로 줄어든 체력으로 가늠하고, 아직 모르면 그렇다고 본다.
+    // 배리어나 포자막이 남아 있으면 막이 있을 때 줄어든 체력으로 따로 가늠한다. 체력이 줄지 않았다면 다음 타에도 쓰러지지 않는다.
+    private static bool WouldFall(in Target _target)
+    {
+        float health = _target.tree.health.GetCurrentHealth();
+        if (true == IsGuarded(_target.tree)) return 0f > _target.guardLoss || health <= _target.guardLoss * LossMargin;
+        return 0f >= _target.loss || health <= _target.loss * LossMargin;
+    }
+
+    private static bool IsGuarded(TreeObj _tree) => true == _tree.bBarrierActive || 0f < _tree.health.GetCurrentSP();
 
     private static bool IsPresent(TreeObj _tree, int _reuse) => null != _tree && _reuse == _tree.ReuseCount && false == _tree.bDead && true == _tree.gameObject.activeInHierarchy;
 
