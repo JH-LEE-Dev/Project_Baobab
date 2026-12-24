@@ -8,17 +8,21 @@ using UnityEngine;
 ///  - 베기: 나무 둘레를 위쪽으로 감아 돌아 자세를 잡은 뒤 나무를 꿰뚫고 지나간다. 타겟과, 타겟에서 진행 방향으로 뻗은 직선 범위의 나무가 맞는다.
 ///  - 집중: 앞의 다섯 자루는 플레이어 평타가 나무에 맞으면 그 나무 위쪽에 둘러서서 저마다 쿨타임이 찰 때마다 벤다. 평타가 끊기면 다시 흩어진다.
 ///  - 나무+(III)의 나머지 다섯 자루는 플레이어와 상관없이 늘 자유롭게 벤다.
-///  - 필살 일격: 모든 도끼가 범위 전체를 방향을 바꿔 가며 쓸고 지나간 뒤, 마지막에 높이 떠올랐다가 한꺼번에 내리꽂힌다. 도끼가 지나가는 순간 그 줄의 나무가 맞는다.
+///  - 필살 일격: 한 자루씩 난무하다가 불 회오리에 올라타고, 휩쓸린 나무가 떠오르면 몰아 벤 뒤 땅에 박는다(NGPlusAxeDanceUltimate).
+///
+/// 그림은 VFX_NGPlusAxeDance(빛 잔상·굴러 베기·불꽃), 맞은 나무가 튀고 휘는 것은 NGPlusTreeRide가 맡는다.
 ///
 /// 자리는 땅 위 좌표이고 그림만 HoverHeight만큼 띄운다. "등각"은 세로를 두 배로 편 바닥 평면이다.
 /// 앞뒤는 나무·캐릭터와 같은 정렬기(CustomSortable)로 땅 위 자리에 맞춰 정한다. 나무 뒤를 돌면 가려지고 앞으로 나오면 나무를 덮는다.
 /// 숲에 들어올 때 새 게임+이고 전리품이 있을 때만 만들어지고(Prepare), 씬이 내려가면 함께 사라진다. 그림이 없어도 판정은 그대로 돈다.
 /// </summary>
-public sealed class NGPlusAxeDanceSystem : MonoBehaviour
+public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
 {
     private const string SortingLayerName = "Objects"; // 나무·캐릭터·드론과 같은 층
     private const string ShadowSortingLayerName = "TreeShadow"; // 드론·부메랑 그림자와 같은 층
     private const int FrameCount = 16;
+    private const float Ppu = 32f;
+    private const float FxRate = 60f; // 시안의 불씨 수는 한 장(1/60초) 기준이다. 주사율이 달라도 양이 같게 맞춘다
 
     private const float HoverHeight = 0.45f;
     private const float BobHeight = 0.06f;
@@ -51,39 +55,32 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
     private const float WindRaiseTime = 0.24f;
     private const float WindPull = 1.1f;
     private const float WindLift = 0.8f;
-    private const float WindTurn = 68f;
+    private const float WindTurn = 110f;     // 힘을 모으며 눕힌 도끼가 도는 각도
+    private const float WindLayTime = 0.16f; // 회전면에 눕는 시간
 
-    // 내리꽂기 → 나무에 박혀 잠깐 멈춤 → 뚫고 나가며 감속
-    private const float DiveTime = 0.1f;
-    private const float DivePower = 2.4f;
-    private const float ContactAlong = 0.3f; // 나무를 막 지난 자리라, 뒤에서 와도 박힌 도끼가 나무 앞에 보인다
-    private const float ContactLift = -0.15f;
-    private const float BiteTime = 0.075f;
-    private const float BiteShake = 0.035f;
-    private const float CutTime = 0.27f;
-    private const float CutTurn = 45f;
+    // 굴러 베기: 파고들기 → 나무에 물려 긁기 → 굴러 빠져나가며 감속. 도끼는 내내 회전면에서 돈다.
+    private const float DiveTime = 0.2f;
+    private const float DivePower = 1.7f;
+    private const float ContactAlong = -0.1f; // 물기 시작하는 자리
+    private const float BiteEndAlong = 0.45f;
+    private const float ContactLift = 0.42f;
+    private const float BiteTime = 0.15f;
+    private const float BiteShake = 0.045f;
+    private const float CutTime = 0.3f;
+    private const float CutEase = 0.38f;       // 끝에서 도는 속도가 줄어드는 정도
+    private const float SpinTurn = 830f;       // 베는 동안 도는 각도
+    private const float StrikeLead = 0.1f;     // 파고드는 시간이 길어진 만큼 일찍 힘을 모은다(나무에 닿는 때와 주기는 그대로)
+    private const float ArcStep = 0.0025f;     // 쓸고 간 면에 점을 남기는 간격(초)
+    private const float ArcLife = 0.082f;
+    private const float ArcRadius = 30f;       // 픽셀
+    private const float ArcTail = 0.24f;       // 베기가 끝난 뒤 나선 면이 남는 시간
     private const float ExitSpeed = 5f;   // 등각 거리/초
     private const float CoastTime = 0.35f;
     private const float CoastDrag = 2.5f;
 
-    // 필살 일격(등각 거리)
-    private const float UltimateGatherTime = 0.55f;
-    private const float UltimateStagger = 0.12f;  // 도끼마다 늦게 출발하는 최대 시간. 돌아 나오는 시간보다 짧아야 한다.
-    private const float UltimateSpeed = 32f;      // 평균. 도끼가 한 프레임에 제 길이보다 멀리 가지 않아야 눈에 보인다.
-    private const float UltimateSpeedSwing = 0.25f;
-    private const float UltimateTurnTime = 0.24f;
-    private const float UltimateTurnLift = 0.5f;
-    private const float UltimateTurnAngle = 144f; // 다음 방향. 지나간 끝에서 36도 옆이 다음 출발 자리다.
-    private const float UltimateRiseTime = 0.42f;
-    private const float UltimateRiseLift = 2.4f;
-    private const float UltimateHangTime = 0.16f;
-    private const float UltimateSlamTime = 0.11f;
-    private const float UltimateSlamSpread = 0.8f; // 내리꽂는 자리가 퍼지는 범위 비율
-    private const float UltimateSlamFront = 45f;   // 내리꽂은 자리에서 피해가 퍼지는 속도
-    private const float UltimateBuryTime = 0.2f;
-
     private const float TreeMaxRadius = 0.75f;
     private const float DismissTime = 0.25f; // 원정이 끝날 때 줄어들며 사라지는 시간(부메랑과 같다)
+    private const float StopTimeScale = 0.02f; // 순간 멈춤 동안의 게임 시간 배율(본편 지진과 같다)
 
     private enum State
     {
@@ -99,7 +96,6 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         public TreeObj tree;
         public int reuse;
         public float along;
-        public int axe; // 필살 일격에서 이 나무가 있는 줄의 도끼
     }
 
     private sealed class Axe
@@ -119,7 +115,15 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         public float bobPhase;
         public float bobWeight;
         public float lift;         // 떠 있는 높이에 더하는 높이
-        public float swingSide;    // 도끼머리를 젖히는 쪽
+        public bool bSpin;         // 눕혀 도는 중(16방향 그림 대신 VFX가 그린다)
+        public Vector2 spinHandle;
+        public Vector2 spinEdge;
+        public float spinLay;
+        public float trailLife;    // 빛 잔상 수명(0은 기본, 음수면 남기지 않는다)
+        public float trailWidth;
+        public int arc0;           // 날이 쓸고 간 면(두 자락)
+        public int arc1;
+        public float arcDrawn;     // 점을 남긴 베기 시각
         public float readyLift;    // 자세를 잡았을 때 높이
         public float windLift;     // 힘을 모아 들어 올렸을 때 높이
 
@@ -142,12 +146,6 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
 
         public readonly List<Hit> hits = new List<Hit>(16);
         public int nextHit;
-
-        // 필살 일격(등각, 범위 가운데 기준)
-        public float delay;
-        public Vector2 ultimateFrom;
-        public Vector2 ultimateFromVelocity;
-        public Vector2 slamSpot;
     }
 
     private static readonly System.Comparison<Hit> HitOrder = (_a, _b) => _a.along.CompareTo(_b.along);
@@ -156,7 +154,9 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
 
     private readonly List<Axe> axes = new List<Axe>(NGPlusTuning.AxeDanceCountTier3);
     private readonly List<IStaticCollidable> query = new List<IStaticCollidable>(128);
-    private readonly List<Hit> ultimateHits = new List<Hit>(256);
+    private readonly NGPlusTreeRide ride = new NGPlusTreeRide();
+    private VFX_NGPlusAxeDance vfx;
+    private NGPlusAxeDanceUltimate ultimate;
 
     private InDungeonObjectManager manager;
     private Character character;
@@ -167,6 +167,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
     private System.Random random;
     private bool bRunning;
     private float dismissLeft; // 0보다 크면 줄어들며 사라지는 중
+    private float stopLeft; // 순간 멈춤이 풀릴 때까지 남은 실제 시간
     private float clock; // 귀환 경고창이 떠 있는 동안에는 흐르지 않는다
 
     private TreeObj focusTree;
@@ -175,13 +176,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
     private float focusUntil;
 
     private bool bUltimate;
-    private float ultimateTime;
-    private int ultimateWave; // 지금 맞을 나무를 모아 둔 차례(-1이면 아직 모이는 중)
-    private bool bUltimateSounded;
-    private Vector2 ultimateCenter;
-    private Rect ultimateRect;
-    private float ultimateExtent;
-    private float ultimateSweepTime;
+    private TreeVisualComponent strikingVisual; // 지금 피해를 주는 나무. 피해를 주는 동안에만 있다
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -223,6 +218,12 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         if (null != instance && true == instance.bRunning) instance.BeginUltimate();
     }
 
+    /// <summary>지금 도끼군무가 때리는 나무면 본편 밑동 피격 이펙트(고리·흰 별)를 내지 않는다. 연쇄로 맞은 다른 나무는 해당하지 않는다.</summary>
+    public static bool HidesHitVfx(TreeVisualComponent _visual)
+    {
+        return null != instance && null != _visual && _visual == instance.strikingVisual;
+    }
+
     /// <summary>도끼를 모두 거둔다(던전 정리). 다음 Begin까지 아무것도 하지 않는다.</summary>
     public static void StopAll()
     {
@@ -232,10 +233,16 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
     private void OnDestroy()
     {
         if (instance == this) instance = null;
+        ReleaseStop();
+        ride.Clear();
+        if (null != vfx) vfx.Dispose();
     }
 
     private void Setup(InDungeonObjectManager _manager, int _tier, int _treeLayerMask, NGPlusVfxSet _vfx)
     {
+        if (null == vfx) vfx = new VFX_NGPlusAxeDance(_vfx, transform, ride, NGPlusTuning.AxeDanceCountTier3);
+        if (null == ultimate) ultimate = new NGPlusAxeDanceUltimate(this, ride, NGPlusTuning.AxeDanceCountTier3);
+        ultimate.SetVfx(vfx);
         Clear();
         manager = _manager;
         tier = _tier;
@@ -287,11 +294,14 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
             axe.lift = 0f;
             axe.bobWeight = 0f;
             axe.bobPhase = Range(0f, Mathf.PI * 2f);
+            axe.bSpin = false;
+            axe.trailLife = 0f;
+            axe.trailWidth = 1f;
             // 처음에는 저마다 다른 때에 움직이기 시작하게 흩어 놓는다
             axe.cooldown = Range(ApproachLead, NGPlusTuning.AxeDanceCooldownMax);
             EnterRoam(axe, CoastTime);
             axe.coastUntil = CoastTime;
-            Draw(axe);
+            Draw(axe, 0f);
             SetVisible(axe, null != frames);
         }
     }
@@ -301,20 +311,29 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         Halt();
         dismissLeft = 0f;
         for (int i = 0; i < axes.Count; i++) SetVisible(axes[i], false);
+        vfx.Clear();
+        ride.Clear();
     }
 
     // 베기를 모두 끝낸다. 그림은 그대로 둔다.
     private void Halt()
     {
+        ReleaseStop();
         bRunning = false;
         bUltimate = false;
         focusTree = null;
         focusUntil = 0f;
-        ultimateHits.Clear();
+        ultimate.Cancel();
+        vfx.VortexPull = 0f;
+        vfx.VortexSpin = 1f;
+        vfx.ReleaseAxes();
         for (int i = 0; i < axes.Count; i++)
         {
             axes[i].target = null;
             axes[i].hits.Clear();
+            if (false == axes[i].bSpin) continue;
+            axes[i].bSpin = false;
+            axes[i].renderer.enabled = null != frames;
         }
     }
 
@@ -324,7 +343,8 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         dismissLeft -= Time.deltaTime;
         if (dismissLeft <= 0f)
         {
-            Clear();
+            dismissLeft = 0f;
+            for (int i = 0; i < axes.Count; i++) SetVisible(axes[i], false);
             return;
         }
 
@@ -338,8 +358,12 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
 
     private void Update()
     {
+        TickStop();
         if (false == bRunning)
         {
+            // 들린 나무는 내려앉고 남은 불꽃은 마저 사라진다
+            ride.Tick(Time.deltaTime);
+            vfx.Tick(Time.deltaTime);
             if (0f < dismissLeft) TickDismiss();
             return;
         }
@@ -356,6 +380,8 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
         clock += dt;
+        // 순간 멈춤 동안에는 이펙트와 나무의 시계를 완전히 멈춘다(게임 시간은 아주 느리게 흐른다)
+        float fxStep = 0f < stopLeft ? 0f : dt;
 
         // 이번에 쓰러지는 나무들의 타일맵 쓰기를 한 번에 반영한다(TreeTileWriteBatch 참고).
         TreeTileWriteBatch.Begin();
@@ -378,13 +404,16 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         }
 
         if (false == bRunning) return;
+        ride.Tick(fxStep);
         for (int i = 0; i < axes.Count; i++)
         {
             Axe axe = axes[i];
             bool bFloating = false == bUltimate && (State.Roam == axe.state || State.Approach == axe.state || State.Ready == axe.state);
             axe.bobWeight = Mathf.MoveTowards(axe.bobWeight, true == bFloating ? 1f : 0f, dt * 5f);
-            Draw(axe);
+            Draw(axe, fxStep);
         }
+        if (true == bUltimate) ultimate.Paint();
+        vfx.Tick(fxStep);
     }
 
     // // 도끼 한 자루
@@ -424,8 +453,8 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
                 Turn(_axe, _axe.strikeDir, _dt);
                 // 평타가 끊겨 집중이 풀리면 쿨타임이 많이 남은 도끼는 다시 흩어진다
                 if (true == _axe.bFocuses && false == bFocusing && ApproachLead < _axe.cooldown) { EnterRoam(_axe, 0f); break; }
-                // 힘을 모으는 시간을 빼고 시작해, 내리꽂는 순간이 쿨타임이 끝나는 때와 맞게 한다
-                if (_axe.cooldown <= WindTime) SetState(_axe, State.Wind);
+                // 힘을 모으는 시간을 빼고 시작해, 나무에 닿는 순간이 쿨타임이 끝나는 때와 맞게 한다
+                if (_axe.cooldown <= WindTime + StrikeLead) BeginWind(_axe);
                 break;
 
             case State.Wind:
@@ -433,12 +462,15 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
                 raise = 1f - (1f - raise) * (1f - raise) * (1f - raise);
                 PlaceAtReady(_axe, WindPull * raise);
                 _axe.lift = Mathf.Lerp(_axe.readyLift, _axe.windLift, raise);
-                _axe.facing = Angle(_axe.strikeDir) + _axe.swingSide * WindTurn * raise;
+                _axe.facing = Angle(_axe.strikeDir);
+                SetSpin(_axe, WindTurn * raise, Smooth(Mathf.Clamp01(_axe.time / WindLayTime)));
+                // 날로 불씨가 모여든다
+                if (random.NextDouble() < FxRate * _dt) Gather(_axe, Range(0.12f, 0.24f), 0 == random.Next(2) ? VFX_NGPlusAxeDance.KindDot : VFX_NGPlusAxeDance.KindDiamond, 0);
                 if (WindTime <= _axe.time) BeginStrike(_axe);
                 break;
 
             case State.Strike:
-                Strike(_axe);
+                Strike(_axe, _dt);
                 break;
         }
     }
@@ -447,6 +479,8 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
     {
         _axe.state = _state;
         _axe.time = 0f;
+        // 힘을 모으던 회전면은 베기로 이어진다
+        if (State.Strike != _state) _axe.bSpin = false;
     }
 
     private void EnterRoam(Axe _axe, float _idleTime)
@@ -498,7 +532,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         _axe.angle0 = 0.01f < _axe.radius0 ? Mathf.Atan2(from.y, from.x) * Mathf.Rad2Deg : 90f;
         _axe.approachLift = _axe.lift;
         _axe.approachTime = Mathf.Clamp(0.55f + _axe.radius0 * ApproachTimePerDistance, ApproachTimeMin, ApproachTimeMax);
-        if (false == _bFocus) _axe.approachTime = Mathf.Clamp(_axe.cooldown - WindTime, _axe.approachTime, ApproachLead);
+        if (false == _bFocus) _axe.approachTime = Mathf.Clamp(_axe.cooldown - (WindTime + StrikeLead), _axe.approachTime, ApproachLead);
 
         if (true == _bFocus)
         {
@@ -516,7 +550,6 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         }
 
         _axe.strikeDir = -Direction(_axe.angle0 + _axe.angleDelta);
-        _axe.swingSide = 0f <= _axe.angleDelta ? 1f : -1f;
         float behind = Mathf.Max(0f, -_axe.strikeDir.y);
         _axe.readyLift = ReadyLift + ReadyBehindLift * behind * behind;
         _axe.windLift = Mathf.Max(WindLift, _axe.readyLift + 0.35f);
@@ -558,7 +591,10 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
     private void BeginStrike(Axe _axe)
     {
         SetState(_axe, State.Strike);
-        _axe.cooldown = Range(NGPlusTuning.AxeDanceCooldownMin, NGPlusTuning.AxeDanceCooldownMax);
+        _axe.cooldown = Range(NGPlusTuning.AxeDanceCooldownMin, NGPlusTuning.AxeDanceCooldownMax) + StrikeLead;
+        _axe.arcDrawn = 0f;
+        _axe.arc0 = vfx.OpenTrail(ArcLife, 1.05f);
+        _axe.arc1 = vfx.OpenTrail(ArcLife, 0.95f);
         _axe.nextHit = 0;
         _axe.hits.Clear();
 
@@ -584,59 +620,151 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         _axe.hits.Sort(HitOrder);
     }
 
-    private void Strike(Axe _axe)
+    private void Strike(Axe _axe, float _dt)
     {
-        float reach = NGPlusTuning.AxeDanceStrikeReach;
-        float cutLength = reach - ContactAlong;
         float time = _axe.time;
-        float angle = Angle(_axe.strikeDir);
-        float along;
-        float shake = 0f;
-        bool bEnd = false;
+        float end = DiveTime + BiteTime + CutTime;
+        StrikePose(_axe, time, out float along, out float height, out float spin);
+        _axe.lift = height;
+        _axe.facing = Angle(_axe.strikeDir);
+        SetSpin(_axe, spin, 1f);
 
-        if (time < DiveTime)
-        {
-            float u = Mathf.Pow(time / DiveTime, DivePower);
-            along = Mathf.Lerp(-(ReadyRadius + WindPull), ContactAlong, u);
-            _axe.lift = Mathf.Lerp(_axe.windLift, ContactLift, u);
-            _axe.facing = angle + _axe.swingSide * WindTurn * (1f - u);
-        }
-        else if (time < DiveTime + BiteTime)
-        {
-            float u = (time - DiveTime) / BiteTime;
-            along = ContactAlong;
-            shake = Mathf.Sin(u * Mathf.PI * 4f) * BiteShake * (1f - u);
-            _axe.lift = ContactLift;
-            _axe.facing = angle;
-        }
-        else
-        {
-            float u = Mathf.Clamp01((time - DiveTime - BiteTime) / CutTime);
-            bEnd = 1f <= u;
-            // 끝에서 ExitSpeed가 남게 감속한다
-            float rest = ExitSpeed * CutTime / cutLength;
-            along = ContactAlong + cutLength * ((1f - (1f - u) * (1f - u) * (1f - u)) * (1f - rest) + u * rest);
-            _axe.lift = Mathf.Lerp(ContactLift, 0f, Smooth(u));
-            _axe.facing = angle - _axe.swingSide * CutTurn * (1f - (1f - u) * (1f - u));
-        }
+        bool bBite = DiveTime <= time && time < DiveTime + BiteTime;
+        float u = bBite ? (time - DiveTime) / BiteTime : 0f;
+        float shake = bBite ? Mathf.Sin(u * Mathf.PI * 9f) * BiteShake * (1f - u) : 0f;
         _axe.position = _axe.center + FromIso(_axe.strikeDir * along) + new Vector2(shake, 0f);
+        DrawStrikeArc(_axe, time, _dt);
+        // 물려 긁는 동안 불티가 튄다
+        if (true == bBite) SprayBite(_axe, _dt);
         if (time < DiveTime) return;
 
-        // 타겟은 박히는 순간, 그 뒤 나무는 도끼가 지나가는 순간 맞는다
+        // 타겟은 물리는 순간, 그 뒤 나무는 도끼가 지나가는 순간 맞는다
         float passed = Mathf.Max(0f, along);
         while (_axe.nextHit < _axe.hits.Count && _axe.hits[_axe.nextHit].along <= passed)
         {
             Hit hit = _axe.hits[_axe.nextHit];
+            bool bFirst = 0 == _axe.nextHit;
+            if (true == IsAlive(hit.tree, hit.reuse))
+            {
+                float angle = Angle(_axe.strikeDir);
+                vfx.Impact(hit.tree, angle, bFirst ? 1f : 0.65f);
+                vfx.HitFx(hit.tree, angle, bFirst ? 1.05f : 0.8f);
+            }
             // 타격음은 한 번 벨 때 한 번만 낸다
-            Damage(hit, 0 == _axe.nextHit);
+            Damage(hit, bFirst);
             _axe.nextHit++;
         }
-        if (false == bEnd || false == bRunning) return;
+        if (time < end || false == bRunning) return;
 
         _axe.hits.Clear();
         _axe.velocity = FromIso(_axe.strikeDir) * ExitSpeed;
         EnterRoam(_axe, CoastTime);
         _axe.coastUntil = clock + CoastTime;
+    }
+
+    // 베기 시작 _time초 뒤의 자리(타겟에서 진행 방향 거리), 높이, 도는 각도
+    private static void StrikePose(Axe _axe, float _time, out float _along, out float _height, out float _spin)
+    {
+        float bitten = DiveTime + BiteTime;
+        float u = Mathf.Clamp01((_time - bitten) / CutTime);
+        float turned = _time - Mathf.Max(0f, _time - bitten) + CutTime * (u - u * u * CutEase);
+        _spin = WindTurn - SpinTurn * turned / (bitten + CutTime * (1f - CutEase));
+
+        if (_time < DiveTime)
+        {
+            float k = Mathf.Pow(Mathf.Max(0f, _time) / DiveTime, DivePower);
+            _along = Mathf.Lerp(-(ReadyRadius + WindPull), ContactAlong, k);
+            _height = Mathf.Lerp(_axe.windLift, ContactLift, k);
+        }
+        else if (_time < bitten)
+        {
+            _along = Mathf.Lerp(ContactAlong, BiteEndAlong, (_time - DiveTime) / BiteTime);
+            _height = ContactLift;
+        }
+        else
+        {
+            float eased = 1f - (1f - u) * (1f - u);
+            _along = BiteEndAlong + (NGPlusTuning.AxeDanceStrikeReach - BiteEndAlong) * (eased * 0.75f + u * 0.25f);
+            _height = Mathf.Lerp(ContactLift, 0f, u * u * u);
+        }
+    }
+
+    private static void SetSpin(Axe _axe, float _spin, float _lay)
+    {
+        _axe.bSpin = true;
+        _axe.spinLay = _lay;
+        VFX_NGPlusAxeDance.SpinPose(Angle(_axe.strikeDir), _spin, out _axe.spinHandle, out _axe.spinEdge);
+    }
+
+    // 날이 쓸고 간 두 자락의 나선 면과, 날에서 접선 방향으로 흩어지는 불티
+    private void DrawStrikeArc(Axe _axe, float _time, float _dt)
+    {
+        float end = Mathf.Min(_time, DiveTime + BiteTime + CutTime + ArcTail);
+        VFX_NGPlusAxeDance.SpinPlane(Angle(_axe.strikeDir), out Vector2 e1, out Vector2 e2);
+        while (_axe.arcDrawn < end)
+        {
+            _axe.arcDrawn = Mathf.Min(end, _axe.arcDrawn + ArcStep);
+            StrikePose(_axe, _axe.arcDrawn, out float along, out float height, out float spin);
+            Vector2 pivot = ArcPivot(_axe, along, height);
+            float radius = ArcRadius * Mathf.Min(1f, 0.45f + _axe.arcDrawn / 0.2f * 0.6f);
+            for (int i = 0; i < 2; i++)
+            {
+                float a = spin * Mathf.Deg2Rad + i * Mathf.PI;
+                Vector2 v = (Mathf.Cos(a) * e1 + Mathf.Sin(a) * e2) * (radius * (0 == i ? 1f : 0.9f));
+                Vector2 lift = new Vector2(0f, 4f);
+                vfx.AddTrailPoint(0 == i ? _axe.arc0 : _axe.arc1, _time - _axe.arcDrawn, pivot + v + lift, pivot + v * 0.25f + lift);
+            }
+        }
+
+        StrikePose(_axe, _time, out float nowAlong, out float nowHeight, out float nowSpin);
+        Vector2 center = ArcPivot(_axe, nowAlong, nowHeight) + new Vector2(0f, 4f);
+        float count = _dt * 240f;
+        for (int i = 0; i < count; i++)
+        {
+            if (random.NextDouble() >= count - i) continue;
+            float a = nowSpin * Mathf.Deg2Rad;
+            Vector2 at = center + (Mathf.Cos(a) * e1 + Mathf.Sin(a) * e2) * (ArcRadius * Range(0.5f, 1f));
+            Vector2 tangent = (Mathf.Sin(a) * e1 - Mathf.Cos(a) * e2) * Range(60f, 190f);
+            double pick = random.NextDouble();
+            vfx.Spark(at.x, at.y, tangent.x, tangent.y + 10f, Range(0.2f, 0.55f),
+                pick < 0.6 ? VFX_NGPlusAxeDance.KindStreak : pick < 0.8 ? VFX_NGPlusAxeDance.KindDot : VFX_NGPlusAxeDance.KindDiamond,
+                Range(0.9f, 2f), 0, Range(0f, 10f), random.Next(2) == 0 ? 20f : -120f, 3f);
+        }
+    }
+
+    // 나선이 감기는 가운데(픽셀)
+    private static Vector2 ArcPivot(Axe _axe, float _along, float _height)
+    {
+        Vector2 spot = _axe.center + FromIso(_axe.strikeDir * _along);
+        return new Vector2(spot.x * Ppu, (spot.y + HoverHeight + _height) * Ppu - 5f);
+    }
+
+    private void SprayBite(Axe _axe, float _dt)
+    {
+        Vector2 spot = _axe.center * Ppu;
+        float count = 2f * FxRate * _dt;
+        for (int i = 0; i < count; i++)
+        {
+            if (random.NextDouble() >= count - i) continue;
+            float a = Range(0f, Mathf.PI * 2f);
+            float v = Range(80f, 260f);
+            vfx.Spray(spot.x + Range(-6f, 6f), spot.y + 17f + Range(-7f, 7f), Mathf.Cos(a) * v, -Mathf.Sin(a) * v * 0.7f + 50f, Range(1.1f, 2.3f), spot.y + Range(-12f, 6f), random.Next(3));
+        }
+    }
+
+    private void BeginWind(Axe _axe)
+    {
+        SetState(_axe, State.Wind);
+        for (int i = 0; i < 9; i++) Gather(_axe, Range(0.18f, 0.32f), i % 3, i % 2);
+    }
+
+    // 도끼 날 둘레에서 날로 빨려 드는 불씨 하나
+    private void Gather(Axe _axe, float _life, int _kind, int _tone)
+    {
+        Vector2 head = new Vector2(_axe.position.x * Ppu, (_axe.position.y + HoverHeight + _axe.lift) * Ppu);
+        float a = Range(0f, Mathf.PI * 2f);
+        float r = Range(14f, 32f);
+        vfx.Converge(head.x + Mathf.Cos(a) * r, head.y + Mathf.Sin(a) * r, _axe.index, _life, _kind, Range(1f, 2.2f), _tone);
     }
 
     // // 타겟
@@ -729,8 +857,16 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         if (false == IsAlive(_hit.tree, _hit.reuse)) return;
 
         float damage = _hit.tree.health.GetMaxHealth() * NGPlusTuning.AxeDanceDamageRatio(tier);
-        if (true == _bSound) _hit.tree.TakeDamage(damage, false);
-        else _hit.tree.TakeNGPlusSplashDamage(damage, false);
+        strikingVisual = _hit.tree.treeVisualComponent;
+        try
+        {
+            if (true == _bSound) _hit.tree.TakeDamage(damage, false);
+            else _hit.tree.TakeNGPlusSplashDamage(damage, false);
+        }
+        finally
+        {
+            strikingVisual = null;
+        }
     }
 
     // // 필살 일격
@@ -738,229 +874,124 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
     private void BeginUltimate()
     {
         bUltimate = true;
-        ultimateWave = -1;
-        ultimateTime = 0f;
 
-        // 나무+는 기준 화면 전체, 씨앗+는 캐릭터 둘레 등각 타원(본편 지진과 같은 범위 규칙)
-        Vector2 half = CameraBoundsUtil.GetReferenceViewHalfExtents();
-        if (3 == tier)
-        {
-            ultimateCenter = ViewCenter();
-            ultimateExtent = Mathf.Max(half.x, half.y * 2f);
-        }
-        else
-        {
-            ultimateCenter = character.transform.position;
-            ultimateExtent = NGPlusTuning.AxeDanceUltimateRadius;
-            half = new Vector2(ultimateExtent, ultimateExtent * 0.5f);
-        }
-        ultimateRect = new Rect(ultimateCenter - half, half * 2f);
-        ultimateSweepTime = ultimateExtent * 2f / UltimateSpeed;
+        // 나무+는 기준 화면 전체, 씨앗+는 캐릭터 둘레 등각 타원(본편 지진과 같은 범위 규칙). 가운데와 범위는 여기서 정하고 따라 움직이지 않는다.
+        bool bBig = 3 == tier;
+        Vector2 center = true == bBig ? ViewCenter() : (Vector2)character.transform.position;
 
+        ultimate.SetCount(axes.Count);
         for (int i = 0; i < axes.Count; i++)
         {
             Axe axe = axes[i];
             axe.hits.Clear();
             axe.target = null;
-            axe.delay = Range(0f, UltimateStagger);
-            axe.ultimateFrom = ToIso(axe.position - ultimateCenter);
-            axe.ultimateFromVelocity = Vector2.ClampMagnitude(ToIso(axe.velocity), UltimateSpeed);
-            axe.approachLift = axe.lift;
-            // 해바라기 씨처럼 범위에 고르게 흩어진 자리
-            axe.slamSpot = Direction(137.5f * i + 90f) * (ultimateExtent * UltimateSlamSpread * Mathf.Sqrt((i + 0.5f) / axes.Count));
+            SetState(axe, State.Roam);
+            NGPlusAxeDanceUltimate.Flyer flyer = ultimate[i];
+            flyer.position = axe.position;
+            flyer.velocity = axe.velocity;
+            flyer.lift = axe.lift;
+            flyer.facing = axe.facing;
         }
-    }
-
-    // 쓸고 지나가는 횟수. 마지막 한 번은 내리꽂기다.
-    private static int SweepCount => NGPlusTuning.AxeDanceUltimateHits - 1;
-
-    // _wave번째 쓸기가 시작되는 때(도끼마다 늦는 시간은 빼고). SweepCount번째면 떠오르기 시작하는 때다.
-    private float WaveStart(int _wave) => UltimateGatherTime + _wave * (ultimateSweepTime + UltimateTurnTime) - (SweepCount == _wave ? UltimateTurnTime : 0f);
-
-    // 모두 한꺼번에 내리꽂히는 때
-    private float SlamTime => WaveStart(SweepCount) + UltimateStagger + UltimateRiseTime + UltimateHangTime + UltimateSlamTime;
-
-    // 도끼가 맡은 줄(-1 ~ 1). 방향이 바뀔 때마다 좌우가 뒤집혀야 가까운 자리로 돌아 나온다.
-    private float Lane(int _index, int _wave)
-    {
-        float lane = (_index + 0.5f) / axes.Count * 2f - 1f;
-        return 1 == _wave % 2 ? -lane : lane;
-    }
-
-    private Vector2 LanePosition(Axe _axe, int _wave, float _along)
-    {
-        Vector2 direction = WaveDirection(_wave);
-        return direction * _along + new Vector2(-direction.y, direction.x) * (Lane(_axe.index, _wave) * ultimateExtent);
-    }
-
-    private static Vector2 WaveDirection(int _wave) => Direction(-90f + UltimateTurnAngle * _wave);
-
-    // 쓸고 지나간 거리(-범위 ~ 범위). 가운데에서 조금 빠르고 양 끝에서 조금 느리다.
-    private float SweepAlong(float _time)
-    {
-        float u = Mathf.Clamp01(_time / ultimateSweepTime);
-        return ultimateExtent * 2f * (u - UltimateSpeedSwing * Mathf.Sin(u * Mathf.PI * 2f) / (Mathf.PI * 2f)) - ultimateExtent;
+        ultimate.Begin(bBig, center, CameraBoundsUtil.GetReferenceViewHalfExtents(), NGPlusTuning.AxeDanceUltimateRadius);
     }
 
     private void TickUltimate(float _dt)
     {
-        ultimateTime += _dt;
-        for (int i = 0; i < axes.Count; i++) MoveUltimate(axes[i], _dt);
-
-        // 맞을 나무는 그 차례가 시작될 때 모은다. 앞 차례는 그 전에 모두 끝난다(UltimateStagger < UltimateTurnTime).
-        // 프레임이 길게 끊겨도 앞 차례를 빠뜨리지 않게 남은 나무부터 처리한다.
-        ApplyUltimateHits();
+        ultimate.Tick(_dt);
+        // 벤 나무를 처리하는 도중 던전이 정리되면 멈춘다
         if (false == bRunning) return;
-        if (ultimateWave + 1 < SweepCount && WaveStart(ultimateWave + 1) <= ultimateTime) CollectWave(ultimateWave + 1);
-        else if (ultimateWave + 1 == SweepCount && SlamTime <= ultimateTime) CollectWave(SweepCount);
-        ApplyUltimateHits();
-        if (false == bRunning || ultimateWave < SweepCount || ultimateTime < SlamTime + UltimateBuryTime || 0 < ultimateHits.Count) return;
+
+        for (int i = 0; i < axes.Count; i++)
+        {
+            Axe axe = axes[i];
+            NGPlusAxeDanceUltimate.Flyer flyer = ultimate[i];
+            axe.position = flyer.position;
+            axe.velocity = flyer.velocity;
+            axe.lift = flyer.lift;
+            axe.facing = flyer.facing;
+            axe.bSpin = flyer.bSpin;
+            axe.spinHandle = flyer.spinHandle;
+            axe.spinEdge = flyer.spinEdge;
+            axe.spinLay = 1f;
+            axe.trailLife = 0f < flyer.trailLife ? flyer.trailLife : -1f;
+            axe.trailWidth = flyer.trailWidth;
+        }
+        if (true == ultimate.Running) return;
 
         bUltimate = false;
         for (int i = 0; i < axes.Count; i++)
         {
             Axe axe = axes[i];
-            axe.velocity = Vector2.zero;
+            axe.bSpin = false;
+            axe.trailLife = 0f;
+            axe.trailWidth = 1f;
             axe.cooldown = Range(NGPlusTuning.AxeDanceCooldownMin, NGPlusTuning.AxeDanceCooldownMax);
             EnterRoam(axe, Range(0f, CoastTime));
         }
     }
 
-    private void MoveUltimate(Axe _axe, float _dt)
-    {
-        Vector2 before = _axe.position;
-        float edgeSpeed = UltimateSpeed * (1f - UltimateSpeedSwing);
-        float time = ultimateTime - _axe.delay;
-        Vector2 position;
+    IReadOnlyList<TreeObj> INGPlusAxeDanceHost.Trees => manager.ActiveTrees;
 
-        if (time < WaveStart(0))
+    bool INGPlusAxeDanceHost.CanHit(TreeObj _tree) => CanHit(_tree);
+
+    void INGPlusAxeDanceHost.HitTree(TreeObj _tree, int _reuse, bool _bSound) => Damage(new Hit { tree = _tree, reuse = _reuse }, _bSound);
+
+    // 피해를 미룬 베기의 타격음. 높낮이는 본편 나무 타격음처럼 체력이 많이 줄었을수록 높다.
+    void INGPlusAxeDanceHost.PlayHitSound(TreeObj _tree)
+    {
+        float maxHealth = _tree.health.GetMaxHealth();
+        float lostRatio = 0f < maxHealth ? Mathf.Clamp01(1f - _tree.health.GetCurrentHealth() / maxHealth) : 0f;
+        Sound.Play(SoundID.TreeHit, _tree.transform.position, 1f, true, Mathf.Lerp(1f, 1.3f, lostRatio));
+    }
+
+    void INGPlusAxeDanceHost.Shake(float _intensity, float _time)
+    {
+        if (null != CameraMoveController.Instance) CameraMoveController.Instance.ShakeCameraIfStronger(_intensity, _time);
+    }
+
+    void INGPlusAxeDanceHost.Kick(float _distance, float _time)
+    {
+        if (null != CameraMoveController.Instance) CameraMoveController.Instance.ShakeCameraKick(Vector3.down, _distance, _time, 0f, 0f);
+    }
+
+    bool INGPlusAxeDanceHost.IsStopped => 0f < stopLeft;
+
+    // // 순간 멈춤: 게임 전체를 멈춘다. 새 게임+ 규칙 6-6의 예외이며, 본편 지진(QuakeImpactFeedback)과 같은 방식과 안전장치를 쓴다.
+
+    void INGPlusAxeDanceHost.Stop(float _seconds)
+    {
+        // 일시정지·슬로우 모션 중이면 걸지 않는다(되돌릴 때 그쪽 배율을 덮어쓰게 된다)
+        if (0f >= _seconds || false == Mathf.Approximately(Time.timeScale, 1f)) return;
+
+        Time.timeScale = StopTimeScale;
+        stopLeft = _seconds;
+    }
+
+    private void TickStop()
+    {
+        if (0f >= stopLeft) return;
+
+        float scale = Time.timeScale;
+        // 일시정지 중이면 풀릴 때까지 기다린다
+        if (0f >= scale) return;
+        // 다른 곳(일시정지 해제 등)이 이미 배율을 정했다
+        if (false == Mathf.Approximately(scale, StopTimeScale))
         {
-            // 저마다 있던 자리에서 첫 줄의 출발 자리로
-            float duration = UltimateGatherTime + _axe.delay;
-            float u = ultimateTime / duration;
-            position = Curve(_axe.ultimateFrom, _axe.ultimateFromVelocity, LanePosition(_axe, 0, -ultimateExtent), WaveDirection(0) * edgeSpeed, u, duration);
-            _axe.lift = Mathf.Lerp(_axe.approachLift, 0f, Smooth(u));
-        }
-        else if (time < WaveStart(SweepCount))
-        {
-            float period = ultimateSweepTime + UltimateTurnTime;
-            int wave = Mathf.Min(SweepCount - 1, (int)((time - WaveStart(0)) / period));
-            float local = time - WaveStart(0) - wave * period;
-            if (local < ultimateSweepTime || SweepCount - 1 == wave)
-            {
-                position = LanePosition(_axe, wave, SweepAlong(local));
-                _axe.lift = 0f;
-            }
-            else
-            {
-                // 지나간 기세로 바깥을 돌아 다음 줄의 출발 자리로
-                float u = (local - ultimateSweepTime) / UltimateTurnTime;
-                position = Curve(LanePosition(_axe, wave, ultimateExtent), WaveDirection(wave) * edgeSpeed,
-                    LanePosition(_axe, wave + 1, -ultimateExtent), WaveDirection(wave + 1) * edgeSpeed, u, UltimateTurnTime);
-                _axe.lift = Mathf.Sin(u * Mathf.PI) * UltimateTurnLift;
-            }
-        }
-        else
-        {
-            MoveSlam(_axe, _dt, edgeSpeed);
+            stopLeft = 0f;
             return;
         }
 
-        _axe.position = ultimateCenter + FromIso(position);
-        Turn(_axe, ToIso(_axe.position - before), _dt * 2f);
+        stopLeft -= Time.unscaledDeltaTime;
+        if (0f < stopLeft) return;
+        stopLeft = 0f;
+        Time.timeScale = 1f;
     }
 
-    // 떠올라 잠깐 멈췄다가 모두 같은 순간에 내리꽂힌다
-    private void MoveSlam(Axe _axe, float _dt, float _edgeSpeed)
+    private void ReleaseStop()
     {
-        float dive = SlamTime - UltimateSlamTime;
-        float start = WaveStart(SweepCount) + _axe.delay;
-        if (ultimateTime < dive)
-        {
-            float duration = dive - UltimateHangTime - start;
-            float u = Mathf.Clamp01((ultimateTime - start) / duration);
-            Vector2 position = Curve(LanePosition(_axe, SweepCount - 1, ultimateExtent), WaveDirection(SweepCount - 1) * _edgeSpeed, _axe.slamSpot, Vector2.zero, u, duration);
-            _axe.position = ultimateCenter + FromIso(position);
-            _axe.lift = UltimateRiseLift * (1f - (1f - u) * (1f - u));
-            // 가운데를 보며 자세를 잡는다
-            Turn(_axe, -_axe.slamSpot, _dt);
-            return;
-        }
-
-        float fall = Mathf.Clamp01((ultimateTime - dive) / UltimateSlamTime);
-        fall = Mathf.Pow(fall, DivePower);
-        _axe.position = ultimateCenter + FromIso(_axe.slamSpot);
-        _axe.lift = Mathf.Lerp(UltimateRiseLift, ContactLift, fall);
-    }
-
-    // 두 자리를 양 끝 속도에 맞춰 잇는 곡선
-    private static Vector2 Curve(Vector2 _from, Vector2 _fromVelocity, Vector2 _to, Vector2 _toVelocity, float _u, float _duration)
-    {
-        float u2 = _u * _u;
-        float u3 = u2 * _u;
-        return _from * (2f * u3 - 3f * u2 + 1f) + _fromVelocity * ((u3 - 2f * u2 + _u) * _duration)
-             + _to * (3f * u2 - 2f * u3) + _toVelocity * ((u3 - u2) * _duration);
-    }
-
-    // 이번 차례에 맞을 나무를 모은다. along은 쓸기면 나아가는 방향의 자리, 내리꽂기면 가장 가까운 도끼까지의 거리다.
-    private void CollectWave(int _wave)
-    {
-        ultimateWave = _wave;
-        bUltimateSounded = false;
-        ultimateHits.Clear();
-        if (null == CollisionSystem.Instance) return;
-
-        bool bSlam = SweepCount == _wave;
-        Vector2 direction = WaveDirection(_wave);
-        CollisionSystem.Instance.GetCollidablesInRadius(ultimateCenter, (ultimateRect.size * 0.5f).magnitude + TreeMaxRadius, treeLayerMask, query);
-        for (int i = 0; i < query.Count; i++)
-        {
-            if (false == (query[i] is TreeObj tree) || false == CanHit(tree)) continue;
-
-            Vector2 position = tree.transform.position;
-            Vector2 offset = ToIso(position - ultimateCenter);
-            if (3 == tier ? false == ultimateRect.Contains(position) : ultimateExtent < offset.magnitude) continue;
-
-            int nearest = 0;
-            float along;
-            if (true == bSlam)
-            {
-                along = float.MaxValue;
-                for (int k = 0; k < axes.Count; k++) along = Mathf.Min(along, (axes[k].slamSpot - offset).magnitude);
-            }
-            else
-            {
-                // 화면 모서리는 도끼가 멈추는 곳보다 멀 수 있어 끝에서 맞는다
-                along = Mathf.Clamp(Vector2.Dot(offset, direction), -ultimateExtent, ultimateExtent);
-                float lane = Mathf.Clamp((offset.y * direction.x - offset.x * direction.y) / ultimateExtent, -1f, 1f);
-                if (1 == _wave % 2) lane = -lane;
-                nearest = Mathf.Clamp((int)((lane + 1f) * 0.5f * axes.Count), 0, axes.Count - 1);
-            }
-            ultimateHits.Add(new Hit { tree = tree, reuse = tree.ReuseCount, along = along, axe = nearest });
-        }
-        query.Clear();
-    }
-
-    private void ApplyUltimateHits()
-    {
-        for (int i = ultimateHits.Count - 1; 0 <= i; i--)
-        {
-            // 벤 나무를 처리하는 도중 던전이 정리되면 목록이 비워진다
-            if (ultimateHits.Count <= i) continue;
-
-            Hit hit = ultimateHits[i];
-            float passed = SweepCount == ultimateWave
-                ? UltimateSlamFront * (ultimateTime - SlamTime)
-                : SweepAlong(ultimateTime - axes[hit.axe].delay - WaveStart(ultimateWave));
-            if (passed < hit.along) continue;
-
-            int last = ultimateHits.Count - 1;
-            ultimateHits[i] = ultimateHits[last];
-            ultimateHits.RemoveAt(last);
-            // 한 차례에 타격음은 한 번만 낸다
-            Damage(hit, false == bUltimateSounded);
-            bUltimateSounded = true;
-        }
+        if (0f >= stopLeft) return;
+        stopLeft = 0f;
+        if (Mathf.Approximately(Time.timeScale, StopTimeScale)) Time.timeScale = 1f;
     }
 
     // // 그림
@@ -974,7 +1005,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
         _axe.shadow.transform.localScale = Vector3.one;
     }
 
-    private void Draw(Axe _axe)
+    private void Draw(Axe _axe, float _dt)
     {
         float bob = Mathf.Sin(clock * BobSpeed + _axe.bobPhase) * BobHeight * _axe.bobWeight;
         float height = HoverHeight + _axe.lift + bob;
@@ -987,11 +1018,38 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour
 
         // 0번은 도끼머리가 화면 안쪽, 4번은 오른쪽, 8번은 앞쪽, 12번은 왼쪽을 본다
         int frame = Mathf.RoundToInt((90f - _axe.facing) / (360f / FrameCount)) & (FrameCount - 1);
-        if (frame == _axe.frame) return;
+        if (frame != _axe.frame)
+        {
+            _axe.frame = frame;
+            _axe.renderer.sprite = frames[frame];
+            if (null != _axe.shadow) _axe.shadow.sprite = shadowFrames[frame];
+        }
+        DrawFx(_axe, _dt);
+    }
 
-        _axe.frame = frame;
-        _axe.renderer.sprite = frames[frame];
-        if (null != _axe.shadow) _axe.shadow.sprite = shadowFrames[frame];
+    // 빛 잔상과 눕혀 도는 도끼. 눕혀 도는 동안에는 16방향 그림을 숨긴다.
+    private void DrawFx(Axe _axe, float _dt)
+    {
+        if (false == vfx.Enabled) return;
+
+        Vector2 head = (Vector2)_axe.renderer.transform.position * Ppu;
+        int order = _axe.renderer.sortingOrder;
+        _axe.renderer.enabled = false == _axe.bSpin;
+        // 베는 동안에는 나선 면이 대신하므로 잔상을 남기지 않는다
+        bool bTrail = State.Strike != _axe.state && 0f <= _axe.trailLife;
+        if (false == _axe.bSpin)
+        {
+            vfx.HideSpin(_axe.index);
+            vfx.SetAxe(_axe.index, head, head + VFX_NGPlusAxeDance.BladeOffset(_axe.frame), bTrail, _axe.trailLife, _axe.trailWidth, order, _dt);
+            return;
+        }
+
+        Vector2 center = head + _axe.spinHandle * (6f * _axe.spinLay);
+        Vector2 blade = head + _axe.spinHandle * (6f * _axe.spinLay + 5f) + _axe.spinEdge * 6f;
+        vfx.SetAxe(_axe.index, head, blade, bTrail, _axe.trailLife, _axe.trailWidth, order, _dt);
+        // 베는 순간의 도끼는 불꽃 위에 보인다. 힘을 모을 때는 평소처럼 나무에 가려진다.
+        bool bFront = State.Strike == _axe.state || true == bUltimate;
+        vfx.SetSpin(_axe.index, center, _axe.spinHandle, _axe.spinEdge, true == bFront ? VFX_NGPlusAxeDance.FrontSortingOrder : order);
     }
 
     private static void Turn(Axe _axe, Vector2 _isoDirection, float _dt)

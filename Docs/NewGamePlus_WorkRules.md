@@ -165,6 +165,7 @@ if (NewGamePlusMode.IsActive) damage *= ngPlusScale;
 **6-5. 본편 신호(이벤트)는 새 게임+일 때만 구독하고, 구독한 곳에서 해제한다.**
 
 **6-6. 전역 설정을 실행 중에 바꾸지 않는다.** `Time.timeScale`, `Application.targetFrameRate`, `QualitySettings`, 물리 설정 등.
+예외: 도끼군무 몰아 베기의 순간 멈춤(`NGPlusAxeDanceSystem`)만 `Time.timeScale`을 한 번에 최대 0.1초 바꾼다. 본편 지진과 같은 안전장치를 쓴다(배율이 1일 때만 걸고, 일시정지에 양보하고, 실제 시간으로 풀고, 정리·파괴 때 되돌린다). 2026-12-24 승인.
 
 ---
 

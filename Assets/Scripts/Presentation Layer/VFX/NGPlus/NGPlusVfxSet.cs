@@ -50,4 +50,8 @@ public class NGPlusVfxSet : ScriptableObject
     // 도끼 바로 아래 땅에 지는 그림자(AxeControl_Shadow 시트, 순서는 위와 같다). 재질은 드론·부메랑 그림자와 같은 것. 없으면 그림자 없이 그린다.
     public Sprite[] axeDanceShadowFrames;
     public Material axeDanceShadowMaterial;
+    // 불꽃 모양(굴러 베기·타오름·회오리 띠), 눕혀 도는 도끼, 빛 잔상·불씨. 셋 중 하나라도 없으면 이펙트 없이 16방향 그림만 그린다.
+    public Material axeDanceFxMaterial;
+    public Material axeDanceSpinMaterial;
+    public Material axeDanceLightMaterial;
 }

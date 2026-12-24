@@ -1520,6 +1520,9 @@ public class InDungeonVFXManager : MonoBehaviour
             ));
         }
 
+        // [새 게임+] 도끼군무에 맞은 나무는 밑동 이펙트(고리·흰 별) 없이 별가루만 낸다(VFX_NGPlusAxeDance가 대신 그린다).
+        if (NewGamePlusMode.IsActive && NGPlusAxeDanceSystem.HidesHitVfx(_visual)) { StageHitSparkles.TryEmit(_visual.GetTopRootPosition()); return; }
+
         ParticleColorSet bottomColor = _visual.GetBottomVfxColor();
         if (sharedTreeHitBottomEmitter != null
             && sharedTreeHitBottomEmitter.Emit(_visual.GetBottomRootPosition(), _visual.GetBottomRootRotation(), true, bottomColor.startColor, bottomColor.overrideChildrenColor))

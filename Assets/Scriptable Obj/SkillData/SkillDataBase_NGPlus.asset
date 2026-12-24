@@ -2793,7 +2793,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 100000
+        baseValue: 200000
         manualValues:
         - 30000
         - 50000
@@ -2888,7 +2888,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 150000
+        baseValue: 300000
         manualValues: []
       carrotCurve:
         type: 3
@@ -2906,7 +2906,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 250000
+        baseValue: 500000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3240,7 +3240,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 250000
+        baseValue: 300000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3258,7 +3258,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 200000
+        baseValue: 250000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3330,7 +3330,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 400000
+        baseValue: 1000000
         manualValues: []
       carrotCurve:
         type: 3
@@ -3489,7 +3489,7 @@ MonoBehaviour:
     cost:
       moneyCurve:
         type: 3
-        baseValue: 200000
+        baseValue: 350000
         manualValues: []
       carrotCurve:
         type: 3

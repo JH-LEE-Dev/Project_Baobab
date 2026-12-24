@@ -80,3 +80,6 @@ MonoBehaviour:
   - {fileID: -7552896146174094565, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
   - {fileID: 8386326213047835192, guid: 47356ae91d92c9a41b70e4c0f7f9e8e5, type: 3}
   axeDanceShadowMaterial: {fileID: 2100000, guid: f1d5d17c7e214ff4493987030f81849d, type: 2}
+  axeDanceFxMaterial: {fileID: 2100000, guid: 80ae4ef45857ef5419da39f462140916, type: 2}
+  axeDanceSpinMaterial: {fileID: 2100000, guid: 54c0a9404753baa4aa736829e49ca5d6, type: 2}
+  axeDanceLightMaterial: {fileID: 2100000, guid: e6f22205e52a974419035eff13aead11, type: 2}
