@@ -19,6 +19,7 @@ public sealed class NGPlusTreeRide
     private const float Gravity = 1050f;       // px/초²
     private const float LeanStiffness = 190f;  // 휨 복원
     private const float LeanDamping = 9f;      // 휨 감쇠
+    private const float LeanMaxStep = 1f / 30f; // 휨을 한 번에 계산하는 가장 긴 시간(초)
     private const float LeanSlope = 50f;       // 휨 값 LeanSlope당 높이 1에 가로 1만큼 기운다
     private const float BounceSpeed = 70f;     // 이보다 빠르게 떨어지면 한 번 더 작게 튄다(px/초)
     private const float BounceRatio = 0.3f;
@@ -158,6 +159,10 @@ public sealed class NGPlusTreeRide
         // 그리던 중 예외로 되돌리지 못했으면 게임 코드가 돌기 전에 되돌린다
         Restore();
 
+        // 화면이 잠깐 멈춰 한 프레임이 길어지면 휨 계산이 발산해 나무가 크게 눕는다. 긴 프레임은 나눠서 계산한다(짧은 프레임은 한 번 그대로)
+        int leanSteps = Mathf.Max(1, Mathf.CeilToInt(_dt / LeanMaxStep));
+        float leanStep = _dt / leanSteps;
+
         for (int i = riders.Count - 1; 0 <= i; i--)
         {
             Rider rider = riders[i];
@@ -178,8 +183,11 @@ public sealed class NGPlusTreeRide
             if (0f < rider.squash) rider.squash = Mathf.Max(0f, rider.squash - _dt);
             if (0f != rider.leanSpeed || 0f != rider.lean)
             {
-                rider.leanSpeed += (-rider.lean * LeanStiffness - rider.leanSpeed * LeanDamping) * _dt;
-                rider.lean += rider.leanSpeed * _dt;
+                for (int k = 0; k < leanSteps; k++)
+                {
+                    rider.leanSpeed += (-rider.lean * LeanStiffness - rider.leanSpeed * LeanDamping) * leanStep;
+                    rider.lean += rider.leanSpeed * leanStep;
+                }
                 if (1f > Mathf.Abs(rider.leanSpeed) && 0.1f > Mathf.Abs(rider.lean)) rider.leanSpeed = rider.lean = 0f;
             }
 

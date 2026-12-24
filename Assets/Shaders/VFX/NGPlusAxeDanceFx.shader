@@ -1,14 +1,15 @@
 Shader "Custom/VFX/NGPlusAxeDanceFx"
 {
     // 새 게임+ 도끼군무의 불꽃 모양. CPU(VFX_NGPlusAxeDance)는 모양을 감싸는 띠만 만들고, 칸마다 무슨 색인지는 여기서 계산한다.
-    // 칸은 월드 32PPU 격자에 고정한다. 색은 네 가지(흰·노랑·주황·빨강)를 딱 끊어 불투명하게 찍고, 흰 칸만 블룸 문턱을 넘는다.
-    // d3.x = 모양: 0 초승달(굴러 베기), 1 불꽃 혀(타오름·솟는 불길), 2 회오리 띠, 3 날이 쓸고 간 면
+    // 칸은 월드 32PPU 격자에 고정한다. 색은 뜨거운 순서로 네 가지(심지·밝은 불·몸통·가장자리)를 딱 끊어 불투명하게 찍고, 심지 칸만 블룸 문턱을 넘는다.
+    // 색 이름은 예전 불꽃색(흰·노랑·주황·빨강)에서 왔고 지금 값은 리튬 불꽃색이다. 점으로 찍는 이펙트(VFX_NGPlusAxeDance)도 이 재질의 색을 읽는다.
+    // d3.x = 모양: 0 초승달(굴러 베기), 1 불꽃 혀(타오름·솟는 불길), 2 회오리 띠, 3 날이 쓸고 간 면, 4 나무를 도는 초승달(회전 베기)
     Properties
     {
-        _ColorWhite ("White", Color) = (1, 0.984, 0.902, 1)
-        _ColorYellow ("Yellow", Color) = (1, 0.914, 0.541, 1)
-        _ColorOrange ("Orange", Color) = (1, 0.604, 0.180, 1)
-        _ColorRed ("Red", Color) = (0.910, 0.251, 0.110, 1)
+        _ColorWhite ("White (심지)", Color) = (1, 0.949, 0.980, 1)
+        _ColorYellow ("Yellow (밝은 불)", Color) = (1, 0.624, 0.847, 1)
+        _ColorOrange ("Orange (몸통)", Color) = (0.949, 0.165, 0.573, 1)
+        _ColorRed ("Red (가장자리)", Color) = (0.561, 0.086, 0.439, 1)
         _WhiteGlow ("White Glow (흰 칸 HDR 배율)", Float) = 1.75
     }
 
@@ -235,6 +236,42 @@ Shader "Custom/VFX/NGPlusAxeDanceFx"
             return Level(heat > 0.8 ? 0 : (heat > 0.52 ? 1 : (heat > 0.23 ? 2 : 3)));
         }
 
+        // 나무를 도는 초승달. 머리에서 꼬리로 가며 가늘어지고, 나이가 들면 결을 따라 비어 간다.
+        // d0 = 가운데, 반지름, 두께 / d1 = 머리 각도, 길이(라디안), 나이(0~1), 뜨거움 / d2 = 도는 면의 기울기(cos, sin), 도는 쪽(±1)
+        half4 Orbit(float2 cell, float4 d0, float4 d1, float4 d2, float4 d3)
+        {
+            const float flat = 0.64; // 도는 면의 세로 눌림
+            float2 e1 = float2(d2.x, -d2.y);
+            float2 e2 = float2(-d2.y, -d2.x) * flat;
+            float2 dx = cell - d0.xy;
+            float u = -(dx.x * e2.y - dx.y * e2.x) / flat;
+            float v = -(dx.y * e1.x - dx.x * e1.y) / flat;
+            float radius = d0.z;
+            float len = d1.y;
+            float age = d1.z;
+            int sd = (int)round(d3.y);
+
+            float q = sqrt(u * u + v * v);
+            float turn = (d1.x - atan2(v, u)) * d2.z / TWO_PI;
+            float l = (turn - floor(turn)) * TWO_PI / len;
+            if (l >= 1.0) discard;
+
+            float d = radius * (1.0 - 0.2 * l * l) - q;
+            if (d < 0.0) discard;
+            float head = clamp(0.62 / len, 0.16, 0.6);
+            float shape = l < head ? pow(abs(l / head), 0.85) : pow(abs(1.0 - (l - head) / (1.0 - head)), 0.72);
+            float w = d0.w * shape * (1.0 - age * age * 0.55) * (0.86 + 0.3 * Noise1(l * 9.0, sd));
+            if (w < 1.6 || d >= w) discard;
+
+            float k = d / w;
+            float streak = 0.5 + 0.5 * sin(d * 0.8 + 2.2 * sin(d * 0.31 + sd));
+            float cut = l * 0.95 + k * 0.18 + age * 1.25;
+            if (cut > 0.66 && streak < (cut - 0.66) * 1.5) discard;
+
+            float z = k * (0.75 + l * 0.5) + l * 0.42 + age * 0.5 - d1.w;
+            return Level(z < 0.26 ? 0 : (z < 0.46 ? 1 : (z < 0.8 ? 2 : 3)));
+        }
+
         half4 frag(Varyings input) : SV_Target
         {
             float2 px = input.worldPos * 32.0;
@@ -252,6 +289,7 @@ Shader "Custom/VFX/NGPlusAxeDanceFx"
             if (shape == 0) return Crescent(cell, input.d0, input.d1, input.d2, input.d3);
             if (shape == 1) return TongueShape(cell, input.d0, input.d1, input.d2);
             if (shape == 2) return Sweep(cell, input.d0, input.d1, input.d2);
+            if (shape == 4) return Orbit(cell, input.d0, input.d1, input.d2, input.d3);
 
             float4 snapped = input.d0;
             if (abs(det) > 1e-10)
