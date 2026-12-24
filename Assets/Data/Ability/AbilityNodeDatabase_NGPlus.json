@@ -1140,7 +1140,7 @@
         {
             "skillType": "DronePlusDetectionRange2",
             "nameLocId": 374,
-            "descriptionLocId": 0,
+            "descriptionLocId": 9228,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
             "gridX": 10,
@@ -1756,7 +1756,7 @@
         {
             "skillType": "DronePlusDetectionRange1",
             "nameLocId": 386,
-            "descriptionLocId": 0,
+            "descriptionLocId": 9228,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": 6,

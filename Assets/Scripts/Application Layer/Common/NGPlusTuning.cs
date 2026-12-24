@@ -212,7 +212,7 @@ public static class NGPlusTuning
     public const int ShieldExplosionHits = 4; // 연타 수
 
     // ── 스테이지 기믹: 별자리 발현·배리어 (본편에서 복사 - InDungeonObjectManager) ──
-    public const float ConstellationBaseDamage = 200f;
+    public const float ConstellationBaseDamage = 600f;
     public const float ConstellationBlastRadius = 4f; // 바닥 타원의 가로 반지름. 별을 놓는 범위도 이 값을 따른다
     public const float ConstellationHitInterval = 1f; // 별자리 잔상 사이 간격(초)
     public const float BarrierDamageReduction = 1f; // 배리어가 막는 피해 비율(1 = 전부). "배리어 관통력"이 여기서 깎는다
