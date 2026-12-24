@@ -973,7 +973,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         sporePotionFluffyTreeKillCount = 0;
         sporePotionTierThisRun = GetLootGrowthTier(LootType.SporePotion);
         // [새 게임+] 폭발·몽글포자 장판을 첫 발동 전에 만들어 둔다(첫 발동 프레임에 메쉬를 만들지 않게).
-        if (NewGamePlusMode.IsActive && 0 < sporePotionTierThisRun) NGPlusSporeFieldSystem.Prepare(ngPlusSporeFieldMaterial);
+        if (NewGamePlusMode.IsActive && 0 < sporePotionTierThisRun) NGPlusSporeFieldSystem.Prepare(ngPlusSporeFieldMaterial, currentMapType);
 
         bStarCompassSpawnedThisRun = false;
         starCompassTreeKillCount = 0;

@@ -20,7 +20,7 @@ namespace PresentationLayer.VFX
     ///     여러 장판이 겹쳐도 두 번 그려지거나 진해지지 않고 하나로 이어져 보인다.
     /// 물: 물 칸에는 포자가 돋지 않는다.
     /// 층: 장판은 바닥(ShockWave 레이어, 나무·캐릭터 뒤), 날아다니는 포자는 공중(FlyingItem 레이어, 포자 대폭발의 연막 앞, 잔 알갱이 뒤).
-    /// 색: 포자 대폭발 단계 색과 같다(I 초록 / II 연보라 / III 금).
+    /// 색: 포자 대폭발 단계 색과 같다(I 초록 / II 연보라 / III 금). 바닥 장판만 3·4스테이지에서 숲 분위기에 맞는 색을 곱한다(StarrootTintBytes·MagmaTintBytes, 운반 상자와 같은 방식).
     ///
     /// 성능: 메쉬는 발동할 때 한 번만 채우고, 움직임은 전부 셰이더가 시각만으로 계산한다. 재생 중 매 프레임 하는 일은 시각 값 넘기기뿐이고
     /// 드로우 콜은 장판 1 + 날아다니는 포자 1로 고정이다. 할당은 처음 만들 때만 한다. 드라이버는 새 게임+에서 Prepare를 부를 때만 만든다.
@@ -46,13 +46,14 @@ namespace PresentationLayer.VFX
             driver = null;
         }
 
-        /// <summary>드라이버를 미리 만든다(숲 입장 때). 씬이 내려가면 함께 사라진다. 재질이 없으면 아무것도 하지 않는다.</summary>
-        public static void Prepare(Material _material)
+        /// <summary>드라이버를 미리 만들고 바닥 장판의 색을 숲에 맞춘다(숲 입장 때). 씬이 내려가면 함께 사라진다. 재질이 없으면 아무것도 하지 않는다.</summary>
+        public static void Prepare(Material _material, MapType _mapType)
         {
             if (null == _material) return;
 
             if (null == driver) driver = CreateDriver();
             driver.SetMaterial(_material);
+            driver.SetGroundMap(_mapType);
         }
 
         /// <summary>
@@ -171,6 +172,13 @@ namespace PresentationLayer.VFX
                 240, 207, 131, 255, 233, 180, 255, 251, 238,
             };
 
+            // 3·4스테이지에서 바닥 장판에 곱하는 단계별 색(sRGB). OffroadVehicleObj가 운반 상자의 SpriteRenderer.color를 바꾸는 것과 같은 방식이다.
+            // 단계 색이 서로 달라 한 값으로는 맞지 않는다(금색에 운반 상자의 푸른색을 곱하면 회색으로 죽는다).
+            // 별뿌리 숲: 푸른 버섯빛 청록 / 운반 상자와 같은 푸른 보라 / 은은한 별빛 금색
+            private static readonly byte[] StarrootTintBytes = { 128, 176, 214, 128, 176, 214, 144, 157, 224, 228, 208, 190 };
+            // 용암 숲: 이끼빛 / 재 섞인 자주 / 꿀빛. 금색이 붉어지면 용암 나무의 위험 표시(선명한 주황)와 헷갈리므로 노란 쪽에 둔다.
+            private static readonly byte[] MagmaTintBytes = { 196, 168, 142, 196, 168, 142, 186, 136, 156, 206, 170, 128 };
+
             // 단계별 불티 강조색 둘(sRGB): 노랑·민트 / 분홍·하늘 / 주황·산호
             private static readonly byte[] PopColorBytes =
             {
@@ -241,6 +249,9 @@ namespace PresentationLayer.VFX
             private readonly int[] cellValues = new int[CellTableSize];
 
             private MaterialPropertyBlock block;
+            // 바닥 장판은 숲에 맞춘 색을 곱해 따로 넘긴다.
+            private MaterialPropertyBlock groundBlock;
+            private byte[] groundTintBytes;
             private int currentTier = -1;
             private bool bActive;
             // 다음 터지는 시각과 그때의 흔들림 세기(없으면 음수)
@@ -254,6 +265,7 @@ namespace PresentationLayer.VFX
                 if (null != ground) return;
 
                 block = new MaterialPropertyBlock();
+                groundBlock = new MaterialPropertyBlock();
                 ground = CreateLayer("Ground", GroundSortingLayer, GroundSortingOrder, GroundCapacity);
                 air = CreateLayer("Air", AirSortingLayer, AirSortingOrder, AirCapacity);
             }
@@ -321,6 +333,12 @@ namespace PresentationLayer.VFX
                 if (air.renderer.sharedMaterial != _material) air.renderer.sharedMaterial = _material;
             }
 
+            public void SetGroundMap(MapType _mapType)
+            {
+                groundTintBytes = (MapType.StarrootForest == _mapType) ? StarrootTintBytes : (MapType.MagmaForest == _mapType) ? MagmaTintBytes : null;
+                if (0 < currentTier) ApplyGroundColors();
+            }
+
             public void StopAll()
             {
                 ground.count = 0;
@@ -360,9 +378,16 @@ namespace PresentationLayer.VFX
                 bActive = bGround || bAir;
                 if (false == bActive) return;
 
-                block.SetFloat(NowID, _now);
-                if (bGround) ground.renderer.SetPropertyBlock(block);
-                if (bAir) air.renderer.SetPropertyBlock(block);
+                if (bGround)
+                {
+                    groundBlock.SetFloat(NowID, _now);
+                    ground.renderer.SetPropertyBlock(groundBlock);
+                }
+                if (bAir)
+                {
+                    block.SetFloat(NowID, _now);
+                    air.renderer.SetPropertyBlock(block);
+                }
             }
 
             public void Play(Vector3 _center, float _fieldRadius, float _duration, int _tier, uint _seed, ITilemapDataProvider _ground, float _now)
@@ -404,7 +429,25 @@ namespace PresentationLayer.VFX
                 block.SetColor(ColHotID, TierColor(_tier, 2));
                 block.SetColor(ColPopAID, PopColor(_tier, 0));
                 block.SetColor(ColPopBID, PopColor(_tier, 1));
+                ApplyGroundColors();
+            }
 
+            private void ApplyGroundColors()
+            {
+                groundBlock.SetFloat(TickPeriodID, TickPeriod);
+                groundBlock.SetColor(ColDeepID, Tinted(TierColor(currentTier, 0)));
+                groundBlock.SetColor(ColBaseID, Tinted(TierColor(currentTier, 1)));
+                groundBlock.SetColor(ColHotID, Tinted(TierColor(currentTier, 2)));
+            }
+
+            // SpriteRenderer.color와 같은 곱하기(선형 공간에서 곱한다). 1·2스테이지는 단계 색 그대로다.
+            private Color Tinted(Color _color)
+            {
+                if (null == groundTintBytes) return _color;
+
+                int i = currentTier * 3;
+                Color tint = new Color32(groundTintBytes[i], groundTintBytes[i + 1], groundTintBytes[i + 2], 255);
+                return (_color.linear * tint.linear).gamma;
             }
 
             private static Color PopColor(int _tier, int _index)

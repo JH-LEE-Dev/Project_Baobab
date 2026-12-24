@@ -42,11 +42,11 @@ public sealed class NGPlusSporeFieldSystem : MonoBehaviour
         instance = null;
     }
 
-    /// <summary>첫 발동 프레임에 메쉬를 만들지 않게 숲 입장 때 미리 만들어 둔다. 재질이 없으면 연출 없이 판정만 돈다.</summary>
-    public static void Prepare(Material _material)
+    /// <summary>첫 발동 프레임에 메쉬를 만들지 않게 숲 입장 때 미리 만들어 둔다. 재질이 없으면 연출 없이 판정만 돈다. 장판 색은 숲에 맞춘다.</summary>
+    public static void Prepare(Material _material, MapType _mapType)
     {
         GetOrCreate();
-        VFX_NGPlusSporeField.Prepare(_material);
+        VFX_NGPlusSporeField.Prepare(_material, _mapType);
     }
 
     /// <summary>폭발 하나를 시작한다. 판정은 벌목 판정 루프 밖(다음 Update부터)에서 일어난다.</summary>
