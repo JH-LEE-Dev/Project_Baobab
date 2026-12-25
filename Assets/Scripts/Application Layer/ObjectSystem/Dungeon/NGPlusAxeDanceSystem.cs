@@ -100,6 +100,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
     private const float ScatterTime = 0.35f; // 처음 나올 때와 필살 일격 뒤에 흩어지는 시간
 
     private const float TreeMaxRadius = 0.75f;
+    private const float TreeQueryMargin = 1f; // 충돌 중심이 나무 자리에서 벗어난 만큼까지 넉넉히 찾는다
     private const float DismissTime = 0.25f; // 원정이 끝날 때 줄어들며 사라지는 시간(부메랑과 같다)
     private const float StopTimeScale = 0.02f; // 순간 멈춤 동안의 게임 시간 배율(본편 지진과 같다)
 
@@ -191,7 +192,8 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
     private static NGPlusAxeDanceSystem instance;
 
     private readonly List<Axe> axes = new List<Axe>(NGPlusTuning.AxeDanceCountTier3);
-    private readonly List<IStaticCollidable> query = new List<IStaticCollidable>(128);
+    private readonly List<IStaticCollidable> query = new List<IStaticCollidable>(256);
+    private readonly List<TreeObj> nearby = new List<TreeObj>(256);
     private readonly List<Cut> cuts = new List<Cut>(NGPlusTuning.AxeDanceCountTier3 * 2);
     private readonly NGPlusTreeRide ride = new NGPlusTreeRide();
     private VFX_NGPlusAxeDance vfx;
@@ -208,6 +210,8 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
     private float dismissLeft; // 0보다 크면 줄어들며 사라지는 중
     private float stopLeft; // 순간 멈춤이 풀릴 때까지 남은 실제 시간
     private float clock; // 귀환 경고창이 떠 있는 동안에는 흐르지 않는다
+    private Vector2 viewCenter; // 이번 프레임의 화면 가운데와 기준 화면 반 크기
+    private Vector2 viewHalf;
 
     private TreeObj focusTree;
     private int focusReuse;
@@ -419,11 +423,20 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
             dismissLeft = DismissTime;
             return;
         }
-        if (true == manager.bStarGazeSuspendedByGameEnd) return;
+        if (true == manager.bStarGazeSuspendedByGameEnd)
+        {
+            // 메인 메뉴로 나가는 중이면 원정이 끝났을 때처럼 거둔다
+            if (false == IsLeavingForMainMenu()) return;
+            Halt();
+            dismissLeft = DismissTime;
+            return;
+        }
 
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
         clock += dt;
+        viewCenter = ViewCenter();
+        viewHalf = CameraBoundsUtil.GetReferenceViewHalfExtents();
         // 순간 멈춤 동안에는 이펙트와 나무의 시계를 완전히 멈춘다(게임 시간은 아주 느리게 흐른다)
         float fxStep = 0f < stopLeft ? 0f : dt;
 
@@ -457,7 +470,6 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
             axe.bobWeight = Mathf.MoveTowards(axe.bobWeight, true == bFloating ? 1f : 0f, dt * 5f);
             Draw(axe, fxStep);
         }
-        if (true == bUltimate) ultimate.Paint();
         vfx.Tick(fxStep);
     }
 
@@ -537,14 +549,13 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
     {
         _axe.lift = Mathf.Lerp(_axe.lift, 0f, 1f - Mathf.Exp(-LiftSettleSpeed * _dt));
 
-        Vector2 view = ViewCenter();
-        Vector2 to = ToIso(view + _axe.roamOffset - _axe.position);
+        Vector2 to = ToIso(viewCenter + _axe.roamOffset - _axe.position);
         if (_axe.roamUntil <= clock || to.sqrMagnitude < 4f)
         {
-            Vector2 half = CameraBoundsUtil.GetReferenceViewHalfExtents() * RoamArea;
+            Vector2 half = viewHalf * RoamArea;
             _axe.roamOffset = new Vector2(Range(-half.x, half.x), Range(-half.y, half.y));
             _axe.roamUntil = clock + RoamPointTime;
-            to = ToIso(view + _axe.roamOffset - _axe.position);
+            to = ToIso(viewCenter + _axe.roamOffset - _axe.position);
         }
 
         float speed = RoamSpeed + Mathf.Max(0f, to.magnitude - RoamFarDistance) * 2f;
@@ -943,16 +954,14 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
 
         TreeObj best = null;
         float bestDistance = NGPlusTuning.AxeDanceFocusNextRange;
-        IReadOnlyList<TreeObj> trees = manager.ActiveTrees;
-        for (int i = 0; i < trees.Count; i++)
+        CollectTrees(focusPosition, FromIso(new Vector2(bestDistance, bestDistance)), nearby);
+        for (int i = 0; i < nearby.Count; i++)
         {
-            if (false == CanHit(trees[i])) continue;
-
-            float distance = ToIso((Vector2)trees[i].transform.position - focusPosition).magnitude;
+            float distance = ToIso((Vector2)nearby[i].transform.position - focusPosition).magnitude;
             if (bestDistance <= distance) continue;
 
             bestDistance = distance;
-            best = trees[i];
+            best = nearby[i];
         }
 
         focusTree = best;
@@ -966,15 +975,11 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
     {
         TreeObj best = null;
         float bestScore = float.MaxValue;
-        IReadOnlyList<TreeObj> trees = manager.ActiveTrees;
-        for (int i = 0; i < trees.Count; i++)
+        CollectTrees(viewCenter, viewHalf * NGPlusTuning.AxeDanceTargetArea, nearby);
+        for (int i = 0; i < nearby.Count; i++)
         {
-            TreeObj tree = trees[i];
-            if (false == CanHit(tree)) continue;
-
+            TreeObj tree = nearby[i];
             Vector2 position = tree.transform.position;
-            if (false == IsInTargetArea(position)) continue;
-
             float score = (2f + ToIso(position - _axe.position).magnitude) * Range(0.5f, 1.5f);
             if (tree == _axe.lastTarget) score *= SameTreeScore;
             if (true == tree.bBarrierActive) score += 1000f;
@@ -987,10 +992,39 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         return best;
     }
 
+    // _center ± _half 사각형 안의 벨 수 있는 나무를 모은다. 숲 전체를 훑지 않고 충돌 격자에서 그 둘레만 찾는다.
+    private void CollectTrees(Vector2 _center, Vector2 _half, List<TreeObj> _results)
+    {
+        _results.Clear();
+        if (null == CollisionSystem.Instance) return;
+
+        Vector2 side = new Vector2(_half.x, 0f);
+        CollisionSystem.Instance.GetCollidablesNearSegment(_center - side, _center + side, _half.y + TreeQueryMargin, TreeMaxRadius, treeLayerMask, query);
+        for (int i = 0; i < query.Count; i++)
+        {
+            if (false == (query[i] is TreeObj tree) || false == CanHit(tree)) continue;
+
+            Vector2 offset = (Vector2)tree.transform.position - _center;
+            if (Mathf.Abs(offset.x) <= _half.x && Mathf.Abs(offset.y) <= _half.y) _results.Add(tree);
+        }
+        query.Clear();
+    }
+
+    // 귀환 경고창과 메인 메뉴 이탈은 같은 표시로 멈춘다. 나갈 때는 숲의 나무가 모두 피해를 받지 않게 되므로 그것으로 가른다.
+    private bool IsLeavingForMainMenu()
+    {
+        IReadOnlyList<TreeObj> trees = manager.ActiveTrees;
+        for (int i = 0; i < trees.Count; i++)
+        {
+            if (null != trees[i] && false == trees[i].bIsSapling) return false == trees[i].bCanApplyDamage;
+        }
+        return false;
+    }
+
     private bool IsInTargetArea(Vector2 _position)
     {
-        Vector2 offset = _position - ViewCenter();
-        Vector2 half = CameraBoundsUtil.GetReferenceViewHalfExtents() * NGPlusTuning.AxeDanceTargetArea;
+        Vector2 offset = _position - viewCenter;
+        Vector2 half = viewHalf * NGPlusTuning.AxeDanceTargetArea;
         return Mathf.Abs(offset.x) <= half.x && Mathf.Abs(offset.y) <= half.y;
     }
 
@@ -1101,7 +1135,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         }
     }
 
-    IReadOnlyList<TreeObj> INGPlusAxeDanceHost.Trees => manager.ActiveTrees;
+    void INGPlusAxeDanceHost.CollectTrees(Vector2 _center, Vector2 _half, List<TreeObj> _results) => CollectTrees(_center, _half, _results);
 
     bool INGPlusAxeDanceHost.CanHit(TreeObj _tree) => CanHit(_tree);
 
@@ -1198,6 +1232,15 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         DrawFx(_axe, _dt);
     }
 
+    // 벨 차례가 가까운 정도(0~1). 가까울수록 잔상이 굵고 길게 타오르며 불씨를 흘린다
+    private float CutHeat(Axe _axe)
+    {
+        if (true == bUltimate) return 0f;
+        if (State.Wind == _axe.state || State.Strike == _axe.state) return 1f;
+        if (State.Fly != _axe.state) return 0f;
+        return Smooth(Mathf.Clamp01(1f - (_axe.hitAt - clock - 0.45f) / 1.5f));
+    }
+
     // 빛 잔상과 눕혀 도는 도끼. 눕혀 도는 동안에는 16방향 그림을 숨긴다.
     private void DrawFx(Axe _axe, float _dt)
     {
@@ -1206,18 +1249,20 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         Vector2 head = (Vector2)_axe.renderer.transform.position * Ppu;
         int order = _axe.renderer.sortingOrder;
         _axe.renderer.enabled = false == _axe.bSpin;
-        // 베는 동안에는 나선 면이 대신하므로 잔상을 남기지 않는다
-        bool bTrail = State.Strike != _axe.state && 0f <= _axe.trailLife;
+        // 잔상은 베는 동안에도 끊기지 않는다
+        bool bTrail = 0f <= _axe.trailLife;
+        bool bSettle = false == bUltimate && (State.Wind == _axe.state || State.Strike == _axe.state);
+        float heat = CutHeat(_axe);
         if (false == _axe.bSpin)
         {
             vfx.HideSpin(_axe.index);
-            vfx.SetAxe(_axe.index, head, head + VFX_NGPlusAxeDance.BladeOffset(_axe.frame), bTrail, _axe.trailLife, _axe.trailWidth, order, _dt);
+            vfx.SetAxe(_axe.index, head, head + VFX_NGPlusAxeDance.BladeOffset(_axe.frame), bTrail, _axe.trailLife, _axe.trailWidth, order, _dt, heat, bSettle, bUltimate);
             return;
         }
 
         Vector2 center = head + _axe.spinHandle * (6f * _axe.spinLay);
         Vector2 blade = head + _axe.spinHandle * (6f * _axe.spinLay + 5f) + _axe.spinEdge * 6f;
-        vfx.SetAxe(_axe.index, head, blade, bTrail, _axe.trailLife, _axe.trailWidth, order, _dt);
+        vfx.SetAxe(_axe.index, head, blade, bTrail, _axe.trailLife, _axe.trailWidth, order, _dt, heat, bSettle, bUltimate);
         // 베는 순간의 도끼는 불꽃 위에 보인다. 힘을 모을 때는 평소처럼 나무에 가려진다.
         bool bFront = State.Strike == _axe.state || true == bUltimate;
         vfx.SetSpin(_axe.index, center, _axe.spinHandle, _axe.spinEdge, true == bFront ? VFX_NGPlusAxeDance.FrontSortingOrder : order);

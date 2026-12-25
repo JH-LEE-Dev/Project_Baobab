@@ -25,11 +25,12 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Core: 0
     - _WhiteGlow: 1.75
     m_Colors:
-    - _ColorOrange: {r: 0.949, g: 0.165, b: 0.573, a: 1}
-    - _ColorRed: {r: 0.561, g: 0.086, b: 0.439, a: 1}
-    - _ColorWhite: {r: 1, g: 0.949, b: 0.98, a: 1}
-    - _ColorYellow: {r: 1, g: 0.624, b: 0.847, a: 1}
+    - _ColorOrange: {r: 0.9490196, g: 0.16470589, b: 0.16470589, a: 1}
+    - _ColorRed: {r: 0.5882353, g: 0.0627451, b: 0.22745098, a: 1}
+    - _ColorWhite: {r: 1, g: 0.9529412, b: 0.8235294, a: 1}
+    - _ColorYellow: {r: 1, g: 0.6039216, b: 0.2901961, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
