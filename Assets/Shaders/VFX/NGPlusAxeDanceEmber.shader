@@ -117,7 +117,7 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
             float2 corner = Corner(input.id & 3u) * size;
             o.positionCS = ScreenToClip(p + corner);
             o.local = corner;
-            o.c = int2(q < 0.33 ? 2 : q < 0.64 ? 3 : 4, size);
+            o.c = int2(q < 0.22 ? 2 : q < 0.6 ? 3 : 4, size);
             return o;
         }
 
@@ -193,7 +193,7 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
                     float r = c.y * (1.0 - pow(abs(u), 1.4));
                     shape = DotSize(r);
                     float q = u + ph * 0.022;
-                    color = q < 0.4 ? 2 : q < 0.72 ? 3 : 4;
+                    color = q < 0.14 ? 2 : q < 0.8 ? 3 : 4;
                 }
                 else
                 {
@@ -308,7 +308,7 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
             float2 corner = Corner(input.id & 3u) * size;
             o.positionCS = ScreenToClip(p + corner);
             o.local = corner;
-            o.c = int2(cc < 0.27 ? 2 : cc < 0.62 ? 3 : 4, size);
+            o.c = int2(cc < 0.16 ? 2 : cc < 0.62 ? 3 : 4, size);
             return o;
         }
 

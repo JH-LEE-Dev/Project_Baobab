@@ -5,7 +5,7 @@ Shader "Custom/VFX/NGPlusAxeDanceFx"
     // 색 이름은 예전 불꽃색(흰·노랑·주황·빨강)에서 왔고 지금 값은 진홍 불이다. 점으로 찍는 이펙트(VFX_NGPlusAxeDance)와 알갱이(NGPlusAxeDanceEmber)도 이 재질의 색을 읽는다.
     // d3.x = 모양: 0 초승달(굴러 베기), 3 날이 쓸고 간 면, 4 나무를 도는 초승달(회전 베기),
     //              5 잔상 띠, 6 감아 치기 초승달, 7 감아 치기의 바닥 비침, 8 벤 자리의 틈
-    // 감아 치기와 틈은 시안과 같은 화면 칸(y 아래) 좌표를 받는다. _Core가 1이면 감아 치기와 틈의 심지·밝은 불만 한 번 더 찍는다(알갱이 위).
+    // 감아 치기와 틈은 시안과 같은 화면 칸(y 아래) 좌표를 받는다.
     Properties
     {
         _ColorWhite ("White (심지)", Color) = (1, 0.953, 0.824, 1)
@@ -13,7 +13,6 @@ Shader "Custom/VFX/NGPlusAxeDanceFx"
         _ColorOrange ("Orange (몸통)", Color) = (0.949, 0.165, 0.165, 1)
         _ColorRed ("Red (가장자리)", Color) = (0.588, 0.063, 0.227, 1)
         _WhiteGlow ("White Glow (흰 칸 HDR 배율)", Float) = 1.75
-        _Core ("Core Only (0 모두, 1 심지와 밝은 불만)", Float) = 0
     }
 
     SubShader
@@ -39,7 +38,6 @@ Shader "Custom/VFX/NGPlusAxeDanceFx"
             half4 _ColorOrange;
             half4 _ColorRed;
             float _WhiteGlow;
-            float _Core;
         CBUFFER_END
 
         struct Attributes
@@ -70,9 +68,6 @@ Shader "Custom/VFX/NGPlusAxeDanceFx"
             o.d1 = input.d1;
             o.d2 = input.d2;
             o.d3 = input.d3;
-            // 심지만 찍는 재질은 다른 모양을 아예 그리지 않는다
-            int shape = (int)round(input.d3.x);
-            if (_Core > 0.5 && shape != 6 && shape != 8) o.positionCS = float4(2.0, 2.0, 2.0, 1.0);
             return o;
         }
 
@@ -275,7 +270,7 @@ Shader "Custom/VFX/NGPlusAxeDanceFx"
 
                 float k = d / w;
                 float z = k * (0.75 + l * 0.5) + l * 0.42 + layerAge * 0.5 - (j == 0 ? hot : -0.17 * j);
-                color = z < 0.26 ? 1 : (z < 0.46 ? 2 : (z < 0.8 ? 3 : 4));
+                color = z < 0.26 ? 1 : (z < 0.46 ? 2 : (z < 0.74 ? 3 : 4));
             }
             return color;
         }
@@ -289,7 +284,7 @@ Shader "Custom/VFX/NGPlusAxeDanceFx"
             float depth = (cell.y - d3.w) - 0.42 * shear * (cell.x - d3.z);
             if ((depth < -0.5) != (back > 0.5)) discard;
             int color = WrapColor(cell, d0, d1, d2);
-            if (color == 0 || (_Core > 0.5 && color > 2)) discard;
+            if (color == 0) discard;
             return Level(color - 1);
         }
 

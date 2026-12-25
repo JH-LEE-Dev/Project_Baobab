@@ -33,11 +33,10 @@ public sealed class VFX_NGPlusAxeDance
     private const float Ppu = 32f;
     private const float Tau = Mathf.PI * 2f;
     private const string SortingLayerName = "Objects";
-    // 맨 앞의 겹 순서: 초승달 → 불 알갱이 → 초승달의 심지·밝은 불 한 번 더 → 불 기둥 → 불씨 → 입자
+    // 맨 앞의 겹 순서: 불 알갱이 → 초승달 → 불 기둥 → 불씨 → 입자. 알갱이가 날을 덮으면 액티브가 기본 공격보다 옅어 보인다
     private const int GroundSortingOrder = -32768;   // 바닥에 비친 빛. 나무가 모두 덮는다
-    private const int ShapeSortingOrder = 32761;
     private const int GrainSortingOrder = 32762;
-    private const int CoreSortingOrder = 32763;
+    private const int ShapeSortingOrder = 32763;
     private const int ColumnSortingOrder = 32764;
     private const int EmberSortingOrder = 32765;
     private const int ParticleSortingOrder = 32766;
@@ -185,9 +184,7 @@ public sealed class VFX_NGPlusAxeDance
         public ShapeVertex[] vertices;
         public Mesh mesh;
         public MeshRenderer renderer;
-        public MeshRenderer core;   // 같은 메쉬의 심지만 알갱이 위에 한 번 더(맨 앞 묶음과 줄)
         public int count;
-        public bool bCore;          // 감아 치기나 틈이 있어 심지를 다시 그려야 한다
     }
 
     private sealed class AxeSlot
@@ -254,7 +251,6 @@ public sealed class VFX_NGPlusAxeDance
     private readonly Material spinMaterial;
     private readonly Texture2D spinTexture;
     private readonly VFX_NGPlusAxeDanceEmber ember;
-    private readonly Material coreMaterial;
     private readonly ShapeBatch groundGlow;
     private readonly bool bEnabled;
 
@@ -309,16 +305,8 @@ public sealed class VFX_NGPlusAxeDance
         particleRenderer = NewRenderer("Particles", particleMesh, _vfx.axeDanceLightMaterial, layer, ParticleSortingOrder);
 
         front = NewShapeBatch("Shapes", _vfx.axeDanceFxMaterial, layer, ShapeSortingOrder, ShapeQuadCapacity);
-        // 실행 중 값은 사본에만 넣는다
-        coreMaterial = new Material(_vfx.axeDanceFxMaterial);
-        coreMaterial.SetFloat("_Core", 1f);
-        front.core = NewRenderer("Core", front.mesh, coreMaterial, layer, CoreSortingOrder);
         groundGlow = NewShapeBatch("Ground", _vfx.axeDanceFxMaterial, layer, GroundSortingOrder, GroundQuadCapacity);
-        for (int i = 0; i < RowCapacity; i++)
-        {
-            rows[i] = NewShapeBatch("Row", _vfx.axeDanceFxMaterial, layer, 0, RowQuadCapacity);
-            rows[i].core = NewRenderer("RowCore", rows[i].mesh, coreMaterial, layer, 0);
-        }
+        for (int i = 0; i < RowCapacity; i++) rows[i] = NewShapeBatch("Row", _vfx.axeDanceFxMaterial, layer, 0, RowQuadCapacity);
         ember = new VFX_NGPlusAxeDanceEmber(_vfx.axeDanceEmberMaterial, _vfx.axeDanceFxMaterial, root.transform, layer, GrainSortingOrder, ColumnSortingOrder, EmberSortingOrder, RowCapacity);
 
         spinTexture = BuildSpinTexture(_vfx.axeDanceFrames[4]);
@@ -405,7 +393,6 @@ public sealed class VFX_NGPlusAxeDance
             Object.Destroy(slots[i].wake.mesh);
         }
         Object.Destroy(groundGlow.mesh);
-        Object.Destroy(coreMaterial);
         ember.Dispose();
         Object.Destroy(spinMaterial);
         Object.Destroy(spinTexture);
@@ -425,9 +412,8 @@ public sealed class VFX_NGPlusAxeDance
         ember.Clear();
         particleRenderer.enabled = false;
         front.renderer.enabled = false;
-        front.core.enabled = false;
         groundGlow.renderer.enabled = false;
-        for (int i = 0; i < RowCapacity; i++) rows[i].renderer.enabled = rows[i].core.enabled = false;
+        for (int i = 0; i < RowCapacity; i++) rows[i].renderer.enabled = false;
         for (int i = 0; i < slots.Length; i++)
         {
             AxeSlot slot = slots[i];
@@ -1621,7 +1607,6 @@ public sealed class VFX_NGPlusAxeDance
     private void DrawShapes()
     {
         front.count = 0;
-        front.bCore = false;
         groundGlow.count = 0;
 
         for (int i = 0; i < burnCount; i++)
@@ -1685,17 +1670,12 @@ public sealed class VFX_NGPlusAxeDance
         float x0 = center.x - halfX;
         float x1 = center.x + halfX;
         AddQuad(front, x0, -(center.y + halfY), x1, -(center.y - halfY), d0, axes, d2, new Vector4(ShapeWrap, _c.shear, anchor.x, anchorY));
-        front.bCore = true;
 
         int slot = -1;
         if (false == _c.bFree)
         {
             slot = RowSlot(Mathf.FloorToInt((-anchor.y - _c.height) / Ppu / RowHeight + 0.5f));
-            if (0 <= slot)
-            {
-                AddQuad(rows[slot], x0, -(center.y + halfY), x1, -(center.y - halfY), d0, axes, d2, new Vector4(ShapeWrap, _c.shear + 10f, anchor.x, anchorY));
-                rows[slot].bCore = true;
-            }
+            if (0 <= slot) AddQuad(rows[slot], x0, -(center.y + halfY), x1, -(center.y - halfY), d0, axes, d2, new Vector4(ShapeWrap, _c.shear + 10f, anchor.x, anchorY));
 
             if (SlashFirstCutShape > _c.shape && 1f < fr && 6f > fr)
             {
@@ -1735,7 +1715,6 @@ public sealed class VFX_NGPlusAxeDance
         }
         AddQuad(front, x0 - 2f, -(y1 + 2f), x1 + 2f, -(y0 - 2f), new Vector4(_center.x, _center.y, _radius, _fr), _axes,
             new Vector4(span, thickness, GapClose[frame], phase), new Vector4(ShapeGap, 0f, 0f, 0f));
-        front.bCore = true;
     }
 
     private static void AddQuad(ShapeBatch _batch, float _x0, float _y0, float _x1, float _y1, in Vector4 _d0, in Vector4 _d1, in Vector4 _d2, in Vector4 _d3)
@@ -1928,11 +1907,11 @@ public sealed class VFX_NGPlusAxeDance
         for (int i = 0; i < RowCapacity; i++)
         {
             if (i < rowCount) Upload(rows[i]);
-            else rows[i].renderer.enabled = rows[i].core.enabled = false;
+            else rows[i].renderer.enabled = false;
         }
     }
 
-    // 땅 높이 줄 하나의 번호(자리가 없으면 -1). 정렬값은 그 줄 가운데에 선 나무와 같고, 알갱이는 바로 뒤에 둔다
+    // 땅 높이 줄 하나의 번호(자리가 없으면 -1). 정렬값은 그 줄 가운데에 선 나무와 같고(알갱이), 초승달은 그 바로 위에 둔다
     private int RowSlot(int _row)
     {
         for (int i = 0; i < rowCount; i++)
@@ -1944,12 +1923,10 @@ public sealed class VFX_NGPlusAxeDance
         int slot = rowCount++;
         rowIds[slot] = _row;
         rows[slot].count = 0;
-        rows[slot].bCore = false;
-        // 줄에서도 순서는 초승달, 불 알갱이, 심지
+        // 줄에서도 순서는 불 알갱이, 초승달
         int order = -Mathf.RoundToInt((_row + 0.5f) * RowHeight * 100f);
-        rows[slot].renderer.sortingOrder = order;
-        ember.SetRowOrder(slot, order + 1);
-        rows[slot].core.sortingOrder = order + 2;
+        ember.SetRowOrder(slot, order);
+        rows[slot].renderer.sortingOrder = order + 1;
         return slot;
     }
 
@@ -1970,7 +1947,6 @@ public sealed class VFX_NGPlusAxeDance
     private static void Upload(ShapeBatch _batch)
     {
         _batch.renderer.enabled = 0 < _batch.count;
-        if (null != _batch.core) _batch.core.enabled = 0 < _batch.count && true == _batch.bCore;
         if (0 == _batch.count) return;
         _batch.mesh.SetVertexBufferData(_batch.vertices, 0, 0, _batch.count, 0, UploadFlags);
         _batch.mesh.SetSubMesh(0, new SubMeshDescriptor(0, _batch.count / 4 * 6), UploadFlags);

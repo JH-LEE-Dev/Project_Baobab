@@ -25,7 +25,6 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Core: 0
     - _WhiteGlow: 1.75
     m_Colors:
     - _ColorOrange: {r: 0.9490196, g: 0.16470589, b: 0.16470589, a: 1}
