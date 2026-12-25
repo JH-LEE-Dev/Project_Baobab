@@ -56,6 +56,7 @@ public class KnockBackState : CharacterState
     public void SetLockDurationScale(float _scale)
     {
         lockDuration = Mathf.Max(TravelDuration, TotalLockDuration * _scale);
+        if (NewGamePlusMode.IsActive) lockDuration = Mathf.Max(TravelDuration, NGPlusTuning.TreeHeatStunDuration * _scale);
     }
 
     public override void Enter()

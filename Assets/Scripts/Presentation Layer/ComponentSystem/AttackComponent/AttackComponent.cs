@@ -212,6 +212,8 @@ public class AttackComponent : PComponent
         HandleGraphicsSettingsApplied(SettingsManager.Instance.Current);
 
         BindEvents();
+
+        if (NewGamePlusMode.IsActive) NGPlusSharedValues.ApplyAxeHitArea(ref ellipseAttackRadius, ref attackAngle, ref hitRadiusLeniency, ref hitAngleLeniency);
     }
 
     private void BindEvents()
@@ -467,6 +469,7 @@ public class AttackComponent : PComponent
         {
             whirlwindSwingCount = (whirlwindSwingCount + 1) % WhirlwindSwingInterval;
             bIsWhirlwindStrike = (whirlwindSwingCount == 0);
+            if (NewGamePlusMode.IsActive) bIsWhirlwindStrike = NGPlusAxeRules.CountWhirlwind(gameObject);
         }
 
         Vector3 centerPos = transform.position;
@@ -484,6 +487,7 @@ public class AttackComponent : PComponent
         // 회전 베기 범위·피해 배율.
         float whirlwindRangeMultiplier = WhirlwindBaseRangeMultiplier;
         float whirlwindDamageMultiplier = WhirlwindBaseDamageMultiplier;
+        if (NewGamePlusMode.IsActive) { whirlwindRangeMultiplier = NGPlusTuning.WhirlwindRangeMultiplier; whirlwindDamageMultiplier = NGPlusTuning.WhirlwindDamageMultiplier; }
         if (bIsWhirlwindStrike) effectiveEllipseRadius *= whirlwindRangeMultiplier;
 
         // 회전 베기 연출(VFX·360도 회전·카메라 흔들림)은 범위 안에 아무것도 없어도(헛스윙) 나가야 하므로
@@ -707,6 +711,7 @@ public class AttackComponent : PComponent
                     extraDamage += damage * ctx.characterStat.weakPointDamageMul;
                     if (ctx.characterStat.weakPointDamageMul > 0f) axeAccent |= TreeObj.AxeAccentWeakPoint;
                 }
+                if (NewGamePlusMode.IsActive) extraDamage = NGPlusAxeRules.GetBonusDamage(ctx.characterStat, damageable.health, currentHp, maxHp, damage, out axeAccent);
 
                 damage += extraDamage;
             }
@@ -1325,6 +1330,7 @@ public class AttackComponent : PComponent
         // 캐릭터는 DontDestroyOnLoad로 Town/Dungeon을 오가며 살아남으므로, 던전을 나가거나
         // 재시작할 때 회전 베기 스윙 카운터를 여기서 되돌려야 다음 던전이 항상 1번째 스윙부터 시작한다.
         whirlwindSwingCount = 0;
+        if (NewGamePlusMode.IsActive) NGPlusAxeRules.ResetWhirlwind(gameObject);
     }
 
     public void Refresh()

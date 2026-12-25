@@ -153,6 +153,8 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
     /// </summary>
     public bool ApplyTreeHeatHit(Vector3Int _cellOffset)
     {
+        if (NewGamePlusMode.IsActive) return NGPlusTreeHeat.Apply(this, healthComponent, StartTreeHeatInvulnerable, _cellOffset);
+
         if (bDead) return false;
 
         float multiplier = statComponent.TreeHeatMultiplier;
@@ -176,6 +178,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
     private void StartTreeHeatInvulnerable(bool _bBlink)
     {
         treeHeatInvulnerableTimer = TreeHeatInvulnerableDuration;
+        if (NewGamePlusMode.IsActive) treeHeatInvulnerableTimer = NGPlusTuning.TreeHeatInvulnerableDuration;
 
         if (_bBlink) characterVisualComponent.StartInvulnerableBlink(GetArmFlashRenderer());
         else characterVisualComponent.StopInvulnerableBlink();
@@ -514,6 +517,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
 
         attackComponent.SetCursorEnable(false);
 
+        if (NewGamePlusMode.IsActive) NGPlusSharedValues.ApplyTeleportCharges(ref dashTier1MaxCharges, ref dashTier2MaxCharges, ref dashTier3MaxCharges, ref dashTier1RechargeSeconds, ref dashTier2RechargeSeconds, ref dashTier3RechargeSeconds);
         dashCharge = new DashCharge(GetDashMaxCharges(), GetDashRechargePerSecond());
 
         SetupStateMachine();
@@ -2633,6 +2637,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         // 콤보 자체는 특성과 무관하게 쌓이므로, 벌목 리듬이 없으면 쌓이는 쪽은 알리지 않는다. 0으로 돌아가는 건 늘 알린다.
         if (_stack > 0 && statComponent.attackRythmSpeedMul <= 0f) return;
 
+        if (NewGamePlusMode.IsActive) { AttackRythmStackChangedEvent?.Invoke(_stack, NGPlusTuning.AttackRhythmMaxStack, NGPlusTuning.AttackRhythmHoldSeconds, _bForcedReset); return; }
         AttackRythmStackChangedEvent?.Invoke(_stack, AxeComponent.MAX_ATTACK_COMBO_STACK, AxeComponent.COMBO_RESET_TIME, _bForcedReset);
     }
 }

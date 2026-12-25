@@ -30,6 +30,7 @@ public class Stage3TreeGenerationStrategySO : TreeGenerationStrategySO
 
         // 별이 넘지 못하는 링 반지름 - 생성 시점의 발현 폭발 범위 기준이라, 범위 증가 특성이 있으면 별자리도 그만큼 넓게 구성될 수 있다.
         starMaxReach = _manager.CurrentConstellationBlastRadius * StarMaxReachRatio;
+        if (NewGamePlusMode.IsActive) starMaxReach = NGPlusTuning.ConstellationBlastRadius * StarMaxReachRatio;
 
         List<Vector3Int> availableList = new List<Vector3Int>();
         HashSet<Vector3Int> availableSet = new HashSet<Vector3Int>();

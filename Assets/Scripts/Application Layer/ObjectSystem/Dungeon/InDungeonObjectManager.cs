@@ -3563,8 +3563,10 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
         float damage = baseShieldExplosionDamage * Mathf.Max(0f, shieldExplosionDamageMultiplier);
         float range = BaseShieldExplosionRange * Mathf.Max(0f, shieldExplosionRangeMultiplier);
+        if (NewGamePlusMode.IsActive) range = NGPlusTuning.ShieldExplosionBaseRange * Mathf.Max(0f, shieldExplosionRangeMultiplier);
 
         int count = UnityEngine.Random.Range(SporeExplosionVfxMinCount, SporeExplosionVfxMaxCount + 1);
+        if (NewGamePlusMode.IsActive) count = NGPlusTuning.ShieldExplosionHits;
         float damagePerPop = damage / count;
 
         // 최소 한 프레임은 반드시 기다린다. 연쇄 폭발(TakeDamage -> ShieldBrokenEvent -> TriggerShieldExplosion)이
@@ -4367,6 +4369,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         List<Vector3> path = BuildSimplePolygonPath(_starPositions);
 
         float damage = BaseConstellationDamage * Mathf.Max(0f, constellationDamageMultiplier);
+        if (NewGamePlusMode.IsActive) damage = NGPlusTuning.ConstellationBaseDamage * Mathf.Max(0f, constellationDamageMultiplier);
         int hitCount = Mathf.Max(1, constellationHitCount);
 
         // 별자리 중심 - 별 좌표의 평균. 폭발 판정, 노바 마법진, 발현음이 모두 이 점을 쓴다.
@@ -4377,6 +4380,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
         // 발현음과 마법진 + 별 폭발 연출(노바)은 잔상마다 ConstellationManifestRoutine이 폭발과 함께 재생한다.
         float blastRadius = CurrentConstellationBlastRadius;
+        if (NewGamePlusMode.IsActive) blastRadius = NGPlusTuning.ConstellationBlastRadius;
 
         StartCoroutine(ConstellationManifestRoutine(_starPositions, path, constellationCenter, blastRadius, damage, hitCount, cluster));
 
@@ -4432,6 +4436,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
 
                 if (hit < _hitCount - 1)
                 {
+                    // [새 게임+] 간격만 다르다. 기다린 뒤 할 일은 아래 본편과 같고, 이 뒤로 반복 안에 남은 일이 없어 바로 다음 잔상으로 넘어간다.
+                    if (NewGamePlusMode.IsActive) { yield return new WaitForSeconds(NGPlusTuning.ConstellationHitInterval); if (version != constellationManifestVersion) yield break; continue; }
                     yield return constellationHitWait;
 
                     // 기다리는 사이 던전을 나갔다면(ClearTrees) 이전 런의 발현을 이어서 쏘지 않는다.
@@ -4696,6 +4702,17 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     {
         if (true == bNewGamePlusBalanceApplied) return;
         bNewGamePlusBalanceApplied = true;
+        // 전리품·기믹 수치도 전용 값으로 바꾼다. 상수로 박힌 값(폭발 범위, 별자리)은 쓰는 자리에서 모드를 확인해 바꾼다.
+        if (NewGamePlusMode.IsActive)
+        {
+            NGPlusSharedValues.ApplyPinwheel(ref lostAndFoundBoxDropChance, ref lostAndFoundBoxDropChanceIncreasePerKill, ref lostAndFoundBoxPityMinKills, ref lostAndFoundBoxPityMaxKills, ref lostAndFoundBoxTier2PrestigeLevel, ref lostAndFoundBoxTier3PrestigeLevel);
+            NGPlusSharedValues.ApplySpore(ref sporePotionDropChance, ref sporePotionDropChanceIncreasePerKill, ref sporePotionPityMinKills, ref sporePotionPityMaxKills, ref sporePotionTier2PrestigeLevel, ref sporePotionTier3PrestigeLevel);
+            NGPlusSharedValues.ApplySporeBurst(ref sporeBigExplosionTier1Chance, ref sporeBigExplosionTier2Chance, ref sporeBigExplosionTier3Chance, ref sporeBigExplosionTier1DamageAmplify, ref sporeBigExplosionTier2DamageAmplify, ref sporeBigExplosionTier3DamageAmplify);
+            NGPlusSharedValues.ApplyBlackHole(ref starCompassDropChance, ref starCompassDropChanceIncreasePerKill, ref starCompassPityMinKills, ref starCompassPityMaxKills, ref starCompassTier2PrestigeLevel, ref starCompassTier3PrestigeLevel, ref meteorShowerMaxStack);
+            NGPlusSharedValues.ApplyAxeDance(ref obsidianCharmDropChance, ref obsidianCharmDropChanceIncreasePerKill, ref obsidianCharmPityMinKills, ref obsidianCharmPityMaxKills, ref obsidianCharmTier3PrestigeLevel);
+            NGPlusSharedValues.ApplyAxeDanceGauge(ref quakeMaxStack, ref quakeStackPerEmberMin, ref quakeStackPerEmberMax, ref quakeCooldown);
+            NGPlusSharedValues.ApplyGimmick(ref baseShieldExplosionDamage, ref barrierPenetrationPercent, BaseBarrierDamageReduction);
+        }
         if (false == NewGamePlusMode.IsActive || null == ngPlusTreeBalanceData) return;
 
         if (null != ngPlusTreeBalanceData.treeGradeProbs) treeGradeProbs = new List<TreeGradeProb>(ngPlusTreeBalanceData.treeGradeProbs);

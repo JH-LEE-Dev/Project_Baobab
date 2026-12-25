@@ -334,6 +334,8 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public override void Initialize(ComponentCtx _ctx)
     {
         base.Initialize(_ctx);
+        // 새 게임+는 무기·과열의 시작 값도 전용 값을 쓴다. 아래에서 기준값을 잡기 전에 넣는다.
+        if (NewGamePlusMode.IsActive) NGPlusSharedValues.ApplyWeaponStats(this);
         baseMaxStamina = maxStamina;
         baseSpeed = originalSpeed;
         baseAxeDamage = axeDamage;

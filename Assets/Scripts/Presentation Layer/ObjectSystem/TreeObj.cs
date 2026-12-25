@@ -268,6 +268,7 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
     // 해당 보석 단계의 체력 배율. 배열이 비어 있거나 단계가 범위를 벗어나면 1배(기존 동작)로 돌아간다.
     private float GetGemStageHealthMultiplier(int _stage)
     {
+        if (NewGamePlusMode.IsActive) return NGPlusTuning.GemStageHealthMultiplier(_stage);
         if (gemStageHealthMultipliers == null) return 1f;
 
         int index = _stage - 1;
@@ -1153,6 +1154,7 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
     private IEnumerator HeatEmitRoutine()
     {
         float delay = UnityEngine.Random.Range(3f, 5f);
+        if (NewGamePlusMode.IsActive) delay = NGPlusTreeHeat.RollEmitDelay();
         TreeHeatCountdownStartedEvent?.Invoke(this, delay);
 
         yield return new WaitForSeconds(delay);
