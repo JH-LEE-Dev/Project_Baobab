@@ -725,7 +725,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     private const float BaseBarrierDamageReduction = 1f;
     private float barrierPenetrationPercent = 0f;         // 배리어 관통력 (0.1 = 10%p)
     private PercentAccumulator barrierPenetrationAccum;
-    public float BarrierDamageReduction => Mathf.Clamp01(BaseBarrierDamageReduction - barrierPenetrationPercent);
+    // 관통력이 100%를 넘으면 음수가 되고, 넘은 만큼 배리어 나무가 피해를 더 받는다(관통력 150% = 감소율 -0.5 = 피해 1.5배).
+    public float BarrierDamageReduction => Mathf.Min(1f, BaseBarrierDamageReduction - barrierPenetrationPercent);
     private float constellationDamageMultiplier = 1f;     // 별자리 데미지
     private PercentAccumulator constellationDamageAccum;
     private int constellationHitCount = 1;                // 별자리 잔상

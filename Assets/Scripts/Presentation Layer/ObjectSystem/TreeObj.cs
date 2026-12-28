@@ -72,8 +72,8 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
 
     public bool bBarrierActive { get; private set; } = false;
 
-    // 배리어 데미지 감소율(1 = 100% 막음). 제공자가 없으면(마을 등) 예전처럼 모두 막는다.
-    private float BarrierDamageReduction => Mathf.Clamp01(shieldStatProvider?.BarrierDamageReduction ?? 1f);
+    // 배리어 데미지 감소율(1 = 100% 막음, 음수 = 관통력이 100%를 넘은 만큼 추가 피해). 제공자가 없으면(마을 등) 예전처럼 모두 막는다.
+    private float BarrierDamageReduction => Mathf.Min(1f, shieldStatProvider?.BarrierDamageReduction ?? 1f);
 
     private const float BarrierHitSoundVolume = 0.75f;
     private const float BarrierHitSoundPitchMin = 1.3f;
@@ -915,7 +915,7 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
             // 과열(4스테이지 불씨) - 화상을 뺀 모든 공격의 마지막에 곱한다. 과열이 0이면(다른 스테이지·마을) 1이다.
             _damage *= overheatDamageProvider?.OverheatDamageMultiplier ?? 1f;
 
-            // 3스테이지 배리어 - 관통한 비율만 들어간다(배리어가 없으면 1).
+            // 3스테이지 배리어 - 관통한 비율만 들어간다(배리어가 없으면 1). 관통력이 100%를 넘으면 1보다 커서 피해가 늘어난다(150% = 1.5배).
             _damage *= barrierPassRatio;
 
             lastHitDamage = _damage;
