@@ -23,7 +23,7 @@ public class Boomerang : MonoBehaviour
     // BoomerangCreator가 구독해서 풀로 되돌리는 용도로만 사용한다 (ShockWave.ReturnToPoolEvent와 동일한 역할).
     public event Action<Boomerang> ReturnToPoolEvent;
 
-    // Orbit: 새 게임+ 부메랑+ 나선 궤도(LaunchOrbit). 일반 부메랑은 이 단계를 쓰지 않는다.
+    // Orbit: 새 게임+ 부메랑+ 궤도(LaunchOrbit). 일반 부메랑은 이 단계를 쓰지 않는다.
     private enum Phase { Outbound, Holding, Returning, Orbit }
 
     [Header("Movement Settings")]
@@ -96,7 +96,7 @@ public class Boomerang : MonoBehaviour
     private Action onFinished;
     private Action<Boomerang> onFinishedWithSelf;
 
-    // 새 게임+ 부메랑+ 나선 궤도 값(LaunchOrbit에서만 쓴다).
+    // 새 게임+ 부메랑+ 궤도 값(LaunchOrbit에서만 쓴다).
     private Transform orbitCenter;
     private float orbitStartAngle;
     private float orbitRadius;
@@ -105,6 +105,7 @@ public class Boomerang : MonoBehaviour
     private float orbitTimer;
     private NGPlusBoomerangTeleportFollow ngPlusTeleportFollow; // 텔레포트 뒤 있던 자리에서 날아와 궤도를 되찾기. 부메랑+에서만 쓴다
     private NGPlusBoomerangContact ngPlusContact; // 닿는 순간 1회 타격 판정. LaunchOrbit에서만 만든다(일반 모드는 늘 null)
+    private bool bNGPlusSilentLaunch; // 이번 발사에서 소리를 내지 않는다. LaunchOrbit이 Launch를 부르는 동안에만 켜진다(일반 모드는 늘 false)
 
     // 발사자(Character)가 기록해 두는 추적 문맥. 완료 콜백(Action<Boomerang>)에서 클로저 없이 읽는다.
     public ITreeObj TargetTree { get; set; }
@@ -336,34 +337,44 @@ public class Boomerang : MonoBehaviour
             heatTrail.Begin();
         }
 
+        // 새 게임+ 부메랑+는 여러 개가 함께 떠도 소리는 첫 번째 하나만 낸다(LaunchOrbit). 이 아래에는 소리 재생만 둔다.
+        if (NewGamePlusMode.IsActive && bNGPlusSilentLaunch) return;
+
         Sound.Play(SoundID.SpinStart, _origin);
         StopSpinLoop(); // 풀 재사용 시 이전 비행의 루프가 남아 있지 않도록
         spinLoopHandle = Sound.PlayTracked(SoundID.SpinLoop, _origin);
     }
 
     /// <summary>
-    /// 새 게임+ 부메랑+. 캐릭터(_center) 몸에서 나와 나선으로 반지름까지 퍼진 뒤 둘레를 돌고, 다시 몸으로 들어온다.
+    /// 새 게임+ 부메랑+. 캐릭터(_center) 둘레의 궤도 위에서 커지며 나타나 둘레를 돌고, 궤도 위에서 작아지며 사라진다.
     /// 감지 없이 늘 돈다. 중심은 매 프레임 다시 읽어 캐릭터에 지연 없이 붙어 다닌다.
     /// 기존 Launch를 그대로 거쳐 발사 처리(소리·그림·판정 초기화)를 같게 한 뒤 단계만 Orbit으로 바꾼다.
+    /// _bPlaySound가 false면 시작음·회전음을 내지 않는다(함께 뜬 부메랑 중 하나만 소리를 낸다).
     /// </summary>
-    public void LaunchOrbit(Transform _center, float _startAngle, float _radius, float _turns, float _secondsPerTurn, Action<Boomerang> _onFinished)
+    public void LaunchOrbit(Transform _center, float _startAngle, float _radius, float _turns, float _secondsPerTurn, Action<Boomerang> _onFinished, bool _bPlaySound)
     {
-        Launch(_center.position, Vector3.right, 0.1f, _center, (Action)null);
-        onFinishedWithSelf = _onFinished;
-
         orbitCenter = _center;
         orbitStartAngle = _startAngle;
         orbitRadius = Mathf.Max(0f, _radius);
         orbitTurns = Mathf.Max(0.01f, _turns);
         orbitSecondsPerTurn = Mathf.Max(0.05f, _secondsPerTurn);
         orbitTimer = 0f;
+
+        // 그림·소리·판정 모두 몸이 아니라 궤도 위 시작 자리에서 시작한다(판정을 몸에서 시작하면 그 사이 나무가 첫 프레임에 다 맞는다).
+        Vector3 spawnPosition = _center.position + GetOrbitOffset(0f);
+        bNGPlusSilentLaunch = false == _bPlaySound;
+        Launch(spawnPosition, Vector3.right, 0.1f, _center, (Action)null);
+        bNGPlusSilentLaunch = false;
+        onFinishedWithSelf = _onFinished;
+
         phase = Phase.Orbit;
+        SetJuiceScale(0f);
         ngPlusTeleportFollow.Reset(_center);
-        ngPlusContact = NGPlusBoomerangContact.Begin(ngPlusContact, _center.position, hitRadius, targetLayer.value, damage,
+        ngPlusContact = NGPlusBoomerangContact.Begin(ngPlusContact, spawnPosition, hitRadius, targetLayer.value, damage,
             bCriticalEnabled, criticalChance, criticalDamageMul, finalAttackHealthRatio, burnStat, overheatSource, bPlayHaptic, GetHashCode());
     }
 
-    // 나선 궤도: 바퀴 진행 0 → orbitTurns. 처음 OutTurns 동안 반지름 0 → R(작은 고리를 그리며 퍼짐), 마지막 InTurns 동안 R → 0(몸으로 들어옴).
+    // 궤도: 바퀴 진행 0 → orbitTurns. 반지름은 처음부터 끝까지 같고, 나타나고 사라지는 연출은 크기로만 한다(UpdateJuiceScale).
     // 등각이라 세로는 가로의 0.5배 타원.
     private void UpdateOrbit()
     {
@@ -374,7 +385,7 @@ public class Boomerang : MonoBehaviour
         }
 
         orbitTimer += Time.deltaTime;
-        orbitTimer = ngPlusTeleportFollow.Step(orbitTimer, orbitTurns * orbitSecondsPerTurn - catchJuiceDuration, Time.deltaTime);
+        orbitTimer = ngPlusTeleportFollow.Step(orbitTimer, NGPlusBoomerangOrbit.GetVanishStartTime(orbitTurns * orbitSecondsPerTurn), Time.deltaTime);
         orbitTimer = NGPlusBoomerangOrbit.WrapInfiniteTimer(orbitTimer, orbitTurns, orbitSecondsPerTurn);
         float turnPos = orbitTimer / orbitSecondsPerTurn;
         if (turnPos >= orbitTurns)
@@ -390,21 +401,8 @@ public class Boomerang : MonoBehaviour
 
     private Vector3 GetOrbitOffset(float _turnPos)
     {
-        float outTurns = Mathf.Min(NGPlusTuning.BoomerangOrbitOutTurns, orbitTurns * 0.5f);
-        float inTurns = Mathf.Min(NGPlusTuning.BoomerangOrbitInTurns, orbitTurns * 0.5f);
-        float f = 1f;
-        if (_turnPos < outTurns) f = SmoothStep01(_turnPos / outTurns);
-        else if (_turnPos > orbitTurns - inTurns) f = SmoothStep01((orbitTurns - _turnPos) / inTurns);
-
         float a = orbitStartAngle + _turnPos * (Mathf.PI * 2f);
-        float r = orbitRadius * f;
-        return new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r * 0.5f, 0f);
-    }
-
-    private static float SmoothStep01(float _t)
-    {
-        _t = Mathf.Clamp01(_t);
-        return _t * _t * (3f - 2f * _t);
+        return new Vector3(Mathf.Cos(a) * orbitRadius, Mathf.Sin(a) * orbitRadius * 0.5f, 0f);
     }
 
     private void StopSpinLoop()
@@ -447,6 +445,13 @@ public class Boomerang : MonoBehaviour
     // 발사 직후 팝(easeOutBack)과 회수 직전 부풀었다 빨려 드는 연출. 두 구간이 겹치면(아주 짧은 왕복) 배율을 곱한다.
     private void UpdateJuiceScale(float _deltaTime)
     {
+        // 새 게임+ 부메랑+는 몸에서 나오고 들어가는 연출 대신 궤도 위에서 0 → 1 → 0으로 커지고 작아진다.
+        if (NewGamePlusMode.IsActive && phase == Phase.Orbit)
+        {
+            SetJuiceScale(NGPlusBoomerangOrbit.GetScale(orbitTimer, orbitTurns * orbitSecondsPerTurn));
+            return;
+        }
+
         float mul = 1f;
 
         if (launchJuiceTimer < launchPopDuration)
@@ -463,15 +468,6 @@ public class Boomerang : MonoBehaviour
             if (remainingTime < catchJuiceDuration)
             {
                 mul *= EvaluateCatchCurve(1f - remainingTime / catchJuiceDuration);
-            }
-        }
-        else if (phase == Phase.Orbit)
-        {
-            // 부메랑+: 궤도가 끝나 몸에 닿기까지 남은 시간으로 같은 회수 연출을 건다.
-            float remainingTime = orbitTurns * orbitSecondsPerTurn - orbitTimer;
-            if (remainingTime < catchJuiceDuration)
-            {
-                mul *= EvaluateCatchCurve(1f - Mathf.Max(remainingTime, 0f) / catchJuiceDuration);
             }
         }
 
@@ -671,6 +667,11 @@ public class Boomerang : MonoBehaviour
             float visualRadius = transform.localScale.x * visualWidthAtUnitScale * 0.5f;
             float spinTurns = (spinFrameCount + Mathf.Clamp01(frameTimer * sampleRate)) / SpinFramesPerTurn;
             heatTrail.Feed(transform.position, spriteRenderer.sortingLayerID, spriteRenderer.sortingOrder, hitRadius, visualRadius, spinTurns);
+            // 부메랑+는 크기 0에서 나타나므로 불꽃이 나오는 범위도 지금 크기에 맞춰 다시 알린다(안 그러면 안 보이는 부메랑 둘레에 불꽃만 크게 난다).
+            if (NewGamePlusMode.IsActive && phase == Phase.Orbit)
+            {
+                heatTrail.Feed(transform.position, spriteRenderer.sortingLayerID, spriteRenderer.sortingOrder, hitRadius * appliedJuiceMul, visualRadius, spinTurns);
+            }
         }
     }
 

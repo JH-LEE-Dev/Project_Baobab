@@ -68,8 +68,8 @@ public class BoomerangCreator : MonoBehaviour, IBoomerangCreator
         return boomerang;
     }
 
-    /// <summary>새 게임+ 부메랑+(나선 궤도). 스탯·과열 처리는 일반 부메랑과 같다(PrepareBoomerang).</summary>
-    public Boomerang ThrowOrbitBoomerang(Transform _center, float _startAngle, float _radius, float _turns, float _secondsPerTurn, Action<Boomerang> _onFinished, bool _bIsOverheat, IOverheatComponent _overheatSource)
+    /// <summary>새 게임+ 부메랑+(궤도). 스탯·과열 처리는 일반 부메랑과 같다(PrepareBoomerang). _bPlaySound: 이 부메랑이 시작음·회전음을 낼지.</summary>
+    public Boomerang ThrowOrbitBoomerang(Transform _center, float _startAngle, float _radius, float _turns, float _secondsPerTurn, Action<Boomerang> _onFinished, bool _bIsOverheat, IOverheatComponent _overheatSource, bool _bPlaySound)
     {
         if (null == _center) return null;
         Boomerang boomerang = PrepareBoomerang(_bIsOverheat, true, _overheatSource);
@@ -78,7 +78,7 @@ public class BoomerangCreator : MonoBehaviour, IBoomerangCreator
         // 부메랑+는 공격 주기 판정 대신 닿는 순간 1회 판정(NGPlusBoomerangContact)을 쓰므로 주기 판정은 돌지 않게 한다.
         // 다음 발사 때 PrepareBoomerang이 다시 넣는다.
         boomerang.SetDamageInterval(float.PositiveInfinity);
-        boomerang.LaunchOrbit(_center, _startAngle, _radius, _turns, _secondsPerTurn, _onFinished);
+        boomerang.LaunchOrbit(_center, _startAngle, _radius, _turns, _secondsPerTurn, _onFinished, _bPlaySound);
         return boomerang;
     }
 

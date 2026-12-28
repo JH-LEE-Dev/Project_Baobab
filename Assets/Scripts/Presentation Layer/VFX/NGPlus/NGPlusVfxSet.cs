@@ -21,6 +21,22 @@ public class NGPlusVfxSet : ScriptableObject
     public Sprite quadSprite;
     public Material boltMaterial;
     public Material boltOverheatMaterial;
+    // 2~4스테이지에서 대신 쓰는 번개(본편 드론 레이저처럼 각지게 꺾이고 짧게 끝난다). 없으면 위 재질로 그린다.
+    public Material boltZigzagMaterial;
+    public Material boltZigzagOverheatMaterial;
+    // 번개 바로 아래 땅을 비추는 빛. 없으면 빛 없이 그린다.
+    public Material boltLightMaterial;
+    public Material boltLightOverheatMaterial;
+    // boltZigzagMaterial 아래 땅 빛(평소·과열 같이 쓴다). 땅 밝기가 스테이지마다 달라 따로 둔다. 순서는 2, 3, 4스테이지.
+    public Material[] boltZigzagLightMaterials;
+    // 번개에서 튀는 불꽃·전기 알갱이(NGPlusRobotBoltSparks 프리팹)와 색별 재질. 없으면 파티클 없이 그린다.
+    public NGPlusRobotBoltSparks boltSparksPrefab;
+    public Material boltSparkMaterial;
+    public Material boltSparkOverheatMaterial;
+    // 번개가 나무를 뚫고 나간 쪽으로 퍼지는 빛알(NGPlusRobotPierceBurst 프리팹)과 색별 재질. 없으면 빛알 없이 그린다.
+    public NGPlusRobotPierceBurst pierceBurstPrefab;
+    public Material pierceDustMaterial;
+    public Material pierceDustOverheatMaterial;
     public Material pulseMaterial;
     public Material pulseOverheatMaterial;
 

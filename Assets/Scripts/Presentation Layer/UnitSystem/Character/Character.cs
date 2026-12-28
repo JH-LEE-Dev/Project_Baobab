@@ -1569,7 +1569,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
     }
 
     // ── 새 게임+ 부메랑+ ──
-    // 감지 없이 statComponent.boomerangPlusCount개를 같은 간격 각도로 한꺼번에 띄워 캐릭터 둘레를 나선으로 돌린다.
+    // 감지 없이 statComponent.boomerangPlusCount개를 같은 간격 각도로 캐릭터 둘레 궤도 위에 한꺼번에 띄워 돌린다.
     // 모두 돌아오면 부메랑 쿨타임(과열이면 과열 배율)을 기다렸다가 다시 띄운다. 스탯(피해·범위·공격속도·치명타·과열)은 일반 부메랑과 같다.
     // 일시정지·회수·강제 정리는 activeBoomerangs 목록을 함께 써서 일반 부메랑과 똑같이 따른다(TargetTree는 null).
     private int orbitBoomerangActiveCount;
@@ -1603,11 +1603,12 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         float secondsPerTurn = NGPlusBoomerangOrbit.GetSecondsPerTurn(statComponent);
         float turns = NGPlusBoomerangOrbit.GetTurns(statComponent, secondsPerTurn);
 
+        // 몇 개가 떠도 시작음·회전음은 첫 번째 하나만 낸다(모두 함께 떴다가 함께 회수되므로 소리도 끝까지 이어진다).
         for (int i = 0; i < _count; i++)
         {
             Boomerang b = boomerangCreator.ThrowOrbitBoomerang(transform, orbitBoomerangPhase + step * i,
                 NGPlusTuning.BoomerangOrbitRadius, turns, secondsPerTurn,
-                onOrbitBoomerangFinishedHandler, bIsOverheat, overheatComponent);
+                onOrbitBoomerangFinishedHandler, bIsOverheat, overheatComponent, orbitBoomerangActiveCount == 0);
             if (b == null) continue;
 
             b.TargetTree = null;
