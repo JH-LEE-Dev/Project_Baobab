@@ -1569,7 +1569,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
     }
 
     // ── 새 게임+ 부메랑+ ──
-    // 감지 없이 statComponent.boomerangPlusCount개를 같은 간격 각도로 한꺼번에 띄워 캐릭터 둘레를 나선으로 돌린다.
+    // 감지 없이 statComponent.boomerangPlusCount개를 같은 간격 각도로 캐릭터 둘레 궤도 위에 한꺼번에 띄워 돌린다.
     // 모두 돌아오면 부메랑 쿨타임(과열이면 과열 배율)을 기다렸다가 다시 띄운다. 스탯(피해·범위·공격속도·치명타·과열)은 일반 부메랑과 같다.
     // 일시정지·회수·강제 정리는 activeBoomerangs 목록을 함께 써서 일반 부메랑과 똑같이 따른다(TargetTree는 null).
     private int orbitBoomerangActiveCount;

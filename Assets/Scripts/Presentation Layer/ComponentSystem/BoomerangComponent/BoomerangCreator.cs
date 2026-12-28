@@ -68,7 +68,7 @@ public class BoomerangCreator : MonoBehaviour, IBoomerangCreator
         return boomerang;
     }
 
-    /// <summary>새 게임+ 부메랑+(나선 궤도). 스탯·과열 처리는 일반 부메랑과 같다(PrepareBoomerang). _bPlaySound: 이 부메랑이 시작음·회전음을 낼지.</summary>
+    /// <summary>새 게임+ 부메랑+(궤도). 스탯·과열 처리는 일반 부메랑과 같다(PrepareBoomerang). _bPlaySound: 이 부메랑이 시작음·회전음을 낼지.</summary>
     public Boomerang ThrowOrbitBoomerang(Transform _center, float _startAngle, float _radius, float _turns, float _secondsPerTurn, Action<Boomerang> _onFinished, bool _bIsOverheat, IOverheatComponent _overheatSource, bool _bPlaySound)
     {
         if (null == _center) return null;

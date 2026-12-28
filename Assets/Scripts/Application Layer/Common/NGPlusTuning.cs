@@ -81,14 +81,14 @@ public static class NGPlusTuning
     // 폭발 소리(전용 소형 폭발음 ShockWaveSmallExplosion_00/01을 조금 작게. DB 기본 음량은 예전 포자 폭발음과 같은 0.13).
     public const float ExplosionSoundVolume = 0.55f;
 
-    // ── 부메랑+ (나선 궤도) ──
-    // 캐릭터 몸에서 나와 나선으로 반지름까지 퍼지고, 돌다가, 다시 몸으로 들어온다(합계 바퀴 수).
+    // ── 부메랑+ (궤도) ──
+    // 캐릭터 둘레의 궤도 위에서 커지며 나타나 돌다가, 궤도 위에서 작아지며 사라진다(합계 바퀴 수).
     public const float BoomerangOrbitRadius = 2f; // 가로 반지름(세로는 등각 0.5배). 임시 값
     public const float BoomerangOrbitTurns = 1.5f;
     public const float BoomerangOrbitSecondsPerTurn = 3f;
-    // 바퀴 진행(0~turns) 중 나갈 때·들어올 때 반지름이 변하는 구간.
-    public const float BoomerangOrbitOutTurns = 0.5f;
-    public const float BoomerangOrbitInTurns = 0.25f;
+    // 크기가 0에서 다 커지기까지, 다시 0으로 작아지기까지의 시간(초). 지속 시간 안에 들어간다. 그림만 바뀌고 판정 범위는 그대로다.
+    public const float BoomerangOrbitAppearTime = 0.4f;
+    public const float BoomerangOrbitVanishTime = 0.4f;
     // 텔레포트하면 부메랑은 있던 자리에 남았다가 궤도로 날아온다. 그때 따라잡는 데 드는 시간(SmoothDamp 기준, 실제로는 약 3배에 거의 다 온다).
     public const float BoomerangOrbitCatchUpTime = 0.2f;
 

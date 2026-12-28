@@ -4,9 +4,9 @@ using UnityEngine;
 /// <summary>
 /// 새 게임+ 부메랑+ 궤도 값 계산. 일반 모드는 부르지 않는다(Character.LaunchOrbitBoomerangs, Boomerang.UpdateOrbit에서만 쓴다).
 ///
-/// 지속 시간(몸에서 나와 다시 몸으로 들어가기까지의 시간)과 회전 속도는 서로 따로 논다.
+/// 지속 시간(궤도 위에 나타나기 시작해 다 사라지기까지의 시간)과 회전 속도는 서로 따로 논다.
 /// 회전 속도가 오르면 한 바퀴가 빨라지고, 지속 시간은 그대로라 그 시간 동안 더 많이 돈다.
-/// 상시 회전이면 바퀴 수가 무한이라 처음 한 번 나온 뒤 들어가지 않는다.
+/// 상시 회전이면 바퀴 수가 무한이라 처음 한 번 나타난 뒤 사라지지 않는다.
 /// </summary>
 public static class NGPlusBoomerangOrbit
 {
@@ -25,24 +25,44 @@ public static class NGPlusBoomerangOrbit
     }
 
     /// <summary>
-    /// 상시 회전(바퀴 수 무한)은 퍼지는 구간이 끝난 뒤 한 바퀴씩 시간을 되감아 값이 끝없이 커지지 않게 한다(위치는 같다).
+    /// 상시 회전(바퀴 수 무한)은 커지는 구간이 끝난 뒤 한 바퀴씩 시간을 되감아 값이 끝없이 커지지 않게 한다(위치는 같다).
     /// 바퀴 수가 유한하면 그대로 돌려준다.
     /// </summary>
     public static float WrapInfiniteTimer(float _orbitTimer, float _orbitTurns, float _secondsPerTurn)
     {
         if (false == float.IsPositiveInfinity(_orbitTurns) || _secondsPerTurn <= 0f) return _orbitTimer;
 
-        float wrapAt = (NGPlusTuning.BoomerangOrbitOutTurns + 1f) * _secondsPerTurn;
+        float wrapAt = NGPlusTuning.BoomerangOrbitAppearTime + _secondsPerTurn;
         while (_orbitTimer >= wrapAt)
         {
             _orbitTimer -= _secondsPerTurn;
         }
         return _orbitTimer;
     }
+
+    /// <summary>그림 크기 배율. 나타날 때 0 → 1, 사라질 때 1 → 0. 지속 시간이 아주 짧으면 절반씩 나눠 쓴다.</summary>
+    public static float GetScale(float _orbitTimer, float _duration)
+    {
+        float appearTime = Mathf.Min(NGPlusTuning.BoomerangOrbitAppearTime, _duration * 0.5f);
+        float vanishTime = Mathf.Min(NGPlusTuning.BoomerangOrbitVanishTime, _duration * 0.5f);
+        return SmoothStep01(_orbitTimer / appearTime) * SmoothStep01((_duration - _orbitTimer) / vanishTime);
+    }
+
+    /// <summary>작아지기 시작하는 시각. 상시 회전이면 무한이다.</summary>
+    public static float GetVanishStartTime(float _duration)
+    {
+        return _duration - Mathf.Min(NGPlusTuning.BoomerangOrbitVanishTime, _duration * 0.5f);
+    }
+
+    private static float SmoothStep01(float _t)
+    {
+        _t = Mathf.Clamp01(_t);
+        return _t * _t * (3f - 2f * _t);
+    }
 }
 
 /// <summary>
-/// 부메랑+ 타격 판정. 부메랑 하나에 하나씩 붙고(Boomerang.LaunchOrbit에서 처음 만들어 재사용), 나선 궤도 단계에서만 매 프레임 불린다.
+/// 부메랑+ 타격 판정. 부메랑 하나에 하나씩 붙고(Boomerang.LaunchOrbit에서 처음 만들어 재사용), 궤도 단계에서만 매 프레임 불린다.
 ///
 /// 일반 부메랑처럼 공격 주기(damageInterval)마다 범위 안을 다시 때리지 않고, 부메랑 판정이 나무에 닿는 순간 한 번만 때린다.
 /// 그 나무에서 판정이 벗어나기 전까지는 다시 때리지 않는다(벗어났다가 다시 닿으면 또 한 번). 그래서 공격 속도 스탯은 쓰지 않는다.
