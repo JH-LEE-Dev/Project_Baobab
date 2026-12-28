@@ -55,7 +55,6 @@ Shader "Custom/VFX/NGPlusRobotBoltLight"
         CBUFFER_END
 
         #include "../Include/NGPlusPixelFx.hlsl"
-        #include "../Include/NGPlusRobotBoltPath.hlsl"
 
         static const float TRAIL_LIFE = 0.48;   // 줄기 아래 빛이 꺼지는 시간
         static const float TRAIL_RADIUS = 30.0; // 땅 위 픽셀

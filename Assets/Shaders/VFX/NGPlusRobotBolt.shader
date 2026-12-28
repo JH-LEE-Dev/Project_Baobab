@@ -3,7 +3,7 @@ Shader "Custom/VFX/NGPlusRobotBolt"
     // 새 게임+ 벌목 로봇+ 관통 투사체 "번개 창". 창촉이 꿰뚫고 간 자리에 거친 번개가 남아 지직거리다 알갱이로 부스러진다.
     // 1) 총구 섬광: 앞으로 찢어지는 들쭉날쭉한 불꽃 다섯 줄기 + 흰 심지
     // 2) 창촉: 뾰족한 흰 끝. 겉면이 뜯겨 나가고 양옆으로 짧은 미늘 불꽃이 흩날린다.
-    // 3) 줄기: 땅 위 옆 위치와 높이를 따로 가진 입체 경로(NGPlusRobotBoltPath)를 화면에 비춘다. 보는 쪽으로 나온 마디는 굵고 뜨겁다.
+    // 3) 줄기: 땅 위 옆 위치와 높이를 따로 가진 입체 경로(NGPlusPixelFx의 NGPlusBoltPath)를 화면에 비춘다. 보는 쪽으로 나온 마디는 굵고 뜨겁다.
     //    자리마다 식는 속도가 다르고, 전류가 창을 뒤쫓아 달리며 지나는 자리를 다시 달군다.
     //    꼬리는 떨림이 잦아들며 가는 실이 됐다가, 1픽셀 알갱이로 부스러져 조금씩 흩어지며 하나둘 꺼진다.
     // 4) 잔가닥: 줄기 앞으로 넘어왔다 뒤로 넘어가는 1픽셀 전기  5) 가지: 갈라져 가늘어지고 곁가지가 한 번 더 난다.
@@ -65,7 +65,6 @@ Shader "Custom/VFX/NGPlusRobotBolt"
         CBUFFER_END
 
         #include "../Include/NGPlusPixelFx.hlsl"
-        #include "../Include/NGPlusRobotBoltPath.hlsl"
 
         static const float LIFE = 0.52;         // 줄기 한 점이 완전히 꺼지는 시간(_FadeTime과 같게. 더 길면 끝이 툭 끊긴다)
         static const float COOL_TIME = 0.23;    // 줄기가 다 식어 가늘어지는 시간

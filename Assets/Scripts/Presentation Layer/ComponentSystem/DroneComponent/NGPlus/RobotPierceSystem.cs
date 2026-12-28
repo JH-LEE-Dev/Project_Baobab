@@ -287,7 +287,11 @@ public class RobotPierceSystem : MonoBehaviour
         if (null != boltSparksOverheat) boltSparksOverheat.Clear();
         if (null != pierceBurst) pierceBurst.Clear();
         if (null != pierceBurstOverheat) pierceBurstOverheat.Clear();
-        if (DungeonSceneName != _to.name) bZigzagBolt = false; // 숲을 떠나면 초기 값으로(숲에서 숲으로 바로 가면 Prepare가 다시 정한다)
+        if (DungeonSceneName != _to.name) // 숲을 떠나면 초기 값으로(숲에서 숲으로 바로 가면 Prepare가 다시 정한다)
+        {
+            bZigzagBolt = false;
+            zigzagLight = null;
+        }
     }
 
     private void Update()
