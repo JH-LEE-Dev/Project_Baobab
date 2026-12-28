@@ -83,3 +83,4 @@ MonoBehaviour:
   axeDanceFxMaterial: {fileID: 2100000, guid: 80ae4ef45857ef5419da39f462140916, type: 2}
   axeDanceSpinMaterial: {fileID: 2100000, guid: 54c0a9404753baa4aa736829e49ca5d6, type: 2}
   axeDanceLightMaterial: {fileID: 2100000, guid: e6f22205e52a974419035eff13aead11, type: 2}
+  axeDanceEmberMaterial: {fileID: 2100000, guid: ef58058fce784f7439add7f1cd6563ac, type: 2}

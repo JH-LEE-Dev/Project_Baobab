@@ -44,17 +44,17 @@ MonoBehaviour:
     spRegen: 100
     regenStrategy: {fileID: 11400000, guid: 9e46b28f810a621459f0a36efd75105e, type: 2}
   - treeType: 7
-    hp: 1800
+    hp: 3200
     sp: 0
     spRegen: 0
     regenStrategy: {fileID: 0}
   - treeType: 8
-    hp: 5500
+    hp: 10000
     sp: 0
     spRegen: 0
     regenStrategy: {fileID: 0}
   - treeType: 9
-    hp: 20000
+    hp: 40000
     sp: 0
     spRegen: 0
     regenStrategy: {fileID: 0}

@@ -9816,6 +9816,30 @@
             "vi": "",
             "enumType": "SkillCommandType",
             "enumValue": "BoomerangPlusOrbitSpeed"
+        },
+        {
+            "id": 9228,
+            "key": "AbilityDescription_DronePlusDetectionRange",
+            "kr": "<COLOR=7EEDBE,EDD87E><Wave>벌목 로봇</Wave></COLOR>의 <COLOR=fca311>공격 감지 범위</COLOR>가\n<COLOR=54D86A>{0}%</COLOR> 증가합니다.",
+            "en": "Increases <COLOR=7EEDBE,EDD87E><Wave>Logging Bot</Wave></COLOR>\n<COLOR=fca311>attack detection range</COLOR> by <COLOR=54D86A>{0}%</COLOR>.",
+            "zhHans": "",
+            "zhHant": "",
+            "ja": "",
+            "de": "",
+            "fr": "",
+            "pt": "",
+            "es": "",
+            "ru": "",
+            "pl": "",
+            "tr": "",
+            "esLatam": "",
+            "it": "",
+            "uk": "",
+            "cs": "",
+            "ind": "",
+            "vi": "",
+            "enumType": "",
+            "enumValue": ""
         }
     ]
 }
