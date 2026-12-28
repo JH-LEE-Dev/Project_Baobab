@@ -4,7 +4,7 @@ Shader "Custom/VFX/NGPlusAxeDanceFx"
     // 칸은 월드 32PPU 격자에 고정한다. 색은 뜨거운 순서로 네 가지(심지·밝은 불·몸통·가장자리)를 딱 끊어 불투명하게 찍고, 심지 칸만 블룸 문턱을 넘는다.
     // 색 이름은 예전 불꽃색(흰·노랑·주황·빨강)에서 왔고 지금 값은 진홍 불이다. 점으로 찍는 이펙트(VFX_NGPlusAxeDance)와 알갱이(NGPlusAxeDanceEmber)도 이 재질의 색을 읽는다.
     // d3.x = 모양: 0 초승달(굴러 베기), 3 날이 쓸고 간 면, 4 나무를 도는 초승달(회전 베기),
-    //              5 잔상 띠, 6 감아 치기 초승달, 7 감아 치기의 바닥 비침, 8 벤 자리의 틈
+    //              5 잔상 띠, 6 감아 치기 초승달, 8 벤 자리의 틈
     // 감아 치기와 틈은 시안과 같은 화면 칸(y 아래) 좌표를 받는다.
     Properties
     {
@@ -288,18 +288,6 @@ Shader "Custom/VFX/NGPlusAxeDanceFx"
             return Level(color - 1);
         }
 
-        // 감아 치기를 바로 아래 바닥에 비춘 빛. d3 = 7, (높이 + 1000) * 4 + 눕힌 쪽 + 1, 벤 자리
-        half4 GroundLight(float2 cell, float4 d0, float4 d1, float4 d2, float4 d3)
-        {
-            float code = round(d3.y);
-            float shear = fmod(code, 4.0) - 1.0;
-            float height = floor(code / 4.0) - 1000.0;
-            float2 source = float2(cell.x, floor(cell.y - height + 0.42 * shear * (cell.x - d3.z) + 0.5));
-            if (WrapColor(source, d0, d1, d2) == 0) discard;
-            // 시안은 화면색에서 13% 섞는다. 선형 공간에서는 같은 밝기가 7%다
-            return half4(_ColorYellow.rgb, 0.07h);
-        }
-
         // 벤 길대로 나무에 벌어지는 틈. d0 = 원 가운데, 반지름, 장 / d1 = 두 축 / d2 = 길이, 두께, 닫힘, 시작 각도
         half4 Gap(float2 cell, float4 d0, float4 d1, float4 d2)
         {
@@ -356,7 +344,6 @@ Shader "Custom/VFX/NGPlusAxeDanceFx"
                 // 화면 칸(y 아래)의 왼쪽 위 정수 좌표
                 float2 screen = floor(float2(px.x, -px.y));
                 if (shape == 6) return Wrap(screen, input.d0, input.d1, input.d2, input.d3);
-                if (shape == 7) return GroundLight(screen, input.d0, input.d1, input.d2, input.d3);
                 return Gap(screen, input.d0, input.d1, input.d2);
             }
 
