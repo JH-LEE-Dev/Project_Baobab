@@ -14,7 +14,7 @@ public static class NGPlusTuning
     public const float AxeBaseDamage = 1f;
     public const float ShockWaveBaseDamage = 2f; // 충격파+와 소형 폭발
     public const float BoomerangBaseDamage = 30f; // 부메랑+
-    public const float DroneBaseDamage = 10f; // 벌목 로봇+의 관통과 감전 파동
+    public const float DroneBaseDamage = 100f; // 벌목 로봇+의 관통과 감전 파동
 
     // ── 무기 공통 시작 값 (본편에서 복사 - Character 프리팹의 StatComponent) ──
     // 특성은 이 값 위에 쌓인다. 넣는 곳은 NGPlusSharedValues.ApplyWeaponStats이다.
@@ -31,7 +31,7 @@ public static class NGPlusTuning
     public const float BoomerangCooldown = 5f; // 부메랑+가 모두 돌아온 뒤 다시 나오기까지(초)
     public const float DroneAttackRange = 3f;
     public const float DroneActiveDuration = 3f;
-    public const float DroneDamageInterval = 1f;
+    public const float DroneDamageInterval = 2f; // 벌목 로봇+ 기본 공격 간격(초)
 
     // ── 도끼 평타 판정 (본편에서 복사 - Character 프리팹의 AttackComponent) ──
     public const float AxeEllipseRadius = 1.25f; // 타원 판정 반지름
