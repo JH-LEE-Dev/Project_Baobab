@@ -1558,17 +1558,11 @@
             "descriptionLocId": 9206,
             "levelBadge": "III",
             "requiredPrestigeLevel": 0,
-            "gridX": -8,
+            "gridX": -6,
             "gridY": 9,
             "parents": [
                 {
                     "skillType": "ShockWavePlusDamage2",
-                    "usePivot": false,
-                    "pivotX": 0,
-                    "pivotY": 0
-                },
-                {
-                    "skillType": "ShockWavePlusExplosionDensity",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -1605,34 +1599,10 @@
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
             "gridX": -10,
-            "gridY": -15,
+            "gridY": -9,
             "parents": [
                 {
                     "skillType": "StarMarkDamage2",
-                    "usePivot": false,
-                    "pivotX": 0,
-                    "pivotY": 0
-                },
-                {
-                    "skillType": "BarrierPenetration1",
-                    "usePivot": false,
-                    "pivotX": 0,
-                    "pivotY": 0
-                },
-                {
-                    "skillType": "ManifestationBrand1",
-                    "usePivot": false,
-                    "pivotX": 0,
-                    "pivotY": 0
-                },
-                {
-                    "skillType": "ConstellationDamage2",
-                    "usePivot": false,
-                    "pivotX": 0,
-                    "pivotY": 0
-                },
-                {
-                    "skillType": "StarPathSpeedBoost2",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -1645,8 +1615,8 @@
             "descriptionLocId": 0,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
-            "gridX": -12,
-            "gridY": -11,
+            "gridX": -8,
+            "gridY": -13,
             "parents": [
                 {
                     "skillType": "BarrierPenetration1",
@@ -1662,9 +1632,15 @@
             "descriptionLocId": 0,
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
-            "gridX": -6,
-            "gridY": -17,
+            "gridX": -8,
+            "gridY": -15,
             "parents": [
+                {
+                    "skillType": "ConstellationDamage2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
                 {
                     "skillType": "ManifestationBrand1",
                     "usePivot": false,
@@ -1679,17 +1655,17 @@
             "descriptionLocId": 0,
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
-            "gridX": -12,
-            "gridY": -17,
+            "gridX": -10,
+            "gridY": -15,
             "parents": [
                 {
-                    "skillType": "StarMarkDamage3",
+                    "skillType": "BarrierPenetration2",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
                 },
                 {
-                    "skillType": "BarrierPenetration2",
+                    "skillType": "StarPathSpeedBoost2",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -1895,8 +1871,8 @@
             "descriptionLocId": 0,
             "levelBadge": "II",
             "requiredPrestigeLevel": 0,
-            "gridX": -6,
-            "gridY": -11,
+            "gridX": -8,
+            "gridY": -9,
             "parents": [
                 {
                     "skillType": "StarMarkDamage1",
@@ -1928,12 +1904,12 @@
             "nameLocId": 269,
             "descriptionLocId": 0,
             "levelBadge": "I",
-            "requiredPrestigeLevel": 0,
-            "gridX": -8,
-            "gridY": -11,
+            "requiredPrestigeLevel": 6,
+            "gridX": -4,
+            "gridY": -9,
             "parents": [
                 {
-                    "skillType": "StarPathSpeedBoost1",
+                    "skillType": "ShieldExplosionDamage1",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -1947,10 +1923,16 @@
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
             "gridX": -10,
-            "gridY": -9,
+            "gridY": -13,
             "parents": [
                 {
                     "skillType": "StarPathSpeedBoost1",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                },
+                {
+                    "skillType": "StarMarkDamage3",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -2706,7 +2688,7 @@
             "descriptionLocId": 9209,
             "levelBadge": "None",
             "requiredPrestigeLevel": 0,
-            "gridX": -10,
+            "gridX": -8,
             "gridY": 11,
             "parents": [
                 {
@@ -3540,12 +3522,12 @@
             "nameLocId": 249,
             "descriptionLocId": 0,
             "levelBadge": "I",
-            "requiredPrestigeLevel": 6,
-            "gridX": -4,
+            "requiredPrestigeLevel": 0,
+            "gridX": -6,
             "gridY": -9,
             "parents": [
                 {
-                    "skillType": "ShieldExplosionDamage1",
+                    "skillType": "BarrierPenetration1",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -3559,10 +3541,10 @@
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
             "gridX": -4,
-            "gridY": -11,
+            "gridY": -13,
             "parents": [
                 {
-                    "skillType": "StarMarkDamage1",
+                    "skillType": "BarrierPenetration1",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -3575,8 +3557,8 @@
             "descriptionLocId": 0,
             "levelBadge": "I",
             "requiredPrestigeLevel": 0,
-            "gridX": -6,
-            "gridY": -9,
+            "gridX": -8,
+            "gridY": -11,
             "parents": [
                 {
                     "skillType": "StarMarkDamage1",
