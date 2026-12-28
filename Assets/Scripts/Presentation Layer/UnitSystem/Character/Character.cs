@@ -1603,11 +1603,12 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
         float secondsPerTurn = NGPlusBoomerangOrbit.GetSecondsPerTurn(statComponent);
         float turns = NGPlusBoomerangOrbit.GetTurns(statComponent, secondsPerTurn);
 
+        // 몇 개가 떠도 시작음·회전음은 첫 번째 하나만 낸다(모두 함께 떴다가 함께 회수되므로 소리도 끝까지 이어진다).
         for (int i = 0; i < _count; i++)
         {
             Boomerang b = boomerangCreator.ThrowOrbitBoomerang(transform, orbitBoomerangPhase + step * i,
                 NGPlusTuning.BoomerangOrbitRadius, turns, secondsPerTurn,
-                onOrbitBoomerangFinishedHandler, bIsOverheat, overheatComponent);
+                onOrbitBoomerangFinishedHandler, bIsOverheat, overheatComponent, orbitBoomerangActiveCount == 0);
             if (b == null) continue;
 
             b.TargetTree = null;

@@ -105,6 +105,7 @@ public class Boomerang : MonoBehaviour
     private float orbitTimer;
     private NGPlusBoomerangTeleportFollow ngPlusTeleportFollow; // 텔레포트 뒤 있던 자리에서 날아와 궤도를 되찾기. 부메랑+에서만 쓴다
     private NGPlusBoomerangContact ngPlusContact; // 닿는 순간 1회 타격 판정. LaunchOrbit에서만 만든다(일반 모드는 늘 null)
+    private bool bNGPlusSilentLaunch; // 이번 발사에서 소리를 내지 않는다. LaunchOrbit이 Launch를 부르는 동안에만 켜진다(일반 모드는 늘 false)
 
     // 발사자(Character)가 기록해 두는 추적 문맥. 완료 콜백(Action<Boomerang>)에서 클로저 없이 읽는다.
     public ITreeObj TargetTree { get; set; }
@@ -336,6 +337,9 @@ public class Boomerang : MonoBehaviour
             heatTrail.Begin();
         }
 
+        // 새 게임+ 부메랑+는 여러 개가 함께 떠도 소리는 첫 번째 하나만 낸다(LaunchOrbit). 이 아래에는 소리 재생만 둔다.
+        if (NewGamePlusMode.IsActive && bNGPlusSilentLaunch) return;
+
         Sound.Play(SoundID.SpinStart, _origin);
         StopSpinLoop(); // 풀 재사용 시 이전 비행의 루프가 남아 있지 않도록
         spinLoopHandle = Sound.PlayTracked(SoundID.SpinLoop, _origin);
@@ -345,10 +349,13 @@ public class Boomerang : MonoBehaviour
     /// 새 게임+ 부메랑+. 캐릭터(_center) 몸에서 나와 나선으로 반지름까지 퍼진 뒤 둘레를 돌고, 다시 몸으로 들어온다.
     /// 감지 없이 늘 돈다. 중심은 매 프레임 다시 읽어 캐릭터에 지연 없이 붙어 다닌다.
     /// 기존 Launch를 그대로 거쳐 발사 처리(소리·그림·판정 초기화)를 같게 한 뒤 단계만 Orbit으로 바꾼다.
+    /// _bPlaySound가 false면 시작음·회전음을 내지 않는다(함께 뜬 부메랑 중 하나만 소리를 낸다).
     /// </summary>
-    public void LaunchOrbit(Transform _center, float _startAngle, float _radius, float _turns, float _secondsPerTurn, Action<Boomerang> _onFinished)
+    public void LaunchOrbit(Transform _center, float _startAngle, float _radius, float _turns, float _secondsPerTurn, Action<Boomerang> _onFinished, bool _bPlaySound)
     {
+        bNGPlusSilentLaunch = false == _bPlaySound;
         Launch(_center.position, Vector3.right, 0.1f, _center, (Action)null);
+        bNGPlusSilentLaunch = false;
         onFinishedWithSelf = _onFinished;
 
         orbitCenter = _center;
