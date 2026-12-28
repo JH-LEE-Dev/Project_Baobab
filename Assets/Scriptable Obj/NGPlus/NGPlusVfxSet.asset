@@ -31,6 +31,20 @@ MonoBehaviour:
   quadSprite: {fileID: 21300000, guid: 3b4f4e3ad70ae334185294084eb66b40, type: 3}
   boltMaterial: {fileID: 2100000, guid: 1e66d2a096da0394b944ff035270bc53, type: 2}
   boltOverheatMaterial: {fileID: 2100000, guid: dbd83cd7bfb0a22408f44f23fb9bf9da, type: 2}
+  boltZigzagMaterial: {fileID: 2100000, guid: 0a60933e2c9449146b4dc07e0e51c760, type: 2}
+  boltZigzagOverheatMaterial: {fileID: 2100000, guid: e111c9702b3241442a4d892922855f92, type: 2}
+  boltLightMaterial: {fileID: 2100000, guid: f15a1e7aefe307342a20868b4daf4138, type: 2}
+  boltLightOverheatMaterial: {fileID: 2100000, guid: 2e0c0be29f907e14ca7e17305658ecf0, type: 2}
+  boltZigzagLightMaterials:
+  - {fileID: 2100000, guid: 455ebdc8a03312a4d9cb39075fc1894d, type: 2}
+  - {fileID: 2100000, guid: 25fa146b70153d54886469fe77732e50, type: 2}
+  - {fileID: 2100000, guid: 91a4cf06462a13942b97b4fd5e7a87de, type: 2}
+  boltSparksPrefab: {fileID: 5278041407350148468, guid: d3e46040abfd5a34cb1446aafa29d4f7, type: 3}
+  boltSparkMaterial: {fileID: 2100000, guid: 19b86681ec1b2e04b9fd7a96256d8c65, type: 2}
+  boltSparkOverheatMaterial: {fileID: 2100000, guid: c0898b49592118848b589a0e6874b2b8, type: 2}
+  pierceBurstPrefab: {fileID: 1271559747977803740, guid: af496346dd49ae44e9663390f5360fe6, type: 3}
+  pierceDustMaterial: {fileID: 2100000, guid: db217236f8d9f1d4c8cd52d1da1bc6f1, type: 2}
+  pierceDustOverheatMaterial: {fileID: 2100000, guid: 494eb502093b53e42a52184f0a3f561c, type: 2}
   pulseMaterial: {fileID: 2100000, guid: 2d2613db313cf6d4ca67f90261955113, type: 2}
   pulseOverheatMaterial: {fileID: 2100000, guid: 8d8e19eac67a7e8488ff3bc8742edccb, type: 2}
   lumiTracerMaterial: {fileID: 2100000, guid: d5e47c2ff4d62704582d93f013eb0f8c, type: 2}

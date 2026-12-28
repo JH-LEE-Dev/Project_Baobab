@@ -969,6 +969,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         currentForestType = _forestType;
         bLostAndFoundBoxSpawnedThisRun = false;
         lostAndFoundBoxWideGreenTreeKillCount = 0;
+        // [새 게임+] 벌목 로봇+ 번개 모양은 숲마다 다르다.
+        if (NewGamePlusMode.IsActive) RobotPierceSystem.Prepare(ngPlusVfx, currentMapType);
 
         bSporePotionSpawnedThisRun = false;
         sporePotionFluffyTreeKillCount = 0;

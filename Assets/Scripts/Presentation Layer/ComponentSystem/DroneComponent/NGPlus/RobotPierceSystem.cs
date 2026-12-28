@@ -15,7 +15,13 @@ using UnityEngine.SceneManagement;
 ///
 /// [그림자] 날아가는 탄두 아래 땅에 탄두 방향으로 길쭉한 작은 타원 그림자(NGPlusLumiShadow 재질)가 진다.
 /// 높이는 총구 높이(드론 그림자 위)에서 주 타겟 윗점 높이(밑동 위)로 겨눈 거리 비율만큼 바뀌고, 그 뒤로는 윗점 높이로 곧게 난다.
-/// 드론 그림자가 보일 때만 그 정렬 층에 그리고, 탄두가 화면 끝에 닿으면 사라진다. 빛인 레일·나선·불꽃에는 그림자가 없다.
+/// 드론 그림자가 보일 때만 그 정렬 층에 그리고, 탄두가 화면 끝에 닿으면 사라진다. 빛인 번개 줄기에는 그림자가 없다.
+///
+/// [땅을 비추는 빛] 번개가 지나는 바로 아래 땅(경로 평균 높이만큼 아래)을 바닥 층에서 밝힌다(NGPlusRobotBoltLight 재질). 나무 밑에 깔려 번개가 떠 있는 높이가 보인다.
+///
+/// [불꽃] 탄두가 지나는 자리에서 불꽃이 튀어 아래 땅으로 떨어지고 전기 알갱이가 잠깐 남는다(NGPlusRobotBoltSparks 파티클).
+///
+/// [관통 빛알] 번개가 나무를 꿰뚫을 때마다 뚫고 나간 쪽으로 동그란 빛알 몇 개가 퍼진다(NGPlusRobotPierceBurst 파티클). 파동에만 맞은 나무에서는 나오지 않는다.
 ///
 /// [성능] 맞을 나무 목록은 발사 순간 한 번만 만든다(선분이 지나가는 충돌 칸만 훑음). 투사체가 날아가는 동안에는 지나간 나무만 차례로 친다.
 /// 발사·연출 오브젝트는 풀로 돌려 써서 매 프레임 할당이 없고, 연출은 이 한 곳의 Update가 전부 돌린다.
@@ -60,6 +66,9 @@ public class RobotPierceSystem : MonoBehaviour
         public float seed;
         public ShotParams p;
         public SpriteRenderer bolt;
+        public SpriteRenderer light;    // 아래 땅을 비추는 빛(재질이 없으면 null)
+        public NGPlusRobotBoltSparks sparks; // 이 발의 색에 맞는 파티클(프리팹이 없으면 null)
+        public float sparkHead;         // 파티클을 흩뿌린 데까지의 진행 거리
         // 탄두 그림자(그림자 재질이 없거나 드론 그림자가 안 보이면 null)
         public SpriteRenderer shadow;
         public float launchAltitude;    // 총구의 땅 위 높이(월드)
@@ -76,9 +85,14 @@ public class RobotPierceSystem : MonoBehaviour
         public float seed;
     }
 
-    private const float BoltWidth = 0.76f;          // 투사체 그림 폭(월드) - 양옆으로 흘리는 불꽃(최대 약 12픽셀)까지 덮는다
-    private const float BoltFadeDuration = 0.16f;   // 화면 끝에 닿은 뒤 꼬리·궤적이 사라지는 시간(셰이더 _FadeTime과 같게)
+    private const float BoltWidth = 2.2f;           // 투사체 그림 폭(월드) - 땅으로 내리꽂히는 전기(한쪽 최대 약 34픽셀)까지 덮는다
+    private const float BoltFadeDuration = 0.52f;   // 화면 끝에 닿은 뒤 번개 줄기가 사라지는 시간(셰이더 _FadeTime과 같게)
+    private const float BoltLightWidth = 3.4f;      // 땅 빛 쿼드 폭(월드) - 가장 큰 웅덩이(반지름 52픽셀)를 덮는다
+    private const float BoltLightPad = 1.5f;        // 땅 빛 쿼드를 양 끝에서 더 늘리는 길이(월드, 셰이더 _PadPx = 이 값 x 32)
+    private const int BoltLightSortingOrder = -1;   // 바닥 층에서 감전 파동 밑
     private const int BoltSortingOrder = 30000;     // FlyingItem 층 맨 위(나무 위로 날아간다)
+    private const int BoltSparkSortingOrder = 30001; // 불꽃은 번개 위에 튄다
+    private const int PierceBurstSortingOrder = 30002; // 관통 빛알은 번개와 불꽃 위
     private const float TreeTopFallback = 0.75f;    // 나무 윗점(topRoot)이 없을 때 밑동에서 위로
     private const float TreeQueryHeight = 1.25f;    // 후보 찾기 여유: 윗점(밑동 위 0.75)까지 닿는 나무가 빠지지 않게 나무 높이 + 여유
     private const float PulseDuration = 0.36f;      // 셰이더 _Duration과 같게
@@ -89,11 +103,12 @@ public class RobotPierceSystem : MonoBehaviour
     private const float MinPulseSoundInterval = 0.05f;
     private const float PulseSoundVolume = 0.45f;
     // 탄두 그림자 타원 반지름(픽셀). 진행 방향 4.4, 옆 1.25 - 가로로 날 때 9 x 3(..XXXXX.. / XXXXXXXXX / ..XXXXX..)이 된다.
-    // 탄두(앞 끝 ~ 9픽셀 뒤, 가운데 3픽셀 두께)와 같은 길쭉한 꼴. 중심은 탄두 앞 끝에서 BoltShadowBehindPx 뒤.
+    // 탄두처럼 길쭉한 꼴. 중심은 탄두 앞 끝에서 BoltShadowBehindPx 뒤.
     private const float BoltShadowRadiusAlong = 4.4f;
     private const float BoltShadowRadiusAcross = 1.25f;
     private const float BoltShadowBehindPx = 4f;
     private const string BoltSortingLayer = "FlyingItem";
+    private const string DungeonSceneName = "DungeonScene";
     private const string PulseSortingLayer = "ShockWave"; // 충격파와 같은 바닥 층(나무 밑)
 
     private static RobotPierceSystem instance;
@@ -104,7 +119,14 @@ public class RobotPierceSystem : MonoBehaviour
     private readonly List<Shot> shots = new List<Shot>(8);
     private readonly Stack<Shot> freeShots = new Stack<Shot>(8);
     private readonly Stack<SpriteRenderer> freeBolts = new Stack<SpriteRenderer>(8);
+    private readonly Stack<SpriteRenderer> freeBoltLights = new Stack<SpriteRenderer>(8);
     private readonly Stack<SpriteRenderer> freeBoltShadows = new Stack<SpriteRenderer>(8);
+    private NGPlusRobotBoltSparks boltSparks;
+    private NGPlusRobotBoltSparks boltSparksOverheat;
+    private NGPlusRobotPierceBurst pierceBurst;
+    private NGPlusRobotPierceBurst pierceBurstOverheat;
+    private bool bZigzagBolt;                       // 이번 숲에서 번개를 본편 드론 레이저처럼 그리는가(Prepare)
+    private Material zigzagLight;                   // 이번 숲에서 그 번개 아래 땅 빛의 재질
     private readonly List<PulseFx> pulses = new List<PulseFx>(16);
     private readonly Stack<SpriteRenderer> freePulses = new Stack<SpriteRenderer>(16);
     private readonly List<IStaticCollidable> query = new List<IStaticCollidable>(64);
@@ -122,6 +144,19 @@ public class RobotPierceSystem : MonoBehaviour
         instance.boltLayerId = SortingLayer.NameToID(BoltSortingLayer);
         instance.pulseLayerId = SortingLayer.NameToID(PulseSortingLayer);
         return instance;
+    }
+
+    /// <summary>
+    /// 숲에 들어갈 때 부른다(새 게임+에서만). 완만하게 휘어 오래 남는 노란 번개는 초록 땅인 1스테이지에서만 어울린다.
+    /// 2~4스테이지에서는 본편 드론 레이저처럼 각지게 꺾이고 짧게 끝나는 번개를 쓰고, 떨어지는 불꽃을 내지 않는다.
+    /// </summary>
+    public static void Prepare(NGPlusVfxSet _vfx, MapType _mapType)
+    {
+        if (null == _vfx) return;
+        int index = MapType.FluffySporeForest == _mapType ? 0 : MapType.StarrootForest == _mapType ? 1 : MapType.MagmaForest == _mapType ? 2 : -1;
+        RobotPierceSystem system = GetOrCreate(_vfx);
+        system.bZigzagBolt = 0 <= index && null != _vfx.boltZigzagMaterial;
+        system.zigzagLight = 0 <= index && null != _vfx.boltZigzagLightMaterials && index < _vfx.boltZigzagLightMaterials.Length ? _vfx.boltZigzagLightMaterials[index] : null;
     }
 
     private float NextRandom01()
@@ -162,8 +197,13 @@ public class RobotPierceSystem : MonoBehaviour
         shot.pulseHit.Clear();
 
         CollectHits(collision, shot, end, _primary as TreeObj);
+        SetAltitudes(shot, _drone, _primary as TreeObj, _aimPoint, aimDist);
         shot.bolt = SpawnBolt(shot);
-        shot.shadow = SpawnBoltShadow(shot, _drone, _primary as TreeObj, _aimPoint, aimDist);
+        shot.light = SpawnBoltLight(shot);
+        shot.shadow = SpawnBoltShadow(shot, _drone);
+        shot.sparks = GetBoltSparks(_p.bOverheat);
+        shot.sparkHead = 0f;
+        if (null != shot.sparks) shot.sparks.EmitMuzzle(shot.origin, shot.dir, shot.launchAltitude);
         shots.Add(shot);
     }
 
@@ -243,6 +283,11 @@ public class RobotPierceSystem : MonoBehaviour
     {
         for (int i = shots.Count - 1; i >= 0; i--) ReleaseShot(i);
         for (int i = pulses.Count - 1; i >= 0; i--) ReleasePulse(i);
+        if (null != boltSparks) boltSparks.Clear();
+        if (null != boltSparksOverheat) boltSparksOverheat.Clear();
+        if (null != pierceBurst) pierceBurst.Clear();
+        if (null != pierceBurstOverheat) pierceBurstOverheat.Clear();
+        if (DungeonSceneName != _to.name) bZigzagBolt = false; // 숲을 떠나면 초기 값으로(숲에서 숲으로 바로 가면 Prepare가 다시 정한다)
     }
 
     private void Update()
@@ -286,9 +331,18 @@ public class RobotPierceSystem : MonoBehaviour
 
                     if (null != shot.bolt)
                     {
-                        shot.bolt.color = new Color(shot.head / shot.length, Mathf.Clamp01(shot.fade), shot.seed, 1f);
+                        shot.bolt.color = new Color(shot.head / shot.length, Mathf.Clamp01(shot.fade), shot.seed, GetAltitudeParam(shot));
+                    }
+                    if (null != shot.light)
+                    {
+                        shot.light.color = new Color(shot.head / shot.length, Mathf.Clamp01(shot.fade), shot.seed, 1f);
                     }
                     if (null != shot.shadow) UpdateBoltShadow(shot);
+                    if (null != shot.sparks && shot.sparkHead < shot.head)
+                    {
+                        shot.sparks.EmitAlong(shot.origin, shot.dir, shot.sparkHead, shot.head, GetAltitude(shot, shot.head));
+                        shot.sparkHead = shot.head;
+                    }
                 }
             }
             finally
@@ -310,6 +364,8 @@ public class RobotPierceSystem : MonoBehaviour
 
         Drone drone = _shot.drone;
         if (null != drone && drone.isActiveAndEnabled) drone.PlayAtkHitVfx(_e.topPos);
+        NGPlusRobotPierceBurst burst = GetPierceBurst(_shot.p.bOverheat);
+        if (null != burst) burst.Emit(_shot.origin + _shot.dir * _e.along, _shot.dir);
 
         if (_shot.p.bPulse) Pulse(_shot, tree, _e.basePos);
     }
@@ -392,6 +448,7 @@ public class RobotPierceSystem : MonoBehaviour
 
         SpriteRenderer sr = freeBolts.Count > 0 ? freeBolts.Pop() : CreateRenderer("Bolt", boltLayerId);
         Material mat = _shot.p.bOverheat && null != vfx.boltOverheatMaterial ? vfx.boltOverheatMaterial : vfx.boltMaterial;
+        if (bZigzagBolt) mat = _shot.p.bOverheat && null != vfx.boltZigzagOverheatMaterial ? vfx.boltZigzagOverheatMaterial : vfx.boltZigzagMaterial;
         if (sr.sharedMaterial != mat) sr.sharedMaterial = mat;
         sr.sprite = vfx.quadSprite;
         sr.sortingOrder = BoltSortingOrder;
@@ -402,13 +459,99 @@ public class RobotPierceSystem : MonoBehaviour
         tr.position = new Vector3(mid.x, mid.y, 0f);
         tr.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(_shot.dir.y, _shot.dir.x) * Mathf.Rad2Deg);
         tr.localScale = new Vector3(_shot.length / Mathf.Max(size.x, 0.0001f), BoltWidth / Mathf.Max(size.y, 0.0001f), 1f);
+        sr.color = new Color(0f, 0f, _shot.seed, GetAltitudeParam(_shot));
+        sr.enabled = true;
+        return sr;
+    }
+
+    // 투사체의 땅 위 높이: 총구(드론 그림자 위) → 주 타겟 윗점(밑동 위). 탄두 그림자와 땅 빛이 같이 쓴다.
+    private static void SetAltitudes(Shot _shot, Drone _drone, TreeObj _primary, Vector3 _aimPoint, float _aimDist)
+    {
+        SpriteRenderer droneShadow = null != _drone ? _drone.ShadowRenderer : null;
+        _shot.launchAltitude = null != droneShadow ? Mathf.Max(_shot.origin.y - droneShadow.transform.position.y, 0f) : TreeTopFallback;
+        _shot.aimAltitude = null != _primary ? Mathf.Max(_aimPoint.y - (_primary.Position.y + _primary.Offset.y), 0f) : _shot.launchAltitude;
+        _shot.aimAlong = Mathf.Max(_aimDist, 0.0001f);
+    }
+
+    // 진행 거리 _along에서 투사체의 땅 위 높이.
+    private static float GetAltitude(Shot _shot, float _along)
+    {
+        return Mathf.LerpUnclamped(_shot.launchAltitude, _shot.aimAltitude, Mathf.Min(_along / _shot.aimAlong, 1f));
+    }
+
+    // 이 발의 경로 전체에서 평균 낸 땅 위 높이. 땅 빛과 땅으로 내리꽂히는 전기가 같은 값을 써야 착지점이 맞는다.
+    private static float GetMeanAltitude(Shot _shot)
+    {
+        float climb = Mathf.Clamp01(_shot.aimAlong / Mathf.Max(_shot.length, 0.0001f)) * 0.5f;
+        return Mathf.Lerp(_shot.aimAltitude, _shot.launchAltitude, climb);
+    }
+
+    // 번개 셰이더에 색 a로 넘기는 높이(월드 / 4).
+    private static float GetAltitudeParam(Shot _shot)
+    {
+        return Mathf.Clamp01(GetMeanAltitude(_shot) / 4f);
+    }
+
+    // 번개에서 튀는 파티클. 색(평소·과열)마다 하나를 만들어 모든 발이 같이 쓴다.
+    private NGPlusRobotBoltSparks GetBoltSparks(bool _bOverheat)
+    {
+        if (bZigzagBolt || null == vfx || null == vfx.boltSparksPrefab) return null; // 본편 드론 레이저처럼 그릴 때는 떨어지는 불꽃이 없다
+        bool bHot = _bOverheat && null != vfx.boltSparkOverheatMaterial;
+        NGPlusRobotBoltSparks fx = bHot ? boltSparksOverheat : boltSparks;
+        if (null != fx) return fx;
+
+        Material mat = bHot ? vfx.boltSparkOverheatMaterial : vfx.boltSparkMaterial;
+        if (null == mat) return null;
+        fx = Instantiate(vfx.boltSparksPrefab, transform);
+        fx.Setup(mat, boltLayerId, BoltSparkSortingOrder);
+        if (bHot) boltSparksOverheat = fx;
+        else boltSparks = fx;
+        return fx;
+    }
+
+    // 나무를 뚫고 나간 쪽으로 퍼지는 빛알. 색(평소·과열)마다 하나를 만들어 모든 발이 같이 쓴다.
+    private NGPlusRobotPierceBurst GetPierceBurst(bool _bOverheat)
+    {
+        if (null == vfx || null == vfx.pierceBurstPrefab) return null;
+        bool bHot = _bOverheat && null != vfx.pierceDustOverheatMaterial;
+        NGPlusRobotPierceBurst fx = bHot ? pierceBurstOverheat : pierceBurst;
+        if (null != fx) return fx;
+
+        Material mat = bHot ? vfx.pierceDustOverheatMaterial : vfx.pierceDustMaterial;
+        if (null == mat) return null;
+        fx = Instantiate(vfx.pierceBurstPrefab, transform);
+        fx.Setup(mat, boltLayerId, PierceBurstSortingOrder);
+        if (bHot) pierceBurstOverheat = fx;
+        else pierceBurst = fx;
+        return fx;
+    }
+
+    // 번개 바로 아래 땅을 따라 까는 빛. 번개와 방향·길이가 같은 쿼드를 평균 높이만큼 내려 깐다(셰이더가 같은 경로 식을 쓰므로 어긋나면 안 된다).
+    private SpriteRenderer SpawnBoltLight(Shot _shot)
+    {
+        if (null == vfx || null == vfx.quadSprite || null == vfx.boltLightMaterial) return null;
+
+        SpriteRenderer sr = freeBoltLights.Count > 0 ? freeBoltLights.Pop() : CreateRenderer("BoltLight", pulseLayerId);
+        Material mat = _shot.p.bOverheat && null != vfx.boltLightOverheatMaterial ? vfx.boltLightOverheatMaterial : vfx.boltLightMaterial;
+        if (bZigzagBolt && null != zigzagLight) mat = zigzagLight;
+        if (sr.sharedMaterial != mat) sr.sharedMaterial = mat;
+        sr.sprite = vfx.quadSprite;
+        sr.sortingOrder = BoltLightSortingOrder;
+
+        Vector2 along = _shot.dir * _shot.length;
+        Vector2 mid = _shot.origin + along * 0.5f + new Vector2(0f, -GetMeanAltitude(_shot));
+        Vector2 size = vfx.quadSprite.bounds.size;
+        Transform tr = sr.transform;
+        tr.position = new Vector3(mid.x, mid.y, 0f);
+        tr.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(along.y, along.x) * Mathf.Rad2Deg);
+        tr.localScale = new Vector3((along.magnitude + BoltLightPad * 2f) / Mathf.Max(size.x, 0.0001f), BoltLightWidth / Mathf.Max(size.y, 0.0001f), 1f);
         sr.color = new Color(0f, 0f, _shot.seed, 1f);
         sr.enabled = true;
         return sr;
     }
 
-    // 드론 그림자가 보일 때만 탄두 그림자를 낸다. 높이는 총구(드론 그림자 위) → 주 타겟 윗점(밑동 위)으로 정한다.
-    private SpriteRenderer SpawnBoltShadow(Shot _shot, Drone _drone, TreeObj _primary, Vector3 _aimPoint, float _aimDist)
+    // 드론 그림자가 보일 때만 탄두 그림자를 낸다.
+    private SpriteRenderer SpawnBoltShadow(Shot _shot, Drone _drone)
     {
         if (null == vfx || null == vfx.quadSprite || null == vfx.lumiShadowMaterial || null == _drone) return null;
         SpriteRenderer droneShadow = _drone.ShadowRenderer;
@@ -418,9 +561,6 @@ public class RobotPierceSystem : MonoBehaviour
         if (sr.sortingLayerID != droneShadow.sortingLayerID) sr.sortingLayerID = droneShadow.sortingLayerID;
         if (sr.sortingOrder != droneShadow.sortingOrder) sr.sortingOrder = droneShadow.sortingOrder;
 
-        _shot.launchAltitude = Mathf.Max(_shot.origin.y - droneShadow.transform.position.y, 0f);
-        _shot.aimAltitude = null != _primary ? Mathf.Max(_aimPoint.y - (_primary.Position.y + _primary.Offset.y), 0f) : _shot.launchAltitude;
-        _shot.aimAlong = Mathf.Max(_aimDist, 0.0001f);
         _shot.shadow = sr;
         UpdateBoltShadow(_shot);
         sr.enabled = true;
@@ -451,7 +591,7 @@ public class RobotPierceSystem : MonoBehaviour
 
         float along = Mathf.Max(_shot.head - BoltShadowBehindPx / PixelsPerUnit, 0f);
         float k = along / _shot.aimAlong;
-        float altitude = Mathf.LerpUnclamped(_shot.launchAltitude, _shot.aimAltitude, Mathf.Min(k, 1f));
+        float altitude = GetAltitude(_shot, along);
         Vector2 ground = _shot.origin + _shot.dir * along;
         ground.y -= altitude;
 
@@ -535,12 +675,19 @@ public class RobotPierceSystem : MonoBehaviour
             freeBolts.Push(shot.bolt);
             shot.bolt = null;
         }
+        if (null != shot.light)
+        {
+            shot.light.enabled = false;
+            freeBoltLights.Push(shot.light);
+            shot.light = null;
+        }
         if (null != shot.shadow)
         {
             shot.shadow.enabled = false;
             freeBoltShadows.Push(shot.shadow);
             shot.shadow = null;
         }
+        shot.sparks = null;
         shot.drone = null;
         shot.hits.Clear();
         shot.pulseHit.Clear();
