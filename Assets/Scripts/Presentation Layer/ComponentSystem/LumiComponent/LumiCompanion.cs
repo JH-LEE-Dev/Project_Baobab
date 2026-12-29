@@ -5,12 +5,12 @@ using UnityEngine;
 /// 루미(새 게임+ 특성 "루미", SkillCommandType.Lumi) - 원정에 함께 가는 작은 요정.
 ///
 /// [동작]
-/// 도끼 평타(AttackComponent.ProcessAxeHit, 회전베기 제외)나 충격파(ShockWave)가 나무에 피해를 주면 ReportHit으로 알려 온다.
+/// 도끼 평타·회전베기(AttackComponent.ProcessAxeHit)나 충격파(ShockWave)가 나무에 피해를 주면 ReportHit으로 알려 온다.
 /// 루미는 그 나무를 타겟으로 예약해 두었다가(최대 MaxReservations = 40개, 같은 나무 중복 가능, 꽉 차면 새 예약은 버린다)
 /// 예약 순서대로 한 발씩 쏜다. 한 발마다 ShotCooldown(0.04초) 쿨타임이 있고, 화살은 strikeDelay 뒤 꽂히며
 /// 그 피해의 statComponent.lumiDamageRatio(20 = 20%)만큼 때린다(비율은 예약할 때 정한다).
 /// 쏠 차례나 꽂힐 때 나무가 쓰러졌거나 풀로 돌아갔으면 그 발은 건너뛴다(쏠 차례에 건너뛰면 쿨타임도 쓰지 않는다).
-/// 다른 공격(회전베기·부메랑·드론·화상 등)에는 발동하지 않는다.
+/// 다른 공격(부메랑·드론·화상 등)에는 발동하지 않는다.
 /// 루미의 타격은 나무 타격음·진동 없이 피해만 주고(TreeObj.TakeLumiDamage), 소리는 루미 전용 발사음(Lumi_Shot, 피치 ±1반음 랜덤)과
 /// 적중음(Lumi_Hit)만 낸다. 같은 프레임에 여러 발이 겹치면(낮은 프레임에서 밀린 발을 한꺼번에 처리할 때) 소리는 한 번만 낸다.
 /// [성능] 예약은 고정 크기 고리 버퍼, 날아가는 화살은 미리 잡은 목록이라 매 프레임 할당이 없고, 한 프레임 처리량은 예약 수(40)로 묶인다.
@@ -127,7 +127,7 @@ public class LumiCompanion : MonoBehaviour
     private const float TracerCurveEnd = 0.64f;
     private const float TracerArcWidthScale = 0.56f;
 
-    // 지금 원정에서 활동 중인 루미. 평타·충격파 쪽이 ReportHit으로 부른다(없으면 아무 일도 없다).
+    // 지금 원정에서 활동 중인 루미. 평타·회전베기·충격파 쪽이 ReportHit으로 부른다(없으면 아무 일도 없다).
     private static LumiCompanion active;
 
     [Header("Strike")]
@@ -208,7 +208,7 @@ public class LumiCompanion : MonoBehaviour
     private Material shadowMaterial;
     private readonly Stack<SpriteRenderer> freeTracerShadows = new Stack<SpriteRenderer>(16);
 
-    /// <summary>평타·충격파가 나무에 피해를 준 직후 부른다. 루미가 없거나 비율이 0이면 아무 일도 없다.</summary>
+    /// <summary>평타·회전베기·충격파가 나무에 피해를 준 직후 부른다. 루미가 없거나 비율이 0이면 아무 일도 없다.</summary>
     public static void ReportHit(TreeObj _tree, float _damage)
     {
         if (null == active || null == _tree || _damage <= 0f) return;
