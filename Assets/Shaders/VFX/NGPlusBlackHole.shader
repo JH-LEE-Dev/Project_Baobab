@@ -45,6 +45,15 @@ Shader "Custom/VFX/NGPlusBlackHole"
         ZTest Always
         Cull Off
 
+        // 앞에 선 나무·캐릭터의 윤곽(NGPlusFrontMask)이 찍힌 칸은 비켜 그린다
+        Stencil
+        {
+            Ref 64
+            ReadMask 64
+            WriteMask 0
+            Comp NotEqual
+        }
+
         Pass
         {
             Name "NGPlusBlackHole"
@@ -286,6 +295,8 @@ Shader "Custom/VFX/NGPlusBlackHole"
                 float back = max(-dir.z, 0.15);
                 float2 bent = pos.xy + dir.xy / back * 2.0;
                 float keep = 1.0 - smoothstep(0.45, 1.0, bLen / reach);
+                // 바로 아래 땅은 거의 휘지 않는다. 휘면 땅의 그림자가 초승달로 찌그러져 어디 위에 떠 있는지 읽히지 않는다.
+                keep *= 1.0 - 0.9 * smoothstep(SHADOW_RADIUS * 0.9, SHADOW_RADIUS * 1.6, -b.y);
                 float2 offset = (bent - b) * unitPx * keep * _State.z;
                 offset = clamp(offset, -_State.w * 1.6, _State.w * 1.6);
                 offset = round(offset + warp);

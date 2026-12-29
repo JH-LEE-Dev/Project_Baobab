@@ -30,6 +30,9 @@ Shader "Custom/VFX/NGPlusBlackHoleTree"
         // 시작 뒤 시간, 버티는 시간, 빨려 드는 시간, 흔들림 배율
         _Clock ("Clock", Vector) = (0, 0.2, 0.5, 0)
         _Box ("Box (px) 최소 xy 최대 zw", Vector) = (0, 0, 1, 1)
+        // 색 대신 스텐실 64에 윤곽만 찍는 사본(VFX_NGPlusBlackHole의 MaskHeld)은 0, 64로 둔다
+        [HideInInspector] _MaskColor ("Color Mask", Float) = 15
+        [HideInInspector] _MaskStencil ("Stencil Write Mask", Float) = 0
     }
 
     SubShader
@@ -46,6 +49,15 @@ Shader "Custom/VFX/NGPlusBlackHoleTree"
         ZWrite Off
         ZTest Always
         Cull Off
+        ColorMask [_MaskColor]
+
+        Stencil
+        {
+            Ref 64
+            WriteMask [_MaskStencil]
+            Comp Always
+            Pass Replace
+        }
 
         Pass
         {

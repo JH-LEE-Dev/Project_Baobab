@@ -15,6 +15,9 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
         _ColBase ("Base", Color) = (0.74, 0.5, 1, 1)
         _ColHot ("Hot", Color) = (0.97, 0.9, 1, 1)
         _ColPool ("Pool (곱하는 색)", Color) = (0.89, 0.86, 0.97, 1)
+        // 블랙홀 바로 아래 땅에 지는 그림자(곱하는 색)와, 그 둘레 땅에 번지는 원반 빛의 세기
+        _ColShade ("Shade (곱하는 색)", Color) = (0.42, 0.38, 0.6, 1)
+        _GroundGlow ("Ground Glow", Float) = 0.55
         _Hole ("Hole (px) xy, 그림자 반지름 z", Vector) = (0, 0, 16, 0)
         _Ground ("Ground (px) xy, 범위 가로 반지름 z, 별가루 양 w", Vector) = (0, 0, 128, 0)
         // 시작 뒤 시간, 오그라든 정도, 끝날 때 풀려나는 별가루의 양(0~1)
@@ -73,6 +76,8 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
                 float4 _ColBase;
                 float4 _ColHot;
                 float4 _ColPool;
+                float4 _ColShade;
+                float _GroundGlow;
                 float4 _Hole;
                 float4 _Ground;
                 float4 _Clock;
@@ -374,11 +379,21 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
                     float angle = atan2(d.y, d.x);
                     float wave = sin(angle * 5.0 + _Clock.x * 0.7) * 1.6 + sin(angle * 11.0 - _Clock.x * 1.1 + 1.3) * 1.2 + sin(angle * 23.0 + _Clock.x * 0.6) * 0.8;
                     float edge = _Ground.z - 4.0 + wave;
-                    // 가장자리로 갈수록 성기게 흩어지고, 블랙홀 바로 아래는 한 겹 더 가라앉는다
+                    // 가장자리로 갈수록 성기게 흩어진다
                     float grain = NGPlusHash2(px * 0.73);
                     if (r > edge - 22.0 * grain * grain) discard;
                     float3 tint = _ColPool.rgb;
-                    if (r < _Hole.z * 1.9 - 4.0 * grain) tint *= _ColPool.rgb;
+                    if (_Hole.z < 0.5) return float4(tint, 1.0);
+
+                    // 떠 있는 자리를 땅에 붙들어 매는 그림자: 본체 바로 아래(떨림을 따라 옆으로만 움직인다)가 가장 짙고 바깥으로 두 겹으로 풀린다
+                    float shade = length((px - float2(floor(_Hole.x) + 0.5, _Ground.y)) * float2(1.0, 2.0)) / _Hole.z;
+                    float dither = NGPlusChecker(floor(px)) ? 0.07 : -0.07;
+                    // 그림자 둘레의 땅은 원반 빛을 받는다. 멀어질수록 계단으로 옅어진다.
+                    float lit = saturate(1.0 - (shade - 1.1) / 3.9);
+                    lit = floor(lit * lit * 5.0 + 0.5 + dither * 5.0) / 5.0;
+                    tint *= 1.0 + _ColBase.rgb * (_GroundGlow * max(lit, 0.0));
+                    if (shade + dither < 1.12) tint = _ColShade.rgb;
+                    else if (shade + dither < 1.5) tint = lerp(_ColShade.rgb, _ColPool.rgb, 0.5);
                     return float4(tint, 1.0);
                 }
 

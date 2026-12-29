@@ -27,7 +27,7 @@ Material:
     m_Floats:
     - _DiskInner: 2.9
     - _DiskOuter: 13
-    - _Elevation: 6
+    - _Elevation: 14
     - _GlowBase: 1.05
     - _GlowMax: 2.2
     - _Roll: -17

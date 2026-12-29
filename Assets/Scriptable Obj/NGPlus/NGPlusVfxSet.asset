@@ -58,6 +58,8 @@ MonoBehaviour:
   blackHoleTreeMaterial: {fileID: 2100000, guid: 521b244ea66a8d94f9b658e617183a76, type: 2}
   blackHoleDustMaterial: {fileID: 2100000, guid: e1b1b1b5e0fb28c48b0872fcebda7ce2, type: 2}
   blackHolePoolMaterial: {fileID: 2100000, guid: e43f58afaea69c14d828e2d65a17b3ca, type: 2}
+  blackHoleFrontMaskMaterial: {fileID: 2100000, guid: d4d62d91065a13a4c803dfd610bcbe0c, type: 2}
+  tileTrembleDecoMaterial: {fileID: 2100000, guid: ae7e44ebcccec3f48a68ca587418e744, type: 2}
   axeDanceFrames:
   - {fileID: -1727021300444329071, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}
   - {fileID: 3237318312733392384, guid: ae2797c38a00d9949b9372032df0d91f, type: 3}

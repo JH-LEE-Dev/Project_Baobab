@@ -34,8 +34,15 @@ namespace PresentationLayer.VFX
         public const float PopTime = 0.28f;
         /// <summary>오그라들기 전에 본체가 떨며 숲을 끌어당기는 시간(초).</summary>
         public const float WindTime = 0.5f;
-        /// <summary>바닥에서 본체 중심까지의 높이(월드).</summary>
-        public const float HoverHeight = 2.15f;
+        /// <summary>바닥에서 본체 중심까지의 높이(월드). 검은 별의 윗부분이 나무(35~48px) 꼭대기보다 살짝 위에 온다. 더 높이면 하늘에 뜬 것처럼 보여 어느 땅 위인지 헷갈린다.</summary>
+        public const float HoverHeight = 1.25f;
+        /// <summary>블랙홀 앞에 선 것의 윤곽을 찍는 순서(FlyingItem 레이어). 그 자리를 비켜 그리는 본체·일렁임보다 먼저다.</summary>
+        public const int FrontMaskSortingOrder = -62;
+        /// <summary>그 윤곽을 지우는 순서. 본체 바로 다음, 빨려 드는 나무와 별가루보다 먼저다.</summary>
+        public const int FrontMaskClearSortingOrder = -59;
+
+        // 열린 직후의 크기(다 자란 크기의 비율)
+        private const float PopScale = 0.36f;
 
         private static Driver driver;
 
@@ -54,6 +61,15 @@ namespace PresentationLayer.VFX
         {
             float t = Mathf.Clamp01(_age / GrowTime);
             return t * t * (3f - 2f * t);
+        }
+        /// <summary>연 뒤 _age초에 보이는 본체의 크기(다 자란 크기의 비율). 열리기 전에는 0이고, 열리는 순간 작게 튀어나와 자란다. 블랙홀에 닿았는지를 여기에 맞춘다.</summary>
+        public static float BodyScaleAt(float _age)
+        {
+            float popAge = _age - PopTime;
+            if (popAge < 0f) return 0f;
+
+            float open = 1f - Mathf.Pow(1f - Mathf.Clamp01(popAge / 0.09f), 3f);
+            return open * Mathf.Lerp(PopScale, 1f, Mathf.SmoothStep(0f, 1f, popAge / (GrowTime - PopTime)));
         }
         /// <summary>자란 정도(0 ~ 1). 처형 기준치·범위·나무 흔들림을 여기에 맞춘다.</summary>
         public static float Growth => null != driver ? driver.Growth : 0f;
@@ -78,9 +94,19 @@ namespace PresentationLayer.VFX
         /// <summary>
         /// 나무 한 그루를 삼킨다. 부르는 순간의 그림을 베끼므로 나무를 치우기 전에 부른다. 다 빨려 들 때까지 걸리는 시간(초)을 돌려준다(못 삼키면 0).
         /// </summary>
-        public static float Swallow(TreeVisualComponent _visual, Vector3 _treePosition)
+        /// <param name="_lift">그 나무의 그림이 지금 들려 있는 높이(px). 그 높이에서 이어서 빨려 든다.</param>
+        /// <param name="_bFront">블랙홀보다 앞에 선 나무인지. 뽑히기 전까지 블랙홀 앞에 보인다(MaskHeld).</param>
+        public static float Swallow(TreeVisualComponent _visual, Vector3 _treePosition, int _lift, bool _bFront)
         {
-            return null != driver ? driver.Swallow(_visual, _treePosition, Time.time) : 0f;
+            return null != driver ? driver.Swallow(_visual, _treePosition, _lift, _bFront, Time.time) : 0f;
+        }
+
+        /// <summary>
+        /// 앞에 선 나무가 뽑히기 전 버티는 동안의 윤곽을 찍는다(색 없이 스텐실만, FrontMaskSortingOrder). 찍은 것이 있으면 true이고, 그때는 부른 쪽이 FrontMaskClearSortingOrder에서 지운다.
+        /// </summary>
+        public static bool MaskHeld(bool _bOn)
+        {
+            return null != driver && driver.MaskHeld(_bOn);
         }
 
         /// <summary>터진 뒤 원목이 쏟아지는 동안(지금부터 _seconds초) 그 자리에 별빛을 남겨 깜빡이게 한다. onBurst 안에서 부른다.</summary>
@@ -177,8 +203,6 @@ namespace PresentationLayer.VFX
             private const float RumblePeriod = 0.09f;
             // 풀려난 별가루가 다 사라지는 시간(초)
             private const float GrainTime = 2.05f;
-            // 열린 직후의 크기(다 자란 크기의 비율)
-            private const float PopScale = 0.36f;
             private const float TwinklePeriod = 0.11f;
 
             // 원반이 본체보다 훨씬 넓고 화면 휘어짐은 그보다 더 넓다(그림자 반지름의 배수)
@@ -215,6 +239,8 @@ namespace PresentationLayer.VFX
             private static readonly int CenterID = Shader.PropertyToID("_Center");
             private static readonly int StateID = Shader.PropertyToID("_State");
             private static readonly int HoleID = Shader.PropertyToID("_Hole");
+            private static readonly int MaskColorID = Shader.PropertyToID("_MaskColor");
+            private static readonly int MaskStencilID = Shader.PropertyToID("_MaskStencil");
             private static readonly int GroundID = Shader.PropertyToID("_Ground");
             private static readonly int ClockID = Shader.PropertyToID("_Clock");
             private static readonly int BurstID = Shader.PropertyToID("_Burst");
@@ -246,9 +272,11 @@ namespace PresentationLayer.VFX
             private sealed class Meal
             {
                 public MeshRenderer renderer;
+                public MeshRenderer mask; // 버티는 동안의 윤곽. 앞에 선 나무를 처음 삼킬 때 만든다
                 public MaterialPropertyBlock block;
                 public bool bActive;
                 public bool bLifted;
+                public bool bFront;
                 public float start;
                 public float holdTime;
                 public float fallTime;
@@ -267,6 +295,7 @@ namespace PresentationLayer.VFX
             private MeshRenderer poolRenderer;
             private MeshRenderer waveRenderer;
             private Material treeMaterial;
+            private Material treeMaskMaterial;
             private MaterialPropertyBlock bodyBlock;
             private MaterialPropertyBlock dustBlock;
             private readonly List<Meal> meals = new List<Meal>(24);
@@ -364,13 +393,16 @@ namespace PresentationLayer.VFX
                 DestroyMesh(dustMesh);
                 DestroyMesh(poolMesh);
                 DestroyMesh(waveMesh);
+                DestroyObject(treeMaskMaterial);
             }
 
-            private static void DestroyMesh(Mesh _mesh)
+            private static void DestroyMesh(Mesh _mesh) => DestroyObject(_mesh);
+
+            private static void DestroyObject(UnityEngine.Object _object)
             {
-                if (null == _mesh) return;
-                if (Application.isPlaying) Destroy(_mesh);
-                else DestroyImmediate(_mesh);
+                if (null == _object) return;
+                if (Application.isPlaying) Destroy(_object);
+                else DestroyImmediate(_object);
             }
 
             public void SetMaterials(Material _body, Material _tree, Material _dust, Material _pool)
@@ -379,8 +411,18 @@ namespace PresentationLayer.VFX
                 waveRenderer.sharedMaterial = _body;
                 dustRenderer.sharedMaterial = _dust;
                 poolRenderer.sharedMaterial = _pool;
+                if (treeMaterial == _tree) return;
+
                 treeMaterial = _tree;
-                for (int i = 0; i < meals.Count; i++) meals[i].renderer.sharedMaterial = _tree;
+                DestroyObject(treeMaskMaterial);
+                treeMaskMaterial = new Material(_tree) { name = "NGPlusBlackHoleTree Mask", hideFlags = HideFlags.HideAndDontSave };
+                treeMaskMaterial.SetFloat(MaskColorID, 0f);
+                treeMaskMaterial.SetFloat(MaskStencilID, 64f);
+                for (int i = 0; i < meals.Count; i++)
+                {
+                    meals[i].renderer.sharedMaterial = _tree;
+                    if (null != meals[i].mask) meals[i].mask.sharedMaterial = treeMaskMaterial;
+                }
             }
 
             public void StopAll()
@@ -481,12 +523,7 @@ namespace PresentationLayer.VFX
                     Shake(PopShake);
                 }
 
-                float shadowRadius = 0f;
-                if (popAge >= 0f)
-                {
-                    float open = 1f - Mathf.Pow(1f - Mathf.Clamp01(popAge / 0.09f), 3f);
-                    shadowRadius = ShadowRadiusByTier[tier] * open * Mathf.Lerp(PopScale, 1f, Mathf.SmoothStep(0f, 1f, popAge / (GrowTime - PopTime))) * (1f + spring + 0.14f * wind * wind);
-                }
+                float shadowRadius = ShadowRadiusByTier[tier] * BodyScaleAt(age) * (1f + spring + 0.14f * wind * wind);
                 if (collapse > 0f)
                 {
                     // 오그라들기 직전 살짝 부풀었다가 순식간에 한 점이 된다
@@ -684,7 +721,7 @@ namespace PresentationLayer.VFX
 
             // // 나무 삼키기
 
-            public float Swallow(TreeVisualComponent _visual, Vector3 _treePosition, float _now)
+            public float Swallow(TreeVisualComponent _visual, Vector3 _treePosition, int _lift, bool _bFront, float _now)
             {
                 if (null == _visual || false == IsOpen) return 0f;
 
@@ -716,15 +753,17 @@ namespace PresentationLayer.VFX
                 SpriteRenderer front = null != top ? top : bottom;
                 topGlowSprite = null != topGlow ? topGlow.sprite : null;
                 bottomGlowSprite = null != bottomGlow ? bottomGlow.sprite : null;
-                topGlowPosition = null != topGlow ? topGlow.transform.position : _treePosition;
-                bottomGlowPosition = null != bottomGlow ? bottomGlow.transform.position : _treePosition;
-                return SwallowSprites(null != top ? top.sprite : null, null != top ? top.color : Color.white, null != top ? top.transform.position : _treePosition,
-                    null != bottom ? bottom.sprite : null, null != bottom ? bottom.color : Color.white, null != bottom ? bottom.transform.position : _treePosition,
-                    _treePosition, front.sortingOrder, _now);
+                // 떨림·도끼군무는 그리는 동안에만 나무를 들므로, 지금 읽는 자리는 들리기 전 자리다
+                Vector3 lift = new Vector3(0f, _lift / PixelsPerUnit, 0f);
+                topGlowPosition = (null != topGlow ? topGlow.transform.position : _treePosition) + lift;
+                bottomGlowPosition = (null != bottomGlow ? bottomGlow.transform.position : _treePosition) + lift;
+                return SwallowSprites(null != top ? top.sprite : null, null != top ? top.color : Color.white, (null != top ? top.transform.position : _treePosition) + lift,
+                    null != bottom ? bottom.sprite : null, null != bottom ? bottom.color : Color.white, (null != bottom ? bottom.transform.position : _treePosition) + lift,
+                    _treePosition + lift, front.sortingOrder, _now, _bFront);
             }
 
             public float SwallowSprites(Sprite _top, Color _topColor, Vector3 _topPosition, Sprite _bottom, Color _bottomColor, Vector3 _bottomPosition,
-                Vector3 _treePosition, int _sortingOrder, float _now)
+                Vector3 _treePosition, int _sortingOrder, float _now, bool _bFront = false)
             {
                 // 닫히기 전에 다 빨려 들지 못할 나무는 서두르게 하고, 그럴 틈도 없으면 받지 않는다
                 float left = startTime + duration - _now - HoldTime - HoldTimeSpread;
@@ -733,6 +772,7 @@ namespace PresentationLayer.VFX
                 Meal meal = TakeMeal();
                 meal.bActive = true;
                 meal.bLifted = false;
+                meal.bFront = _bFront;
                 meal.start = _now;
                 meal.treePx = new Vector2(Mathf.Round(_treePosition.x * PixelsPerUnit), Mathf.Round(_treePosition.y * PixelsPerUnit));
                 meal.fallTime = Mathf.Min(left, FallTime + FallTimePerUnit * Vector2.Distance(meal.treePx, mouthPx) / PixelsPerUnit);
@@ -825,6 +865,30 @@ namespace PresentationLayer.VFX
                 block.SetVector(FallID, new Vector4(s, lean, flash, _meal.seed));
                 block.SetVector(ClockID, new Vector4(age, _meal.holdTime, _meal.fallTime, 0f));
                 _meal.renderer.SetPropertyBlock(block);
+                if (null != _meal.mask && true == _meal.mask.enabled) _meal.mask.SetPropertyBlock(block);
+            }
+
+            public bool MaskHeld(bool _bOn)
+            {
+                bool bAny = false;
+                for (int i = 0; i < meals.Count; i++)
+                {
+                    Meal meal = meals[i];
+                    bool bShow = true == _bOn && true == meal.bActive && true == meal.bFront && false == meal.bLifted;
+                    if (true == bShow && null == meal.mask)
+                    {
+                        meal.mask = CreateRenderer("TreeMask", treeMesh, AirSortingLayer, FrontMaskSortingOrder);
+                        meal.mask.sharedMaterial = treeMaskMaterial;
+                    }
+                    if (null != meal.mask && meal.mask.enabled != bShow)
+                    {
+                        meal.mask.enabled = bShow;
+                        meal.mask.bounds = meal.renderer.bounds;
+                        meal.mask.SetPropertyBlock(meal.block);
+                    }
+                    bAny |= bShow;
+                }
+                return bAny;
             }
 
             private Meal TakeMeal()
@@ -844,6 +908,7 @@ namespace PresentationLayer.VFX
             {
                 _meal.bActive = false;
                 _meal.renderer.enabled = false;
+                if (null != _meal.mask) _meal.mask.enabled = false;
             }
 
             private sealed class MeshWriter
