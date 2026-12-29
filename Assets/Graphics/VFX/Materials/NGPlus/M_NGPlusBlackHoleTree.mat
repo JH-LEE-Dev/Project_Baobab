@@ -49,8 +49,6 @@ Material:
     - _BotUV: {r: 0, g: 0, b: 1, a: 1}
     - _Box: {r: 0, g: 0, b: 1, a: 1}
     - _Clock: {r: 0, g: 0.2, b: 0.5, a: 0}
-    - _ColBase: {r: 0.74, g: 0.5, b: 1, a: 1}
-    - _ColHot: {r: 0.96999997, g: 0.9, b: 1, a: 1}
     - _Fall: {r: 0, g: 0, b: 0, a: 0}
     - _Hole: {r: 0, g: 0, b: 16, a: 0}
     - _TopColor: {r: 1, g: 1, b: 1, a: 1}

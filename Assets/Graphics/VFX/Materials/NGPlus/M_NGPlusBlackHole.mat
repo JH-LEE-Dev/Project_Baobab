@@ -25,6 +25,13 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats: []
-    m_Colors: []
+    m_Colors:
+    - _Center: {r: 0, g: 0, b: 20, a: 3}
+    - _CyanMagentaOffset: {r: 0, g: 0, b: 0, a: 0}
+    - _Effect: {r: 0, g: 0, b: 0, a: 0}
+    - _Flow: {r: 0, g: 0, b: 0, a: 0}
+    - _Ground: {r: 0, g: 0, b: 16, a: 0}
+    - _Squash: {r: 1, g: 0, b: 0, a: 0}
+    - _YellowOffset: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

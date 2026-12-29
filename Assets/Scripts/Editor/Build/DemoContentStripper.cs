@@ -1028,6 +1028,7 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         if (false == _s.MapReachable((int)MapType.StarrootForest)) { _drop.Add(SoundID.SFXShootingStar1); _drop.Add(SoundID.SFXShootingStar2); _drop.Add(SoundID.SFXShootingStarChime); }
 
         // 새 게임+ 전용 효과음(루미 발사·적중, 충격파+ 소형 폭발) - 체험판에는 새 게임+가 없다(lockedPathKeywords의 NGPlus와 같은 이유)
+        _drop.Add(SoundID.BlackHoleStart); _drop.Add(SoundID.BlackHoleLoop); _drop.Add(SoundID.BlackHoleInhale); _drop.Add(SoundID.BlackHoleEnd);
         _drop.Add(SoundID.LumiHit); _drop.Add(SoundID.LumiShot); _drop.Add(SoundID.ShockWaveSmallExplosion00); _drop.Add(SoundID.ShockWaveSmallExplosion01);
 
         if (0 == _drop.Count) return 0;

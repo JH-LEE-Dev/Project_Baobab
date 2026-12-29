@@ -104,6 +104,10 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
     private int tier;
     private Vector3 center;
     private float radius;
+
+    private AudioHandle loopSound = AudioHandle.Invalid;
+    private TreeObj swallowingTree;
+    private bool bSwallowedOrdinaryTree;
     private float duration;
     private float startTime;
     private float nextScanAt;
@@ -122,6 +126,9 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
 
     /// <summary>지금 처리 중인 벌목이 블랙홀이 삼킨 나무인지. 쓰러지는 이펙트를 내지 않게 할 때 본다.</summary>
     public static bool IsSwallowing => bSwallowing;
+
+    public static bool IsSwallowingTree(TreeObj _tree)
+        => bSwallowing && null != instance && ReferenceEquals(instance.swallowingTree, _tree);
 
     /// <summary>게이지가 차지 않아야 하는 순간인지. 블랙홀이 떠 있는 동안과, 블랙홀이 삼킨 나무를 처리하는 중이다.</summary>
     public static bool BlocksCharge => true == bSwallowing || (null != instance && (Phase.Open == instance.phase || Phase.Closing == instance.phase));
@@ -185,6 +192,11 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         return instance;
     }
 
+    private void OnDisable()
+    {
+        StopLoopSound();
+    }
+
     private void OnDestroy()
     {
         Clear();
@@ -194,6 +206,8 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
 
     private void Clear()
     {
+        StopLoopSound();
+        bSwallowedOrdinaryTree = false;
         ReleasePulled();
         tremble.Stop();
         HideFront();
@@ -220,6 +234,10 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         FindCharacter();
         VFX_NGPlusBlackHole.Play(center, duration, _tier, null);
         tremble.Begin(center, radius, duration, _tier, startTime);
+        Sound.Play(SoundID.BlackHoleStart, center);
+        loopSound = Sound.PlayTracked(SoundID.BlackHoleLoop, center);
+        Sound.SetTrackedVolume(loopSound, 0f);
+        Sound.RampTrackedVolume(loopSound, 1f, NGPlusTuning.BlackHoleLoopFadeIn);
         return duration;
     }
 
@@ -404,7 +422,10 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         NGPlusExecuteMark.HideBar(tree);
         ReleaseAt(_index);
         eatenPositions.Add(position);
+        bSwallowedOrdinaryTree |= false == tree.bIsGemStage;
+        Sound.Play(SoundID.BlackHoleInhale, position);
 
+        swallowingTree = tree;
         bSwallowing = true;
         try
         {
@@ -413,6 +434,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         finally
         {
             bSwallowing = false;
+            swallowingTree = null;
         }
         return true;
     }
@@ -559,9 +581,23 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         return _position.y <= center.y && center.y - FrontDepth <= _position.y && Mathf.Abs(_position.x - center.x) <= FrontWidth;
     }
 
+    private void StopLoopSound()
+    {
+        Sound.StopTracked(loopSound);
+        loopSound = AudioHandle.Invalid;
+    }
+
     private void BeginPour()
     {
         phase = Phase.Pouring;
+        StopLoopSound();
+        Sound.Play(SoundID.BlackHoleEnd, center);
+        if (0 < eatenPositions.Count)
+        {
+            Sound.Play(bSwallowedOrdinaryTree ? SoundID.TreeDead : SoundID.TreeDeadMine, center);
+            Sound.Play(SoundID.Prize2, center);
+        }
+
         // 등급이 낮은 것부터 나와 가장 귀한 원목이 마지막에 솟는다
         rareDrops.Sort((_a, _b) => _a.stage.CompareTo(_b.stage));
 

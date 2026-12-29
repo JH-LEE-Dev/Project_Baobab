@@ -133,6 +133,7 @@ namespace PresentationLayer.VFX
             private const string AirSortingLayer = "FlyingItem";
             private const string ObjectSortingLayer = "Objects";
             private const int BodySortingOrder = -60;
+            private const float BodyWidthScale = 1.55f;
             private const int TreeSortingOrder = -50;
             private const int JitterDistance = 3;
             private const int JitterFrames = 2;
@@ -168,17 +169,6 @@ namespace PresentationLayer.VFX
             private const float SpringDamping = 15f;
             private const float SpringKick = 2.6f;
 
-            // 흡입되는 나무의 단계 색(1 하늘, 2 보라, 3 금). 순서: 짙은 색, 바탕, 밝은 색
-            private static readonly Color[] TierColors =
-            {
-                new Color(0.16f, 0.36f, 0.86f), new Color(0.38f, 0.76f, 1f), new Color(0.88f, 0.98f, 1f),
-                new Color(0.42f, 0.2f, 0.86f), new Color(0.76f, 0.5f, 1f), new Color(0.98f, 0.91f, 1f),
-                new Color(0.84f, 0.32f, 0.12f), new Color(1f, 0.72f, 0.26f), new Color(1f, 0.96f, 0.78f),
-            };
-
-            private static readonly int ColDeepID = Shader.PropertyToID("_ColDeep");
-            private static readonly int ColBaseID = Shader.PropertyToID("_ColBase");
-            private static readonly int ColHotID = Shader.PropertyToID("_ColHot");
             private static readonly int EffectID = Shader.PropertyToID("_Effect");
             private static readonly int FlowID = Shader.PropertyToID("_Flow");
             private static readonly int GroundID = Shader.PropertyToID("_Ground");
@@ -440,14 +430,6 @@ namespace PresentationLayer.VFX
                 Draw(_now, 0f, _frame);
             }
 
-            private void ApplyColors(MaterialPropertyBlock _block)
-            {
-                int first = (tier - 1) * 3;
-                _block.SetColor(ColDeepID, TierColors[first]);
-                _block.SetColor(ColBaseID, TierColors[first + 1]);
-                _block.SetColor(ColHotID, TierColors[first + 2]);
-            }
-
             private void LateUpdate()
             {
                 if (bPlaying) Draw(Time.time, Time.deltaTime, Time.frameCount);
@@ -517,7 +499,7 @@ namespace PresentationLayer.VFX
                         bodyBlock.SetVector(YellowOffsetID, new Vector4(yellow.x, yellow.y, 0f, 0f));
                     }
 
-                    bodyBlock.SetVector(CenterID, new Vector4(mouth.x, mouth.y, shadowRadius * 1.55f, JitterDistance));
+                    bodyBlock.SetVector(CenterID, new Vector4(mouth.x, mouth.y, shadowRadius * BodyWidthScale, JitterDistance));
                     bodyBlock.SetVector(GroundID, new Vector4(groundPx.x, groundPx.y, shadowRadius * 1.23f, 0f));
                     bodyBlock.SetVector(SquashID, new Vector4(squashAxis.x, squashAxis.y, squash, 0f));
                     bodyBlock.SetVector(EffectID, new Vector4(age, 1f, 0f, 0f));
@@ -672,7 +654,6 @@ namespace PresentationLayer.VFX
 
                 MaterialPropertyBlock block = meal.block;
                 block.Clear();
-                ApplyColors(block);
                 block.SetVector(TreeID, meal.treePx);
                 Vector4 topRect = SetSprite(block, _top, _topColor, _topPosition, meal.treePx, TopTexID, TopRectID, TopUVID, TopColorID);
                 Vector4 bottomRect = SetSprite(block, _bottom, _bottomColor, _bottomPosition, meal.treePx, BotTexID, BotRectID, BotUVID, BotColorID);
@@ -751,7 +732,8 @@ namespace PresentationLayer.VFX
                 float s = Mathf.Pow(reach, FallPower) * Mathf.Pow(fall, 1.35f);
 
                 MaterialPropertyBlock block = _meal.block;
-                block.SetVector(HoleID, new Vector4(_mouth.x, _mouth.y, _shadowRadius, 0f));
+                block.SetVector(HoleID, new Vector4(_mouth.x, _mouth.y, _shadowRadius, _shadowRadius * BodyWidthScale));
+                block.SetVector(SquashID, new Vector4(squashAxis.x, squashAxis.y, squash, 0f));
                 block.SetVector(FallID, new Vector4(s, lean, flash, _meal.seed));
                 block.SetVector(ClockID, new Vector4(age, _meal.holdTime, _meal.fallTime, 0f));
                 _meal.renderer.SetPropertyBlock(block);

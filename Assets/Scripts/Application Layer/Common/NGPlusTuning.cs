@@ -147,6 +147,9 @@ public static class NGPlusTuning
     public static float BlackHoleExecuteRatio(int _tier) => (3 == _tier) ? 0.5f : (2 == _tier) ? 0.3f : 0.2f;
     // 떠 있는 시간(초). 처음 1.5초 동안 자라는 것까지 포함한다.
     public static float BlackHoleDuration(int _tier) => (3 == _tier) ? 10f : (2 == _tier) ? 9f : 8f;
+
+    /// <summary>블랙홀 유지음이 목표 음량에 도달하는 시간(초).</summary>
+    public const float BlackHoleLoopFadeIn = 0.85f;
     // 범위 타원의 가로 반지름(월드, 1 = 32px → 128 / 160 / 224px)
     public static float BlackHoleRadius(int _tier) => (3 == _tier) ? 7f : (2 == _tier) ? 5f : 4f;
     // 블랙홀에 직접 닿은 것으로 보는 반지름(등각 거리). 닿은 나무는 체력과 상관없이 바로 삼킨다.
