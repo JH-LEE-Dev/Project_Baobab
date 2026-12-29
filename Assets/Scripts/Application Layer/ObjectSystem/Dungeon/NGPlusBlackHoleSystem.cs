@@ -147,7 +147,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         system.front.SetMaterial(null != _vfx ? _vfx.blackHoleFrontMaskMaterial : null, null != _vfx ? _vfx.quadSprite : null);
         system.treeLayerMask = _treeLayerMask;
 
-        if (null != _vfx) VFX_NGPlusBlackHole.Prepare(_vfx.blackHoleMaterial, _vfx.blackHoleTreeMaterial, _vfx.blackHoleDustMaterial, _vfx.blackHolePoolMaterial);
+        if (null != _vfx) VFX_NGPlusBlackHole.Prepare(_vfx.blackHoleMaterial, _vfx.blackHoleTreeMaterial);
         NGPlusExecuteMark.Prepare();
     }
 
@@ -218,7 +218,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
 
         NGPlusExecuteMark.Prepare();
         FindCharacter();
-        VFX_NGPlusBlackHole.Play(center, radius, duration, _tier, null);
+        VFX_NGPlusBlackHole.Play(center, duration, _tier, null);
         tremble.Begin(center, radius, duration, _tier, startTime);
         return duration;
     }
@@ -494,7 +494,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
 
         if (Phase.Closing == phase)
         {
-            if (Time.time < startTime + duration + VFX_NGPlusBlackHole.CollapseTime + VFX_NGPlusBlackHole.HushTime) return;
+            if (Time.time - startTime < duration + VFX_NGPlusBlackHole.CollapseTime) return;
             BeginPour();
         }
 
@@ -579,13 +579,13 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         float age = Time.time - pourStart;
         Vector3 mouth = center + new Vector3(0f, VFX_NGPlusBlackHole.HoverHeight, 0f);
 
-        int due = Mathf.CeilToInt(commonDrops.Count * (1f - Mathf.Pow(1f - Mathf.Clamp01(age / pourTime), 1.6f)));
+        int due = Mathf.Max(1, Mathf.CeilToInt(commonDrops.Count * (1f - Mathf.Pow(1f - Mathf.Clamp01(age / pourTime), 1.6f))));
         for (; commonSent < Mathf.Min(due, commonDrops.Count); commonSent++)
         {
             Toss(commonDrops[commonSent], mouth, FindLanding(0.12f, 0.92f), Mathf.Lerp(0.7f, 1.5f, Next()));
         }
 
-        float rareAge = age - pourTime - RareDelay;
+        float rareAge = commonDrops.Count > 0 ? age - pourTime - RareDelay : age;
         while (rareSent < rareDrops.Count && rareSent * rareGap <= rareAge)
         {
             // 보석 원목이 나올 때 본편과 같이 묶음당 한 번만 울린다

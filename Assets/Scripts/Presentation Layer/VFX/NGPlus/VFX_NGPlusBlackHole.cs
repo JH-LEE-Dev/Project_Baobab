@@ -7,20 +7,8 @@ using UnityEngine.Sprites;
 namespace PresentationLayer.VFX
 {
     /// <summary>
-    /// [새 게임+ 전용] 3스테이지 전리품(별비 씨앗+/꽃+/나무+)의 블랙홀 연출. 렌더링만 한다(어떤 나무를 삼킬지는 부르는 쪽이 정한다).
-    ///
-    /// 흐름(발동 순간 0초)
-    ///  1. 맺히기(0 ~ PopTime): 둘레가 어두워지고 숲과 빛이 허공의 한 점으로 끌려간다.
-    ///     열리기(PopTime): 원반 방향으로 섬광이 찢어지며 검은 별이 튀어나온다. 출렁임이 숲을 훑고 카메라가 흔들린다.
-    ///     자라기(PopTime ~ GrowTime): 목표 크기까지 자란다. 바닥의 밤빛 웅덩이도 함께 넓어진다.
-    ///  2. 떠 있기: 빛의 원반이 돌고 범위 안의 별가루가 끌려온다.
-    ///  3. 삼키기(Swallow): 나무가 하얗게 번쩍이고, 잠깐 버티며 휘다가 뿌리째 뽑혀 길게 늘어나며 빨려 든다. 다 삼키면 본체가 꿀렁이고 원반이 밝아진다.
-    ///  4. 끝: 닫히기 직전(WindTime) 원반이 빨라지고 본체가 떨며 숲을 끌어당긴다. duration에 순식간에 한 점으로 오그라들고(CollapseTime), 아주 짧게 멈췄다가(HushTime) 터진다.
-    ///     터지는 순간 빛과 출렁임이 숲을 훑고 지나가고, 가는 빛 꼬리와 별가루가 풀려나 내려앉는다. 이때 onBurst를 부른다(원목 배출).
-    ///
-    /// 층: 웅덩이는 바닥(ShockWave 레이어, 나무·캐릭터 뒤), 나머지는 공중(FlyingItem 레이어). 본체는 Objects 레이어까지 그린 화면을 휘어 보여 주므로
-    /// 떠 있는 동안 SortingLayerTextureGate에 사용자로 등록한다.
-    /// 성능: 메쉬는 처음 한 번만 만든다. 재생 중 매 프레임 하는 일은 렌더러마다 값 몇 개 넘기기뿐이다.
+    /// 새 게임+ 전리품 블랙홀의 본체와 나무 흡입을 그린다.
+    /// 세 육각형의 오프셋만 두 프레임마다 갱신하며, 바닥 타일은 NGPlusTileTremble이 처리한다.
     /// </summary>
     public static class VFX_NGPlusBlackHole
     {
@@ -28,8 +16,6 @@ namespace PresentationLayer.VFX
         public const float GrowTime = 1.5f;
         /// <summary>끝날 때 한 점으로 오그라드는 시간(초).</summary>
         public const float CollapseTime = 0.15f;
-        /// <summary>오그라든 뒤 터지기까지 멈춰 있는 시간(초).</summary>
-        public const float HushTime = 0.2f;
         /// <summary>검은 별이 열리는 순간(시작 뒤 초). 그 전에는 빛이 한 점으로 모인다.</summary>
         public const float PopTime = 0.28f;
         /// <summary>오그라들기 전에 본체가 떨며 숲을 끌어당기는 시간(초).</summary>
@@ -54,7 +40,7 @@ namespace PresentationLayer.VFX
 
         /// <summary>떠 있는 중인가(자라기 시작해서 오그라들기 전까지). 이 동안만 나무를 삼킬 수 있다.</summary>
         public static bool IsOpen => null != driver && driver.IsOpen;
-        /// <summary>연출이 남아 있는가(터진 뒤 별가루가 다 가라앉을 때까지).</summary>
+        /// <summary>연출이 남아 있는가(터진 뒤 정리까지).</summary>
         public static bool IsPlaying => null != driver && driver.IsPlaying;
         /// <summary>연 뒤 _age초의 자란 정도(0 ~ 1). 처음엔 머뭇거리다 중간에 쑥 자라고 끝에서 잦아든다.</summary>
         public static float GrowthAt(float _age)
@@ -77,18 +63,18 @@ namespace PresentationLayer.VFX
         public static Vector3 Mouth => null != driver ? driver.Mouth : Vector3.zero;
 
         /// <summary>드라이버를 미리 만든다(숲 입장 때). 씬이 내려가면 함께 사라진다. 재질이 없으면 아무것도 하지 않는다.</summary>
-        public static void Prepare(Material _body, Material _tree, Material _dust, Material _pool)
+        public static void Prepare(Material _body, Material _tree)
         {
-            if (null == _body || null == _tree || null == _dust || null == _pool) return;
+            if (null == _body || null == _tree) return;
 
             if (null == driver) driver = CreateDriver();
-            driver.SetMaterials(_body, _tree, _dust, _pool);
+            driver.SetMaterials(_body, _tree);
         }
 
-        /// <summary>블랙홀을 연다. 반지름은 범위 타원의 가로 반지름(월드), _duration은 자라는 시간을 포함해 오그라들기까지의 시간(초).</summary>
-        public static void Play(Vector3 _ground, float _radius, float _duration, int _tier, Action _onBurst)
+        /// <summary>블랙홀을 연다. _duration은 자라는 시간을 포함해 오그라들기까지의 시간(초).</summary>
+        public static void Play(Vector3 _ground, float _duration, int _tier, Action _onBurst)
         {
-            if (null != driver) driver.Play(_ground, _radius, _duration, _tier, _onBurst, Time.time);
+            if (null != driver) driver.Play(_ground, _duration, _tier, _onBurst, Time.time, Time.frameCount);
         }
 
         /// <summary>
@@ -109,7 +95,7 @@ namespace PresentationLayer.VFX
             return null != driver && driver.MaskHeld(_bOn);
         }
 
-        /// <summary>터진 뒤 원목이 쏟아지는 동안(지금부터 _seconds초) 그 자리에 별빛을 남겨 깜빡이게 한다. onBurst 안에서 부른다.</summary>
+        /// <summary>터진 뒤 원목이 쏟아지는 동안(지금부터 _seconds초) 연출 종료를 미룬다. onBurst 안에서 부른다.</summary>
         public static void KeepPouring(float _seconds)
         {
             if (null != driver) driver.KeepPouring(Time.time + _seconds);
@@ -123,9 +109,9 @@ namespace PresentationLayer.VFX
 
 #if UNITY_EDITOR
         // 편집 모드 확인용(임시 씬 렌더). 시각을 직접 넘긴다.
-        public static void PreviewPlay(Vector3 _ground, float _radius, float _duration, int _tier, float _now) => driver.Play(_ground, _radius, _duration, _tier, null, _now);
+        public static void PreviewPlay(Vector3 _ground, float _duration, int _tier, float _now) => driver.Play(_ground, _duration, _tier, null, _now, Mathf.RoundToInt(_now * 60f));
         public static void PreviewSwallow(Sprite _top, Sprite _bottom, Vector3 _position, float _now) => driver.SwallowSprites(_top, Color.white, _position, _bottom, Color.white, _position, _position, 0, _now);
-        public static void PreviewDraw(float _now) { if (null != driver) driver.Draw(_now, 1f / 60f); }
+        public static void PreviewDraw(float _now) { if (null != driver) driver.Draw(_now, 1f / 60f, Mathf.RoundToInt(_now * 60f)); }
         public static void PreviewDestroy()
         {
             if (null != driver) UnityEngine.Object.DestroyImmediate(driver.gameObject);
@@ -144,78 +130,35 @@ namespace PresentationLayer.VFX
         {
             private const float PixelsPerUnit = 32f;
 
-            private const string GroundSortingLayer = "ShockWave";
             private const string AirSortingLayer = "FlyingItem";
             private const string ObjectSortingLayer = "Objects";
             private const int BodySortingOrder = -60;
             private const int TreeSortingOrder = -50;
-            private const int DustSortingOrder = -40;
+            private const int JitterDistance = 3;
+            private const int JitterFrames = 2;
+            private const int ParticleCount = 12;
+            private const float RippleTime = 0.34f;
+            private const float RippleRadius = 82f;
+            private const float RecoilKick = 105f;
+            private const float SquashKick = -4.5f;
+            private const float BurstTailTime = 2.05f;
 
-            // 조각 종류(셰이더와 같아야 한다)
-            private const int KindPool = 0;
-            private const int KindDust = 1;
-            private const int KindSpark = 2;
-            private const int KindFlare = 3;
-            private const int KindGrain = 4;
-            private const int KindTrail = 5;
-            private const int KindShed = 6;
-            private const int KindWave = 1;
-            private const int KindTree = 0;
-            private const int KindLeaf = 1;
-            private const int KindSoil = 2;
+            private static readonly Vector2[] JitterOffsets = BuildJitterOffsets();
 
-            private const int DustCount = 150;
-            private const int SparkCount = 48;
-            private const int GrainCount = 300;
-            private const int TrailCount = 24;
-            private const int TrailPieces = 8;
-            private const int ShedPerTrail = 9;
-            private const int LeafCount = 16;
-            private const int SoilCount = 6;
-
-            // 단계별 본체 그림자 반지름(px)과 별가루 양(DustCount에 대한 비율)
             private static readonly float[] ShadowRadiusByTier = { 13f, 13f, 16f, 20f };
-            private static readonly float[] DustByTier = { 0.4f, 0.4f, 0.62f, 1f };
-            // 끝날 때 풀려나는 별가루의 양
-            private static readonly float[] GrainByTier = { 0.6f, 0.6f, 0.78f, 1f };
-            // 터질 때 카메라 흔들림(세기, 초)과 위로 튕기는 거리(월드)
             private static readonly float[] ShakeByTier = { 6.5f, 6.5f, 7.75f, 9f };
             private const float ShakeTime = 0.42f;
-            // 섬광·출렁임·빛이 닿는 크기
-            private static readonly float[] PowerByTier = { 0.8f, 0.8f, 1f, 1.25f };
-            // 열릴 때의 흔들림(터질 때의 배수)
             private const float PopShake = 0.55f;
             private const float BurstShake = 1f;
             private static readonly float[] KickByTier = { 0.12f, 0.12f, 0.16f, 0.2f };
             private const float KickTime = 0.2f;
-            // 원반이 기운 각(본체 재질의 Roll과 같다). 섬광도 이쪽으로 찢어진다.
-            private const float DiskTilt = -17f * Mathf.Deg2Rad;
-            // 섬광이 걷히는 시간과, 그 뒤 남은 별빛이 깜빡이는 간격(초)
-            private const float PopFlareTime = 0.3f;
-            private const float FlareTime = 0.36f;
-            private const float PopBlastTime = 0.36f;
-            private const float BurstFlashTime = 0.13f;
-            // 열릴 때와 터질 때 출렁임이 숲을 훑는 시간(초)
-            private const float PopRingTime = 0.5f;
-            private const float RingTime = 0.85f;
-            // 닫히기 직전 땅울림(세기, 간격 초)
             private const float RumbleShake = 2.6f;
             private const float RumblePeriod = 0.09f;
-            // 풀려난 별가루가 다 사라지는 시간(초)
-            private const float GrainTime = 2.05f;
-            private const float TwinklePeriod = 0.11f;
-
-            // 원반이 본체보다 훨씬 넓고 화면 휘어짐은 그보다 더 넓다(그림자 반지름의 배수)
-            private const float QuadRadiusScale = 4.8f;
-            // 뒤쪽 화면이 휘는 세기. 1이면 실제 계산값인데, 바로 뒤에 나무가 있으면 그 색이 굵은 고리로 번져 원반보다 눈에 띈다.
-            private const float LensStrength = 0.5f;
 
             // 나무가 버티는 시간과 빨려 드는 시간(초). 멀수록 조금 길다.
-            private const float HoldTime = 0.14f;
-            private const float HoldTimeSpread = 0.14f;
-            private const float FallTime = 0.4f;
-            private const float FallTimePerUnit = 0.03f;
-            private const float MinFallTime = 0.2f;
+            private const float HoldTime = 0.032f;
+            private const float HoldTimeSpread = 0.022f;
+            private const float SwallowTime = 0.5f;
             private const float LeanPixels = 11f;
             // 낙하 법칙의 지수(셰이더 NGPlusBlackHoleTree의 FALL_POWER와 같아야 한다)
             private const float FallPower = 2.2f;
@@ -225,7 +168,7 @@ namespace PresentationLayer.VFX
             private const float SpringDamping = 15f;
             private const float SpringKick = 2.6f;
 
-            // 단계 색(1 하늘, 2 보라, 3 금). 순서: 짙은 색, 바탕, 밝은 색
+            // 흡입되는 나무의 단계 색(1 하늘, 2 보라, 3 금). 순서: 짙은 색, 바탕, 밝은 색
             private static readonly Color[] TierColors =
             {
                 new Color(0.16f, 0.36f, 0.86f), new Color(0.38f, 0.76f, 1f), new Color(0.88f, 0.98f, 1f),
@@ -236,18 +179,17 @@ namespace PresentationLayer.VFX
             private static readonly int ColDeepID = Shader.PropertyToID("_ColDeep");
             private static readonly int ColBaseID = Shader.PropertyToID("_ColBase");
             private static readonly int ColHotID = Shader.PropertyToID("_ColHot");
+            private static readonly int EffectID = Shader.PropertyToID("_Effect");
+            private static readonly int FlowID = Shader.PropertyToID("_Flow");
+            private static readonly int GroundID = Shader.PropertyToID("_Ground");
+            private static readonly int SquashID = Shader.PropertyToID("_Squash");
             private static readonly int CenterID = Shader.PropertyToID("_Center");
-            private static readonly int StateID = Shader.PropertyToID("_State");
+            private static readonly int CyanMagentaOffsetID = Shader.PropertyToID("_CyanMagentaOffset");
+            private static readonly int YellowOffsetID = Shader.PropertyToID("_YellowOffset");
             private static readonly int HoleID = Shader.PropertyToID("_Hole");
             private static readonly int MaskColorID = Shader.PropertyToID("_MaskColor");
             private static readonly int MaskStencilID = Shader.PropertyToID("_MaskStencil");
-            private static readonly int GroundID = Shader.PropertyToID("_Ground");
             private static readonly int ClockID = Shader.PropertyToID("_Clock");
-            private static readonly int BurstID = Shader.PropertyToID("_Burst");
-            private static readonly int BlastID = Shader.PropertyToID("_Blast");
-            private static readonly int FlareID = Shader.PropertyToID("_Flare");
-            private static readonly int WarpID = Shader.PropertyToID("_Warp");
-            private static readonly int LightID = Shader.PropertyToID("_Light");
             private static readonly int TopTexID = Shader.PropertyToID("_TopTex");
             private static readonly int BotTexID = Shader.PropertyToID("_BotTex");
             private static readonly int TopRectID = Shader.PropertyToID("_TopRect");
@@ -286,36 +228,42 @@ namespace PresentationLayer.VFX
             }
 
             private Mesh bodyMesh;
+            private Mesh atmosphereMesh;
+            private Mesh shadowMesh;
+            private Mesh rippleMesh;
             private Mesh treeMesh;
-            private Mesh dustMesh;
-            private Mesh poolMesh;
-            private Mesh waveMesh;
             private MeshRenderer bodyRenderer;
-            private MeshRenderer dustRenderer;
-            private MeshRenderer poolRenderer;
-            private MeshRenderer waveRenderer;
+            private MeshRenderer atmosphereRenderer;
+            private MeshRenderer shadowRenderer;
+            private MeshRenderer rippleRenderer;
+            private MaterialPropertyBlock atmosphereBlock;
+            private MaterialPropertyBlock rippleBlock;
+            private bool bCapturing;
             private Material treeMaterial;
             private Material treeMaskMaterial;
             private MaterialPropertyBlock bodyBlock;
-            private MaterialPropertyBlock dustBlock;
             private readonly List<Meal> meals = new List<Meal>(24);
 
             private bool bPlaying;
             private bool bBurst;
             private bool bPopped;
             private float nextRumble;
-            private bool bCapturing;
             private float startTime;
-            private float shapeSeed;
+            private int startFrame;
+            private int jitterStep;
             private float duration;
             private int tier;
             private Action onBurst;
             private Vector2 groundPx;
-            private float radiusPx;
             private Vector2 mouthPx;
+            private float radiusPx;
+            private Vector2 recoil;
+            private Vector2 recoilSpeed;
+            private Vector2 squashAxis;
+            private float squash;
+            private float squashSpeed;
             private float spring;
             private float springSpeed;
-            private float glow;
             private float pourUntil;
             // 지금 삼키는 나무의 빛나는 무늬(Swallow가 채우고 SwallowSprites가 쓰고 비운다)
             private Sprite topGlowSprite;
@@ -331,41 +279,57 @@ namespace PresentationLayer.VFX
             public void Init()
             {
                 bodyBlock = new MaterialPropertyBlock();
-                dustBlock = new MaterialPropertyBlock();
 
                 MeshWriter writer = new MeshWriter();
                 writer.Quad(0, Vector4.zero);
                 bodyMesh = writer.Build("NGPlusBlackHoleBody");
-                writer.Quad(KindWave, Vector4.zero);
-                waveMesh = writer.Build("NGPlusBlackHoleWave");
-                writer.Quad(KindPool, Vector4.zero);
-                poolMesh = writer.Build("NGPlusBlackHolePool");
-
-                System.Random random = new System.Random(90210);
-                float Next() => (float)random.NextDouble();
-
-                writer.Quad(KindTree, Vector4.zero);
-                for (int i = 0; i < LeafCount; i++) writer.Quad(KindLeaf, new Vector4(Next(), Next(), Next(), Next()));
-                for (int i = 0; i < SoilCount; i++) writer.Quad(KindSoil, new Vector4(Next(), Next(), Next(), Next()));
+                writer.Quad(0, Vector4.zero);
                 treeMesh = writer.Build("NGPlusBlackHoleTree");
 
-                for (int i = 0; i < DustCount; i++) writer.Quad(KindDust, new Vector4((i + 0.5f) / DustCount, Next(), Next(), Next()));
-                for (int i = 0; i < SparkCount; i++) writer.Quad(KindSpark, new Vector4((i + Next()) / SparkCount, Next(), Next(), Next()));
-                writer.Quad(KindFlare, Vector4.zero);
-                for (int i = 0; i < GrainCount; i++) writer.Quad(KindGrain, new Vector4(Next(), Next(), Next(), Next()));
-                for (int i = 0; i < TrailCount; i++)
-                {
-                    float id = (i + 0.5f) / TrailCount;
-                    for (int k = 0; k < ShedPerTrail; k++) writer.Quad(KindShed, new Vector4(id, Next(), Next(), Next()));
-                    // 꼬리부터 그려 뜨거운 머리가 위에 온다
-                    for (int k = TrailPieces - 1; k >= 0; k--) writer.Quad(KindTrail, new Vector4(id, (float)k / TrailPieces, 1f / TrailPieces, 0f));
-                }
-                dustMesh = writer.Build("NGPlusBlackHoleDust");
-
-                poolRenderer = CreateRenderer("Pool", poolMesh, GroundSortingLayer, -2);
-                waveRenderer = CreateRenderer("Wave", waveMesh, AirSortingLayer, BodySortingOrder - 1);
                 bodyRenderer = CreateRenderer("Body", bodyMesh, AirSortingLayer, BodySortingOrder);
-                dustRenderer = CreateRenderer("Dust", dustMesh, AirSortingLayer, DustSortingOrder);
+                writer.Quad(1, Vector4.zero);
+                shadowMesh = writer.Build("NGPlusBlackHoleShadow");
+                shadowRenderer = CreateRenderer("Shadow", shadowMesh, "ShockWave", -2);
+
+                var random = new System.Random(11037);
+                for (int i = 0; i < ParticleCount; i++)
+                {
+                    writer.Quad(2, new Vector4((i + 0.5f) / ParticleCount, (float)random.NextDouble(),
+                        (float)random.NextDouble(), (float)random.NextDouble()));
+                }
+                atmosphereMesh = writer.Build("NGPlusBlackHoleAtmosphere");
+                atmosphereRenderer = CreateRenderer("Atmosphere", atmosphereMesh, AirSortingLayer, BodySortingOrder - 1);
+                atmosphereBlock = new MaterialPropertyBlock();
+
+                writer.Quad(3, Vector4.zero);
+                rippleMesh = writer.Build("NGPlusBlackHoleRipple");
+                rippleRenderer = CreateRenderer("Ripple", rippleMesh, AirSortingLayer, BodySortingOrder - 1);
+                rippleBlock = new MaterialPropertyBlock();
+            }
+
+            private static Vector2[] BuildJitterOffsets()
+            {
+                var offsets = new List<Vector2>((2 * JitterDistance + 1) * (2 * JitterDistance + 1));
+                for (int y = -JitterDistance; y <= JitterDistance; y++)
+                {
+                    for (int x = -JitterDistance; x <= JitterDistance; x++)
+                    {
+                        if (x * x + y * y <= JitterDistance * JitterDistance) offsets.Add(new Vector2(x, y));
+                    }
+                }
+                return offsets.ToArray();
+            }
+
+            private Vector2 JitterOffset(int _step, int _layer)
+            {
+                unchecked
+                {
+                    uint hash = (uint)(startFrame + 1) * 0x9e3779b9u + (uint)(_step * 3 + _layer);
+                    hash = (hash ^ (hash >> 16)) * 0x7feb352du;
+                    hash = (hash ^ (hash >> 15)) * 0x846ca68bu;
+                    hash ^= hash >> 16;
+                    return JitterOffsets[hash % (uint)JitterOffsets.Length];
+                }
             }
 
             private MeshRenderer CreateRenderer(string _name, Mesh _mesh, string _layer, int _order)
@@ -387,12 +351,12 @@ namespace PresentationLayer.VFX
 
             private void OnDestroy()
             {
-                SetCapturing(false);
+                SetDistortionVisible(false);
                 DestroyMesh(bodyMesh);
+                DestroyMesh(atmosphereMesh);
+                DestroyMesh(shadowMesh);
+                DestroyMesh(rippleMesh);
                 DestroyMesh(treeMesh);
-                DestroyMesh(dustMesh);
-                DestroyMesh(poolMesh);
-                DestroyMesh(waveMesh);
                 DestroyObject(treeMaskMaterial);
             }
 
@@ -405,12 +369,12 @@ namespace PresentationLayer.VFX
                 else DestroyImmediate(_object);
             }
 
-            public void SetMaterials(Material _body, Material _tree, Material _dust, Material _pool)
+            public void SetMaterials(Material _body, Material _tree)
             {
                 bodyRenderer.sharedMaterial = _body;
-                waveRenderer.sharedMaterial = _body;
-                dustRenderer.sharedMaterial = _dust;
-                poolRenderer.sharedMaterial = _pool;
+                shadowRenderer.sharedMaterial = _body;
+                atmosphereRenderer.sharedMaterial = _body;
+                rippleRenderer.sharedMaterial = _body;
                 if (treeMaterial == _tree) return;
 
                 treeMaterial = _tree;
@@ -430,11 +394,10 @@ namespace PresentationLayer.VFX
                 bPlaying = false;
                 onBurst = null;
                 bodyRenderer.enabled = false;
-                dustRenderer.enabled = false;
-                poolRenderer.enabled = false;
-                waveRenderer.enabled = false;
+                shadowRenderer.enabled = false;
+                atmosphereRenderer.enabled = false;
+                SetDistortionVisible(false);
                 for (int i = 0; i < meals.Count; i++) EndMeal(meals[i]);
-                SetCapturing(false);
             }
 
             public void KeepPouring(float _until)
@@ -442,16 +405,7 @@ namespace PresentationLayer.VFX
                 if (bPlaying) pourUntil = _until;
             }
 
-            private void SetCapturing(bool _bCapture)
-            {
-                if (_bCapture == bCapturing) return;
-
-                bCapturing = _bCapture;
-                if (_bCapture) SortingLayerTextureGate.Acquire();
-                else SortingLayerTextureGate.Release();
-            }
-
-            public void Play(Vector3 _ground, float _radius, float _duration, int _tier, Action _onBurst, float _now)
+            public void Play(Vector3 _ground, float _duration, int _tier, Action _onBurst, float _now, int _frame)
             {
                 StopAll();
 
@@ -460,31 +414,30 @@ namespace PresentationLayer.VFX
                 bPopped = false;
                 nextRumble = 0f;
                 startTime = _now;
-                // 같은 모양으로 두 번 터지지 않게 한다(전역 난수를 쓰지 않으려고 시각과 자리에서 뽑는다)
-                shapeSeed = Mathf.Floor(Mathf.Repeat(_now * 37.7f + _ground.x * 11.3f + _ground.y * 5.9f, 89f));
+                startFrame = _frame;
+                jitterStep = -1;
                 pourUntil = 0f;
                 duration = Mathf.Max(GrowTime, _duration);
                 tier = Mathf.Clamp(_tier, 1, 3);
                 onBurst = _onBurst;
                 groundPx = new Vector2(Mathf.Round(_ground.x * PixelsPerUnit), Mathf.Round(_ground.y * PixelsPerUnit));
                 mouthPx = groundPx + new Vector2(0f, Mathf.Round(HoverHeight * PixelsPerUnit));
-                radiusPx = _radius * PixelsPerUnit;
                 spring = 0f;
                 springSpeed = 0f;
-                glow = 0f;
 
-                ApplyColors(bodyBlock);
-                ApplyColors(dustBlock);
-                Bounds bounds = new Bounds(new Vector3(_ground.x, _ground.y + HoverHeight * 0.5f, 0f), new Vector3(_radius * 2f + 24f, _radius + 24f, 10f));
-                bodyRenderer.bounds = bounds;
-                dustRenderer.bounds = bounds;
-                poolRenderer.bounds = bounds;
-                waveRenderer.bounds = bounds;
-                bodyRenderer.enabled = true;
-                dustRenderer.enabled = true;
-                poolRenderer.enabled = true;
-                SetCapturing(true);
-                Draw(_now, 0f);
+                recoil = Vector2.zero;
+                recoilSpeed = Vector2.zero;
+                squashAxis = Vector2.right;
+                squash = 0f;
+                squashSpeed = 0f;
+
+                radiusPx = NGPlusTuning.BlackHoleRadius(tier) * PixelsPerUnit;
+                Vector3 range = new Vector3(radiusPx * 2f / PixelsPerUnit + 3f, radiusPx / PixelsPerUnit + 4f, 2f);
+                bodyRenderer.bounds = new Bounds(Mouth, new Vector3(4f, 4f, 2f));
+                shadowRenderer.bounds = new Bounds(_ground, new Vector3(4f, 4f, 2f));
+                atmosphereRenderer.bounds = new Bounds(_ground + Vector3.up * HoverHeight * 0.5f, range);
+                rippleRenderer.bounds = new Bounds(Mouth, new Vector3(6f, 6f, 2f));
+                Draw(_now, 0f, _frame);
             }
 
             private void ApplyColors(MaterialPropertyBlock _block)
@@ -497,29 +450,30 @@ namespace PresentationLayer.VFX
 
             private void LateUpdate()
             {
-                if (bPlaying) Draw(Time.time, Time.deltaTime);
+                if (bPlaying) Draw(Time.time, Time.deltaTime, Time.frameCount);
             }
 
-            public void Draw(float _now, float _deltaTime)
+            public void Draw(float _now, float _deltaTime, int _frame)
             {
                 if (false == bPlaying) return;
 
                 float age = _now - startTime;
-                float growth = GrowthAt(age);
                 float collapse = Mathf.Clamp01((age - duration) / CollapseTime);
-                float burstAge = age - duration - CollapseTime - HushTime;
+                float burstAge = age - (duration + CollapseTime);
 
+                for (int i = 0; i < meals.Count; i++)
+                {
+                    Meal meal = meals[i];
+                    if (meal.bActive && _now >= meal.start + SwallowTime) FinishMeal(meal);
+                }
                 StepSpring(_deltaTime);
-                glow = Mathf.Max(0f, glow - _deltaTime * 4.5f);
 
-                float power = PowerByTier[tier];
                 float popAge = age - PopTime;
                 float wind = Mathf.Clamp01((age - duration + WindTime) / WindTime) * (1f - collapse);
                 if (popAge >= 0f && false == bPopped)
                 {
                     bPopped = true;
                     springSpeed = SpringKick * 2f;
-                    glow = 1f;
                     Shake(PopShake);
                 }
 
@@ -543,142 +497,72 @@ namespace PresentationLayer.VFX
                     mouth += new Vector2(Mathf.Round((Mathf.PerlinNoise(age * 31f, 0.3f) - 0.5f) * 2f * shiver), Mathf.Round((Mathf.PerlinNoise(0.7f, age * 27f) - 0.5f) * 2f * shiver));
                 }
 
+                mouth += new Vector2(Mathf.Round(recoil.x), Mathf.Round(recoil.y));
                 for (int i = 0; i < meals.Count; i++)
                 {
                     if (meals[i].bActive) DrawMeal(meals[i], _now, mouth, shadowRadius);
                 }
 
-                bool bBody = shadowRadius > 0.6f;
-                bodyRenderer.enabled = bBody;
-                bool bWave = SetWave(age, popAge, wind, collapse, burstAge, power);
-                waveRenderer.enabled = bWave;
-                SetCapturing(bBody || bWave);
-                bodyBlock.SetVector(CenterID, new Vector4(mouth.x, mouth.y, shadowRadius, 0f));
-                if (bWave) waveRenderer.SetPropertyBlock(bodyBlock);
-                if (bBody)
+                bodyRenderer.enabled = shadowRadius > 0.6f;
+                if (bodyRenderer.enabled)
                 {
-                    bodyBlock.SetVector(StateID, new Vector4(age + wind * wind * 0.5f, Mathf.Max(glow, Mathf.Max(wind, collapse)), LensStrength, Mathf.Ceil(shadowRadius * QuadRadiusScale)));
+                    int step = (_frame - startFrame) / JitterFrames;
+                    if (step != jitterStep)
+                    {
+                        jitterStep = step;
+                        Vector2 cyan = JitterOffset(step, 0);
+                        Vector2 magenta = JitterOffset(step, 1);
+                        Vector2 yellow = JitterOffset(step, 2);
+                        bodyBlock.SetVector(CyanMagentaOffsetID, new Vector4(cyan.x, cyan.y, magenta.x, magenta.y));
+                        bodyBlock.SetVector(YellowOffsetID, new Vector4(yellow.x, yellow.y, 0f, 0f));
+                    }
+
+                    bodyBlock.SetVector(CenterID, new Vector4(mouth.x, mouth.y, shadowRadius * 1.55f, JitterDistance));
+                    bodyBlock.SetVector(GroundID, new Vector4(groundPx.x, groundPx.y, shadowRadius * 1.23f, 0f));
+                    bodyBlock.SetVector(SquashID, new Vector4(squashAxis.x, squashAxis.y, squash, 0f));
+                    bodyBlock.SetVector(EffectID, new Vector4(age, 1f, 0f, 0f));
                     bodyRenderer.SetPropertyBlock(bodyBlock);
+                    shadowRenderer.SetPropertyBlock(bodyBlock);
                 }
 
-                bool bPouring = _now < pourUntil;
-                float range = radiusPx * growth * (1f - collapse);
-                dustBlock.SetVector(HoleID, new Vector4(mouth.x, mouth.y, bBody ? shadowRadius : 0f, 0f));
-                dustBlock.SetVector(GroundID, new Vector4(groundPx.x, groundPx.y, Mathf.Max(range, 1f), collapse >= 1f ? 0f : DustByTier[tier]));
-                dustBlock.SetVector(ClockID, new Vector4(age, collapse, GrainByTier[tier], 0f));
-                dustBlock.SetVector(BurstID, new Vector4(burstAge, power, -popAge, shapeSeed));
-                dustBlock.SetVector(BlastID, BlastAt(popAge, burstAge, power, shapeSeed));
-                Vector4 flare = FlareAt(age, popAge, collapse, burstAge, power, bPouring);
-                // 빛줄기는 원반 면을 따라 옆으로 찢어진다. 끝날 때의 번쩍임은 거의 둥글다.
-                flare.w = burstAge >= 0f ? 1.3f : 4f;
-                dustBlock.SetVector(FlareID, flare);
-                dustRenderer.SetPropertyBlock(dustBlock);
-                poolRenderer.enabled = range > 6f;
-                poolRenderer.SetPropertyBlock(dustBlock);
+                shadowRenderer.enabled = bodyRenderer.enabled;
+                atmosphereRenderer.enabled = age >= PopTime && collapse < 1f;
+                if (atmosphereRenderer.enabled)
+                {
+                    float reach = radiusPx * GrowthAt(age);
+                    atmosphereBlock.SetVector(CenterID, new Vector4(mouth.x, mouth.y, 0f, 0f));
+                    atmosphereBlock.SetVector(GroundID, new Vector4(groundPx.x, groundPx.y, reach, 0f));
+                    atmosphereBlock.SetVector(FlowID, new Vector4(age, (1f - collapse) * GrowthAt(age), 0f, 0f));
+                    atmosphereRenderer.SetPropertyBlock(atmosphereBlock);
+                }
+
+                bool bRipple = burstAge >= 0f && burstAge < RippleTime;
+                SetDistortionVisible(bodyRenderer.enabled || bRipple);
+                if (bRipple)
+                {
+                    float progress = burstAge / RippleTime;
+                    float radius = Mathf.Lerp(2f, RippleRadius, 1f - (1f - progress) * (1f - progress));
+                    rippleBlock.SetVector(CenterID, new Vector4(mouthPx.x, mouthPx.y, radius, 0f));
+                    rippleBlock.SetVector(EffectID, new Vector4(progress, 0f, 0f, 0f));
+                    rippleRenderer.SetPropertyBlock(rippleBlock);
+                }
+                else if (bodyRenderer.enabled) rippleRenderer.SetPropertyBlock(bodyBlock);
 
                 if (burstAge >= 0f && false == bBurst)
                 {
                     bBurst = true;
                     Burst();
                 }
-                if (burstAge > GrainTime && false == bPouring) StopAll();
+                if (burstAge > BurstTailTime && _now >= pourUntil) StopAll();
             }
 
-            // 한 점의 빛, 열릴 때의 섬광, 원목이 쏟아지는 동안 드문드문 반짝이는 별빛. xy = 긴 쪽·짧은 쪽 반지름(px), z = 기운 각
-            private static Vector4 FlareAt(float _age, float _popAge, float _collapse, float _burstAge, float _power, bool _bPouring)
+            private void SetDistortionVisible(bool _visible)
             {
-                if (_popAge < 0f)
-                {
-                    float size = 2f + 9f * Mathf.Pow(_age / PopTime, 2f) + 2f * Mathf.PerlinNoise(_age * 40f, 0.2f);
-                    return new Vector4(size * 2.2f, size * 0.7f, DiskTilt, 0f);
-                }
-                if (_popAge < PopFlareTime) return Slash(_popAge / PopFlareTime, 120f * _power, 11f * _power);
-                if (_collapse < 1f) return Vector4.zero;
-                if (_burstAge < 0f)
-                {
-                    // 정적: 빛 한 점이 거의 꺼졌다가, 터지기 바로 전에 날카롭게 되살아난다
-                    float still = 1f + _burstAge / HushTime;
-                    float size = Mathf.Lerp(8f, 1.2f, Mathf.Clamp01(still * 1.8f)) + 9f * Mathf.Pow(Mathf.InverseLerp(0.7f, 1f, still), 2f);
-                    return new Vector4(size * 2.6f, size * 0.6f, DiskTilt, 0f);
-                }
-                if (_burstAge < FlareTime || false == _bPouring) return Vector4.zero;
-
-                float beat = (_burstAge - FlareTime) / TwinklePeriod;
-                float pick = Mathf.PerlinNoise(Mathf.Floor(beat) * 0.77f, 0.5f);
-                float left = 1f - Mathf.Repeat(beat, 1f);
-                return pick < 0.4f ? Vector4.zero : new Vector4(15f * pick * left, 9f * pick * left, DiskTilt, 0f);
-            }
-
-            // 열릴 때 찢겨 날아가는 빛줄기. x = 반지름(px), y = 흩어진 정도, z = 하얀 가운데의 반지름(px), w = 모양 시드
-            private static Vector4 BlastAt(float _popAge, float _burstAge, float _power, float _seed)
-            {
-                if (_burstAge >= 0f)
-                {
-                    // 끝날 때는 빛줄기 없이 가운데만 아주 짧게 하얗게 번쩍인다
-                    float left = Mathf.Clamp01(1f - _burstAge / BurstFlashTime);
-                    return left <= 0f ? Vector4.zero : new Vector4(1f, 0.5f, 13f * _power * left * (2f - left), 41f + _seed);
-                }
-
-                float t = (_popAge + 0.012f) / PopBlastTime;
-                if (_popAge < 0f || t >= 1f) return Vector4.zero;
-
-                float core = Mathf.Max(0f, 1f - t * 3.2f);
-                return new Vector4(130f * _power, t, 15f * _power * core * core, 13f + _seed);
-            }
-
-            // 단숨에 뻗은 뒤 가늘어지며 사라지는 섬광
-            private static Vector4 Slash(float _t, float _length, float _width)
-            {
-                float open = 1f - Mathf.Pow(1f - Mathf.Clamp01((_t + 0.04f) / 0.16f), 3f);
-                float left = 1f - _t;
-                return new Vector4(_length * open * (0.35f + 0.65f * left), _width * open * left * left, DiskTilt, 0f);
-            }
-
-            // 숲이 끌리고 출렁이고 밝아지는 정도를 본체 값에 채운다. 그릴 것이 없으면 거짓.
-            private bool SetWave(float _age, float _popAge, float _wind, float _collapse, float _burstAge, float _power)
-            {
-                float pull = 0f;
-                float ring = 0f;
-                float ringPush = 0f;
-                float light = 0f;
-                if (_burstAge >= 0f)
-                {
-                    float t = Mathf.Clamp01(_burstAge / RingTime);
-                    ring = 330f * _power * (1f - Mathf.Pow(1f - t, 2.4f));
-                    ringPush = 17f * _power * (1f - t) * (1f - t);
-                    light = 6f * Mathf.Pow(1f - Mathf.Clamp01(_burstAge / 0.55f), 3f);
-                    // 끌려와 있던 숲이 바깥으로 튕겨 나갔다가 한 번 되돌아오며 가라앉는다
-                    pull = -26f * _power * Mathf.Exp(-5.5f * _burstAge) * Mathf.Cos(_burstAge * 12f) * (1f - t);
-                }
-                else if (_collapse > 0f || _wind > 0f)
-                {
-                    float tension = _collapse > 0f ? 0.4f + 0.6f * _collapse : 0.4f * _wind * _wind;
-                    pull = 60f * _power * tension;
-                    light = -0.85f * tension;
-                }
-                else if (_popAge < 0f)
-                {
-                    float gather = Mathf.Pow(_age / PopTime, 1.7f);
-                    pull = 17f * gather;
-                    light = -0.45f * gather;
-                }
-                else if (_popAge < PopRingTime)
-                {
-                    float t = _popAge / PopRingTime;
-                    ring = 190f * _power * (1f - Mathf.Pow(1f - t, 2.6f));
-                    ringPush = 9f * _power * (1f - t) * (1f - t);
-                    light = 1.5f * Mathf.Pow(1f - Mathf.Clamp01(_popAge / 0.3f), 2f);
-                }
-
-                bool bEnding = _wind > 0f || _collapse > 0f;
-                float pullRadius = (bEnding ? 280f : 190f) * _power;
-                float lightRadius = (bEnding ? 460f : 190f) * _power;
-                // 터진 빛은 가운데서 시작해 숲을 훑고 나간다
-                if (_burstAge >= 0f) lightRadius *= Mathf.Lerp(0.3f, 1f, 1f - Mathf.Pow(1f - Mathf.Clamp01(_burstAge / 0.3f), 2f));
-                float size = Mathf.Max(Mathf.Max(0f != pull ? pullRadius : 0f, 0f != light ? lightRadius : 0f), ringPush > 0.3f ? ring * 1.3f + 24f : 0f);
-                bodyBlock.SetVector(WarpID, new Vector4(pull, pullRadius, ring, ringPush));
-                bodyBlock.SetVector(LightID, new Vector4(light, lightRadius, Mathf.Ceil(size), shapeSeed));
-                return size > 1f;
+                rippleRenderer.enabled = _visible;
+                if (bCapturing == _visible) return;
+                bCapturing = _visible;
+                if (_visible) SortingLayerTextureGate.Acquire();
+                else SortingLayerTextureGate.Release();
             }
 
             private void Shake(float _scale)
@@ -715,8 +599,14 @@ namespace PresentationLayer.VFX
                     left -= step;
                     springSpeed += (-SpringStiffness * spring - SpringDamping * springSpeed) * step;
                     spring += springSpeed * step;
+                    recoilSpeed += (-SpringStiffness * recoil - SpringDamping * recoilSpeed) * step;
+                    recoil += recoilSpeed * step;
+                    squashSpeed += (-SpringStiffness * squash - SpringDamping * squashSpeed) * step;
+                    squash += squashSpeed * step;
                 }
                 spring = Mathf.Clamp(spring, -0.12f, 0.18f);
+                recoil = Vector2.ClampMagnitude(recoil, 9f);
+                squash = Mathf.Clamp(squash, -0.23f, 0.23f);
             }
 
             // // 나무 삼키기
@@ -765,9 +655,8 @@ namespace PresentationLayer.VFX
             public float SwallowSprites(Sprite _top, Color _topColor, Vector3 _topPosition, Sprite _bottom, Color _bottomColor, Vector3 _bottomPosition,
                 Vector3 _treePosition, int _sortingOrder, float _now, bool _bFront = false)
             {
-                // 닫히기 전에 다 빨려 들지 못할 나무는 서두르게 하고, 그럴 틈도 없으면 받지 않는다
-                float left = startTime + duration - _now - HoldTime - HoldTimeSpread;
-                if (left < MinFallTime) return 0f;
+                // 닫히기 시작하기 전에 0.5초 연출을 마칠 수 있는 나무만 받는다.
+                if (_now + SwallowTime > startTime + duration) return 0f;
 
                 Meal meal = TakeMeal();
                 meal.bActive = true;
@@ -775,11 +664,11 @@ namespace PresentationLayer.VFX
                 meal.bFront = _bFront;
                 meal.start = _now;
                 meal.treePx = new Vector2(Mathf.Round(_treePosition.x * PixelsPerUnit), Mathf.Round(_treePosition.y * PixelsPerUnit));
-                meal.fallTime = Mathf.Min(left, FallTime + FallTimePerUnit * Vector2.Distance(meal.treePx, mouthPx) / PixelsPerUnit);
                 meal.side = Mathf.Clamp((mouthPx.x - meal.treePx.x) / 48f, -1f, 1f);
                 meal.seed = Mathf.Repeat(Mathf.Abs(Mathf.Sin(meal.treePx.x * 12.9898f + meal.treePx.y * 78.233f) * 43758.547f), 1f);
 
                 meal.holdTime = HoldTime + HoldTimeSpread * meal.seed;
+                meal.fallTime = SwallowTime - meal.holdTime;
 
                 MaterialPropertyBlock block = meal.block;
                 block.Clear();
@@ -831,18 +720,19 @@ namespace PresentationLayer.VFX
                 return pixelRect;
             }
 
+            private void FinishMeal(Meal _meal)
+            {
+                Vector2 incoming = _meal.treePx - mouthPx;
+                squashAxis = incoming.sqrMagnitude > 0.01f ? incoming.normalized : Vector2.up;
+                recoilSpeed = Vector2.ClampMagnitude(recoilSpeed + squashAxis * RecoilKick, RecoilKick * 2f);
+                squashSpeed = Mathf.Max(squashSpeed + SquashKick, SquashKick * 1.6f);
+                EndMeal(_meal);
+            }
+
             private void DrawMeal(Meal _meal, float _now, Vector2 _mouth, float _shadowRadius)
             {
                 float age = _now - _meal.start;
                 float fall = Mathf.Clamp01((age - _meal.holdTime) / _meal.fallTime);
-                if (fall >= 1f)
-                {
-                    EndMeal(_meal);
-                    springSpeed = Mathf.Min(springSpeed + SpringKick, SpringKick * 1.4f);
-                    glow = 1f;
-                    return;
-                }
-
                 if (false == _meal.bLifted && age >= _meal.holdTime)
                 {
                     _meal.bLifted = true;
@@ -854,11 +744,11 @@ namespace PresentationLayer.VFX
                 float hold = Mathf.Clamp01(age / _meal.holdTime);
                 float lean = _meal.side * LeanPixels * hold * hold;
                 if (hold < 1f) lean += Mathf.Sin(age * 95f + _meal.seed * 6f) * 1.6f * hold;
-                float flash = Mathf.Clamp01(1f - (age - 0.035f) / 0.06f);
+                float flash = 1f - Mathf.Clamp01(age / _meal.holdTime);
 
                 // 가장 먼 점(뿌리나 나무 꼭대기)이 끝에 닿도록 낙하량을 맞춘다
                 float reach = Vector2.Distance(_meal.treePx, _mouth) + 34f;
-                float s = Mathf.Pow(reach, FallPower) * Mathf.Pow(fall, 1.9f);
+                float s = Mathf.Pow(reach, FallPower) * Mathf.Pow(fall, 1.35f);
 
                 MaterialPropertyBlock block = _meal.block;
                 block.SetVector(HoleID, new Vector4(_mouth.x, _mouth.y, _shadowRadius, 0f));
