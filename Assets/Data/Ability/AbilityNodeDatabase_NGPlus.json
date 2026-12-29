@@ -610,23 +610,6 @@
             ]
         },
         {
-            "skillType": "DronePlusShockPulse2",
-            "nameLocId": 368,
-            "descriptionLocId": 0,
-            "levelBadge": "M",
-            "requiredPrestigeLevel": 0,
-            "gridX": 8,
-            "gridY": 19,
-            "parents": [
-                {
-                    "skillType": "DronePlusShockPulse1",
-                    "usePivot": false,
-                    "pivotX": 0,
-                    "pivotY": 0
-                }
-            ]
-        },
-        {
             "skillType": "DronePlusShockPulseRange1",
             "nameLocId": 369,
             "descriptionLocId": 0,
@@ -1442,7 +1425,7 @@
             "skillType": "DronePlusShockPulse1",
             "nameLocId": 381,
             "descriptionLocId": 0,
-            "levelBadge": "I",
+            "levelBadge": "None",
             "requiredPrestigeLevel": 0,
             "gridX": 8,
             "gridY": 17,
@@ -1884,9 +1867,9 @@
         },
         {
             "skillType": "ConstellationDamage2",
-            "nameLocId": 268,
+            "nameLocId": 9011,
             "descriptionLocId": 0,
-            "levelBadge": "II",
+            "levelBadge": "M",
             "requiredPrestigeLevel": 0,
             "gridX": -4,
             "gridY": -15,
