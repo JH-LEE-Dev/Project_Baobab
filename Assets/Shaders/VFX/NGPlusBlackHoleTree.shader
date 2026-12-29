@@ -257,15 +257,15 @@ Shader "Custom/VFX/NGPlusBlackHoleTree"
                 // 실제 수관과 밑동은 원래의 픽셀 중심에서 읽는다.
                 q += x * (px.x - rawPx.x) + y * (px.y - rawPx.y) * sign(ddy(rawPx.y));
                 float4 c = ReadTree(q);
-                float glow = smoothstep(0.24, 0.83, fallen);
+                float glow = smoothstep(0.18, 0.96, fallen);
                 if (c.a < 0.5)
                 {
                     if (_MaskColor < 0.5 || glow < 0.06) discard;
                     float nearHalo = HaloCoverage(q, x, y, 1.65);
                     float farHalo = HaloCoverage(q, (x + y) * 0.7071, (x - y) * 0.7071, 3.5);
-                    float alpha = contactFade * glow * max(nearHalo * 0.52, farHalo * 0.28);
+                    float alpha = contactFade * glow * glow * max(nearHalo * 0.48, farHalo * 0.24);
                     clip(alpha - 0.035);
-                    return float4(float3(1.35, 1.35, 1.35) * alpha, alpha);
+                    return float4(float3(1.2, 1.2, 1.2) * alpha, alpha);
                 }
 
                 q = floor(q) + 0.5;
@@ -276,9 +276,9 @@ Shader "Custom/VFX/NGPlusBlackHoleTree"
                 float3 color = c.rgb;
                 // 빨려 들며 블랙홀 빛에 물든다
                 float value = dot(c.rgb, float3(0.3, 0.5, 0.2));
-                float emission = lerp(0.52, 1.0, saturate(value * 1.8)) * (1.0 + glow * 1.65);
-                color = lerp(color, float3(emission, emission, emission), smoothstep(0.03, 0.58, glow));
-                color = lerp(color, float3(1.5, 1.5, 1.5), _Fall.z);
+                float emission = lerp(0.36, 0.94, saturate(value * 1.25)) * (1.0 + glow * glow * 0.82);
+                color = lerp(color, float3(emission, emission, emission), smoothstep(0.08, 0.94, glow));
+                color *= 1.0 + _Fall.z * 0.13;
                 return float4(color * contactFade, contactFade);
             }
             ENDHLSL
