@@ -7,8 +7,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: M_NGPlusAxeDanceDrain
-  m_Shader: {fileID: 4800000, guid: f017f444723c6d5448181029e2377be6, type: 3}
+  m_Name: M_NGPlusAxeDanceGray
+  m_Shader: {fileID: 4800000, guid: 4ec588ab8cb48fb41986b98a0f833aa5, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -24,9 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs: []
     m_Ints: []
-    m_Floats:
-    - _BlendOp: 3
-    m_Colors:
-    - _Tint: {r: 1, g: 1, b: 1, a: 1}
+    m_Floats: []
+    m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

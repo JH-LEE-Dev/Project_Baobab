@@ -1480,6 +1480,7 @@ public class InDungeonVFXManager : MonoBehaviour
         if (!PresentationLayer.VFX.SharedBurstEmitter.IsCompatible(prefab)) return null;
 
         int capacity = Mathf.Max(1, Mathf.Max(maxPoolSize, sharedBurstEmitterCapacity));
+        if (NewGamePlusMode.IsActive) return NGPlusAxeDanceGrayMask.CreateEmitter(prefab, capacity, "SharedEmitter_" + _tag);
         return new PresentationLayer.VFX.SharedBurstEmitter(prefab, capacity, "SharedEmitter_" + _tag);
     }
 

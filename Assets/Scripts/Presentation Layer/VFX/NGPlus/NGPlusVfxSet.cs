@@ -71,6 +71,6 @@ public class NGPlusVfxSet : ScriptableObject
     public Material axeDanceSpinMaterial;
     public Material axeDanceLightMaterial;
     public Material axeDanceEmberMaterial;
-    // 액티브 동안 바닥색을 빼는 사각형. 없으면 색 빼기만 빠진다.
-    public Material axeDanceDrainMaterial;
+    // 액티브 동안 화면을 흑백으로 바꾸는 재질(NGPlusAxeDanceGrayPass). 없으면 흑백만 빠진다.
+    public Material axeDanceGrayMaterial;
 }
