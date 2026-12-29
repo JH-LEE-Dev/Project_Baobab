@@ -9,7 +9,7 @@ using UnityEngine;
 ///    타겟과, 타겟에서 진행 방향으로 뻗은 직선 범위의 나무가 맞는다.
 ///  - 집중: 앞의 다섯 자루는 플레이어 평타가 나무에 맞으면 그 나무 하나를 저마다 휘감아 돌며, 서로 때를 어긋나게 나눠 벤다. 평타가 끊기면 다시 흩어진다.
 ///  - 나무+(III)의 나머지 다섯 자루는 플레이어와 상관없이 늘 자유롭게 벤다.
-///  - 필살 일격: 한 자루씩 난무하다가 불 회오리에 올라타고, 휩쓸린 나무가 떠오르면 몰아 벤 뒤 땅에 박는다(NGPlusAxeDanceUltimate).
+///  - 필살 일격: 발동하자마자 차례로 베고, 한 번 더 차례로 크게 벤 뒤 땅에 박는다. 그동안 바닥색이 빠진다(NGPlusAxeDanceUltimate).
 ///
 /// 그림은 VFX_NGPlusAxeDance(빛 잔상·굴러 베기·불꽃), 맞은 나무가 튀고 휘는 것은 NGPlusTreeRide가 맡는다.
 ///
@@ -372,8 +372,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         focusUntil = 0f;
         cuts.Clear();
         ultimate.Cancel();
-        vfx.VortexPull = 0f;
-        vfx.VortexSpin = 1f;
+        vfx.SetDrain(0f, null);
         vfx.ReleaseAxes();
         for (int i = 0; i < axes.Count; i++)
         {
@@ -1080,6 +1079,14 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         bool bBig = 3 == tier;
         Vector2 center = true == bBig ? ViewCenter() : (Vector2)character.transform.position;
 
+        IReadOnlyList<TreeObj> trees = manager.ActiveTrees;
+        for (int i = 0; i < trees.Count; i++)
+        {
+            if (null == trees[i]) continue;
+            vfx.SetDrainForest(trees[i].GetTreeType());
+            break;
+        }
+
         ultimate.SetCount(axes.Count);
         for (int i = 0; i < axes.Count; i++)
         {
@@ -1101,6 +1108,7 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         ultimate.Tick(_dt);
         // 벤 나무를 처리하는 도중 던전이 정리되면 멈춘다
         if (false == bRunning) return;
+        vfx.SetDrain(ultimate.Drain, null != CameraFinder.Instance ? CameraFinder.Instance.PPMainCamera : null);
 
         for (int i = 0; i < axes.Count; i++)
         {
@@ -1159,6 +1167,17 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         if (null != CameraMoveController.Instance) CameraMoveController.Instance.ShakeCameraKick(Vector3.down, _distance, _time, 0f, 0f);
     }
 
+    // 본편 확대는 도중에 다시 부르면 처음 크기로 튀므로, 다른 확대가 진행 중이면 건너뛴다. 카메라 흔들림 옵션 비율만큼 줄인다.
+    void INGPlusAxeDanceHost.Zoom(float _multiplier, float _inTime, float _holdTime, float _outTime)
+    {
+        CameraMoveController cameraController = CameraMoveController.Instance;
+        if (null == cameraController || true == cameraController.IsZooming) return;
+
+        float shakeScale = null != SettingsManager.Instance ? SettingsManager.Instance.Current.cameraShake / SettingsData.SLIDER_MAX : 1f;
+        float zoom = 1f + (_multiplier - 1f) * shakeScale;
+        if (1.0001f < zoom) cameraController.ZoomCamera(zoom, _inTime, _holdTime, _outTime);
+    }
+
     bool INGPlusAxeDanceHost.IsStopped => 0f < stopLeft;
 
     // // 순간 멈춤: 게임 전체를 멈춘다. 새 게임+ 규칙 6-6의 예외이며, 본편 지진(QuakeImpactFeedback)과 같은 방식과 안전장치를 쓴다.
@@ -1187,7 +1206,8 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         }
 
         stopLeft -= Time.unscaledDeltaTime;
-        if (0f < stopLeft) return;
+        // 다음 프레임까지 두면 넘치므로 남은 시간이 한 프레임보다 짧으면 지금 푼다(새 게임+ 규칙 6-6: 최대 0.1초)
+        if (Time.unscaledDeltaTime <= stopLeft) return;
         stopLeft = 0f;
         Time.timeScale = 1f;
     }

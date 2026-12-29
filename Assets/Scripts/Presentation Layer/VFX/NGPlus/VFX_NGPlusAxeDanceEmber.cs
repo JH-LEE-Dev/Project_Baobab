@@ -15,7 +15,7 @@ public sealed class VFX_NGPlusAxeDanceEmber
     private const int RowSlashSlots = 32;     // 줄 하나에서 뒤로 도는 알갱이를 갖는 베기 수
     /// <summary>불 기둥이 이만큼 진행하면 셰이더가 더 그리지 않는다. 자리를 차지하지 않게 넘기지 않는다.</summary>
     public const float ColumnEnd = 0.915f;
-    private const int SizeCount = 3;
+    private const int SizeCount = 4;
     private const int TableWidth = 1024;
     private const int ColumnCapacity = 640;   // 셰이더 _ColumnA·_ColumnB의 크기와 같다
     private const int ColumnGrainMax = 64;
