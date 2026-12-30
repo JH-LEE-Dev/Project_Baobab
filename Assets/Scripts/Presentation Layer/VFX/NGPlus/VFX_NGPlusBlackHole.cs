@@ -8,7 +8,7 @@ namespace PresentationLayer.VFX
 {
     /// <summary>
     /// 새 게임+ 전리품 블랙홀의 본체와 나무 흡입을 그린다.
-    /// 세 육각형의 오프셋만 두 프레임마다 갱신하며, 바닥 타일은 NGPlusTileTremble이 처리한다.
+    /// 검은 구 뒤에서 같은 모양의 구들이 어긋나 점멸하며, 바닥 타일은 NGPlusTileTremble이 처리한다.
     /// </summary>
     public static class VFX_NGPlusBlackHole
     {
@@ -135,16 +135,29 @@ namespace PresentationLayer.VFX
             private const int BodySortingOrder = -60;
             private const float BodyWidthScale = 1.55f;
             private const int TreeSortingOrder = -50;
-            private const int JitterDistance = 3;
-            private const int JitterFrames = 2;
-            private const int ParticleCount = 12;
+            // 셰이더 NGPlusBlackHole의 GHOST_CAPACITY, BURST_PARTICLES와 같아야 한다.
+            private const int GhostCapacity = 6;
+            private const int BurstParticleCount = 46;
+            private const int ShardCount = 16;
+            private const float BurstParticleTime = 0.9f;
+
+            // 점멸하는 구: 벌어짐, 잘림, 점멸 빠르기
+            private const float GlitchSpread = 2f;
+            private const float GlitchCut = 0.3f;
+            private const float GlitchBlink = 2f;
+            private const int GlitchSeed = 3; // 해시의 셋째 값
+            private const int GhostSectors = 5; // 둘레를 나눠 맡는 구의 수
+            // 구역마다의 기본 색과, 가끔 바뀌는 색(ghostPalette의 번호)
+            private static readonly int[] SectorColors = { 4, 2, 3, 1, 4 };
+            private static readonly int[] SwapColors = { 4, 1, 0, 2, 4 };
+            private static readonly Vector2[] SideDirections = { Vector2.left, Vector2.right, new Vector2(0f, -1f), new Vector2(0f, 1f) };
+            // 열리기 전에 뒤쪽 구가 커지는 크기(다 자란 본체 대비)
+            private const float PrePopScale = 0.42f;
             private const float RippleTime = 0.34f;
             private const float RippleRadius = 82f;
             private const float RecoilKick = 105f;
             private const float SquashKick = -4.5f;
             private const float BurstTailTime = 2.05f;
-
-            private static readonly Vector2[] JitterOffsets = BuildJitterOffsets();
 
             private static readonly float[] ShadowRadiusByTier = { 13f, 13f, 16f, 20f };
             private static readonly float[] ShakeByTier = { 6.5f, 6.5f, 7.75f, 9f };
@@ -174,8 +187,11 @@ namespace PresentationLayer.VFX
             private static readonly int GroundID = Shader.PropertyToID("_Ground");
             private static readonly int SquashID = Shader.PropertyToID("_Squash");
             private static readonly int CenterID = Shader.PropertyToID("_Center");
-            private static readonly int CyanMagentaOffsetID = Shader.PropertyToID("_CyanMagentaOffset");
-            private static readonly int YellowOffsetID = Shader.PropertyToID("_YellowOffset");
+            private static readonly int FrontCutID = Shader.PropertyToID("_FrontCut");
+            private static readonly int GhostCountID = Shader.PropertyToID("_GhostCount");
+            private static readonly int GhostID = Shader.PropertyToID("_Ghost");
+            private static readonly int GhostColorID = Shader.PropertyToID("_GhostColor");
+            private static readonly int GhostCutID = Shader.PropertyToID("_GhostCut");
             private static readonly int HoleID = Shader.PropertyToID("_Hole");
             private static readonly int MaskColorID = Shader.PropertyToID("_MaskColor");
             private static readonly int MaskStencilID = Shader.PropertyToID("_MaskStencil");
@@ -221,11 +237,14 @@ namespace PresentationLayer.VFX
             private Mesh atmosphereMesh;
             private Mesh shadowMesh;
             private Mesh rippleMesh;
+            private Mesh burstMesh;
             private Mesh treeMesh;
             private MeshRenderer bodyRenderer;
             private MeshRenderer atmosphereRenderer;
             private MeshRenderer shadowRenderer;
             private MeshRenderer rippleRenderer;
+            private MeshRenderer burstRenderer;
+            private MaterialPropertyBlock burstBlock;
             private MaterialPropertyBlock atmosphereBlock;
             private MaterialPropertyBlock rippleBlock;
             private bool bCapturing;
@@ -240,7 +259,16 @@ namespace PresentationLayer.VFX
             private float nextRumble;
             private float startTime;
             private int startFrame;
-            private int jitterStep;
+            private float lastEatTime;
+            // 점멸하는 구(앞의 것부터). 자리는 y가 아래로 커지는 좌표다.
+            private readonly Vector4[] ghostShapes = new Vector4[GhostCapacity];
+            private readonly Vector4[] ghostColors = new Vector4[GhostCapacity];
+            private readonly Vector4[] ghostCuts = new Vector4[GhostCapacity];
+            private readonly float[] ghostSpreads = new float[GhostCapacity];
+            // 남보라, 노랑, 빨강, 청록, 흰색(선형)
+            private readonly Vector4[] ghostPalette = new Vector4[5];
+            private int ghostCount;
+            private Vector4 frontCut;
             private float duration;
             private int tier;
             private Action onBurst;
@@ -269,6 +297,11 @@ namespace PresentationLayer.VFX
             public void Init()
             {
                 bodyBlock = new MaterialPropertyBlock();
+                ghostPalette[0] = PaletteColor(0.25f, 0.12f, 0.5f, 0.75f);
+                ghostPalette[1] = PaletteColor(1f, 0.86f, 0.3f, 1f);
+                ghostPalette[2] = PaletteColor(1f, 0.25f, 0.4f, 1f);
+                ghostPalette[3] = PaletteColor(0.3f, 0.93f, 1f, 1f);
+                ghostPalette[4] = PaletteColor(1f, 1f, 1f, 1f);
 
                 MeshWriter writer = new MeshWriter();
                 writer.Quad(0, Vector4.zero);
@@ -281,12 +314,7 @@ namespace PresentationLayer.VFX
                 shadowMesh = writer.Build("NGPlusBlackHoleShadow");
                 shadowRenderer = CreateRenderer("Shadow", shadowMesh, "ShockWave", -2);
 
-                var random = new System.Random(11037);
-                for (int i = 0; i < ParticleCount; i++)
-                {
-                    writer.Quad(2, new Vector4((i + 0.5f) / ParticleCount, (float)random.NextDouble(),
-                        (float)random.NextDouble(), (float)random.NextDouble()));
-                }
+                for (int i = 0; i < ShardCount; i++) writer.Quad(2, new Vector4(i, 0f, 0f, 0f));
                 atmosphereMesh = writer.Build("NGPlusBlackHoleAtmosphere");
                 atmosphereRenderer = CreateRenderer("Atmosphere", atmosphereMesh, AirSortingLayer, BodySortingOrder - 1);
                 atmosphereBlock = new MaterialPropertyBlock();
@@ -295,31 +323,18 @@ namespace PresentationLayer.VFX
                 rippleMesh = writer.Build("NGPlusBlackHoleRipple");
                 rippleRenderer = CreateRenderer("Ripple", rippleMesh, AirSortingLayer, BodySortingOrder - 1);
                 rippleBlock = new MaterialPropertyBlock();
+
+                // 마지막 쿼드는 닫히는 순간의 흰 마름모
+                for (int i = 0; i <= BurstParticleCount; i++) writer.Quad(4, new Vector4(i, 0f, 0f, 0f));
+                burstMesh = writer.Build("NGPlusBlackHoleBurst");
+                burstRenderer = CreateRenderer("Burst", burstMesh, AirSortingLayer, BodySortingOrder);
+                burstBlock = new MaterialPropertyBlock();
             }
 
-            private static Vector2[] BuildJitterOffsets()
+            private static Vector4 PaletteColor(float _r, float _g, float _b, float _a)
             {
-                var offsets = new List<Vector2>((2 * JitterDistance + 1) * (2 * JitterDistance + 1));
-                for (int y = -JitterDistance; y <= JitterDistance; y++)
-                {
-                    for (int x = -JitterDistance; x <= JitterDistance; x++)
-                    {
-                        if (x * x + y * y <= JitterDistance * JitterDistance) offsets.Add(new Vector2(x, y));
-                    }
-                }
-                return offsets.ToArray();
-            }
-
-            private Vector2 JitterOffset(int _step, int _layer)
-            {
-                unchecked
-                {
-                    uint hash = (uint)(startFrame + 1) * 0x9e3779b9u + (uint)(_step * 3 + _layer);
-                    hash = (hash ^ (hash >> 16)) * 0x7feb352du;
-                    hash = (hash ^ (hash >> 15)) * 0x846ca68bu;
-                    hash ^= hash >> 16;
-                    return JitterOffsets[hash % (uint)JitterOffsets.Length];
-                }
+                Color linear = new Color(_r, _g, _b, _a).linear;
+                return linear;
             }
 
             private MeshRenderer CreateRenderer(string _name, Mesh _mesh, string _layer, int _order)
@@ -346,6 +361,7 @@ namespace PresentationLayer.VFX
                 DestroyMesh(atmosphereMesh);
                 DestroyMesh(shadowMesh);
                 DestroyMesh(rippleMesh);
+                DestroyMesh(burstMesh);
                 DestroyMesh(treeMesh);
                 DestroyObject(treeMaskMaterial);
             }
@@ -365,6 +381,7 @@ namespace PresentationLayer.VFX
                 shadowRenderer.sharedMaterial = _body;
                 atmosphereRenderer.sharedMaterial = _body;
                 rippleRenderer.sharedMaterial = _body;
+                burstRenderer.sharedMaterial = _body;
                 if (treeMaterial == _tree) return;
 
                 treeMaterial = _tree;
@@ -386,6 +403,7 @@ namespace PresentationLayer.VFX
                 bodyRenderer.enabled = false;
                 shadowRenderer.enabled = false;
                 atmosphereRenderer.enabled = false;
+                burstRenderer.enabled = false;
                 SetDistortionVisible(false);
                 for (int i = 0; i < meals.Count; i++) EndMeal(meals[i]);
             }
@@ -405,7 +423,7 @@ namespace PresentationLayer.VFX
                 nextRumble = 0f;
                 startTime = _now;
                 startFrame = _frame;
-                jitterStep = -1;
+                lastEatTime = float.NegativeInfinity;
                 pourUntil = 0f;
                 duration = Mathf.Max(GrowTime, _duration);
                 tier = Mathf.Clamp(_tier, 1, 3);
@@ -423,10 +441,12 @@ namespace PresentationLayer.VFX
 
                 radiusPx = NGPlusTuning.BlackHoleRadius(tier) * PixelsPerUnit;
                 Vector3 range = new Vector3(radiusPx * 2f / PixelsPerUnit + 3f, radiusPx / PixelsPerUnit + 4f, 2f);
-                bodyRenderer.bounds = new Bounds(Mouth, new Vector3(4f, 4f, 2f));
+                // 가장 멀리 간 뒤쪽 구와 흩어지는 입자까지 감싼다
+                bodyRenderer.bounds = new Bounds(Mouth, new Vector3(7f, 7f, 2f));
+                burstRenderer.bounds = new Bounds(Mouth, new Vector3(8f, 8f, 2f));
                 shadowRenderer.bounds = new Bounds(_ground, new Vector3(4f, 4f, 2f));
                 atmosphereRenderer.bounds = new Bounds(_ground + Vector3.up * HoverHeight * 0.5f, range);
-                rippleRenderer.bounds = new Bounds(Mouth, new Vector3(6f, 6f, 2f));
+                rippleRenderer.bounds = new Bounds(Mouth, new Vector3(7f, 7f, 2f));
                 Draw(_now, 0f, _frame);
             }
 
@@ -485,41 +505,46 @@ namespace PresentationLayer.VFX
                     if (meals[i].bActive) DrawMeal(meals[i], _now, mouth, shadowRadius);
                 }
 
-                bodyRenderer.enabled = shadowRadius > 0.6f;
+                // 열리기 전에는 검은 구 없이 뒤쪽 구만 깜빡인다
+                bool bBlack = shadowRadius > 0.6f;
+                float blackRadius = shadowRadius * BodyWidthScale;
+                float reach = BuildGhosts(age, _now, blackRadius, wind, collapse, burstAge);
+                bodyRenderer.enabled = bBlack || ghostCount > 0;
                 if (bodyRenderer.enabled)
                 {
-                    int step = (_frame - startFrame) / JitterFrames;
-                    if (step != jitterStep)
-                    {
-                        jitterStep = step;
-                        Vector2 cyan = JitterOffset(step, 0);
-                        Vector2 magenta = JitterOffset(step, 1);
-                        Vector2 yellow = JitterOffset(step, 2);
-                        bodyBlock.SetVector(CyanMagentaOffsetID, new Vector4(cyan.x, cyan.y, magenta.x, magenta.y));
-                        bodyBlock.SetVector(YellowOffsetID, new Vector4(yellow.x, yellow.y, 0f, 0f));
-                    }
-
-                    bodyBlock.SetVector(CenterID, new Vector4(mouth.x, mouth.y, shadowRadius * BodyWidthScale, JitterDistance));
-                    bodyBlock.SetVector(GroundID, new Vector4(groundPx.x, groundPx.y, shadowRadius * 1.23f, 0f));
+                    bodyBlock.SetVector(CenterID, new Vector4(mouth.x, mouth.y, blackRadius, reach));
+                    bodyBlock.SetVector(GroundID, new Vector4(groundPx.x, groundPx.y, 0f, 0f));
                     bodyBlock.SetVector(SquashID, new Vector4(squashAxis.x, squashAxis.y, squash, 0f));
                     bodyBlock.SetVector(EffectID, new Vector4(age, 1f, 0f, 0f));
+                    bodyBlock.SetVector(FrontCutID, frontCut);
+                    bodyBlock.SetFloat(GhostCountID, ghostCount);
+                    bodyBlock.SetVectorArray(GhostID, ghostShapes);
+                    bodyBlock.SetVectorArray(GhostColorID, ghostColors);
+                    bodyBlock.SetVectorArray(GhostCutID, ghostCuts);
                     bodyRenderer.SetPropertyBlock(bodyBlock);
                     shadowRenderer.SetPropertyBlock(bodyBlock);
                 }
 
-                shadowRenderer.enabled = bodyRenderer.enabled;
-                atmosphereRenderer.enabled = age >= PopTime && collapse < 1f;
+                shadowRenderer.enabled = bBlack;
+                atmosphereRenderer.enabled = bBlack && age >= PopTime && collapse < 1f;
                 if (atmosphereRenderer.enabled)
                 {
-                    float reach = radiusPx * GrowthAt(age);
-                    atmosphereBlock.SetVector(CenterID, new Vector4(mouth.x, mouth.y, 0f, 0f));
-                    atmosphereBlock.SetVector(GroundID, new Vector4(groundPx.x, groundPx.y, reach, 0f));
-                    atmosphereBlock.SetVector(FlowID, new Vector4(age, (1f - collapse) * GrowthAt(age), 0f, 0f));
+                    atmosphereBlock.SetVector(CenterID, new Vector4(mouth.x, mouth.y, blackRadius, 0f));
+                    atmosphereBlock.SetVector(GroundID, new Vector4(groundPx.x, groundPx.y, radiusPx * BodyScaleAt(age), 0f));
+                    atmosphereBlock.SetVector(FlowID, new Vector4(age, 0f, 0f, 0f));
                     atmosphereRenderer.SetPropertyBlock(atmosphereBlock);
                 }
 
+                burstRenderer.enabled = burstAge >= 0f && burstAge < BurstParticleTime;
+                if (burstRenderer.enabled)
+                {
+                    burstBlock.SetVector(CenterID, new Vector4(mouthPx.x, mouthPx.y, 0f, 0f));
+                    burstBlock.SetVector(FlowID, new Vector4(burstAge, 0f, 0f, 0f));
+                    burstRenderer.SetPropertyBlock(burstBlock);
+                }
+
                 bool bRipple = burstAge >= 0f && burstAge < RippleTime;
-                SetDistortionVisible(bodyRenderer.enabled || bRipple);
+                SetDistortionVisible(bBlack || bRipple);
                 if (bRipple)
                 {
                     float progress = burstAge / RippleTime;
@@ -528,7 +553,7 @@ namespace PresentationLayer.VFX
                     rippleBlock.SetVector(EffectID, new Vector4(progress, 0f, 0f, 0f));
                     rippleRenderer.SetPropertyBlock(rippleBlock);
                 }
-                else if (bodyRenderer.enabled) rippleRenderer.SetPropertyBlock(bodyBlock);
+                else if (bBlack) rippleRenderer.SetPropertyBlock(bodyBlock);
 
                 if (burstAge >= 0f && false == bBurst)
                 {
@@ -589,6 +614,161 @@ namespace PresentationLayer.VFX
                 spring = Mathf.Clamp(spring, -0.12f, 0.18f);
                 recoil = Vector2.ClampMagnitude(recoil, 9f);
                 squash = Mathf.Clamp(squash, -0.23f, 0.23f);
+            }
+
+            // // 점멸하는 구
+
+            // 그 순간의 뒤쪽 구와 앞 구의 잘림을 채우고, 가장 멀리 그려지는 거리(px)를 돌려준다. 시각만으로 정해진다.
+            private float BuildGhosts(float _age, float _now, float _radius, float _wind, float _collapse, float _burstAge)
+            {
+                ghostCount = 0;
+                frontCut = new Vector4(0f, 0f, 0f, 1f);
+                if (_burstAge >= 0f) return _radius;
+
+                // 열릴 때마다 다른 점멸이 나오게 한다
+                int salt = unchecked(startFrame * 7919);
+                // 삼킨 직후, 떨 때, 열린 직후, 닫힐 때는 늘 폭발한다
+                bool bBurstBeat = KickAt(_age, _now, salt) > 0.32f || _wind > 0.35f || _age < PopTime + 0.12f || _collapse > 0f;
+                bool bHold = false;
+                bool bShiver = false;
+                float power = 1f;
+                int slow = Mathf.FloorToInt(_age * 7.5f * GlitchBlink);
+                if (false == bBurstBeat)
+                {
+                    float roll = Hash(slow + salt, 70, GlitchSeed);
+                    bHold = roll < 0.27f;
+                    bShiver = false == bHold && roll < 0.45f;
+                    bBurstBeat = false == bHold && false == bShiver;
+                    power = 0.55f + 0.45f * Hash(slow + salt, 75);
+                }
+
+                int beat;
+                if (bBurstBeat) beat = Mathf.FloorToInt(_age * 30f * GlitchBlink);
+                else if (bShiver) beat = Mathf.FloorToInt(_age * 13f * GlitchBlink) + 9000;
+                else beat = slow + 20000;
+                beat += salt;
+
+                float ghostRadius = _radius;
+                if (_age > 0f && _age < PopTime) ghostRadius = ShadowRadiusByTier[tier] * BodyWidthScale * PrePopScale * Mathf.SmoothStep(0f, 1f, _age / PopTime);
+
+                float reach = _radius;
+                if (ghostRadius >= 1.5f)
+                {
+                    // 둘레를 N등분해 구마다 한 구역씩 맡기고 통째로 돌려, 한쪽으로 몰리지 않게 한다
+                    float rotation = Hash(beat, 60, GlitchSeed) * 6.283f;
+                    int axis = Hash(beat, 61, GlitchSeed) < 0.5f ? 0 : 1;
+                    float skip = bBurstBeat ? 0.8f : (bShiver ? 0.65f : 0.4f);
+                    for (int i = 0; i < GhostSectors; i++)
+                    {
+                        int key = i * 17;
+                        bool bAlwaysOn = false == bBurstBeat && false == bShiver && i < 2;
+                        if (false == bAlwaysOn && Hash(beat, key + 1, GlitchSeed) > skip && (i < GhostSectors - 1 || 0 < ghostCount)) continue;
+
+                        float angle = rotation + (i + 0.15f + 0.7f * Hash(beat, key + 2, GlitchSeed)) * 6.283f / GhostSectors;
+                        float roll = Hash(beat, key + 3, GlitchSeed);
+                        float distance = (bBurstBeat ? (2.5f + 4.5f * roll) * power : 2f + 1.8f * roll) * GlitchSpread;
+                        int color = SectorColors[i];
+                        if (Hash(beat, key + 4, GlitchSeed) < 0.25f) color = SwapColors[(int)(Hash(beat, key + 9, GlitchSeed) * SwapColors.Length)];
+
+                        // 가로로 잘린 구와 세로로 잘린 구를 번갈아 둔다
+                        Vector4 piece = new Vector4(0f, 0f, 0f, 1f);
+                        float cutChance = (bBurstBeat ? 0.95f : 0.8f) * Mathf.Min(1f, GlitchCut * 2f);
+                        if (Hash(beat, key + 5, GlitchSeed) < cutChance)
+                        {
+                            float width = bBurstBeat ? 4f + 6f * Hash(beat, key + 6, GlitchSeed) * power : 2.5f + 2.5f * Hash(beat, key + 6, GlitchSeed);
+                            int thickness = 3 + (int)(Hash(beat, key + 10, GlitchSeed) * (bBurstBeat ? 8f : 11f));
+                            int direction = 0 != ((i + axis) & 1) ? -1 : 1;
+                            piece = new Vector4(width * GlitchCut * Mathf.Min(1.6f, GlitchSpread), bBurstBeat ? 0.24f : 0.14f, thickness,
+                                direction * (1 + (int)(Hash(beat, key + 11, GlitchSeed) * 4000f)));
+                        }
+
+                        float size = ghostRadius + (Hash(beat, key + 7, GlitchSeed) < 0.2f ? 1f : 0f);
+                        Vector2 offset = new Vector2(Mathf.Floor(Mathf.Cos(angle) * distance + 0.5f), Mathf.Floor(Mathf.Sin(angle) * distance + 0.5f));
+                        reach = Mathf.Max(reach, AddGhost(offset, size, color, distance, piece));
+                    }
+
+                    // 구에서 떨어져 나간 얇은 토막. 왼쪽·오른쪽·위·아래 가운데 한 곳
+                    if (bBurstBeat)
+                    {
+                        int side = (int)(Hash(beat, 1, 44) * 4f);
+                        float far = (5f + 5f * Hash(beat, 2, 44)) * GlitchSpread * power;
+                        Vector2 offset = SideDirections[side] * far;
+                        Vector4 piece = new Vector4(4f * GlitchCut, 0.8f, 2 + (int)(Hash(beat, 4, 44) * 3f),
+                            (side < 2 ? 1 : -1) * (1 + (int)(Hash(beat, 5, 44) * 4000f)));
+                        reach = Mathf.Max(reach, AddGhost(offset, ghostRadius, Hash(beat, 3, 44) < 0.6f ? 4 : 2, 99f, piece));
+                    }
+                }
+
+                // 가장 심한 순간에는 앞의 검은 구도 잠깐 잘린다
+                if (bBurstBeat && _radius > 5f && Hash(beat, 80) < 0.5f * power)
+                {
+                    frontCut = new Vector4((3f + 5f * Hash(beat, 81)) * GlitchCut, 0.1f, 5 + (int)(Hash(beat, 82) * 9f),
+                        (Hash(beat, 87) < 0.5f ? -1 : 1) * (1 + (int)(Hash(beat, 83) * 4000f)));
+                }
+
+                return reach + 1f;
+            }
+
+            // 벌어진 거리(_distance)가 가까운 순서로 끼워 넣고, 그 구가 닿는 가장 먼 거리를 돌려준다.
+            private float AddGhost(Vector2 _offset, float _radius, int _color, float _distance, Vector4 _cut)
+            {
+                int at = ghostCount;
+                while (0 < at && ghostSpreads[at - 1] > _distance)
+                {
+                    ghostShapes[at] = ghostShapes[at - 1];
+                    ghostColors[at] = ghostColors[at - 1];
+                    ghostCuts[at] = ghostCuts[at - 1];
+                    ghostSpreads[at] = ghostSpreads[at - 1];
+                    at--;
+                }
+
+                ghostShapes[at] = new Vector4(_offset.x, _offset.y, _radius, 0f);
+                ghostColors[at] = ghostPalette[_color];
+                ghostCuts[at] = _cut;
+                ghostSpreads[at] = _distance;
+                ghostCount++;
+                return _offset.magnitude + _radius + _cut.x;
+            }
+
+            // 점멸을 폭발로 몰아 가는 충격의 세기
+            private float KickAt(float _age, float _now, int _salt)
+            {
+                float kick = Mathf.Max(Pulse(_age, 0.1f, 0.35f), Pulse(_age, PopTime, 1f));
+
+                // 1.7초 뒤부터 0.75 ~ 1.45초마다
+                float at = 1.7f;
+                for (int i = 0; at < duration - 0.6f; i++)
+                {
+                    kick = Mathf.Max(kick, Pulse(_age, at, 0.5f + 0.5f * Hash(i + _salt, 8)));
+                    at += 0.75f + 0.7f * Hash(i + _salt, 12);
+                }
+
+                for (int i = 0; i < 4; i++) kick = Mathf.Max(kick, Pulse(_age, duration - WindTime + 0.02f + i * 0.13f, 0.5f + 0.17f * i));
+                kick = Mathf.Max(kick, Pulse(_age, duration + 0.03f, 1.25f));
+
+                // 나무를 삼킨 직후
+                float eaten = _now - lastEatTime;
+                if (eaten >= 0f && eaten <= 1f) kick = Mathf.Max(kick, 0.6f * Mathf.Exp(-9f * eaten));
+                return kick;
+            }
+
+            private static float Pulse(float _age, float _at, float _strength)
+            {
+                float passed = _age - _at;
+                return passed >= 0f && passed < 0.4f ? _strength * Mathf.Exp(-10f * passed) : 0f;
+            }
+
+            // 정수 해시. 0 이상 1 미만
+            private static float Hash(int _a, int _b, int _c = 0)
+            {
+                unchecked
+                {
+                    uint hash = (uint)(_a + 1) * 0x9e3779b9u + (uint)(_b + 7) * 0x7feb352du + (uint)(_c + 3) * 0x51ed270bu;
+                    hash = (hash ^ (hash >> 16)) * 0x7feb352du;
+                    hash = (hash ^ (hash >> 15)) * 0x846ca68bu;
+                    hash ^= hash >> 16;
+                    return (hash >> 8) * (1f / 16777216f);
+                }
             }
 
             // // 나무 삼키기
@@ -707,6 +887,7 @@ namespace PresentationLayer.VFX
                 squashAxis = incoming.sqrMagnitude > 0.01f ? incoming.normalized : Vector2.up;
                 recoilSpeed = Vector2.ClampMagnitude(recoilSpeed + squashAxis * RecoilKick, RecoilKick * 2f);
                 squashSpeed = Mathf.Max(squashSpeed + SquashKick, SquashKick * 1.6f);
+                lastEatTime = _meal.start + SwallowTime;
                 EndMeal(_meal);
             }
 
