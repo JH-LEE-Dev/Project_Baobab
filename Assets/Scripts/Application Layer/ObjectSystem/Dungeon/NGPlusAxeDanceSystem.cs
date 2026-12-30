@@ -724,8 +724,12 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         _axe.nextHit = 0;
         _axe.hits.Clear();
 
-        // 타겟은 늘 첫 번째로 맞는다
-        if (true == IsTargetAlive(_axe)) _axe.hits.Add(new Hit { tree = _axe.target, reuse = _axe.targetReuse, along = 0f });
+        // 타겟은 늘 첫 번째로 맞는다. 타겟이 이미 쓰러진 허공 베기에는 불 소리를 내지 않는다
+        if (true == IsTargetAlive(_axe))
+        {
+            _axe.hits.Add(new Hit { tree = _axe.target, reuse = _axe.targetReuse, along = 0f });
+            PlayStrikeSound(_axe.center);
+        }
         if (null == CollisionSystem.Instance) return;
 
         float width = NGPlusTuning.AxeDanceStrikeHalfWidth;
@@ -1005,6 +1009,13 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         return true == CanHit(_tree) && _reuse == _tree.ReuseCount;
     }
 
+    // 두 Woosh는 0.3초쯤에 가장 크고 크게 베는 때는 파고들기 시작 0.27초 뒤라, 파고들기 시작에 튼다. Steam은 밑에 깐다
+    private void PlayStrikeSound(Vector2 _position)
+    {
+        Sound.Play(0 == random.Next(2) ? SoundID.FireWoosh : SoundID.FireWoosh2, _position);
+        Sound.Play(SoundID.FireSteam, _position);
+    }
+
     private static bool IsTargetAlive(Axe _axe)
     {
         return true == IsAlive(_axe.target, _axe.targetReuse);
@@ -1037,6 +1048,8 @@ public sealed class NGPlusAxeDanceSystem : MonoBehaviour, INGPlusAxeDanceHost
         // 나무+는 기준 화면 전체, 씨앗+는 캐릭터 둘레 등각 타원(본편 지진과 같은 범위 규칙). 가운데와 범위는 여기서 정하고 따라 움직이지 않는다.
         bool bBig = 3 == tier;
         Vector2 center = true == bBig ? ViewCenter() : (Vector2)character.transform.position;
+        Sound.Play(SoundID.FireImpact, center);
+        Sound.Play(SoundID.FireImpact2, center);
 
         IReadOnlyList<TreeObj> trees = manager.ActiveTrees;
         for (int i = 0; i < trees.Count; i++)
