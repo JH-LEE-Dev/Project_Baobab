@@ -145,7 +145,7 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     private PercentAccumulator baseAttackAccum;
 
     // ── 루미 (새 게임+) ──
-    // 루미 추가 타격 비율. 도끼 평타·충격파가 나무에 준 피해의 이 비율만큼 루미가 한 번 더 때린다(20 = 20%). 0이면 루미 없음.
+    // 루미 추가 타격 비율. 도끼 평타·회전베기·충격파가 나무에 준 피해의 이 비율만큼 루미가 한 번 더 때린다(20 = 20%). 0이면 루미 없음.
     public float lumiDamageRatio { get; private set; } = 0f;
     private PercentAccumulator lumiDamageRatioAccum;
 

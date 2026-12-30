@@ -1964,8 +1964,11 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         // 둘 다 일어나지 않으므로 한 번만 읽는다.
         Vector3 treePos = _treeObj.transform.position;
         // 보석 나무는 Tree_Dead 자리에만 전용 사운드를 대신 재생한다. 함께 울리는 Prize2는 그대로 유지.
-        Sound.Play(_treeObj.bIsGemStage ? SoundID.TreeDeadMine : SoundID.TreeDead, treePos);
-        Sound.Play(SoundID.Prize2, treePos);
+        if (false == NewGamePlusMode.IsActive || false == NGPlusBlackHoleSystem.IsSwallowingTree(_treeObj))
+        {
+            Sound.Play(_treeObj.bIsGemStage ? SoundID.TreeDeadMine : SoundID.TreeDead, treePos);
+            Sound.Play(SoundID.Prize2, treePos);
+        }
 
         if (_treeObj.bStarMarked && _treeObj.treeVisualComponent != null)
         {

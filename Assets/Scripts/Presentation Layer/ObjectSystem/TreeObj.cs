@@ -812,7 +812,7 @@ public class TreeObj : MonoBehaviour, IDamageable, ITreeObj, IStaticCollidable, 
     }
 
     /// <summary>
-    /// 루미(새 게임+ 특성)의 추가 타격. 주 타격(평타·충격파) 바로 뒤에 따라오는 작은 타격이라
+    /// 루미(새 게임+ 특성)의 추가 타격. 주 타격(평타·회전베기·충격파) 바로 뒤에 따라오는 작은 타격이라
     /// 타격음과 진동 없이 피해만 준다(피격 연출은 평소와 같다).
     /// </summary>
     public void TakeLumiDamage(float _damage)

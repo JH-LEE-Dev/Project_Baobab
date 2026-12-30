@@ -578,7 +578,7 @@ public enum SkillCommandType
     AutoLoadAnywhere, // 자동 적재 2 (자동 적재 전송 범위를 던전 전체로)
     SimultaneousProcessing, // 동시 가공 (제재소가 한 번에 가공하는 원목 수 +N, 같은 종류·등급만)
     BaseAttackIncrease, // 기본 공격력 증가 (새 게임+, 도끼·충격파·부메랑·드론 기본 공격력 상수 % 증가, 100 = 2배)
-    Lumi, // 루미 (새 게임+, 도끼 평타·충격파가 나무에 준 피해의 N%로 루미가 추가 타격)
+    Lumi, // 루미 (새 게임+, 도끼 평타·회전베기·충격파가 나무에 준 피해의 N%로 루미가 추가 타격)
     ShockWavePlus, // 충격파+ (새 게임+, 공격할 때마다 확정 발동 - 허공에 휘둘러도 나간다)
     ShockWavePlusExplosion, // 충격파+ 소형 폭발 (새 게임+, 충격파가 지나온 자리에 타일 칸당 0.5개 밀도로 소형 폭발)
     ShockWavePlusExplosionDensity, // 충격파+ 소형 폭발 증가 (새 게임+, 소형 폭발 밀도 N% 증가)

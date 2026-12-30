@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// [새 게임+ 전용] 도끼군무에 맞은 나무를 띄우고 휘고 튕기게 보인다. 튀어 오름(중력), 휨(용수철), 튕김만 계산하고, 그리는 동안에만 그림을 옮긴다.
+/// [새 게임+ 전용] 도끼군무에 맞은 나무와 블랙홀 아래에서 떨리는 나무를 띄우고 휘고 튕기게 보인다. 튀어 오름(중력), 휨(용수철), 튕김만 계산하고, 그리는 동안에만 그림을 옮긴다.
 ///
 /// 원리는 본편 지진의 QuakeObjectRide와 같다. 화면을 그리기 직전(beginContextRendering)에 나무의 Visual을 정수 픽셀만큼 올리고
 /// 밑동(Visual 원점) 기준으로 기울이고 눌렀다가, 다 그린 직후(endContextRendering)에 원래 값으로 되돌린다. 게임 코드는 늘 원래 자리만 본다.
@@ -58,21 +58,23 @@ public sealed class NGPlusTreeRide
     private readonly List<Vector3> savedPosition = new List<Vector3>(Capacity);
     private readonly List<Quaternion> savedRotation = new List<Quaternion>(Capacity);
     private readonly List<Vector3> savedScale = new List<Vector3>(Capacity);
-    private readonly System.Action<ScriptableRenderContext, List<Camera>> onBegin;
-    private readonly System.Action<ScriptableRenderContext, List<Camera>> onEnd;
 
     //상태 변수
     private bool bSubscribed;
     private bool bApplied;
 
-    public int Count => riders.Count;
+    // 지금 나무를 옮기는 것들. 도끼군무와 블랙홀이 같은 나무를 함께 들 수 있어, 옮긴 차례의 거꾸로 되돌린다(차례가 같으면 옮긴 자리가 원래 자리로 남는다).
+    private static readonly List<NGPlusTreeRide> riding = new List<NGPlusTreeRide>(2);
 
-    public NGPlusTreeRide()
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
     {
-        // 구독·해제는 할당이 생기므로, 처음 옮길 나무가 생길 때 구독해 던전이 정리될 때(Clear)까지 둔다. 옮길 나무가 없으면 바로 돌아간다.
-        onBegin = OnBeginRendering;
-        onEnd = OnEndRendering;
+        riding.Clear();
+        RenderPipelineManager.beginContextRendering -= OnBeginRendering;
+        RenderPipelineManager.endContextRendering -= OnEndRendering;
     }
+
+    public int Count => riders.Count;
 
     /// <summary>위로 _speed(px/초)만큼 튀어 오르게 한다. 이미 더 빠르게 오르는 중이면 그대로 둔다.</summary>
     public void Hop(TreeObj _tree, float _speed)
@@ -143,11 +145,25 @@ public sealed class NGPlusTreeRide
     /// <summary>지금 그림이 높이 _up(px)에서 옆으로 밀린 거리(px, 오른쪽이 +).</summary>
     public float ShiftOf(TreeObj _tree, float _up) => null != _tree && indices.TryGetValue(_tree, out int index) && _tree.ReuseCount == riders[index].reuse ? riders[index].lean / LeanSlope * _up : 0f;
 
+    /// <summary>이 나무의 그림이 지금 원래 자리보다 위에 그려지는 높이(px). 도끼군무와 블랙홀이 함께 들고 있으면 더한 값이다.</summary>
+    public static int LiftOf(TreeObj _tree)
+    {
+        int pixels = 0;
+        if (null == _tree) return pixels;
+
+        for (int i = 0; i < riding.Count; i++)
+        {
+            NGPlusTreeRide ride = riding[i];
+            if (true == ride.indices.TryGetValue(_tree, out int index) && true == IsPresent(ride.riders[index])) pixels += Mathf.RoundToInt(ride.riders[index].height + JoltOf(ride.riders[index]).y);
+        }
+        return pixels;
+    }
+
     /// <summary>_dt만큼 튀어 오름과 휨을 진행한다. 제자리로 돌아왔거나 사라진 나무는 뺀다.</summary>
     public void Tick(float _dt)
     {
         // 그리던 중 예외로 되돌리지 못했으면 게임 코드가 돌기 전에 되돌린다
-        Restore();
+        RestoreAll();
 
         // 화면이 잠깐 멈춰 한 프레임이 길어지면 휨 계산이 발산해 나무가 크게 눕는다. 긴 프레임은 나눠서 계산한다(짧은 프레임은 한 번 그대로)
         int leanSteps = Mathf.Max(1, Mathf.CeilToInt(_dt / LeanMaxStep));
@@ -189,7 +205,7 @@ public sealed class NGPlusTreeRide
     /// <summary>옮겨 둔 것을 되돌리고 모두 잊는다. 전역값은 조건 없이 끈다.</summary>
     public void Clear()
     {
-        Restore();
+        RestoreAll();
         Subscribe(false);
         riders.Clear();
         indices.Clear();
@@ -237,25 +253,47 @@ public sealed class NGPlusTreeRide
         return null != _rider.tree && null != _rider.visual && _rider.reuse == _rider.tree.ReuseCount && false == _rider.tree.IsPooled && true == _rider.tree.gameObject.activeInHierarchy;
     }
 
+    // 튕김으로 지금 밀려 있는 거리(px)
+    private static Vector2 JoltOf(in Rider _rider)
+    {
+        if (0f >= _rider.joltLeft) return Vector2.zero;
+
+        float t = JoltTime - _rider.joltLeft;
+        return _rider.jolt * (Mathf.Exp(-t * JoltDecay) * Mathf.Cos(t * JoltRate));
+    }
+
+    // 구독·해제는 할당이 생기므로, 처음 옮길 나무가 생길 때 구독해 던전이 정리될 때(Clear)까지 둔다. 옮길 나무가 없으면 바로 돌아간다.
     private void Subscribe(bool _bOn)
     {
         if (_bOn == bSubscribed) return;
         bSubscribed = _bOn;
         if (true == _bOn)
         {
-            RenderPipelineManager.beginContextRendering += onBegin;
-            RenderPipelineManager.endContextRendering += onEnd;
+            riding.Add(this);
+            if (1 != riding.Count) return;
+            RenderPipelineManager.beginContextRendering += OnBeginRendering;
+            RenderPipelineManager.endContextRendering += OnEndRendering;
         }
         else
         {
-            RenderPipelineManager.beginContextRendering -= onBegin;
-            RenderPipelineManager.endContextRendering -= onEnd;
+            riding.Remove(this);
+            if (0 != riding.Count) return;
+            RenderPipelineManager.beginContextRendering -= OnBeginRendering;
+            RenderPipelineManager.endContextRendering -= OnEndRendering;
         }
     }
 
-    private void OnBeginRendering(ScriptableRenderContext _context, List<Camera> _cameras) => Apply();
+    private static void OnBeginRendering(ScriptableRenderContext _context, List<Camera> _cameras)
+    {
+        for (int i = 0; i < riding.Count; i++) riding[i].Apply();
+    }
 
-    private void OnEndRendering(ScriptableRenderContext _context, List<Camera> _cameras) => Restore();
+    private static void OnEndRendering(ScriptableRenderContext _context, List<Camera> _cameras) => RestoreAll();
+
+    private static void RestoreAll()
+    {
+        for (int i = riding.Count - 1; 0 <= i; i--) riding[i].Restore();
+    }
 
     private void Apply()
     {
@@ -267,12 +305,7 @@ public sealed class NGPlusTreeRide
             Rider rider = riders[i];
             if (false == IsPresent(rider)) continue;
 
-            Vector2 jolt = Vector2.zero;
-            if (0f < rider.joltLeft)
-            {
-                float t = JoltTime - rider.joltLeft;
-                jolt = rider.jolt * (Mathf.Exp(-t * JoltDecay) * Mathf.Cos(t * JoltRate));
-            }
+            Vector2 jolt = JoltOf(rider);
             int side = Mathf.RoundToInt(jolt.x);
             int pixels = Mathf.RoundToInt(rider.height + jolt.y);
             float angle = -Mathf.Atan(rider.lean / LeanSlope) * Mathf.Rad2Deg;

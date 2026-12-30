@@ -28,9 +28,9 @@ MonoBehaviour:
   - treeType: 7
     value: 7500
   - treeType: 8
-    value: 30000
+    value: 40000
   - treeType: 9
-    value: 150000
+    value: 220000
   - treeType: 10
     value: 1000000
   - treeType: 11

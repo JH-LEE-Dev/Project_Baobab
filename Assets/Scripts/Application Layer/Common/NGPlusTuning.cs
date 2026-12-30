@@ -147,8 +147,14 @@ public static class NGPlusTuning
     public static float BlackHoleExecuteRatio(int _tier) => (3 == _tier) ? 0.5f : (2 == _tier) ? 0.3f : 0.2f;
     // 떠 있는 시간(초). 처음 1.5초 동안 자라는 것까지 포함한다.
     public static float BlackHoleDuration(int _tier) => (3 == _tier) ? 10f : (2 == _tier) ? 9f : 8f;
+
+    /// <summary>블랙홀 유지음이 목표 음량에 도달하는 시간(초).</summary>
+    public const float BlackHoleLoopFadeIn = 0.85f;
     // 범위 타원의 가로 반지름(월드, 1 = 32px → 128 / 160 / 224px)
     public static float BlackHoleRadius(int _tier) => (3 == _tier) ? 7f : (2 == _tier) ? 5f : 4f;
+    // 블랙홀에 직접 닿은 것으로 보는 반지름(등각 거리). 닿은 나무는 체력과 상관없이 바로 삼킨다.
+    // 다 자란 블랙홀의 빛 고리 끝까지다(화면에서 잰 고리의 가로 반지름). 자라는 동안에는 보이는 크기에 맞춰 함께 커진다.
+    public static float BlackHoleTouchRadius(int _tier) => (3 == _tier) ? 2.1f : (2 == _tier) ? 1.7f : 1.4f;
 
     // ── 용암 씨앗+/나무+ (4스테이지 전리품 - 도끼군무, 꽃 단계 없음) ──
     // 필살 일격의 게이지·불씨 1개당 충전량·발동 쿨타임(본편 지진에서 복사). 성장 시점은 아래 "전리품 획득·성장"에 있다.

@@ -24,22 +24,14 @@ Material:
     serializedVersion: 3
     m_TexEnvs: []
     m_Ints: []
-    m_Floats:
-    - _DiskInner: 2.9
-    - _DiskOuter: 13
-    - _Elevation: 6
-    - _GlowBase: 1.05
-    - _GlowMax: 2.2
-    - _Roll: -17
-    - _Spin: 9
+    m_Floats: []
     m_Colors:
-    - _Center: {r: 0, g: 0, b: 16, a: 0}
-    - _ColBase: {r: 0.74, g: 0.5, b: 1, a: 1}
-    - _ColDeep: {r: 0.41999996, g: 0.21999997, b: 0.85, a: 1}
-    - _ColHot: {r: 0.96999997, g: 0.9, b: 1, a: 1}
-    - _ColVoid: {r: 0.01, g: 0.006, b: 0.03, a: 1}
-    - _Light: {r: 0, g: 1, b: 1, a: 0}
-    - _State: {r: 0, g: 0, b: 1, a: 100}
-    - _Warp: {r: 0, g: 1, b: 0, a: 0}
+    - _Center: {r: 0, g: 0, b: 20, a: 3}
+    - _CyanMagentaOffset: {r: 0, g: 0, b: 0, a: 0}
+    - _Effect: {r: 0, g: 0, b: 0, a: 0}
+    - _Flow: {r: 0, g: 0, b: 0, a: 0}
+    - _Ground: {r: 0, g: 0, b: 16, a: 0}
+    - _Squash: {r: 1, g: 0, b: 0, a: 0}
+    - _YellowOffset: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

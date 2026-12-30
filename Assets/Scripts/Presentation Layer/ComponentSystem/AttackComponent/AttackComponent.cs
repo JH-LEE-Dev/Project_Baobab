@@ -896,8 +896,8 @@ public class AttackComponent : PComponent
                             WhirlwindHit hit = _hits[next++];
                             if (false == IsStrikeTargetValid(hit.target)) continue;
 
-                            // 회전베기는 루미 발동 조건(평타·충격파)이 아니다.
-                            ProcessAxeHit(hit.target.target, _center, _damageScale, false);
+                            // 새 게임+에서는 회전베기도 루미를 부른다. 일반 모드에서는 false라 루미 코드를 타지 않는다.
+                            ProcessAxeHit(hit.target.target, _center, _damageScale, NewGamePlusMode.IsActive);
 
                             // 베인 자리(나무 판정점)에 베인 자국과 불꽃. 풀에서 다른 회전베기로 다시 쓰였으면 VFX가 번호로 거른다.
                             if (null != _vfx) _vfx.AddHit(_vfxPlayId, _center + (Vector3)hit.direction, hit.direction);
