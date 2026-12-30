@@ -269,7 +269,7 @@ public sealed class NGPlusTileTremble
         if (true == bActive)
         {
             float age = _now - startTime;
-            float burstAge = age - (duration + VFX_NGPlusBlackHole.CollapseTime);
+            float burstAge = age - (duration + VFX_NGPlusBlackHole.CollapseTime + VFX_NGPlusBlackHole.HushTime);
             if (SettleTime <= burstAge) Hide();
             else
             {

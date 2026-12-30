@@ -152,4 +152,88 @@ float4 NGPlusBoltArc(float _k, float _shorten, float _seed, float _shotTime, flo
     return float4(at, land, on);
 }
 
+// ── 벌목 로봇+ 포탄 (NGPlusRobotShell · NGPlusRobotShellImpact 공용) ──
+
+// 부드러운 1차원 잡음(0 ~ 1)
+float NGPlusNoise1(float _x)
+{
+    float k = floor(_x);
+    float f = _x - k;
+    return lerp(NGPlusHash(k * 1.31), NGPlusHash((k + 1.0) * 1.31), f * f * (3.0 - 2.0 * f));
+}
+
+// 부드러운 2차원 잡음(0 ~ 1), 두 겹
+float NGPlusNoise2(float2 _p)
+{
+    float sum = 0.0;
+    float weight = 0.67;
+    [unroll] for (int i = 0; i < 2; i++)
+    {
+        float2 k = floor(_p);
+        float2 f = _p - k;
+        f = f * f * (3.0 - 2.0 * f);
+        float a = lerp(NGPlusHash2(k), NGPlusHash2(k + float2(1.0, 0.0)), f.x);
+        float b = lerp(NGPlusHash2(k + float2(0.0, 1.0)), NGPlusHash2(k + float2(1.0, 1.0)), f.x);
+        sum += lerp(a, b, f.y) * weight;
+        weight = 0.33;
+        _p = _p * 2.1 + 17.3;
+    }
+    return sum;
+}
+
+// 초를 _fps 박자로 끊는다. 먼저 1/960초로 반올림해, 박자가 바뀌는 순간 픽셀마다 앞뒤 박자가 섞여 줄무늬가 생기는 것을 막는다.
+float NGPlusStepTime(float _t, float _fps)
+{
+    return floor((round(_t * 960.0) + 0.25) * _fps / 960.0) / _fps;
+}
+
+// 연기 덩어리 하나가 이 픽셀에 보태는 짙기. 여러 개를 더하면 하나로 이어진 구름이 된다.
+float NGPlusPuff(float2 _d, float _r)
+{
+    float f = saturate(1.0 - dot(_d, _d) / max(_r * _r, 0.25));
+    return f * f;
+}
+
+// 4x4 베이어 문턱값(0 ~ 1)
+float NGPlusBayer4(float2 _px)
+{
+    float2 a = fmod(abs(_px), 4.0);
+    float2 hi = floor(a * 0.5);
+    float2 lo = a - hi * 2.0;
+    float h = fmod(hi.x * 2.0 + hi.y * 3.0, 4.0);
+    float l = fmod(lo.x * 2.0 + lo.y * 3.0, 4.0);
+    return (l * 4.0 + h + 0.5) / 16.0;
+}
+
+// 값(0 ~ 1)을 _steps 단계로 끊고, 단계가 바뀌는 자리만 좁게 디더로 푼다. _soft = 디더가 차지하는 폭(0 = 칼같은 경계, 1 = 전부 디더)
+float NGPlusDitherStep(float _value, float _steps, float _soft, float2 _pix)
+{
+    return saturate(floor(_value * _steps + 0.5 + (NGPlusBayer4(_pix) - 0.5) * _soft) / _steps);
+}
+
+// 도트 연기. 부드럽게 비치는 대신 가까운 세 톤과 두 단계 옅기로 끊어 그리고, 경계만 디더로 풀어 딱딱해 보이지 않게 한다.
+// _density = 덩어리 짙기 합, _lit = 위를 향한 정도(-1 ~ 1), _grain = 결을 뽑을 좌표, _k 0 → 1로 갈수록 결대로 흩어진다, _age = 나온 지 지난 시간(초, 갓 나오면 불빛이 남아 붉다).
+half4 NGPlusSmoke(float _density, float _lit, float2 _grain, float _k, float _age, half3 _fire, half3 _smoke, float2 _pix)
+{
+    float n = NGPlusNoise2(_grain);
+    float body = saturate(_density * lerp(0.9, 2.6, n)) * saturate(1.25 - 1.25 * _k * _k + (n - 0.6) * 3.6 * _k);
+    float cover = NGPlusDitherStep(body, 2.0, 0.8, _pix);
+    float tone = NGPlusDitherStep(0.5 + 0.5 * _lit + (n - 0.5) * 0.5, 2.0, 0.7, _pix);
+    float warm = NGPlusDitherStep(1.0 - smoothstep(0.03, 0.13, _age), 3.0, 0.8, _pix);
+    half3 color = lerp(_smoke * half3(0.7h, 0.7h, 0.76h), _smoke, (half)tone);
+    return half4(lerp(color, _fire, (half)warm), (half)cover);
+}
+
+// 앞으로 뿜는 불길. _p = 뿜는 자리에서 (앞, 옆) 픽셀, _burn 0 → 1로 갈수록 뿌리부터 꺼진다. 반환값은 식은 정도(0 = 백열), 불 밖이면 -1.
+float NGPlusBlast(float2 _p, float _length, float _halfWidth, float _burn, float _seed)
+{
+    float u = _p.x / max(_length, 1.0);
+    if (u < 0.0 || u > 1.0) return -1.0;
+    float tongue = NGPlusNoise1(_p.x * 0.17 + _seed * 7.0 + (_p.y > 0.0 ? 31.0 : 0.0)) - 0.5;
+    float hw = _halfWidth * (1.9 * sqrt(u) * pow(1.0 - u, 0.75) + (0.12 + 0.75 * tongue * u) * sqrt(1.0 - u)) * (1.0 - 0.55 * _burn);
+    float d = abs(_p.y) / max(hw, 0.6);
+    if (d > 1.0 || u < _burn * 1.15 - 0.15 * (1.0 - d)) return -1.0;
+    return _burn * 0.75 + d * d * 0.5 + u * 0.22;
+}
+
 #endif
