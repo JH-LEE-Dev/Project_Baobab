@@ -210,6 +210,9 @@ namespace PresentationLayer.Environment
         /// <summary>캐릭터가 범위 안에 있고 등장 연출 중이 아니라 상호작용 대상이 될 수 있는지.</summary>
         public bool CanFocus => bPhysicalOverlapped && false == IsRevealing && isActiveAndEnabled;
 
+        /// <summary>기둥 그림 렌더러. 새 게임+에서 비석 그림을 바꿀 때(NGPlusLootPillar) 쓴다.</summary>
+        public SpriteRenderer PillarRenderer => pillarRenderer;
+
         /// <summary>이 기둥의 창(ScreenModal)이 열려 있는지.</summary>
         public bool IsInteracting => bInteracting;
 

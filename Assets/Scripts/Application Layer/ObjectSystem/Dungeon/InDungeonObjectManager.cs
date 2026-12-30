@@ -141,6 +141,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // [새 게임+ 전용] 새 게임+에서는 별빛 나침반이 블랙홀로 바뀐다(NGPlusBlackHoleSystem, 수치는 NGPlusTuning). 비어 있으면 연출 없이 판정만 돈다.
     [SerializeField, Tooltip("새 게임+ 연출 묶음(블랙홀 재질)")]
     private NGPlusVfxSet ngPlusVfx;
+    /// <summary>새 게임+ 연출 묶음. 마을 전리품 비석 그림(NGPlusLootPillar)이 읽는다. 체험판에서는 비어 있다.</summary>
+    public NGPlusVfxSet NGPlusVfx => ngPlusVfx;
 
     // "별빛 나침반" - "3-2"(StarrootForest_2)에서 확률 드랍, "3-3"(StarrootForest_3) 이후 모든 숲에서 구제 보장.
     // 한 곳에서 획득하면 다른 숲에서는 더 이상 드랍되지 않는다(영구 플래그).

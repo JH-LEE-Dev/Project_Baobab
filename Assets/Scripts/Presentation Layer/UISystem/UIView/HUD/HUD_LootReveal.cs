@@ -475,6 +475,12 @@ public class HUD_LootReveal : MonoBehaviour
         growthPreviewHeldGetter = _isPreviewHeld;
     }
 
+    /// <summary>[새 게임+ 전용] 비석과 돌파편 그림을 새 게임+ 그림으로 바꾼다.</summary>
+    public void SetNGPlusPillar(NGPlusVfxSet _vfxSet)
+    {
+        NGPlusLootPillar.ApplyDetail(pillarRect, particlesRoot, _vfxSet);
+    }
+
     public void Show(LootType _lootType, LocalizationManager _locManager)
     {
         // 광클 락 해제: 완전히 켜져있는 상태라도 닫히는 중일 수 있으므로 무조건 초기화하고 다시 연출합니다.
