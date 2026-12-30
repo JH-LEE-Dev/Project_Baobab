@@ -2,10 +2,10 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
 {
     // 새 게임+ 블랙홀 둘레의 별가루와 바닥(VFX_NGPlusBlackHole이 메쉬와 값을 넘긴다).
     // - 별가루: 범위 안 땅에서 생겨 땅을 스치듯 끌려가다 블랙홀 아래에서 떠올라 빨려 든다(낙하 법칙이라 가까울수록 빨라져 줄로 늘어난다).
-    // - 섬광·불티: 불티는 맺히는 동안 바깥에서 한 점으로 모여든다. 섬광은 열릴 때 원반의 빛줄기가 찢겨 날아가는 모양이다.
+    // - 섬광·불티: 불티는 맺히는 동안 바깥에서 한 점으로 모여든다. 섬광은 열릴 때 빛줄기가 찢겨 날아가는 모양이다.
     // - 빛 꼬리: 끝날 때 가는 빛 몇 가닥이 튀어 나가 휘며 떨어지고, 지나간 자리에 가루를 흘린다.
     // - 풀려난 별가루: 끝날 때 고운 알갱이가 한 점에서 부드럽게 퍼졌다가 흔들리며 내려앉는다. 빨려 들던 별가루와 같은 크기와 색이다.
-    // - 밤 웅덩이: 범위 안 바닥이 옅은 밤빛으로 가라앉는다(곱하기 섞기를 쓰는 다른 재질로 그린다).
+    // - 땅: 블랙홀 바로 아래의 그림자와, 번개가 꽂힌 자리에서 땅이 밝아지는 빛이다(곱하기 섞기를 쓰는 다른 재질로 그린다). 범위 전체를 어둡게 하지는 않는다.
     // 조각의 움직임은 전부 정점 셰이더가 시간만으로 계산한다. CPU는 값 몇 개만 넘긴다.
     Properties
     {
@@ -14,17 +14,17 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
         _ColDeep ("Deep", Color) = (0.42, 0.22, 0.85, 1)
         _ColBase ("Base", Color) = (0.74, 0.5, 1, 1)
         _ColHot ("Hot", Color) = (0.97, 0.9, 1, 1)
-        _ColPool ("Pool (곱하는 색)", Color) = (0.89, 0.86, 0.97, 1)
-        // 블랙홀 바로 아래 땅에 지는 그림자(곱하는 색)와, 그 둘레 땅에 번지는 원반 빛의 세기
+        // 블랙홀 바로 아래 땅에 지는 그림자(곱하는 색)
         _ColShade ("Shade (곱하는 색)", Color) = (0.42, 0.38, 0.6, 1)
-        _GroundGlow ("Ground Glow", Float) = 0.55
-        _Hole ("Hole (px) xy, 그림자 반지름 z", Vector) = (0, 0, 16, 0)
+        // 번개가 비춘 땅에 도는 색
+        _ColBolt ("Bolt Light", Color) = (0.75, 0.6, 1, 1)
+        _Hole ("Hole (px) xy, 검은 구 반지름 z", Vector) = (0, 0, 16, 0)
         _Ground ("Ground (px) xy, 범위 가로 반지름 z, 별가루 양 w", Vector) = (0, 0, 128, 0)
-        // 시작 뒤 시간, 오그라든 정도, 끝날 때 풀려나는 별가루의 양(0~1)
+        // 시작 뒤 시간, 오그라든 정도, 끝날 때 풀려나는 별가루의 양(0~1), 별가루가 살랑이는 정도(0~1)
         _Clock ("Clock", Vector) = (0, 0, 0, 0)
         // 터진 뒤 시간(음수면 없음), 터진 크기, 열리기까지 남은 시간(음수면 없음), 불티가 돌아간 각(판마다 다르다)
         _Burst ("Burst", Vector) = (-1, 1, -1, 0)
-        // 찢어지는 빛의 긴 쪽·짧은 쪽 반지름(px), 원반이 기운 각(라디안), 빛줄기가 눌린 정도(클수록 원반 면에 납작하다)
+        // 찢어지는 빛의 긴 쪽·짧은 쪽 반지름(px), 빛이 기운 각(라디안), 빛줄기가 눌린 정도(클수록 그 면에 납작하다)
         _Flare ("Flare", Vector) = (0, 0, 0, 0)
         // 날아가는 빛줄기의 반지름(px, 0이면 없음), 흩어진 정도(0~1), 하얀 가운데의 반지름(px), 모양 시드
         _Blast ("Blast", Vector) = (0, 0, 0, 0)
@@ -75,9 +75,8 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
                 float4 _ColDeep;
                 float4 _ColBase;
                 float4 _ColHot;
-                float4 _ColPool;
                 float4 _ColShade;
-                float _GroundGlow;
+                float4 _ColBolt;
                 float4 _Hole;
                 float4 _Ground;
                 float4 _Clock;
@@ -85,6 +84,10 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
                 float4 _Flare;
                 float4 _Blast;
             CBUFFER_END
+
+            // 번개가 꽂힌 자리(px) xy, 번지는 반지름(땅 위 px) z, 밝기 w. NGPlusBlackHoleBolts의 LightCount와 같아야 한다.
+            #define LIGHT_COUNT 10
+            float4 _BoltLight[LIGHT_COUNT];
 
             struct Attributes
             {
@@ -110,7 +113,7 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
                 return _Ground.xy + float2(_from.x, _from.y * 0.5) * shrink + height * rise * rise * sqrt(rise);
             }
 
-            // 맺힐 때 떨어지는 빛의 자리. 원반이 놓일 면 위에서 휘어지며 떨어진다. _t = 닿기까지 남은 시간
+            // 맺힐 때 떨어지는 빛의 자리. 기운 면 위에서 휘어지며 떨어진다. _t = 닿기까지 남은 시간
             float2 GatherPos(float4 _seed, float _t)
             {
                 float fall = 1.0 - exp(-5.5 * _t);
@@ -119,7 +122,7 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
                 return _Hole.xy + float2(p.x * 0.956 + p.y * 0.292, p.y * 0.956 - p.x * 0.292);
             }
 
-            // 각도 방향으로 이어지는 1차원 무늬(본체 원반과 같다)
+            // 각도 방향으로 이어지는 1차원 무늬
             float RingNoise(float _turn, float _count, float _seed)
             {
                 float x = _turn * _count;
@@ -177,8 +180,9 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
                 float2 q = p * 1.6 + _Burst.w;
                 p += (float2(Blot(q), Blot(q + 19.3)) - 0.5) * 0.8;
                 float2 spot = _Hole.xy + float2(p.x, p.y * 0.62 + 0.08) * 112.0 * _Burst.y * (1.0 - exp(-lerp(4.2, 8.0, _seed.z) * _t));
-                spot.y -= lerp(16.0, 44.0, _seed.w) * (_t - (1.0 - exp(-2.0 * _t)) / 2.0);
-                spot.x += sin(_t * lerp(1.6, 3.2, _seed.z) + _seed.y * 40.0) * 3.5 * saturate(_t - 0.2);
+                spot.y -= lerp(16.0, 44.0, _seed.w) * (_t - (1.0 - exp(-2.0 * _t)) / 2.0) * lerp(1.0, 0.6, _Clock.w);
+                // _Clock.w가 1이면 꽃잎처럼 좌우로 크게 살랑이며 천천히 내려앉는다
+                spot.x += sin(_t * lerp(1.6, 3.2, _seed.z) + _seed.y * 40.0) * lerp(3.5, 10.0, _Clock.w) * saturate(_t - 0.2);
                 return spot;
             }
 
@@ -354,12 +358,12 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
                     float s, c;
                     sincos(_Flare.z, s, c);
                     float2 q = float2(d.x * c + d.y * s, d.y * c - d.x * s);
-                    // 원반이 놓인 면을 따라 가늘게 찢어지는 빛
+                    // 기운 면을 따라 가늘게 찢어지는 빛
                     float2 slit = max(abs(q) - 0.5, 0.0);
                     if (sqrt(slit.x / max(_Flare.x, 0.5)) + sqrt(slit.y / max(_Flare.y, 0.5)) < 1.0) return float4(_ColHot.rgb * 2.4, 1.0);
                     if (_Blast.x < 1.0) discard;
 
-                    // 열릴 때 찢겨 날아가는 원반: 원반 면을 따라 길이·굵기·빠르기가 제각각인 빛줄기로 흩어진다
+                    // 열릴 때 찢겨 날아가는 빛: 기운 면을 따라 길이·굵기·빠르기가 제각각인 빛줄기로 흩어진다
                     q.y *= _Flare.w;
                     float r = length(q);
                     float turn = atan2(q.y, q.x) / TWO_PI + 0.5;
@@ -373,27 +377,29 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
 
                 if (i.color.a < 0.1)
                 {
-                    float2 d = (px - _Ground.xy) * float2(1.0, 2.0);
-                    float r = length(d);
-                    // 가장자리는 자로 그은 타원이 아니라 천천히 일렁이는 물가처럼 들쭉날쭉하다
-                    float angle = atan2(d.y, d.x);
-                    float wave = sin(angle * 5.0 + _Clock.x * 0.7) * 1.6 + sin(angle * 11.0 - _Clock.x * 1.1 + 1.3) * 1.2 + sin(angle * 23.0 + _Clock.x * 0.6) * 0.8;
-                    float edge = _Ground.z - 4.0 + wave;
-                    // 가장자리로 갈수록 성기게 흩어진다
-                    float grain = NGPlusHash2(px * 0.73);
-                    if (r > edge - 22.0 * grain * grain) discard;
-                    float3 tint = _ColPool.rgb;
-                    if (_Hole.z < 0.5) return float4(tint, 1.0);
-
-                    // 떠 있는 자리를 땅에 붙들어 매는 그림자: 본체 바로 아래(떨림을 따라 옆으로만 움직인다)가 가장 짙고 바깥으로 두 겹으로 풀린다
-                    float shade = length((px - float2(floor(_Hole.x) + 0.5, _Ground.y)) * float2(1.0, 2.0)) / _Hole.z;
                     float dither = NGPlusChecker(floor(px)) ? 0.07 : -0.07;
-                    // 그림자 둘레의 땅은 원반 빛을 받는다. 멀어질수록 계단으로 옅어진다.
-                    float lit = saturate(1.0 - (shade - 1.1) / 3.9);
-                    lit = floor(lit * lit * 5.0 + 0.5 + dither * 5.0) / 5.0;
-                    tint *= 1.0 + _ColBase.rgb * (_GroundGlow * max(lit, 0.0));
-                    if (shade + dither < 1.12) tint = _ColShade.rgb;
-                    else if (shade + dither < 1.5) tint = lerp(_ColShade.rgb, _ColPool.rgb, 0.5);
+                    float3 tint = 1.0;
+                    if (_Hole.z > 0.5)
+                    {
+                        // 떠 있는 자리를 땅에 붙들어 매는 그림자: 본체 바로 아래(떨림을 따라 옆으로만 움직인다)가 가장 짙고 바깥으로 두 겹으로 풀린다
+                        float shade = length((px - float2(floor(_Hole.x) + 0.5, _Ground.y)) * float2(1.0, 2.0)) / _Hole.z;
+                        if (shade + dither < 0.86) tint = _ColShade.rgb;
+                        else if (shade + dither < 1.1) tint = lerp(_ColShade.rgb, 1.0, 0.5);
+                    }
+
+                    // 번개가 꽂힌 자리의 땅이 밝아진다. 거리는 땅 위에서 재므로 2:1로 눕고, 멀어질수록 계단으로 옅어진다.
+                    float light = 0.0;
+                    [loop]
+                    for (int k = 0; k < LIGHT_COUNT; k++)
+                    {
+                        if (_BoltLight[k].w <= 0.01) continue;
+                        float away = length((px - _BoltLight[k].xy) * float2(1.0, 2.0)) / max(_BoltLight[k].z, 1.0);
+                        float left = saturate(1.0 - away);
+                        light += left * left * _BoltLight[k].w;
+                    }
+                    light = floor(light * 7.0 + 0.5 + dither * 4.0) / 7.0;
+                    if (light > 0.0) tint = tint * (1.0 + light) + _ColBolt.rgb * light * 0.12;
+                    if (all(tint == 1.0)) discard;
                     return float4(tint, 1.0);
                 }
 

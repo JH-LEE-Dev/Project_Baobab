@@ -129,16 +129,6 @@ public sealed class NGPlusTreeRide
         riders[index] = rider;
     }
 
-    /// <summary>휘는 속도를 더한다.</summary>
-    public void Push(TreeObj _tree, float _leanSpeed)
-    {
-        int index = Find(_tree);
-        if (0 > index) return;
-        Rider rider = riders[index];
-        rider.leanSpeed += _leanSpeed;
-        riders[index] = rider;
-    }
-
     /// <summary>휘는 속도를 _leanSpeed로 정한다.</summary>
     public void SetPush(TreeObj _tree, float _leanSpeed)
     {

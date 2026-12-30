@@ -108,6 +108,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
     private AudioHandle loopSound = AudioHandle.Invalid;
     private TreeObj swallowingTree;
     private bool bSwallowedOrdinaryTree;
+    private readonly NGPlusBarPicture barPicture = new NGPlusBarPicture();
     private float duration;
     private float startTime;
     private float nextScanAt;
@@ -154,7 +155,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         system.front.SetMaterial(null != _vfx ? _vfx.blackHoleFrontMaskMaterial : null, null != _vfx ? _vfx.quadSprite : null);
         system.treeLayerMask = _treeLayerMask;
 
-        if (null != _vfx) VFX_NGPlusBlackHole.Prepare(_vfx.blackHoleMaterial, _vfx.blackHoleTreeMaterial);
+        if (null != _vfx) VFX_NGPlusBlackHole.Prepare(_vfx.blackHoleMaterial, _vfx.blackHoleTreeMaterial, _vfx.blackHoleDustMaterial, _vfx.blackHolePoolMaterial, _vfx.blackHoleBarMaterial);
         NGPlusExecuteMark.Prepare();
     }
 
@@ -417,9 +418,12 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         Vector3 position = tree.transform.position;
 
         // 닫히기 직전이라 다 빨려 들 틈이 없으면 두고 간다
-        if (VFX_NGPlusBlackHole.Swallow(tree.treeVisualComponent, position, NGPlusTreeRide.LiftOf(tree), IsInFront(position)) <= 0f && true == VFX_NGPlusBlackHole.IsOpen) return false;
+        // 보석으로 변할 나무는 중간 단계를 거치지 않고 마지막 단계의 보석으로 바로 변한 뒤 빨려 든다(원목도 그 단계까지 나온다, KeepLogs)
+        int lastStage = Mathf.Max(tree.gemStage, Mathf.Clamp((int)tree.treeData.grade - (int)TreeGrade.Normal, 0, 3));
+        TreeGrade turnTo = lastStage > tree.gemStage ? (TreeGrade)((int)TreeGrade.Normal + lastStage) : TreeGrade.None;
+        if (VFX_NGPlusBlackHole.Swallow(tree.treeVisualComponent, position, NGPlusTreeRide.LiftOf(tree), IsInFront(position), turnTo) <= 0f && true == VFX_NGPlusBlackHole.IsOpen) return false;
 
-        NGPlusExecuteMark.HideBar(tree);
+        if (true == NGPlusExecuteMark.HideBar(tree, lastStage, VFX_NGPlusBlackHole.CanSwallowBar ? barPicture : null)) VFX_NGPlusBlackHole.SwallowBar(barPicture);
         ReleaseAt(_index);
         eatenPositions.Add(position);
         bSwallowedOrdinaryTree |= false == tree.bIsGemStage;
@@ -516,7 +520,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
 
         if (Phase.Closing == phase)
         {
-            if (Time.time - startTime < duration + VFX_NGPlusBlackHole.CollapseTime) return;
+            if (Time.time - startTime < duration + VFX_NGPlusBlackHole.CollapseTime + VFX_NGPlusBlackHole.HushTime) return;
             BeginPour();
         }
 

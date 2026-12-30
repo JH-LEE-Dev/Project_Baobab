@@ -182,8 +182,9 @@ public static class NGPlusTuning
     // 자유 공격이 타겟을 고르는 범위(기준 화면 비율)
     public const float AxeDanceTargetArea = 0.95f;
     // 필살 일격: 나무 한 그루가 맞는 타수(난무·회오리·몰아 베기에 나눠 준다)와 씨앗+의 범위(등각 반지름, 나무+는 기준 화면 전체). 임시 값
+    // 씨앗+의 범위는 큰 날 반지름 6.26에 줄기 폭을 더한 값
     public const int AxeDanceUltimateHits = 5;
-    public const float AxeDanceUltimateRadius = 6f;
+    public const float AxeDanceUltimateRadius = 6.7f;
 
     // ── 전리품 획득·성장 (본편에서 복사 - GameInstaller 프리팹의 InDungeonObjectManager) ──
     // DropChance: 대상 나무 한 그루의 획득 확률, DropChancePerKill: 못 얻을 때마다 더해지는 확률,

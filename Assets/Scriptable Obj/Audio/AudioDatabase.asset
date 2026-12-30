@@ -1663,6 +1663,61 @@ MonoBehaviour:
     maxConcurrentVoices: 1
     polyphonyAttenuationStrength: 0
     priority: 128
+  - id: 877493952
+    mixerId: 1999992957
+    clip: {fileID: 8300000, guid: 8c96c5f923b9b004fb369db0299a882d, type: 3}
+    cueData: {fileID: 0}
+    mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
+    defaultVolume: 0.24
+    is3D: 1
+    loop: 0
+    maxConcurrentVoices: 1
+    polyphonyAttenuationStrength: 0
+    priority: 64
+  - id: -869236074
+    mixerId: 1999992957
+    clip: {fileID: 8300000, guid: da098ad75409f1648b30816739f9c623, type: 3}
+    cueData: {fileID: 0}
+    mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
+    defaultVolume: 0.12
+    is3D: 1
+    loop: 0
+    maxConcurrentVoices: 4
+    polyphonyAttenuationStrength: 0.6
+    priority: 160
+  - id: -1978587286
+    mixerId: 1999992957
+    clip: {fileID: 8300000, guid: 4985b3c6a9cb92e44ad69c7144476f41, type: 3}
+    cueData: {fileID: 0}
+    mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
+    defaultVolume: 0.17
+    is3D: 1
+    loop: 0
+    maxConcurrentVoices: 4
+    polyphonyAttenuationStrength: 0.6
+    priority: 128
+  - id: 2073252964
+    mixerId: 1999992957
+    clip: {fileID: 8300000, guid: c2628af2b3639d64196f317ebe295272, type: 3}
+    cueData: {fileID: 0}
+    mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
+    defaultVolume: 0.17
+    is3D: 1
+    loop: 0
+    maxConcurrentVoices: 4
+    polyphonyAttenuationStrength: 0.6
+    priority: 128
+  - id: -1089306610
+    mixerId: 1999992957
+    clip: {fileID: 8300000, guid: 7eb1dd2a6e621ff40b69ca690c2596f6, type: 3}
+    cueData: {fileID: 0}
+    mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
+    defaultVolume: 0.23
+    is3D: 1
+    loop: 0
+    maxConcurrentVoices: 1
+    polyphonyAttenuationStrength: 0
+    priority: 64
   mixers:
   - id: -235980376
     group: {fileID: 24300002, guid: 865ed13951834138be11bea38be7fea0, type: 2}

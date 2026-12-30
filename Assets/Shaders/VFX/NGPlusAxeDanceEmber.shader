@@ -1,9 +1,9 @@
 Shader "Custom/VFX/NGPlusAxeDanceEmber"
 {
     // 새 게임+ 도끼군무의 불 알갱이. 알갱이마다 CPU는 4바이트 번호(또는 태어날 때 한 번 쓴 값)만 넘기고, 자리와 크기는 정점 셰이더가 시간으로 계산한다.
-    //  - 기본(키워드 없음): 초승달에서 피어오르는 알갱이. 표(_Tab)와 베기별 값(_Slash)으로 계산한다. _Band가 0이면 앞쪽, 1이면 나무 뒤쪽 알갱이만 낸다.
-    //  - NG_EMBER_COLUMN: 나무에 붙은 불과 솟는 불길. 기둥별 값(_ColumnA, _ColumnB)으로 계산한다.
-    //  - NG_EMBER_BORN: 태어날 때 한 번 쓴 불씨(불티·재·잔상 불씨). _Clock으로 나이를 센다.
+    //  - NG_EMBER_COLUMN: 솟는 불길과 나무에 붙은 불. 기둥별 값(_ColumnA, _ColumnB)으로 계산한다.
+    //  - NG_EMBER_BORN: 태어날 때 한 번 쓴 불씨(재·잔상 불씨). _Clock으로 나이를 센다.
+    //  - NG_EMBER_BLOOM: 베고 불이 번지는 베기의 불씨. 표(_Tab)와 베기별 값(_Bloom)으로 계산한다. _Band가 0이면 앞쪽, 1이면 나무 뒤쪽, -1이면 모든 불씨를 낸다.
     // 좌표는 시안과 같은 화면 칸(y 아래)이고 월드로는 (x/32, -y/32)다. 배열과 표는 실행 중에 만든 재질 사본에만 넣는다.
     // 재질 값을 CBUFFER에 담지 않아 SRP 배처를 쓰지 않는다(배열이 재질 사본별로 정확히 올라간다).
     Properties
@@ -13,7 +13,7 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
         _ColorOrange ("Orange (몸통)", Color) = (0.949, 0.165, 0.165, 1)
         _ColorRed ("Red (가장자리)", Color) = (0.588, 0.063, 0.227, 1)
         _WhiteGlow ("White Glow (심지 칸 HDR 배율)", Float) = 1.75
-        _Band ("Band (0 앞, 1 뒤)", Float) = 0
+        _Band ("Band (0 앞, 1 뒤, -1 모두)", Float) = 0
         _Clock ("Clock", Float) = 0
         [NoScaleOffset] _Tab ("Grain Table", 2D) = "black" {}
     }
@@ -70,8 +70,10 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
 
         #if defined(NG_EMBER_COLUMN)
 
-        float4 _ColumnA[640]; // x, 밑동 y, 높이, 폭
-        float4 _ColumnB[640]; // 진행(0~1), 시간, 씨앗값, 안 씀
+        // 솟는 불길: A = x, 밑동 y, 높이, 폭 / B = 진행(0~1), 시간, 씨앗값, 0
+        // 나무에 붙은 불: A = x, 밑동 y, 기울기, 세기 / B = 시간, 타는 시간, 씨앗값, 1
+        float4 _ColumnA[640];
+        float4 _ColumnB[640];
 
         struct Attributes { uint id : TEXCOORD0; };
         struct Varyings
@@ -81,16 +83,51 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
             nointerpolation int2 c : TEXCOORD1; // 색, 크기
         };
 
+        // 나무에 붙은 불의 난수. 시안의 hash(i*3 + k*0.37, sd + k*7)과 같다(k*0.37 쪽은 곱한 뒤 버림한 값을 더한다)
+        static const uint BurnOffset[8] = { 0u, 138661715u, 277323430u, 415985146u, 554646861u, 693308577u, 831970292u, 970632007u };
+
+        float BurnHash(int i, int k, int sd)
+        {
+            uint h = (uint)(i * 3) * 374761393u + BurnOffset[k] + (uint)(sd + k * 7) * 668265263u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return (float)((h ^ (h >> 16)) >> 8) * (1.0 / 16777216.0);
+        }
+
+        // a = 밑동 x, 밑동 y, 높이 1px당 기울기, 세기 / t = 붙은 뒤 흐른 시간
+        Varyings Burn(uint id, int i, float4 a, float t, float duration, int sd)
+        {
+            Varyings o = (Varyings)0;
+            float pw = a.w;
+            float life = 0.16 + 0.3 * BurnHash(i, 1, sd);
+            float age = (t - BurnHash(i, 2, sd) * (duration - 0.12)) / life;
+            if (i >= (int)floor(110.0 * pw + 0.5) || age <= 0.0 || age >= 1.0) { o.positionCS = HiddenClip(); return o; }
+
+            float y0 = 5.0 + 33.0 * BurnHash(i, 3, sd);
+            float w = 11.0 * (1.0 - y0 / 52.0);
+            float q = BurnHash(i, 4, sd) * 2.0 - 1.0;
+            float yy = y0 + (9.0 + 20.0 * BurnHash(i, 5, sd) * pw) * pow(abs(age), 0.85);
+            float x = floor(a.x + q * w * (1.0 - age * 0.55) + sin(age * 5.0 + yy * 0.16 + t * 7.0 + q) * 2.4 * age + a.z * yy + 0.5);
+            float y = floor(a.y - yy + 0.5);
+            float v = age * 0.95 + abs(q) * 0.2 + (BurnHash(i, 6, sd) - 0.5) * 0.24;
+            float z = (1.0 - age) * (1.2 - abs(q) * 0.5) * (0.6 + 0.7 * BurnHash(i, 7, sd));
+            float2 corner = Corner(id & 3u) * float2(z > 0.3 ? 2.0 : 1.0, z > 0.45 ? 2.0 : 1.0);
+            o.positionCS = ScreenToClip(float2(x, y) + corner);
+            o.local = corner;
+            o.c = int2(v < 0.16 ? 1 : v < 0.5 ? 2 : v < 0.9 ? 3 : 4, 1);
+            return o;
+        }
+
         Varyings vert(Attributes input)
         {
             Varyings o = (Varyings)0;
-            uint column = input.id >> 8;
-            int j = (int)((input.id >> 2) & 63u);
+            uint column = input.id >> 9;
+            int j = (int)((input.id >> 2) & 127u);
             float4 a = _ColumnA[column];
             float4 b = _ColumnB[column];
             float k = b.x;
             float t = b.y;
             int sd = (int)round(b.z);
+            if (b.w > 0.5) return Burn(input.id, j, a, b.x, b.y, sd);
             float x = a.x, by = a.y, h = a.z, w = a.w;
 
             float fadeK = saturate((k - 0.4) / 0.6);
@@ -130,7 +167,6 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
 
         #elif defined(NG_EMBER_BORN)
 
-        // 불티(종류 6): a = x, y, vx, vy / b = 태어난 때, 수명, 끌림, 솟는 힘 / c = 6, 크기, 위상, 안 씀
         // 재(종류 7):   a = x, y, vx, vy / b = 태어난 때, 수명, 끌림, 솟는 힘 / c = 7, 모양, 위상, 안 씀
         // 잔상 불씨(8): a = x, y, 진행 방향 / b = 태어난 때, 수명, 난수 a, 난수 c / c = 8, 난수 b, 옆 퍼짐, 안 씀
         struct Attributes
@@ -181,29 +217,19 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
                 float up = b.w;
                 float ph = c.z;
                 // 바람은 태어난 자리와 때로 한 번 정한다
-                float weight = kind == 7 ? 210.0 : 90.0;
+                float weight = 210.0;
                 float fx = (sin(a.y * 0.045 + b.x * 2.3 + ph * 0.25) + sin(a.x * 0.028 - b.x * 1.7)) * weight;
                 float fy = sin(a.x * 0.05 + b.x * 2.9 + ph * 0.25) * weight * 0.45 - up;
                 float decay = exp(-drag * age);
                 float ed = (1.0 - decay) / drag;
                 center.x = a.x + a.z * ed + fx * (age - ed) / drag;
                 center.y = a.y + a.w * ed + fy * (age - ed) / drag;
-                if (kind == 6)
-                {
-                    float r = c.y * (1.0 - pow(abs(u), 1.4));
-                    shape = DotSize(r);
-                    float q = u + ph * 0.022;
-                    color = q < 0.14 ? 2 : q < 0.8 ? 3 : 4;
-                }
-                else
-                {
-                    color = u < 0.1 ? 1 : u < 0.42 ? 2 : u < 0.74 ? 3 : 4;
-                    int full = (int)round(c.y);
-                    shape = u < 0.4 ? full : u < 0.66 ? (full != 0 ? (full == 4 ? 1 : 3) : 0) : 0;
-                    float vx = a.z * decay + fx * ed;
-                    float vy = a.w * decay + fy * ed;
-                    trail = abs(vx) >= abs(vy) ? (vx > 0.0 ? 0 : 1) : (vy > 0.0 ? 2 : 3);
-                }
+                color = u < 0.1 ? 1 : u < 0.42 ? 2 : u < 0.74 ? 3 : 4;
+                int full = (int)round(c.y);
+                shape = u < 0.4 ? full : u < 0.66 ? (full != 0 ? (full == 4 ? 1 : 3) : 0) : 0;
+                float vx = a.z * decay + fx * ed;
+                float vy = a.w * decay + fy * ed;
+                trail = abs(vx) >= abs(vy) ? (vx > 0.0 ? 0 : 1) : (vy > 0.0 ? 2 : 3);
             }
 
             float2 cell = floor(center + 0.5);
@@ -220,13 +246,6 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
             int kind = i.p.x;
             int color = i.p.y;
             int shape = i.p.z;
-
-            if (kind == 6)
-            {
-                int2 d = q + (shape == 2 ? 0 : shape >> 1);
-                if (any(d < 0) || any(d >= shape) || DotCut(d, shape)) discard;
-                return Level(color);
-            }
 
             if (kind == 7)
             {
@@ -259,64 +278,74 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
             return Level(5 - best);
         }
 
-        #else
+        #elif defined(NG_EMBER_BLOOM)
 
-        float4 _Slash[512]; // 베기마다 네 칸: (가운데 x, y, 반지름, 장) (e1, e2) (크기, 두께, 표 줄, 0) (벤 자리 x, y, 눕힌 기울기, 0)
-        Texture2D<float4> _Tab; // 줄 = 베기 모양, 두 칸이 알갱이 하나: (태어난 장, 수명, 각도, 안쪽 비율) (솟는 높이, 크기, 색 치우침, 흔들 위상)
+        // 베기마다 네 칸: (벤 자리 x, y, 원 가운데 x, y) (e1, e2) (장, 좌우 뒤집힘, 화면 기울기, 표 첫 칸) (크기 한도, 다섯 자루용, 0, 0)
+        // 가운데와 두 축은 오른쪽을 보는 모양의 값이다
+        float4 _Bloom[512];
+        // 불씨 하나가 세 칸: (나는 장, 수명, 각도, 반지름) (밀려나는 거리, 바깥 치우침, 크기, 솟는 높이) (흔들 위상, 각도 번짐 둘, 색 치우침)
+        Texture2D<float4> _Tab;
 
         struct Attributes { uint id : TEXCOORD0; };
         struct Varyings
         {
             float4 positionCS : SV_POSITION;
-            float2 local : TEXCOORD0;
-            nointerpolation int2 c : TEXCOORD1; // 색, 크기
+            float2 screen : TEXCOORD0;
+            nointerpolation float4 line0 : TEXCOORD1; // 벤 자리 x, y, 화면 기울기
+            nointerpolation int c : TEXCOORD2;       // 색
         };
+
+        float4 Texel(int index) { return _Tab.Load(int3(index & 1023, index >> 10, 0)); }
 
         Varyings vert(Attributes input)
         {
             Varyings o = (Varyings)0;
-            uint slot = input.id >> 11;
-            int grain = (int)((input.id >> 2) & 511u);
-            float4 s0 = _Slash[slot * 4];
-            float4 s1 = _Slash[slot * 4 + 1];
-            float4 s2 = _Slash[slot * 4 + 2];
-            float4 s3 = _Slash[slot * 4 + 3];
-            int row = (int)round(s2.z);
-            float4 A = _Tab.Load(int3(grain * 2, row, 0));
-            float4 C = _Tab.Load(int3(grain * 2 + 1, row, 0));
-            float fr = s0.w;
-            float t = (fr - A.x) / max(0.001, A.y);
-            if (t <= 0.0 || t >= 1.0 || fr > 9.2) { o.positionCS = HiddenClip(); return o; }
+            uint slot = input.id >> 18;
+            int grain = (int)((input.id >> 2) & 65535u);
+            float4 s0 = _Bloom[slot * 4];
+            float4 s1 = _Bloom[slot * 4 + 1];
+            float4 s2 = _Bloom[slot * 4 + 2];
+            float4 s3 = _Bloom[slot * 4 + 3];
+            float fr = s2.x;
+            int at = (int)round(s2.w) + grain * 3;
+            float4 born = Texel(at);
+            float a = (fr - born.x) / max(0.001, born.y);
+            if (fr < 0.0 || a < 0.0 || a >= 1.0) { o.positionCS = HiddenClip(); return o; }
 
-            float r = s0.z - A.w * s2.y * 0.8;
+            float4 move = Texel(at + 1);
+            float4 turn = Texel(at + 2);
+            float ex = 1.0 - pow(abs(1.0 - a), 3.2);
+            float r = born.w + move.x * ex;
             float su, cu;
-            sincos(A.z, su, cu);
-            float2 p = s0.xy + (r * su) * s1.xy + (r * cu) * s1.zw;
-            float z = C.x * s2.x * pow(abs(t), 0.8);
-            float rr = C.y * (1.0 - pow(abs(t), 1.5));
-            float cc = t * 1.05 + C.z;
-            p.x += sin(t * 5.0 + C.w) * 2.2;
-            p.y -= z;
-            int size = DotSize(rr);
-            // 1칸으로 작아진 베기 알갱이는 그리지 않는다(시안과의 겹침이 더 높다)
-            if (size == 1) { o.positionCS = HiddenClip(); return o; }
-            p = floor(p + 0.5) - (size == 2 ? 0 : size >> 1);
-            float2 middle = p + size * 0.5;
-            float depth = (middle.y - s3.y) - s3.z * (middle.x - s3.x);
-            if ((depth < -0.5) != (_Band > 0.5)) { o.positionCS = HiddenClip(); return o; }
+            sincos(born.z + turn.y * ex + turn.z * a, su, cu);
+            float2 p = s0.zw + (r * su) * s1.xy + (r * cu) * s1.zw;
+            p.x += sin(a * 4.2 + turn.x) * 2.6 * a * s3.x;
+            p.y -= move.w * pow(abs(a), 1.5);
+
+            float cc = a * 0.74 + move.y * 0.46 * ex + turn.w;
+            float z = (1.0 - a) * move.z;
+            float2 size = float2(z > 0.3 ? 2.0 : 1.0, z > 0.42 ? 2.0 : 1.0);
+            float2 cell = floor(p + 0.5);
+            // 왼쪽을 보는 베기는 칸째로 뒤집는다
+            if (s2.y < 0.0) cell.x = -(cell.x + size.x - 1.0);
 
             float2 corner = Corner(input.id & 3u) * size;
-            o.positionCS = ScreenToClip(p + corner);
-            o.local = corner;
-            o.c = int2(cc < 0.16 ? 2 : cc < 0.62 ? 3 : 4, size);
+            float2 screen = s0.xy + cell + corner;
+            o.positionCS = ScreenToClip(screen);
+            o.screen = screen;
+            o.line0 = float4(s0.xy, s2.z, 0.0);
+            o.c = cc < 0.1 && s3.y < 0.5 ? 1 : cc < 0.47 ? 2 : cc < 0.88 ? 3 : 4;
             return o;
         }
 
         half4 frag(Varyings i) : SV_Target
         {
-            int2 q = (int2)floor(i.local);
-            if (DotCut(q, i.c.y)) discard;
-            return Level(i.c.x);
+            // 칸의 땅 자리가 벤 자리보다 뒤면 나무 뒤쪽 줄에서만 그린다
+            float2 cell = floor(i.screen);
+            float depth = (cell.y - i.line0.y) - 0.42 * i.line0.z * (cell.x - i.line0.x);
+            // _Band가 음수면 앞뒤를 가르지 않는다(줄별 메쉬에 나눠 담은 큰 날)
+            if (_Band > -0.5 && (depth < -0.5) != (_Band > 0.5)) discard;
+            return Level(i.c);
         }
 
         #endif
@@ -329,7 +358,7 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile_local _ NG_EMBER_COLUMN NG_EMBER_BORN
+            #pragma multi_compile_local NG_EMBER_COLUMN NG_EMBER_BORN NG_EMBER_BLOOM
             #pragma target 3.5
             ENDHLSL
         }
@@ -341,7 +370,7 @@ Shader "Custom/VFX/NGPlusAxeDanceEmber"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile_local _ NG_EMBER_COLUMN NG_EMBER_BORN
+            #pragma multi_compile_local NG_EMBER_COLUMN NG_EMBER_BORN NG_EMBER_BLOOM
             #pragma target 3.5
             ENDHLSL
         }

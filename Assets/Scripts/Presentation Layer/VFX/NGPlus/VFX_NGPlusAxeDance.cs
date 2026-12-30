@@ -1,17 +1,19 @@
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using PresentationLayer.VFX;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// [새 게임+ 전용] 도끼군무의 그리기. 좌표는 모두 월드 픽셀(32 PPU, y 위)이고 방향은 등각 각도(도)다. 판정은 하지 않는다.
 ///
 ///  - 입자·섬광·불덩이·자국: PixelPainter 한 장(맨 앞). 밝은 색이 위에 오게 색 단계별로 모아 찍는다.
 ///  - 빛 잔상: 도끼가 1픽셀 갈 때마다 자리를 남긴다. 평소 비행은 그 자리를 이은 띠(셰이더)로, 액티브 중에는 PixelPainter 점으로 그린다. 둘 다 그 도끼 바로 뒤다.
-///  - 초승달 베기·감아 치기·벤 자리의 틈·날이 쓸고 간 면: NGPlusAxeDanceFx 셰이더가 칸마다 모양을 계산한다. CPU는 감싸는 띠만 만든다.
-///  - 불 알갱이와 떨어져 나온 불씨: VFX_NGPlusAxeDanceEmber(NGPlusAxeDanceEmber 셰이더).
-///  - 회전 베기: 초승달 세 장이 나무를 돌다가 그대로 벤다. 나무 뒤를 지나는 장은 땅 높이 줄별 메쉬에, 앞을 지나는 장은 맨 앞에 그린다.
-///    감아 치기도 뒤로 도는 부분을 같은 줄 메쉬에 담아 나무에 가려진다.
+///  - 베고 불이 번지기(기본 공격과 액티브): 날은 NGPlusAxeDanceFx, 번지는 불씨는 NGPlusAxeDanceEmber 셰이더가 칸마다 계산한다. CPU는 감싸는 띠만 만든다.
+///  - 벤 자리의 틈(10자루 액티브)과 벤 자국(5자루 액티브)은 NGPlusAxeDanceFx 셰이더가 그린다.
+///  - 나무 뒤로 도는 날은 땅 높이 줄별 메쉬에 담아 나무에 가려진다. 5자루의 큰 날은 앞쪽까지 모두 줄별로 나눠 담는다.
+///  - 번지는 불씨, 나무에 붙은 불, 떨어져 나온 불씨: VFX_NGPlusAxeDanceEmber(NGPlusAxeDanceEmber 셰이더).
 ///  - 도는 도끼: NGPlusAxeDanceSpin 셰이더가 옆모습 그림을 회전면에 눕혀 32PPU 칸에 다시 찍는다.
 ///
 /// 모든 버퍼는 만들 때 한 번 잡는다. 시간은 Tick(dt)로만 흐른다(순간 멈춤은 dt 0). 재질이 비어 있으면 아무것도 그리지 않는다.
@@ -24,18 +26,28 @@ public sealed class VFX_NGPlusAxeDance
     public const int KindStreak = 3;
     private const int KindPuff = 4;
 
-    /// <summary>불 알갱이를 내는 감아 치기 모양 수. 나무를 벨 때 0·1을 쓴다(1은 크기를 키워 묶음을 덮는 큰 초승달도 낸다).</summary>
-    public const int SlashShapeCount = 2;
     private const int SlashGapShape = 2;
+
+    // 베고 불이 번지는 베기의 모양. 0~3 난무, 4 기본 공격 한 바퀴, 5 지나가며 스치기, 6 다섯 자루가 함께
+    public const int BloomShapeCount = 7;
+    public const int BloomCircle = 4;
+    public const int BloomGraze = 5;
+    public const int BloomHeavy = 6;
+    /// <summary>피해가 들어가는 크게 베이는 순간까지 걸리는 시간(초). SpinCut을 부른 때부터 잰다.</summary>
+    public const float CutDelay = 0.07f;
+    private const float BloomLife = 0.68f;
+    private const float BloomGrazeLife = 0.26f;
+    private const float BloomLastFrame = 9.75f;
+    private const float BloomHeavyFlat = 0.5f;       // 다섯 자루용 큰 날이 도는 면의 세로 눌림
+    private const float BloomThickScaleMax = 1.7f;
+    private const float BloomSpanScale = 0.96f;
+    private const float HeavyFrames = 4f;            // 묵직한 베기가 다 도는 장
 
     private const float Ppu = 32f;
     private const float Tau = Mathf.PI * 2f;
     private const string SortingLayerName = "Objects";
-    // 맨 앞의 겹 순서: 불 알갱이 → 초승달 → 불 기둥 → 불씨 → 입자. 알갱이가 날을 덮으면 액티브가 기본 공격보다 옅어 보인다
-    // 색 빼기: 바닥 타일 바로 위, 위험 표시 아래
-    private const string DrainLayerName = "Tiles";
-    private const int DrainSortingOrder = 100;
-    private const float DrainMargin = 1.25f;         // 흔들림과 따라가는 카메라의 여유
+    // 맨 앞의 겹 순서: 날의 바탕 → 번지는 불씨 → 날의 심지와 틈 → 불 기둥 → 태어난 불씨 → 입자
+    private const float DrainGradePriority = 100f;   // 숲 색 보정(StageAtmosphere, 10)보다 위
     private const int GrainSortingOrder = 32762;
     private const int ShapeSortingOrder = 32763;
     private const int ColumnSortingOrder = 32764;
@@ -49,13 +61,13 @@ public sealed class VFX_NGPlusAxeDance
     private const int ParticleQuadCapacity = 16000;
     private const int FlashCapacity = 256;
     private const int ImpactCapacity = 128;
-    private const int RollCapacity = 384;
     private const int BurnCapacity = 128;
-    private const int TonguesPerBurn = 6;
+    private const float BurnTail = 0.18f;      // 타는 시간이 끝난 뒤 늦게 난 불씨가 남는 시간
+    private const float BurnDelay = 0.1f;      // 기본 공격에 맞고 불이 붙기까지
     private const int GushCapacity = 384;
     private const int ScarCapacity = 96;
-    private const int TrailCapacity = 96;
-    private const int TrailPointCapacity = 72;
+    private const int SlitCapacity = 128;      // 동시에 떠 있는 자국 수(나무 40그루가 한 나무에 3번까지 겹친다)
+    private const float SlitLife = 0.26f;
     private const int GhostCapacity = 640;
     private const float GhostLife = 0.36f;     // 빛 잔상 한 조각이 사라지는 시간
     private const float GhostKeep = 0.8f;
@@ -67,58 +79,51 @@ public sealed class VFX_NGPlusAxeDance
     private const int WakeQuadCapacity = 200;
     private const int WakeStep = 4;            // 잔상 띠의 한 토막(픽셀)
     private const float WakeLife = 0.26f;
+    private const float TailLife = 0.11f;      // 이어진 꼬리가 사라지는 시간
+    private const float TailHalf = 3.4f;       // 이어진 꼬리의 도끼 쪽 반폭(픽셀). 셰이더의 값과 같다
+    private const float HeadRide = 0.93f / 1.18f; // 도끼가 따라 도는 반지름(날 반지름에 대한 비율, 날 두께의 가운데)
     private const float ClockWrap = 256f;      // 시계가 이만큼 되면 되돌려 정밀도를 지킨다
 
-    // 회전 베기. 각도(라디안)는 도는 쪽으로 잰 값이고, 도는 동안·모이는 동안·벤 뒤의 빠르기가 끊기지 않고 이어진다.
-    private const int OrbitCapacity = 48;
-    private const int OrbitBlades = 3;
-    private const int OrbitGhosts = 4;         // 한 장마다 뒤에 남는 잔상 수
-    private const int OrbitSegments = 8;
-    private const float OrbitTime = 0.25f;     // 도는 시간(초)
-    private const float OrbitTurn = 4.305f;    // 그동안 도는 각도
-    private const float OrbitSpeed = 20.6f;    // 다 돌았을 때 빠르기(라디안/초)
-    private const float OrbitCutSpeed = 36f;   // 베는 순간 빠르기
-    private const float OrbitStartSpeed = 2f * OrbitTurn / OrbitTime - OrbitSpeed;
-    private const float OrbitFade = 0.38f;     // 벤 뒤 사라지는 시간
-    private const float OrbitFadePower = 1.25f;
-    private const float OrbitLeadMin = 4.5f;   // 다 돈 뒤 벨 때까지 적어도 이만큼 더 돈다
-    private const float OrbitEchoGap = 0.05f;  // 세 줄 베기에서 줄 사이 시간
-    private const float OrbitGather = 0.1f;    // 다 돌기 이만큼 전부터 모이기 시작한다
-    private const float OrbitHopHeight = 30f;  // 베인 나무가 튀는 최고 높이(픽셀). 본편의 화면 밖 판정 범위(위 4) 안이어야 한다
-    private const float OrbitGravity = 1050f;  // NGPlusTreeRide의 Gravity와 같다(px/초²)
-    private const float OrbitThird = Tau / 3f;
-    private const float OrbitFlat = 0.64f;     // 도는 면의 세로 눌림. 셰이더 Orbit의 값과 같다
+    private const int ThumpCapacity = 48;
+    private const float OrbitHopHeight = 30f;    // 베인 나무가 튀는 최고 높이(픽셀). 본편의 화면 밖 판정 범위(위 4) 안이어야 한다
+    private const float OrbitGravity = 1050f;    // NGPlusTreeRide의 Gravity와 같다(px/초²)
+    private const float CutPower = 1.6f;
+    private const float OrbitFlat = 0.64f;     // 눕혀 도는 날의 세로 눌림
+    private const float SprayScale = 0.55f;    // 튀는 불똥의 크기
+    private const float NoFloor = -100000f;
 
-    private const int ShapeCrescent = 0;
-    private const int ShapeSwath = 3;
-    private const int ShapeOrbit = 4;
     private const int ShapeWake = 5;
-    private const int ShapeWrap = 6;
+    private const int ShapeTail = 6;           // 끊기지 않는 꼬리
     private const int ShapeGap = 8;
+    private const int ShapeSlit = 9;
+    private const int ShapeBloom = 10;         // 10 + 모양. 불씨 아래에 깐다
+    private const int ShapeBloomTop = 20;      // 20 + 모양. 불씨 위에 심지 색만 덧그린다
 
-    // 감아 치기 모양(번호 0·1은 베기, 2는 틈): 반지름, 가장 긴 길이, 두께, 쓸어간 각도, 안쪽 파임, 알갱이 씨앗값
-    private static readonly float[] SlashRadii = { 39f, 35f, 420f };
-    private static readonly float[] SlashSpans = { 3.2f, 3f };
-    private static readonly float[] SlashThicks = { 16f, 15f };
-    private static readonly float[] SlashSweeps = { 4.9f, 4.5f };
-    private static readonly float[] SlashInsides = { 0.4f, 0.36f };
-    private static readonly int[] SlashSeeds = { 84, 91 };
+    private const float GapRadius = 420f;      // 벤 자리의 틈이 따르는 원의 반지름(크기 단계를 곱한다)
     private static readonly float[] SlashSizes = { 0.72f, 0.98f, 1.26f, 1.95f };
-    // 장(0~9)마다: 날끝이 간 만큼, 나이, 두께. 셰이더 Wrap과 같은 값이다
+    // 장(0~9)마다 날끝이 간 만큼과 틈이 닫힌 만큼
     private static readonly float[] HeadTable = { 0.16f, 0.44f, 0.7f, 0.86f, 0.95f, 1f, 1.03f, 1.05f, 1.07f, 1.08f };
-    private static readonly float[] AgeTable = { 0f, 0f, 0f, 0.06f, 0.18f, 0.32f, 0.47f, 0.62f, 0.77f, 0.9f };
-    private static readonly float[] ThickTable = { 0.7f, 1.05f, 1.15f, 1.05f, 1f, 0.95f, 0.88f, 0.8f, 0.7f, 0.55f };
     private static readonly float[] GapClose = { 0f, 0f, 0f, 0f, 0.1f, 0.3f, 0.52f, 0.72f, 0.88f, 1f };
+    // 베고 불이 번지는 베기 모양마다: 반지름, 가장 긴 길이, 두께, 쓸어간 각도, 안쪽 파임, 쓰는 크기(비트)
+    private static readonly float[] BloomRadii = { 39f, 34f, 52f, 31f, 50f, 33f, 87f };
+    private static readonly float[] BloomSpans = { 2.9f, 2f, 1.9f, 3.5f, 3.9f, 1.9f, 2.5f };
+    private static readonly float[] BloomThicks = { 13.3f, 15.4f, 13.3f, 11.9f, 19.6f, 11.9f, 21f };
+    private static readonly float[] BloomSweeps = { 4.2f, 2.9f, 2.7f, 4.9f, 5.6f, 2.6f, 3.6f };
+    private static readonly float[] BloomInsides = { 0.3f, 0.18f, 0.14f, 0.36f, 0.3f, 0.18f, 0.16f };
+    private static readonly int[] BloomSizeMasks = { 0x7, 0x7, 0x7, 0x7, 0x6, 0x1, 0x8 };
+    private static readonly int[] CircleShears = { 0, 1, -1 };
 
     private static readonly int ColorWhiteId = Shader.PropertyToID("_ColorWhite");
     private static readonly int ColorYellowId = Shader.PropertyToID("_ColorYellow");
     private static readonly int ColorOrangeId = Shader.PropertyToID("_ColorOrange");
     private static readonly int ColorRedId = Shader.PropertyToID("_ColorRed");
-    private static readonly int TintId = Shader.PropertyToID("_Tint");
-    private static readonly int BlendOpId = Shader.PropertyToID("_BlendOp");
-    // 색을 다 뺐을 때 바닥 밝기의 위·아래 끝(sRGB). 숲(풀빛너른·몽글포자·별뿌리·용암)마다 원래 바닥의 밝기에 맞춘다
-    private static readonly Color[] DrainHighs = { new Color32(104, 96, 102, 255), new Color32(134, 126, 132, 255), new Color32(74, 69, 78, 255), new Color32(50, 42, 50, 255) };
-    private static readonly Color[] DrainLows = { new Color32(78, 74, 82, 255), new Color32(108, 104, 112, 255), new Color32(50, 48, 56, 255), new Color32(34, 32, 40, 255) };
+    // 흑백의 숲별 값. 순서는 풀빛너른·몽글포자·별뿌리·용암
+    private static readonly float[] GrayLevels = { 1.15f, 0.672f, 0.8f, 0.9f };    // 회색의 밝기 배율(선형)
+    private static readonly float[] GrayShoulders = { 4.2f, 0f, 0f, 0f };          // 밝은 곳을 누르는 정도
+    private static readonly float[] GrayKeeps = { 0f, 0f, 0f, 0.2f };              // 배경에 남길 색의 비율
+    // 용암숲에서 용암 칸은 회색 대신 이 색으로 낮춘다
+    private static readonly Color LavaDrainHigh = new Color32(185, 60, 24, 255);
+    private const int LavaForest = 3;
 
     private struct Particle
     {
@@ -132,40 +137,34 @@ public sealed class VFX_NGPlusAxeDance
 
     private struct Flash { public float t, dur, x, y, radius; public int seed; }
     private struct ImpactFlash { public float t, x, y, power; public int seed; }
-    private struct Crescent { public float t, dur, x, y, deg, radius, thickness, from, swing, half, side, tilt; public int seed; }
-    private struct Burn { public TreeObj tree; public int reuse; public float t, dur; }
-    private struct Tongue { public float x, y, h, w, delay; public int seed; }
+    private struct Burn { public TreeObj tree; public int reuse; public float t, dur, power; public int seed; }
     private struct Gush { public float t, dur, x, y, h, w; public int seed; }
     private struct Scar { public TreeObj tree; public int reuse; public float t, dur, ax, ay, length, radius, bend; }
-    private struct Trail { public bool bLive; public float life, width, last; public int seed, head, count; }
-    private struct TrailPoint { public float t, ox, oy, ix, iy, s; }
-    private struct Ghost { public float x, y, bx, by, t, ux, uy, life, width, sx, sy, k; public int n; public bool bUltimate; }
+    // 씨앗+의 큰 날에 벤 자리에 그어지는 자국. (x, y)는 나무 밑동에서 벤 높이까지의 자리(픽셀), (dx, dy)는 벤 방향(y 위)
+    private struct Slit { public TreeObj tree; public int reuse; public float t, x, y, dx, dy, power, bow; }
+    private struct Ghost { public float x, y, bx, by, t, ux, uy, life, width, sx, sy, k; public int n; public bool bUltimate, bTail; }
     private struct Slash
     {
         public float t, life;
         public float x, y;        // 벤 자리(픽셀)
         public float angle;       // 벤 방향(라디안, y 위)
-        public float side;        // 감아 도는 쪽(1, -1)
+        public float side;        // 도는 쪽(1, -1)
         public float shear;       // 눕힌 면을 기울이는 쪽(-1, 0, 1)
         public float height;      // 땅에서 벤 자리까지의 높이(픽셀)
         public byte shape, size;
-        public bool bFree;        // 나무에 가려지지 않는다
+        public bool bBloom;       // 베고 불이 번지는 베기
+        public sbyte mirror;      // 왼쪽을 보는 베기는 좌우로 뒤집는다(1, -1)
+        public short grains;      // 번지는 불씨의 자리(-1 없음)
     }
     private struct Run { public int x0, x1, y; }
-    private struct Orbit
+    // 날이 닿은 뒤 크게 베이기를 기다리는 나무
+    private struct Thump
     {
         public TreeObj tree;
         public int reuse;
         public float t, x, y;
-        public float side;     // 도는 쪽(오른쪽으로 베면 1, 왼쪽이면 -1)
-        public float tilt;     // 벨 때 도는 면이 기우는 각도(라디안)
-        public float rise;     // 다 돈 뒤 베는 순간까지 걸리는 시간
-        public float turned;   // 베는 순간까지 도는 각도
-        public float sparkAt;  // 다음에 칼끝 불티를 낼 시각
-        public int lead;       // 끝까지 남아 베는 장
-        public int beat;       // 도는 동안 나무를 스친 횟수
-        public int cuts;       // 지금까지 벤 줄 수
-        public bool bEcho;     // 세 줄로 벤다
+        public float side;     // 날이 도는 쪽(1, -1)
+        public float dx, dy;   // 베는 방향
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -223,21 +222,20 @@ public sealed class VFX_NGPlusAxeDance
     private readonly Particle[] particles = new Particle[ParticleCapacity];
     private readonly Flash[] flashes = new Flash[FlashCapacity];
     private readonly ImpactFlash[] impacts = new ImpactFlash[ImpactCapacity];
-    private readonly Crescent[] crescents = new Crescent[RollCapacity];
     private readonly Burn[] burns = new Burn[BurnCapacity];
-    private readonly Tongue[] tongues = new Tongue[BurnCapacity * TonguesPerBurn];
     private readonly Gush[] gushes = new Gush[GushCapacity];
     private readonly Scar[] scars = new Scar[ScarCapacity];
-    private readonly Trail[] trails = new Trail[TrailCapacity];
-    private readonly TrailPoint[] trailPoints = new TrailPoint[TrailCapacity * TrailPointCapacity];
+    private readonly Slit[] slits = new Slit[SlitCapacity];
     private readonly Slash[] slashes = new Slash[SlashCapacity];
-    private readonly Orbit[] orbits = new Orbit[OrbitCapacity];
+    private readonly Thump[] thumps = new Thump[ThumpCapacity];
     private readonly Run[][] runs = new Run[4][];
     private readonly int[] runCounts = new int[4];
     private readonly Color32[] levelColors = new Color32[5];
     private readonly AxeSlot[] slots;
     private readonly ShapeBatch front;
     private readonly ShapeBatch[] rows = new ShapeBatch[RowCapacity];
+    private readonly ShapeBatch under;                                   // 불씨 아래에 까는 번지는 날
+    private readonly ShapeBatch[] underRows = new ShapeBatch[RowCapacity];
     private readonly int[] rowIds = new int[RowCapacity];
     private readonly PixelQuadBuffer particleBuffer;
     private readonly PixelPainter particlePainter;
@@ -245,11 +243,9 @@ public sealed class VFX_NGPlusAxeDance
     private readonly MeshRenderer particleRenderer;
     private readonly GameObject root;
     private readonly Material spinMaterial;
-    private readonly Mesh drainMesh;
-    private readonly MeshRenderer drainDark;
-    private readonly MeshRenderer drainLift;
-    private readonly Material drainDarkMaterial;
-    private readonly Material drainLiftMaterial;
+    private readonly NGPlusAxeDanceGrayPass grayPass;
+    private readonly Volume drainGrade;             // 액티브 동안만 색 보정의 색을 덮는다
+    private readonly VolumeProfile drainGradeProfile;
     private readonly Texture2D spinTexture;
     private readonly VFX_NGPlusAxeDanceEmber ember;
     private readonly bool bEnabled;
@@ -259,19 +255,18 @@ public sealed class VFX_NGPlusAxeDance
     private int particleCount;
     private int flashCount;
     private int impactCount;
-    private int crescentCount;
     private int burnCount;
     private int gushCount;
     private int scarCount;
+    private int slitCount;
     private int slashCount;
-    private int orbitCount;
-    private float frameDt;
+    private int thumpCount;
+    private int circleTurn;   // 한 바퀴 베기의 눕힌 면을 번갈아 고른다
     private bool bIdle;       // 그릴 것이 없어 쉬는 중
     private int rowCount;
-    private int trailNext;
     private ulong particleHash;
     private int particleVertexCount = -1;
-    private int drainForest;            // 색 빼기의 밝기를 고르는 숲(0~3)
+    private int drainForest;            // 흑백의 값을 고르는 숲(0~3)
 
     public bool Enabled => bEnabled;
 
@@ -301,15 +296,19 @@ public sealed class VFX_NGPlusAxeDance
         particleRenderer = NewRenderer("Particles", particleMesh, _vfx.axeDanceLightMaterial, layer, ParticleSortingOrder);
 
         front = NewShapeBatch("Shapes", _vfx.axeDanceFxMaterial, layer, ShapeSortingOrder, ShapeQuadCapacity);
-        for (int i = 0; i < RowCapacity; i++) rows[i] = NewShapeBatch("Row", _vfx.axeDanceFxMaterial, layer, 0, RowQuadCapacity);
-        ember = new VFX_NGPlusAxeDanceEmber(_vfx.axeDanceEmberMaterial, _vfx.axeDanceFxMaterial, root.transform, layer, GrainSortingOrder, ColumnSortingOrder, EmberSortingOrder, RowCapacity);
-
-        // 재질이 비어 있으면 색 빼기만 빠진다
-        if (null != _vfx.axeDanceDrainMaterial)
+        under = NewShapeBatch("Under", _vfx.axeDanceFxMaterial, layer, GrainSortingOrder - 1, SlashCapacity);
+        for (int i = 0; i < RowCapacity; i++)
         {
-            drainMesh = NewQuad();
-            drainDark = NewDrain("DrainDark", _vfx.axeDanceDrainMaterial, BlendOp.Min, out drainDarkMaterial);
-            drainLift = NewDrain("DrainLift", _vfx.axeDanceDrainMaterial, BlendOp.Max, out drainLiftMaterial);
+            rows[i] = NewShapeBatch("Row", _vfx.axeDanceFxMaterial, layer, 0, RowQuadCapacity);
+            underRows[i] = NewShapeBatch("RowUnder", _vfx.axeDanceFxMaterial, layer, 0, SlashCapacity);
+        }
+        ember = new VFX_NGPlusAxeDanceEmber(_vfx.axeDanceEmberMaterial, _vfx.axeDanceFxMaterial, root.transform, layer, GrainSortingOrder, ColumnSortingOrder, EmberSortingOrder);
+
+        // 재질이 비어 있으면 흑백만 빠진다
+        if (null != _vfx.axeDanceGrayMaterial)
+        {
+            grayPass = new NGPlusAxeDanceGrayPass(_vfx.axeDanceGrayMaterial);
+            drainGrade = NewDrainGrade(out drainGradeProfile);
         }
 
         spinTexture = BuildSpinTexture(_vfx.axeDanceFrames[4]);
@@ -339,15 +338,7 @@ public sealed class VFX_NGPlusAxeDance
 
     public static Vector2 BladeOffset(int _frame) => BladeOffsets[_frame & 15];
 
-    // // 감아 치기 모양 값(알갱이 표를 만들 때도 쓴다)
-
-    public static float SlashSweepOf(int _shape) => SlashSweeps[_shape];
-    public static int SlashSeedOf(int _shape) => SlashSeeds[_shape];
-
-    /// <summary>크기 단계까지 곱한 배율. 베는 모양은 틈보다 조금 더 크다.</summary>
-    private static float SlashScale(int _shape, int _size) => SlashSizes[_size] * (SlashGapShape != _shape ? 1.18f : 1f);
-
-    public static float SlashRadius(int _shape, int _size) => SlashRadii[_shape] * SlashScale(_shape, _size);
+    // // 날끝이 가는 값
 
     /// <summary>_frame장째에 날끝이 간 만큼.</summary>
     public static float SlashHead(float _frame) => 0f >= _frame ? HeadTable[0] * Mathf.Max(0f, 1f + _frame) : Sample(HeadTable, _frame);
@@ -358,8 +349,73 @@ public sealed class VFX_NGPlusAxeDance
         return Mathf.LerpUnclamped(_table[i], _table[i + 1], Mathf.Min(1f, _frame - i));
     }
 
+    // // 베고 불이 번지는 베기의 모양 값(불씨 표를 만들 때도 쓴다)
+
+    public static bool BloomUses(int _shape, int _size) => 0 != (BloomSizeMasks[_shape] & 1 << _size);
+    public static float BloomRadiusOf(int _shape, int _size) => BloomRadii[_shape] * SlashSizes[_size] * 1.18f;
+    public static float BloomThickOf(int _shape, int _size) => BloomThicks[_shape] * Mathf.Min(BloomThickScaleMax, SlashSizes[_size] * 1.18f);
+    public static float BloomSpanOf(int _shape) => BloomSpans[_shape] * BloomSpanScale;
+    public static float BloomSweepOf(int _shape) => BloomSweeps[_shape];
+    public static float BloomFlatOf(int _shape) => BloomHeavy == _shape ? BloomHeavyFlat : OrbitFlat;
+    public static float BloomInsideOf(int _shape) => BloomInsides[_shape];
+    public static float BloomScaleOf(int _size) => SlashSizes[_size] * 1.18f;
+    public static int BloomSeedOf(int _shape) => 231 + 7 * _shape;
+
+    /// <summary>_frame장째에 날끝이 간 만큼.</summary>
+    public static float BloomHead(int _shape, float _frame)
+    {
+        if (BloomHeavy != _shape) return SlashHead(_frame * BloomPace(_shape) + 0.3f);
+        float k = Mathf.Clamp01(_frame / HeavyFrames);
+        return 0.07f + 0.93f * Mathf.Pow(k, 1.45f) * (2.45f - 1.45f * k);
+    }
+
+    /// <summary>벤 방향(라디안)을 그리는 32갈래로 끊은 값.</summary>
+    public static float BloomWay(float _angle) => (Mathf.RoundToInt(_angle / Tau * 32f) % 32 + 32) % 32 / 32f * Tau;
+
+    /// <summary>
+    /// PutBloom(_x, _y, _angle, _side)로 낸 눕혀 도는 날(BloomCircle)이 _age초에 가리키는 머리 자리(픽셀, y 위). 날을 따라 도는 도끼가 쓴다.
+    /// 왼쪽을 보는 갈래를 뒤집어 그리는 것과 뒤집지 않고 계산하는 것은 같은 자리다.
+    /// </summary>
+    public static Vector2 BloomHeadAt(int _size, float _x, float _y, float _angle, float _side, float _age, float _life)
+    {
+        float way = BloomWay(_angle);
+        float cos = Mathf.Cos(way);
+        float sin = Mathf.Sin(way);
+        float frame = Mathf.Min(BloomLastFrame, Mathf.Max(0f, _age) / _life * 10f);
+        float turn = BloomSweeps[BloomCircle] * (BloomHead(BloomCircle, frame) - 0.5f);
+        float radius = BloomRadiusOf(BloomCircle, _size) * HeadRide;
+        float along = radius * Mathf.Cos(turn);
+        float across = radius * Mathf.Sin(turn) * _side;
+        return new Vector2(Mathf.Floor(_x) + along * cos - across * sin, -Mathf.Floor(-_y) + (along * sin + across * cos) * OrbitFlat);
+    }
+
+    /// <summary>날끝이 _head만큼 가는 장.</summary>
+    public static float BloomArrive(int _shape, float _head)
+    {
+        if (BloomHeavy == _shape)
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                if (BloomHead(_shape, i * HeavyFrames / 40f) >= _head) return i * HeavyFrames / 40f;
+            }
+            return HeavyFrames;
+        }
+
+        float frame = 9f;
+        float target = Mathf.Clamp(_head, 0.02f, 1f);
+        for (int i = 0; i < 60; i++)
+        {
+            if (SlashHead(i * 0.15f) < target) continue;
+            frame = i * 0.15f;
+            break;
+        }
+        return (frame - 0.3f) / BloomPace(_shape);
+    }
+
+    private static float BloomPace(int _shape) => BloomCircle == _shape ? 1.5f : 1.7f;
+
     /// <summary>나아가는 방향(_deg)으로 세운 회전면의 두 축(화면, y 위).</summary>
-    public static void SpinPlane(float _deg, out Vector2 _e1, out Vector2 _e2)
+    private static void SpinPlane(float _deg, out Vector2 _e1, out Vector2 _e2)
     {
         float dx = Mathf.Cos(_deg * Mathf.Deg2Rad);
         float dy = Mathf.Sin(_deg * Mathf.Deg2Rad);
@@ -368,13 +424,13 @@ public sealed class VFX_NGPlusAxeDance
     }
 
     /// <summary>_deg 방향 회전면에서 _spin만큼 돈 도끼의 자루→머리 축과 등→날 축. 어느 각도에서도 얇아지지 않게 벌려 준다.</summary>
-    public static void SpinPose(float _deg, float _spin, out Vector2 _handle, out Vector2 _edge)
+    public static void SpinPose(float _deg, float _spin, out Vector2 _handle, out Vector2 _edge, bool _bMirror = false)
     {
         SpinPlane(_deg, out Vector2 e1, out Vector2 e2);
         float c = Mathf.Cos(_spin * Mathf.Deg2Rad);
         float n = Mathf.Sin(_spin * Mathf.Deg2Rad);
         _handle = c * e1 + n * e2;
-        _edge = n * e1 - c * e2;
+        _edge = true == _bMirror ? c * e2 - n * e1 : n * e1 - c * e2;
         float det = -(_handle.x * _edge.y - _handle.y * _edge.x);
         if (0.3f <= Mathf.Abs(det)) return;
 
@@ -388,7 +444,12 @@ public sealed class VFX_NGPlusAxeDance
         if (false == bEnabled) return;
         Object.Destroy(particleMesh);
         Object.Destroy(front.mesh);
-        for (int i = 0; i < RowCapacity; i++) Object.Destroy(rows[i].mesh);
+        Object.Destroy(under.mesh);
+        for (int i = 0; i < RowCapacity; i++)
+        {
+            Object.Destroy(rows[i].mesh);
+            Object.Destroy(underRows[i].mesh);
+        }
         for (int i = 0; i < slots.Length; i++)
         {
             Object.Destroy(slots[i].mesh);
@@ -397,9 +458,8 @@ public sealed class VFX_NGPlusAxeDance
         }
         ember.Dispose();
         Object.Destroy(spinMaterial);
-        Object.Destroy(drainMesh);
-        Object.Destroy(drainDarkMaterial);
-        Object.Destroy(drainLiftMaterial);
+        grayPass?.Release();
+        DestroyDrainGrade();
         Object.Destroy(spinTexture);
         if (null != root) Object.Destroy(root);
     }
@@ -407,8 +467,7 @@ public sealed class VFX_NGPlusAxeDance
     /// <summary>그리던 것을 모두 지운다.</summary>
     public void Clear()
     {
-        particleCount = flashCount = impactCount = crescentCount = burnCount = gushCount = scarCount = slashCount = orbitCount = 0;
-        for (int i = 0; i < TrailCapacity; i++) trails[i].bLive = false;
+        particleCount = flashCount = impactCount = burnCount = gushCount = scarCount = slitCount = slashCount = thumpCount = 0;
         if (false == bEnabled) return;
 
         bIdle = false;
@@ -416,7 +475,8 @@ public sealed class VFX_NGPlusAxeDance
         ember.Clear();
         particleRenderer.enabled = false;
         front.renderer.enabled = false;
-        for (int i = 0; i < RowCapacity; i++) rows[i].renderer.enabled = false;
+        under.renderer.enabled = false;
+        for (int i = 0; i < RowCapacity; i++) rows[i].renderer.enabled = underRows[i].renderer.enabled = false;
         for (int i = 0; i < slots.Length; i++)
         {
             AxeSlot slot = slots[i];
@@ -429,29 +489,24 @@ public sealed class VFX_NGPlusAxeDance
         }
     }
 
-    /// <summary>색 빼기의 밝기를 지금 숲에 맞춘다. 숲마다 나무가 세 가지씩이므로 그중 하나(_type)로 가린다.</summary>
-    public void SetDrainForest(TreeType _type) => drainForest = Mathf.Clamp(((int)_type - (int)TreeType.OakTree) / 3, 0, DrainHighs.Length - 1);
+    /// <summary>흑백의 값을 지금 숲에 맞춘다. 숲마다 나무가 세 가지씩이므로 그중 하나(_type)로 가린다.</summary>
+    public void SetDrainForest(TreeType _type)
+    {
+        drainForest = Mathf.Clamp(((int)_type - (int)TreeType.OakTree) / 3, 0, GrayLevels.Length - 1);
+    }
 
-    /// <summary>바닥색을 _amount(0~1)만큼 뺀다. 0이거나 _camera가 없으면 끈다. 사각형은 _camera가 보는 화면을 덮는다.</summary>
+    /// <summary>화면의 색을 _amount(0~1)만큼 뺀다. 0이거나 _camera가 없으면 끈다.</summary>
     public void SetDrain(float _amount, Camera _camera)
     {
-        if (null == drainDark) return;
-        bool bOn = 0f < _amount && null != _camera;
-        drainDark.enabled = bOn;
-        drainLift.enabled = bOn;
-        if (false == bOn) return;
+        if (null == grayPass) return;
 
-        // 화면에 보이는 색으로 섞은 뒤 선형 색으로 바꾼다
-        drainDarkMaterial.SetVector(TintId, Color.Lerp(Color.white, DrainHighs[drainForest], _amount).linear);
-        drainLiftMaterial.SetVector(TintId, Color.Lerp(Color.black, DrainLows[drainForest], _amount).linear);
-        Vector3 position = _camera.transform.position;
-        float half = _camera.orthographicSize * DrainMargin;
-        Vector3 scale = new Vector3(half * _camera.aspect, half, 1f);
-        position.z = 0f;
-        drainDark.transform.position = position;
-        drainDark.transform.localScale = scale;
-        drainLift.transform.position = position;
-        drainLift.transform.localScale = scale;
+        bool bOn = 0f < _amount && null != _camera;
+        float amount = true == bOn ? Mathf.Clamp01(_amount) : 0f;
+        Color lava = LavaDrainHigh.linear;
+        lava.a = LavaForest == drainForest ? 1f : 0f;
+        grayPass.Set(new Vector4(amount, GrayLevels[drainForest], GrayKeeps[drainForest], GrayShoulders[drainForest]), lava, _camera);
+        drainGrade.weight = amount;
+        drainGrade.enabled = bOn;
     }
 
     /// <summary>발동하는 순간 도끼 날(_x, _y)에서 튀는 불티.</summary>
@@ -475,7 +530,6 @@ public sealed class VFX_NGPlusAxeDance
         if (false == bEnabled) return;
         clock += _dt;
         if (ClockWrap <= clock) WrapClock();
-        frameDt = Mathf.Min(0.034f, _dt);
         Advance(_dt);
         // 그릴 것이 모두 사라지면 마지막으로 한 번 그려(렌더러를 끄고) 쉰다
         bool bWasIdle = bIdle;
@@ -492,14 +546,10 @@ public sealed class VFX_NGPlusAxeDance
 
     private bool HasContent()
     {
-        if (0 < particleCount + flashCount + impactCount + crescentCount + burnCount + gushCount + scarCount + slashCount + orbitCount || true == ember.HasLive(clock)) return true;
+        if (0 < particleCount + flashCount + impactCount + burnCount + gushCount + scarCount + slitCount + slashCount + thumpCount || true == ember.HasLive(clock)) return true;
         for (int i = 0; i < slots.Length; i++)
         {
             if (0 < slots[i].ghostCount) return true;
-        }
-        for (int i = 0; i < TrailCapacity; i++)
-        {
-            if (true == trails[i].bLive) return true;
         }
         return false;
     }
@@ -513,8 +563,6 @@ public sealed class VFX_NGPlusAxeDance
             Ghost[] ghosts = slots[i].ghosts;
             for (int j = 0; j < ghosts.Length; j++) ghosts[j].t -= ClockWrap;
         }
-        for (int i = 0; i < TrailCapacity; i++) trails[i].last -= ClockWrap;
-        for (int i = 0; i < trailPoints.Length; i++) trailPoints[i].t -= ClockWrap;
         ember.Shift(ClockWrap);
     }
 
@@ -590,6 +638,40 @@ public sealed class VFX_NGPlusAxeDance
         {
             Spark(_blade.x + Range(-3f, 3f), _blade.y, Range(-10f, 10f), Range(-4f, 6f), Range(0.35f, 0.7f), Value() < 0.5f ? KindDot : KindCross, Range(0.8f, 1.6f), 1, 0f, 26f);
         }
+    }
+
+    /// <summary>
+    /// 끊기지 않는 꼬리를 _from에서 _to까지 잇는다(픽셀). 두 시간은 이번 Tick 앞에서부터 잰 그 자리를 지난 때다.
+    /// 앞서 넣은 자리에서 이어지며, BreakTail을 부른 뒤에는 새로 시작한다.
+    /// </summary>
+    public void AddTail(int _index, Vector2 _from, Vector2 _to, float _fromTime, float _toTime)
+    {
+        if (false == bEnabled || _index >= slots.Length) return;
+        AxeSlot slot = slots[_index];
+        float dx = _to.x - _from.x;
+        float dy = _to.y - _from.y;
+        float length = Mathf.Sqrt(dx * dx + dy * dy);
+        if (0.01f > length) return;
+        int n = Mathf.Min(96, Mathf.CeilToInt(length));
+        for (int i = 1; i <= n; i++)
+        {
+            float f = (float)i / n;
+            slot.serial++;
+            int at = (slot.ghostHead + slot.ghostCount) % GhostCapacity;
+            if (GhostCapacity == slot.ghostCount) slot.ghostHead = (slot.ghostHead + 1) % GhostCapacity;
+            else slot.ghostCount++;
+            slot.ghosts[at] = new Ghost
+            {
+                x = _from.x + dx * f, y = _from.y + dy * f, t = clock + Mathf.Lerp(_fromTime, _toTime, f), n = slot.serial,
+                ux = dx / length, uy = dy / length, bTail = true,
+            };
+        }
+    }
+
+    public void BreakTail(int _index)
+    {
+        if (false == bEnabled || _index >= slots.Length) return;
+        slots[_index].serial += 2;
     }
 
     /// <summary>도는 도끼. _handle은 자루에서 머리, _edge는 등에서 날 쪽 축(화면, y 위)이다.</summary>
@@ -676,7 +758,7 @@ public sealed class VFX_NGPlusAxeDance
     public void Spray(float _x, float _y, float _vx, float _vy, float _size, float _floor, int _tone, int _kind = KindStreak, float _life = 0f, float _drag = 1.1f, float _up = -430f, float _sway = 0f)
     {
         if (false == bEnabled || ParticleCapacity <= particleCount) return;
-        Spark(_x, _y, _vx, _vy, 0f < _life ? _life : Range(0.35f, 0.75f), _kind, _size, _tone, _sway, _up, _drag);
+        Spark(_x, _y, _vx, _vy, 0f < _life ? _life : Range(0.35f, 0.75f), _kind, _size * SprayScale, _tone, _sway, _up, _drag);
         if (true == IsCinder(_kind)) return;
         particles[particleCount - 1].floor = _floor;
         particles[particleCount - 1].bFloor = true;
@@ -759,37 +841,11 @@ public sealed class VFX_NGPlusAxeDance
         flashes[flashCount++] = new Flash { x = _x, y = _y, radius = _radius, dur = _duration, seed = Index(10000) };
     }
 
-    /// <summary>굴러 베기: 초승달이 회전면을 따라 감기며 가늘어진다.</summary>
-    public void Roll(float _x, float _y, float _deg, float _radius, float _thickness, float _duration, float _from = 100f, float _swing = 210f, float _delay = 0f, float _side = 1f, float _tilt = 0f)
-    {
-        if (false == bEnabled || RollCapacity <= crescentCount) return;
-        crescents[crescentCount++] = new Crescent
-        {
-            t = -_delay, dur = _duration, x = _x, y = _y, deg = _deg, radius = _radius, thickness = _thickness,
-            from = _from, swing = _swing, half = 1.3f, side = _side, tilt = _tilt, seed = Index(10000),
-        };
-    }
-
-    /// <summary>맞은 나무가 잠깐 타오른다. 불꽃은 나무와 함께 들리고 흔들린다.</summary>
-    public void AddBurn(TreeObj _tree, float _duration, float _power)
+    /// <summary>맞은 나무의 줄기에서 작은 불씨가 피어오른다. 나무와 함께 들리고 흔들린다.</summary>
+    public void AddBurn(TreeObj _tree, float _duration, float _power, float _delay = 0f)
     {
         if (false == bEnabled || null == _tree || BurnCapacity <= burnCount) return;
-        int at = burnCount++;
-        burns[at] = new Burn { tree = _tree, reuse = _tree.ReuseCount, dur = _duration };
-        int seed = (int)(_tree.transform.position.x * 7f + clock);
-        for (int i = 0; i < TonguesPerBurn; i++)
-        {
-            float a = i / (TonguesPerBurn - 1f);
-            tongues[at * TonguesPerBurn + i] = new Tongue
-            {
-                x = Mathf.Lerp(-11f, 11f, Hash(i, seed)) * (1f - a * 0.45f),
-                y = Mathf.Lerp(8f, 40f, a) + Range(-3f, 3f),
-                h = Range(11f, 18f) * _power,
-                w = Range(2.6f, 4.2f) * _power,
-                delay = a * 0.09f + Range(0f, 0.03f),
-                seed = Index(10000),
-            };
-        }
+        burns[burnCount++] = new Burn { tree = _tree, reuse = _tree.ReuseCount, t = -_delay, dur = _duration, power = _power, seed = Index(10000) };
     }
 
     /// <summary>뿌리에서 솟는 불길.</summary>
@@ -842,13 +898,12 @@ public sealed class VFX_NGPlusAxeDance
         AddScar(_tree, dx * 0.5f + 0.2f, 0.85f, 13f * _power, 2.5f, 0.6f);
     }
 
-    // // 회전 베기
+    // // 기본 공격
 
     /// <summary>
-    /// 도끼가 닿은 나무를 초승달 세 장이 돌다가 멈추지 않고 그대로 벤다. 베는 순간은 CutDelay초 뒤다.
-    /// _variant: 0 한 장으로, 1 세 줄로, 2 비스듬히 한 장으로, 3 비스듬히 세 줄로.
+    /// 도끼가 닿은 나무를 날 한 장이 한 바퀴 돌며 벤다. 크게 베이는 순간은 CutDelay초 뒤다. _bMirror면 반대로 돈다.
     /// </summary>
-    public void SpinCut(TreeObj _tree, float _deg, int _variant)
+    public void SpinCut(TreeObj _tree, float _deg, bool _bMirror)
     {
         if (false == bEnabled || null == _tree) return;
         Vector2 ground = (Vector2)_tree.transform.position * Ppu;
@@ -860,71 +915,32 @@ public sealed class VFX_NGPlusAxeDance
         ride.Jolt(_tree, new Vector2(dx * 5.5f, dy * 2.6f));
         FlashTree(_tree, _tree.ReuseCount, 0.045f);
 
-        if (OrbitCapacity <= orbitCount) return;
-        float side = 0f <= dx ? 1f : -1f;
-        float left = LeadTurn(side, out int lead);
-        orbits[orbitCount++] = new Orbit
-        {
-            tree = _tree, reuse = _tree.ReuseCount, x = ground.x, y = ground.y + 20f, side = side,
-            tilt = 2 <= _variant ? 0.5f : 0f, bEcho = 0 != _variant % 2, lead = lead,
-            rise = RiseTime(left), turned = OrbitTurn + left, sparkAt = OrbitTime,
-        };
+        float side = (0f <= dx ? -1f : 1f) * (true == _bMirror ? -1f : 1f);
+        float height = 21f + ride.HeightOf(_tree);
+        int shear = CircleShears[circleTurn];
+        circleTurn = (circleTurn + 1) % CircleShears.Length;
+        PutBloom(BloomCircle, 1, ground.x, ground.y + height, Mathf.Atan2(dy * 0.78f, dx), side, height, BloomLife, shear);
+        AddBurn(_tree, 0.45f, 0.7f, BurnDelay);
+
+        if (ThumpCapacity <= thumpCount) return;
+        thumps[thumpCount++] = new Thump { tree = _tree, reuse = _tree.ReuseCount, x = ground.x, y = ground.y + height, side = side, dx = dx, dy = dy };
     }
 
-    /// <summary>도끼가 뚫고 지나가며 스친 나무: 작은 베기 하나와 불티.</summary>
-    public void Graze(TreeObj _tree, float _deg)
+    /// <summary>도끼가 뚫고 지나가며 스친 나무: 짧은 베기 하나와 불티.</summary>
+    public void Graze(TreeObj _tree, float _deg, bool _bMirror)
     {
         if (false == bEnabled || null == _tree) return;
         Vector2 ground = (Vector2)_tree.transform.position * Ppu;
+        float dx = Mathf.Cos(_deg * Mathf.Deg2Rad);
+        float dy = Mathf.Sin(_deg * Mathf.Deg2Rad);
         Impact(_tree, _deg, 0.35f);
         AddFlash(ground.x, ground.y + 21f, 3.5f, 0.05f);
-        Roll(ground.x, ground.y + 21f, _deg, 25f, 14f, 0.22f);
+        float side = (0f <= dx ? -1f : 1f) * (true == _bMirror ? -1f : 1f);
+        float height = 21f + ride.HeightOf(_tree);
+        PutBloom(BloomGraze, 0, ground.x, ground.y + height, Mathf.Atan2(dy * 0.78f, dx) - side * 0.9f, side, height, BloomGrazeLife);
         Chips(ground.x, ground.y + 21f, _deg, 6, 260f, 2.6f, ground.y);
-        ride.Jolt(_tree, new Vector2(Mathf.Cos(_deg * Mathf.Deg2Rad) * 3.5f, Mathf.Sin(_deg * Mathf.Deg2Rad) * 1.6f));
+        ride.Jolt(_tree, new Vector2(dx * 3.5f, dy * 1.6f));
     }
-
-    /// <summary>SpinCut을 부르고 나서 나무를 크게 베는 순간까지 걸리는 시간(초). 베는 쪽에 따라 조금 다르다.</summary>
-    public static float CutDelay(float _deg)
-    {
-        return OrbitTime + RiseTime(LeadTurn(0f <= Mathf.Cos(_deg * Mathf.Deg2Rad) ? 1f : -1f, out _));
-    }
-
-    private static float RiseTime(float _left) => _left / ((OrbitSpeed + OrbitCutSpeed) * 0.5f);
-
-    // 다 돈 뒤 나무 앞(화면 아래쪽)에 가장 먼저 오는 장과, 거기까지 더 돌 각도
-    private static float LeadTurn(float _side, out int _lead)
-    {
-        _lead = 0;
-        float best = float.MaxValue;
-        for (int i = 0; i < OrbitBlades; i++)
-        {
-            float left = Mathf.Repeat(_side * (Mathf.PI * 0.5f - i * OrbitThird) - OrbitTurn, Tau);
-            if (OrbitLeadMin > left) left += Tau;
-            if (best <= left) continue;
-            best = left;
-            _lead = i;
-        }
-        return best;
-    }
-
-    // 시작하고 _s초 뒤까지 돈 각도
-    private static float OrbitAngle(in Orbit _o, float _s)
-    {
-        if (OrbitTime > _s) return OrbitStartSpeed * _s + (OrbitSpeed - OrbitStartSpeed) / (2f * OrbitTime) * _s * _s;
-        float u = _s - OrbitTime;
-        if (_o.rise > u) return OrbitTurn + OrbitSpeed * u + (OrbitCutSpeed - OrbitSpeed) / (2f * _o.rise) * u * u;
-        float left = 1f - Mathf.Clamp01((u - _o.rise) / OrbitFade);
-        return _o.turned + OrbitCutSpeed * OrbitFade / (OrbitFadePower + 1f) * (1f - Mathf.Pow(left, OrbitFadePower + 1f));
-    }
-
-    private static float OrbitRadius(in Orbit _o, float _s)
-    {
-        float open = 1f - Mathf.Min(1f, _s / 0.1f);
-        float radius = 0f < open ? Mathf.Lerp(10f, 47f, 1f - open * open * open) : Mathf.Lerp(47f, 38f, Ease((_s - 0.1f) / (OrbitTime - 0.1f)));
-        return radius + 18f * Ease((_s - OrbitTime + 0.02f) / (_o.rise + 0.12f));
-    }
-
-    private static float OrbitTilt(in Orbit _o, float _s) => _o.side * _o.tilt * Ease((_s - OrbitTime + 0.04f) / (_o.rise + 0.06f));
 
     // 번쩍임은 본편 피격(0.15초)보다 짧아야 베는 순간이 하얗게 덮이지 않는다
     private static void FlashTree(TreeObj _tree, int _reuse, float _seconds)
@@ -932,157 +948,89 @@ public sealed class VFX_NGPlusAxeDance
         if (true == IsPresent(_tree, _reuse) && null != _tree.treeVisualComponent) _tree.treeVisualComponent.PlayTintFlash(Color.white, _seconds);
     }
 
-    // 도는 동안의 스침, 베는 순간, 칼끝에서 떨어지는 불티
-    private void StepOrbit(ref Orbit _o)
+    // 나무가 크게 베이는 순간: 번쩍임, 날이 도는 쪽으로 밀림, 튐, 벤 방향의 불똥
+    private void CutTree(in Thump _cut)
     {
-        float hit = OrbitTime + _o.rise;
-        if (hit - 0.03f > _o.t)
+        if (true == IsPresent(_cut.tree, _cut.reuse))
         {
-            int beat = Mathf.FloorToInt((OrbitAngle(in _o, _o.t) + 0.2f) / OrbitThird);
-            if (_o.beat < beat)
-            {
-                _o.beat = beat;
-                float way = 0 != beat % 2 ? 1f : -1f;
-                if (true == IsPresent(_o.tree, _o.reuse))
-                {
-                    ride.Jolt(_o.tree, new Vector2(way * (3f + beat * 0.45f), 0f));
-                    ride.Push(_o.tree, way * (75f + beat * 15f));
-                    if (0f < way && OrbitTime > _o.t) FlashTree(_o.tree, _o.reuse, 0.032f);
-                }
-                for (int i = 0; i < 3; i++)
-                {
-                    Spark(_o.x + _o.side * Range(6f, 20f), _o.y + Range(-10f, 4f), _o.side * Range(90f, 230f), Range(-10f, 90f), Range(0.2f, 0.4f),
-                        Value() < 0.6f ? KindDiamond : KindStreak, Range(1.4f, 2.5f), Index(3), 0f, -430f, 3f);
-                }
-            }
-        }
-
-        int count = true == _o.bEcho ? 3 : 1;
-        while (_o.cuts < count && hit + _o.cuts * OrbitEchoGap <= _o.t)
-        {
-            CutTree(in _o, _o.cuts);
-            _o.cuts++;
-        }
-
-        float end = Mathf.Min(_o.t, hit + OrbitFade * 0.6f);
-        if (_o.sparkAt > end) return;
-        float angle = _o.side * (_o.side * _o.lead * OrbitThird + OrbitAngle(in _o, _o.t));
-        float radius = OrbitRadius(in _o, _o.t);
-        float tilt = OrbitTilt(in _o, _o.t);
-        float c = Mathf.Cos(tilt);
-        float s = Mathf.Sin(tilt);
-        float px = Mathf.Cos(angle) * radius * 1.02f;
-        float py = Mathf.Sin(angle) * radius * 0.67f;
-        int each = 0.5f < Ease((_o.t - OrbitTime) / _o.rise) ? 2 : 1;
-        while (_o.sparkAt <= end)
-        {
-            _o.sparkAt += 1f / 60f;
-            float vx = -Mathf.Sin(angle) * _o.side * Range(60f, 170f);
-            float vy = Mathf.Cos(angle) * _o.side * Range(40f, 110f) - 20f;
-            for (int i = 0; i < each; i++)
-            {
-                Spark(_o.x + px * c - py * s + Range(-3f, 3f), _o.y - (px * s + py * c) + Range(-3f, 3f), vx * c - vy * s, -(vx * s + vy * c),
-                    Range(0.25f, 0.6f), 0 != i ? KindStreak : KindDiamond, Range(1.5f, 2.8f), Index(3), 0f, -430f, 2.6f);
-            }
-        }
-    }
-
-    // 나무를 크게 베는 순간. 세 줄 베기면 두 번째·세 번째 줄이 작게 뒤따른다.
-    private void CutTree(in Orbit _o, int _line)
-    {
-        float power = 0 == _line ? 1.6f : 1 == _line ? 0.7f : 0.9f;
-        float height = 0 == _line ? 0f : 1 == _line ? 17f : -14f;
-        if (true == IsPresent(_o.tree, _o.reuse))
-        {
-            FlashTree(_o.tree, _o.reuse, 0.045f);
-            ride.Jolt(_o.tree, new Vector2(-_o.side * 6f * power, 0f));
-            // 미는 힘은 첫 줄에만 준다. 줄마다 더하면 나무 그림이 본편의 화면 밖 판정 범위(좌우 1.5)를 넘게 기운다
-            if (0 == _line) ride.SetPush(_o.tree, -_o.side * 230f * power);
+            FlashTree(_cut.tree, _cut.reuse, 0.045f);
+            ride.Jolt(_cut.tree, new Vector2(-_cut.side * 6f * CutPower, 0f));
+            ride.SetPush(_cut.tree, -_cut.side * 230f * CutPower);
             // 연달아 베여도 정해진 높이까지만 튄다. 이미 그보다 높이 떠 있으면(액티브) 건드리지 않는다
-            float room = OrbitHopHeight - ride.HeightOf(_o.tree);
-            if (0f < room) ride.SetSpeed(_o.tree, Mathf.Min((0f < _o.tilt ? 170f : 130f) * power, Mathf.Sqrt(2f * OrbitGravity * room)));
-            if (0 == _line) AddBurn(_o.tree, 0.45f, 0.7f);
+            float room = OrbitHopHeight - ride.HeightOf(_cut.tree);
+            if (0f < room) ride.SetSpeed(_cut.tree, Mathf.Min(130f * CutPower, Mathf.Sqrt(2f * OrbitGravity * room)));
         }
 
-        AddFlash(_o.x, _o.y + height, 0 == _line ? 6f : 4f, 0.045f);
-        float c = Mathf.Cos(_o.side * _o.tilt);
-        float s = Mathf.Sin(_o.side * _o.tilt);
-        int count = Mathf.RoundToInt(15f * power);
-        for (int i = 0; i < count; i++)
+        AddFlash(_cut.x, _cut.y, 6f, 0.045f);
+        float a = Mathf.Atan2(_cut.dy * 0.5f, _cut.dx);
+        for (int i = 0; i < 12; i++)
         {
-            float v = Range(140f, 380f) * power;
-            float spread = Range(-0.42f, 0.42f);
-            float ux = -_o.side * Mathf.Cos(spread);
-            float uy = Mathf.Sin(spread);
-            Spark(_o.x + Range(-6f, 6f), _o.y + height + Range(-6f, 6f), (ux * c - uy * s) * v, -(ux * s + uy * c) * v, Range(0.22f, 0.55f),
-                Value() < 0.65f ? KindDiamond : KindStreak, Range(1.6f, 3.2f), Index(3), 0f, -430f, 3.2f);
+            float v = Range(150f, 380f);
+            float b = a + Range(-0.5f, 0.5f);
+            Spray(_cut.x + Range(-6f, 6f), _cut.y + Range(-6f, 6f), Mathf.Cos(b) * v, Mathf.Sin(b) * v, Range(1.6f, 3.2f), NoFloor, Index(3),
+                Value() < 0.65f ? KindDiamond : KindStreak, Range(0.22f, 0.5f), 3.2f);
         }
     }
 
-    // // 날이 쓸고 간 면
+    // // 벤 자리의 틈과 자국
 
-    /// <summary>날이 지나간 면 하나를 연다. _life초 지난 자리부터 사라진다. 돌려준 번호로 점을 더한다.</summary>
-    public int OpenTrail(float _life, float _width)
-    {
-        if (false == bEnabled) return -1;
-        trailNext = (trailNext + 1) % TrailCapacity;
-        trails[trailNext] = new Trail { bLive = true, life = _life, width = _width, last = clock, seed = Index(100000) };
-        return trailNext;
-    }
-
-    /// <summary>_age초 전에 날 바깥(_outer)과 안쪽(_inner)이 있던 자리를 잇는다(픽셀).</summary>
-    public void AddTrailPoint(int _trail, float _age, Vector2 _outer, Vector2 _inner)
-    {
-        if (0 > _trail || false == trails[_trail].bLive) return;
-        ref Trail trail = ref trails[_trail];
-        float s = 0f;
-        if (0 < trail.count)
-        {
-            TrailPoint before = trailPoints[_trail * TrailPointCapacity + (trail.head + trail.count - 1) % TrailPointCapacity];
-            float dx = _outer.x - before.ox;
-            float dy = _outer.y - before.oy;
-            s = before.s + Mathf.Sqrt(dx * dx + dy * dy);
-        }
-
-        int at = (trail.head + trail.count) % TrailPointCapacity;
-        if (TrailPointCapacity == trail.count) trail.head = (trail.head + 1) % TrailPointCapacity;
-        else trail.count++;
-        trail.last = clock - _age;
-        trailPoints[_trail * TrailPointCapacity + at] = new TrailPoint { t = clock - _age, ox = _outer.x, oy = _outer.y, ix = _inner.x, iy = _inner.y, s = s };
-    }
-
-    // // 감아 치기와 벤 자리의 틈. (_x, _y)는 벤 자리(픽셀), _angle은 벤 방향(라디안, y 위), _side는 감아 도는 쪽(1, -1)
-
-    /// <summary>
-    /// 감아 치기 한 장. _height는 땅에서 벤 자리까지의 높이(나무에 가려지는 데 쓴다), _shear는 눕힌 면을 기울이는 쪽(-1, 0, 1).
-    /// </summary>
-    public void PutSlash(int _shape, int _size, float _x, float _y, float _angle, float _side, float _height, float _life, float _shear = 0f)
-    {
-        if (false == bEnabled || SlashCapacity <= slashCount) return;
-        slashes[slashCount++] = new Slash
-        {
-            life = _life, x = _x, y = _y, angle = _angle, side = _side, height = _height, shear = _shear,
-            shape = (byte)_shape, size = (byte)_size,
-        };
-    }
-
-    /// <summary>벤 길대로 벌어지는 틈.</summary>
+    /// <summary>벤 길대로 벌어지는 틈. (_x, _y)는 벤 자리(픽셀), _angle은 벤 방향(라디안, y 위), _side는 도는 쪽(1, -1).</summary>
     public void PutGap(int _size, float _x, float _y, float _angle, float _side, float _delay)
     {
         if (false == bEnabled || SlashCapacity <= slashCount) return;
-        slashes[slashCount++] = new Slash { t = -_delay, life = 0.2f, x = _x, y = _y, angle = _angle, side = _side, shape = SlashGapShape, size = (byte)_size, bFree = true };
+        slashes[slashCount++] = new Slash { t = -_delay, life = 0.2f, x = _x, y = _y, angle = _angle, side = _side, shape = SlashGapShape, size = (byte)_size };
     }
 
-    // 지금 그릴 장(0~9.5)
-    private static float SlashFrame(in Slash _c) => Mathf.Min(9.5f, _c.t / _c.life * 10f);
+    /// <summary>큰 날이 나무를 벤 자리: 벤 방향(_way, y 위)으로 자국이 그어지고 그 길을 따라 재가 날린다.</summary>
+    public void AddSlit(TreeObj _tree, Vector2 _way, float _power)
+    {
+        if (false == bEnabled || null == _tree || SlitCapacity <= slitCount) return;
+        Vector2 position = _tree.transform.position;
+        Vector2 at = new Vector2(position.x * Ppu, position.y * Ppu + 21f);
+        slits[slitCount++] = new Slit
+        {
+            tree = _tree, reuse = _tree.ReuseCount, x = at.x, y = at.y, dx = _way.x, dy = _way.y, power = _power,
+            bow = 0 != ((int)(position.x * 7f) & 1) ? 1f : -1f,
+        };
 
-    // 화면 칸 좌표(y 아래)로 잰 벤 자리, 원 가운데, 두 축, 반지름, 배율
-    private void SlashBasis(in Slash _c, out Vector2 _anchor, out Vector2 _center, out Vector2 _e1, out Vector2 _e2, out float _radius, out float _scale)
+        float height = ride.HeightOf(_tree);
+        int count = Mathf.RoundToInt(16f * _power);
+        for (int i = 0; i < count; i++)
+        {
+            float k = Range(-1f, 1f) * 23f * _power;
+            float v = Range(70f, 330f);
+            ember.Cinder(at.x + _way.x * k, at.y + height + _way.y * k, _way.x * v + Range(-40f, 40f), _way.y * v + Range(10f, 80f), Range(0.25f, 0.6f), clock);
+        }
+    }
+
+    // // 베고 불이 번지는 베기. _height는 땅에서 벤 자리까지의 높이(나무에 가려지는 데 쓴다), _shear는 눕힌 면을 기울이는 쪽(-1, 0, 1), _side는 날이 도는 쪽(1, -1)이다
+
+    public void PutBloom(int _shape, int _size, float _x, float _y, float _angle, float _side, float _height, float _life, float _shear = 0f, float _age = 0f)
+    {
+        if (false == bEnabled || SlashCapacity <= slashCount) return;
+
+        // 방향은 32갈래로 끊는다. 왼쪽을 보는 갈래는 오른쪽 모양을 뒤집은 것과 같다
+        int way = (Mathf.RoundToInt(_angle / Tau * 32f) % 32 + 32) % 32;
+        int mirror = 8 < way && 24 > way ? -1 : 1;
+        if (0 > mirror) way = (48 - way) % 32;
+        Slash c = new Slash
+        {
+            t = _age, life = _life, x = _x, y = _y, angle = way / 32f * Tau, side = _side * mirror, height = _height, shear = _shear * mirror,
+            shape = (byte)_shape, size = (byte)_size, bBloom = true, mirror = (sbyte)mirror,
+        };
+        BloomBasis(in c, out Vector2 anchor, out Vector2 center, out Vector2 e1, out Vector2 e2, out _);
+        c.grains = (short)ember.BirthBloom(_shape, _size, center, new Vector4(e1.x, e1.y, e2.x, e2.y), anchor, c.shear * mirror, mirror, RowOrder(RowOf(anchor, _height)), _height);
+        slashes[slashCount++] = c;
+    }
+
+    private static float BloomFrame(in Slash _c) => Mathf.Min(BloomLastFrame, _c.t / _c.life * 10f);
+
+    // _anchor는 벤 자리(화면 칸, y 아래). _center(벤 자리 기준)와 두 축은 오른쪽을 보는 모양의 값이라, 화면에는 x에 _c.mirror를 곱해 쓴다
+    private void BloomBasis(in Slash _c, out Vector2 _anchor, out Vector2 _center, out Vector2 _e1, out Vector2 _e2, out float _radius)
     {
         _anchor = new Vector2(Mathf.Floor(_c.x), Mathf.Floor(-_c.y));
 
-        bool bGap = SlashGapShape == _c.shape;
-        float flat = true == bGap ? 0.86f : OrbitFlat;
+        float flat = BloomHeavy == _c.shape ? BloomHeavyFlat : OrbitFlat;
         float cos = Mathf.Cos(_c.angle);
         float sin = Mathf.Sin(_c.angle);
         _e2 = new Vector2(cos, -sin * flat);
@@ -1090,56 +1038,42 @@ public sealed class VFX_NGPlusAxeDance
         _e1.y += _e1.x * 0.42f * _c.shear;
         _e2.y += _e2.x * 0.42f * _c.shear;
 
-        _scale = SlashScale(_c.shape, _c.size);
-        _radius = SlashRadii[_c.shape] * _scale;
-        float away = true == bGap ? -_radius + 4f * _scale : -0.48f * _radius;
-        _center = _anchor + _e2 * away;
+        _radius = BloomRadiusOf(_c.shape, _c.size);
+        _center = BloomCircle == _c.shape || BloomHeavy == _c.shape ? Vector2.zero : _e2 * (-0.48f * _radius);
     }
 
-    // 감아 치기가 흘리는 불티. 가장 새 겹의 바깥쪽에서 더 많이 낸다
-    private void ShedSlash(in Slash _c, float _dt)
+    // 번지는 불에서 떨어져 나가는 불씨
+    private void ShedBloom(in Slash _c, float _dt)
     {
         float age = _c.t / _c.life;
-        if (SlashGapShape == _c.shape || 0.62f < age) return;
-        float fr = SlashFrame(in _c);
-        if (9f <= fr) return;
-        float size = SlashSizes[_c.size] * (1f - age * 0.5f);
-        int count = Count(_dt * 30f * size);
+        if (0 > _c.grains || 0.06f >= age || 0.72f <= age) return;
+        int count = Count(_dt * (BloomCircle == _c.shape ? 620f : 210f) * SlashSizes[_c.size] * (0.4f > age ? 1f : 0.6f));
         if (0 == count) return;
 
-        SlashBasis(in _c, out Vector2 anchor, out Vector2 center, out Vector2 e1, out Vector2 e2, out float radius, out float scale);
-        float reach = SlashHead(fr);
-        float old = Sample(AgeTable, fr);
-        float sweep = SlashSweeps[_c.shape];
-        float thickness = SlashThicks[_c.shape] * scale * Sample(ThickTable, fr) * Mathf.Pow(1f - old, 0.55f);
-        float head = sweep * (reach - 0.5f);
-        float length = Mathf.Min(SlashSpans[_c.shape], 0.45f + sweep * reach) * (1f - 0.8f * Mathf.Clamp01((old - 0.12f) / 0.7f));
+        BloomBasis(in _c, out Vector2 anchor, out Vector2 center, out Vector2 e1, out Vector2 e2, out _);
+        float fr = BloomFrame(in _c);
         for (int i = 0; i < count; i++)
         {
-            float l = Value();
-            float q = radius * (1f - SlashInsides[_c.shape] * l * l) - Value() * Value() * thickness;
-            float a = head - l * length;
-            Vector2 at = center + q * Mathf.Sin(a) * e1 + q * Mathf.Cos(a) * e2;
-            Vector2 offset = at - anchor;
-            ember.Puff(at.x, -at.y, offset.x * Range(0.2f, 1.1f), -offset.y * Range(0.1f, 0.6f), Range(1.2f, 2.3f) * size, Range(0.25f, 0.5f), clock);
+            // 아직 안 났거나 꺼진 불씨를 고르면 몇 번 다시 고른다
+            for (int pick = 0; pick < 4; pick++)
+            {
+                if (false == ember.TrySampleGrain(_c.shape, _c.size, Value(), fr, out float radius, out float angle, out float sway, out float up)) continue;
+                Vector2 offset = center + radius * Mathf.Sin(angle) * e1 + radius * Mathf.Cos(angle) * e2;
+                offset.x = (offset.x + sway) * _c.mirror;
+                offset.y -= up;
+                ShedCinder(anchor + offset, offset, age);
+                break;
+            }
         }
     }
 
-    // 초승달(굴러 베기·회전 베기)의 호에서 떨어지는 불티. _sin의 부호는 꼬리 쪽이다
-    private void ShedArc(float _x, float _y, Vector2 _a, Vector2 _b, float _head, float _side, float _length, float _radius, float _thickness)
+    // _at은 화면 칸(y 아래) 자리, _from은 벤 자리에서 떨어진 거리. 벤 자리에서 바깥으로 튀어 나간다
+    private void ShedCinder(Vector2 _at, Vector2 _from, float _age)
     {
-        int count = Count(frameDt * 130f * Mathf.Min(1f, _length * 0.5f));
-        for (int i = 0; i < count; i++)
-        {
-            float l = Range(0.03f, 0.85f);
-            float t = _head - _side * _length * l;
-            float q = _radius * (1f - 0.2f * l * l) - _thickness * Range(0f, 0.5f) * (1f - l);
-            float c = Mathf.Cos(t);
-            float s = Mathf.Sin(t);
-            Vector2 at = new Vector2(_x, _y) + (c * _a + s * _b) * q;
-            Vector2 way = _side * (-s * _a + c * _b) * Range(10f, 60f);
-            ember.Puff(at.x, at.y, way.x, way.y, Range(1.6f, 3.7f) * (1f - l * 0.45f), Range(0.22f, 0.42f), clock);
-        }
+        float length = Mathf.Sqrt(_from.x * _from.x + _from.y * _from.y * 2.56f);
+        if (0.001f > length) length = 1f;
+        float v = Range(20f, 210f) * (0.4f > _age ? 1f : 0.5f);
+        ember.Cinder(_at.x + Range(-2f, 2f), -(_at.y + Range(-2f, 2f)), _from.x / length * v, -(_from.y / length * v * 0.7f - Range(0f, 30f)), Range(0.28f, 0.85f), clock);
     }
 
     private int Count(float _expected) => (int)_expected + (Value() < _expected % 1f ? 1 : 0);
@@ -1186,22 +1120,11 @@ public sealed class VFX_NGPlusAxeDance
             impacts[i].t += _dt;
             if (0.1f <= impacts[i].t) impacts[i] = impacts[--impactCount];
         }
-        // 겹치는 순서가 바뀌지 않게 앞에서부터 당겨 담는다
-        int live = 0;
-        for (int i = 0; i < crescentCount; i++)
-        {
-            crescents[i].t += _dt;
-            if (crescents[i].t < crescents[i].dur) crescents[live++] = crescents[i];
-        }
-        crescentCount = live;
         for (int i = burnCount - 1; 0 <= i; i--)
         {
             burns[i].t += _dt;
-            if (burns[i].t < burns[i].dur && true == IsPresent(burns[i].tree, burns[i].reuse)) continue;
-            int last = --burnCount;
-            if (i == last) continue;
-            burns[i] = burns[last];
-            System.Array.Copy(tongues, last * TonguesPerBurn, tongues, i * TonguesPerBurn, TonguesPerBurn);
+            if (burns[i].t < burns[i].dur + BurnTail && true == IsPresent(burns[i].tree, burns[i].reuse)) continue;
+            burns[i] = burns[--burnCount];
         }
         for (int i = gushCount - 1; 0 <= i; i--)
         {
@@ -1213,28 +1136,36 @@ public sealed class VFX_NGPlusAxeDance
             scars[i].t += _dt;
             if (scars[i].t >= scars[i].dur || false == IsPresent(scars[i].tree, scars[i].reuse)) scars[i] = scars[--scarCount];
         }
-        live = 0;
+        for (int i = slitCount - 1; 0 <= i; i--)
+        {
+            slits[i].t += _dt;
+            if (slits[i].t >= SlitLife) slits[i] = slits[--slitCount];
+        }
+        // 겹치는 순서가 바뀌지 않게 앞에서부터 당겨 담는다
+        int live = 0;
         for (int i = 0; i < slashCount; i++)
         {
             ref Slash c = ref slashes[i];
             c.t += _dt;
-            if (c.t >= c.life) continue;
-            if (0f < c.t && 0f < _dt) ShedSlash(in c, _dt);
+            if (c.t >= c.life)
+            {
+                if (true == c.bBloom) ember.EndBloom(c.grains);
+                continue;
+            }
+            if (0f < c.t && 0f < _dt)
+            {
+                if (true == c.bBloom) ShedBloom(in c, _dt);
+            }
             slashes[live++] = c;
         }
         slashCount = live;
 
-        live = 0;
-        for (int i = 0; i < orbitCount; i++)
+        for (int i = thumpCount - 1; 0 <= i; i--)
         {
-            orbits[i].t += _dt;
-            StepOrbit(ref orbits[i]);
-            if (orbits[i].t < OrbitTime + orbits[i].rise + OrbitFade + 0.05f) orbits[live++] = orbits[i];
-        }
-        orbitCount = live;
-        for (int i = 0; i < TrailCapacity; i++)
-        {
-            if (true == trails[i].bLive && clock - trails[i].last > trails[i].life + 0.06f) trails[i].bLive = false;
+            thumps[i].t += _dt;
+            if (CutDelay > thumps[i].t) continue;
+            CutTree(in thumps[i]);
+            thumps[i] = thumps[--thumpCount];
         }
         for (int i = 0; i < slots.Length; i++)
         {
@@ -1420,6 +1351,7 @@ public sealed class VFX_NGPlusAxeDance
         }
     }
 
+    // 벤 방향으로 곧게 그어졌다가 뒤에서부터 사라지는 자국. 0.5칸마다 찍어 본 칸을 모아 가로줄로 낸다
     // // 빛 잔상
 
     private void DrawAfterimages()
@@ -1500,11 +1432,15 @@ public sealed class VFX_NGPlusAxeDance
             if (false == bLast)
             {
                 ref Ghost next = ref _slot.ghosts[(_slot.ghostHead + i + 1) % GhostCapacity];
-                bLast = true == next.bUltimate || next.n != p.n + 1 || 0.1f < next.t - p.t;
+                bLast = true == next.bUltimate || next.bTail != p.bTail || next.n != p.n + 1 || 0.1f < next.t - p.t;
             }
             if (true == bOpen && false == bLast && 0 != p.n % WakeStep) continue;
 
-            if (true == bOpen) AddWake(batch, in before, in p, d1, d3);
+            if (true == bOpen)
+            {
+                if (true == p.bTail) AddTailBand(batch, in before, in p);
+                else AddWake(batch, in before, in p, d1, d3);
+            }
             before = p;
             bOpen = false == bLast;
         }
@@ -1531,24 +1467,33 @@ public sealed class VFX_NGPlusAxeDance
         AddVertex(_batch, x1 - _to.uy * m1, y1 + _to.ux * m1, new Vector4(-m1, _to.n, u1, w1), _d1, default, _d3);
     }
 
-    // // 셰이더 모양(날이 쓸고 간 면, 초승달, 감아 치기)과 나무에 붙은 불
+    // 이어진 꼬리의 한 토막. 폭과 색은 나이(0~1)로 셰이더가 정한다
+    private void AddTailBand(ShapeBatch _batch, in Ghost _from, in Ghost _to)
+    {
+        float u0 = (clock - _from.t) / TailLife;
+        float u1 = (clock - _to.t) / TailLife;
+        if (1f <= u0 && 1f <= u1 || _batch.vertices.Length < _batch.count + 4) return;
+
+        const float margin = TailHalf + 1f;
+        Vector4 d3 = new Vector4(ShapeTail, 0f, 0f, 0f);
+        AddVertex(_batch, _from.x - _from.uy * margin, _from.y + _from.ux * margin, new Vector4(-margin, 0f, u0, 0f), default, default, d3);
+        AddVertex(_batch, _from.x + _from.uy * margin, _from.y - _from.ux * margin, new Vector4(margin, 0f, u0, 0f), default, default, d3);
+        AddVertex(_batch, _to.x + _to.uy * margin, _to.y - _to.ux * margin, new Vector4(margin, 0f, u1, 0f), default, default, d3);
+        AddVertex(_batch, _to.x - _to.uy * margin, _to.y + _to.ux * margin, new Vector4(-margin, 0f, u1, 0f), default, default, d3);
+    }
+
+    // // 셰이더 모양(틈, 번지는 날)과 나무에 붙은 불
 
     private void DrawShapes()
     {
-        front.count = 0;
+        front.count = under.count = 0;
 
         for (int i = 0; i < burnCount; i++)
         {
             ref Burn burn = ref burns[i];
+            if (0f > burn.t) continue;
             Vector2 foot = (Vector2)burn.tree.transform.position * Ppu;
-            float height = ride.HeightOf(burn.tree);
-            for (int j = 0; j < TonguesPerBurn; j++)
-            {
-                ref Tongue q = ref tongues[i * TonguesPerBurn + j];
-                float k = (burn.t - q.delay) / (burn.dur - 0.12f);
-                if (0f >= k || VFX_NGPlusAxeDanceEmber.ColumnEnd <= k) continue;
-                ember.AddColumn(foot.x + q.x + ride.ShiftOf(burn.tree, q.y), foot.y + height + q.y, q.h, q.w, k, burn.t, q.seed);
-            }
+            ember.AddBurn(foot.x, foot.y + ride.HeightOf(burn.tree), ride.ShiftOf(burn.tree, 1f), burn.t, burn.dur, burn.power, burn.seed);
         }
         for (int i = 0; i < gushCount; i++)
         {
@@ -1556,65 +1501,132 @@ public sealed class VFX_NGPlusAxeDance
             if (VFX_NGPlusAxeDanceEmber.ColumnEnd <= gush.t / gush.dur) continue;
             ember.AddColumn(gush.x, gush.y, gush.h, gush.w, gush.t / gush.dur, gush.t, gush.seed);
         }
-        for (int i = 0; i < TrailCapacity; i++)
-        {
-            // 먼저 연 것부터 그린다
-            int at = (trailNext + 1 + i) % TrailCapacity;
-            if (true == trails[at].bLive) AddSwath(at);
-        }
-        for (int i = 0; i < crescentCount; i++)
-        {
-            if (0f <= crescents[i].t) AddCrescent(in crescents[i]);
-        }
-        for (int i = 0; i < orbitCount; i++) AddOrbit(in orbits[i]);
         for (int i = 0; i < slashCount; i++)
         {
-            if (0f <= slashes[i].t) AddSlash(in slashes[i]);
+            if (0f > slashes[i].t) continue;
+            if (true == slashes[i].bBloom) AddBloom(in slashes[i]);
+            else AddGap(in slashes[i]);
         }
+        // 자국은 날보다 뒤에 담아 위에 그린다
+        for (int i = 0; i < slitCount; i++) AddSlitQuad(in slits[i]);
 
         Upload(front);
+        Upload(under);
     }
 
-    private void AddSlash(in Slash _c)
+    // 자국 하나를 감싸는 사각형. 칸마다의 모양과 색은 셰이더가 정한다
+    private void AddSlitQuad(in Slit _slit)
     {
-        float fr = SlashFrame(in _c);
-        if (9f <= fr) return;
-        SlashBasis(in _c, out Vector2 anchor, out Vector2 center, out Vector2 e1, out Vector2 e2, out float radius, out float scale);
-        Vector4 axes = new Vector4(e1.x, e1.y, e2.x, e2.y);
-        if (SlashGapShape == _c.shape)
-        {
-            AddGap(_c.size, center, radius, scale, e1, e2, axes, fr);
-            return;
-        }
+        float reveal = Mathf.Clamp01(_slit.t / 0.03f);
+        float gone = Mathf.Clamp01((_slit.t - 0.12f) / 0.12f);
+        float length = 23f * _slit.power;
+        // 길이를 0.5칸씩 나눈 점 번호 가운데 보이는 처음과 끝
+        int from = Mathf.CeilToInt(gone * 1.05f * 4f * length);
+        int to = Mathf.FloorToInt(reveal * 4f * length);
+        if (from > to) return;
 
+        float height = true == IsPresent(_slit.tree, _slit.reuse) ? ride.HeightOf(_slit.tree) : 0f;
+        float x = _slit.x;
+        float y = _slit.y + height;
+        float width = 3.4f * _slit.power * (1f - 0.45f * gone);
+        float bend = _slit.bow * 3.5f;
+        float side = width + Mathf.Abs(bend) + 1.5f;
+        float halfX = Mathf.Abs(_slit.dx) * (length + 1f) + Mathf.Abs(_slit.dy) * side;
+        float halfY = Mathf.Abs(_slit.dy) * (length + 1f) + Mathf.Abs(_slit.dx) * side;
+        // 셰이더는 화면 칸(y 아래) 좌표를 받는다
+        AddQuad(front, Mathf.Floor(x - halfX), Mathf.Floor(y - halfY), Mathf.Ceil(x + halfX), Mathf.Ceil(y + halfY),
+            new Vector4(x, -y, _slit.dx, -_slit.dy), new Vector4(length, width, bend, 0.045f > _slit.t ? 1f : 0f),
+            new Vector4(from, to, 0f, 0f), new Vector4(ShapeSlit, 0f, 0f, 0f));
+    }
+
+    // 날 한 장을 감싸는 띠를 만들고 불씨에 지금 장을 알린다
+    private void AddBloom(in Slash _c)
+    {
+        float fr = BloomFrame(in _c);
+        ember.SetBloomFrame(_c.grains, fr);
+
+        // 날은 머리가 멈출 즈음 꼬리부터 불에 먹힌다
+        float eat = BloomHeavy == _c.shape ? Mathf.Clamp01((fr - 3.8f) / 2.2f)
+            : BloomCircle == _c.shape ? Mathf.Clamp01((fr - 1.7f) / 2.2f) : Mathf.Clamp01((fr - 1f) / 1.8f);
+        if (1f <= eat) return;
+
+        BloomBasis(in _c, out Vector2 anchor, out Vector2 center, out Vector2 e1, out Vector2 e2, out float radius);
+        float sweep = BloomSweeps[_c.shape];
+        float head = BloomHead(_c.shape, fr);
+        float length = Mathf.Min(BloomSpanOf(_c.shape), 0.35f + sweep * head);
         float halfX = radius * Mathf.Sqrt(e1.x * e1.x + e2.x * e2.x) + 2f;
         float halfY = radius * Mathf.Sqrt(e1.y * e1.y + e2.y * e2.y) + 2f;
-        float thickness = SlashThicks[_c.shape] * scale;
-        // 가려지지 않는 것은 벤 자리를 아주 위로 잡아 모든 칸이 앞쪽이 되게 한다
-        float anchorY = true == _c.bFree ? -10000000f : anchor.y;
-        Vector4 d0 = new Vector4(center.x, center.y, radius, SlashInsides[_c.shape]);
-        Vector4 d2 = new Vector4(fr, SlashSweeps[_c.shape], SlashSpans[_c.shape], thickness);
-        float x0 = center.x - halfX;
-        float x1 = center.x + halfX;
-        AddQuad(front, x0, -(center.y + halfY), x1, -(center.y - halfY), d0, axes, d2, new Vector4(ShapeWrap, _c.shear, anchor.x, anchorY));
-
-        int slot = -1;
-        if (false == _c.bFree)
+        center.x *= _c.mirror;
+        e1.x *= _c.mirror;
+        e2.x *= _c.mirror;
+        float x = anchor.x + center.x;
+        float y = anchor.y + center.y;
+        float shear = _c.shear * _c.mirror;
+        float code = ShapeBloom + _c.shape;
+        float top = ShapeBloomTop + _c.shape;
+        Vector4 d0 = new Vector4(center.x, center.y, radius, BloomInsides[_c.shape]);
+        Vector4 d1 = new Vector4(e1.x, e1.y, e2.x, e2.y);
+        Vector4 d2 = new Vector4(sweep * (head - 0.5f), length, BloomThickOf(_c.shape, _c.size), eat);
+        if (BloomHeavy == _c.shape)
         {
-            slot = RowSlot(Mathf.FloorToInt((-anchor.y - _c.height) / Ppu / RowHeight + 0.5f));
-            if (0 <= slot) AddQuad(rows[slot], x0, -(center.y + halfY), x1, -(center.y - halfY), d0, axes, d2, new Vector4(ShapeWrap, _c.shear + 10f, anchor.x, anchorY));
+            AddHeavyBands(new Vector4(x - halfX, -(y + halfY), x + halfX, -(y - halfY)), d0, d1, d2, anchor, shear, _c.height);
+            return;
         }
+        AddQuad(under, x - halfX, -(y + halfY), x + halfX, -(y - halfY), d0, d1, d2, new Vector4(code, shear, anchor.x, anchor.y));
+        AddQuad(front, x - halfX, -(y + halfY), x + halfX, -(y - halfY), d0, d1, d2, new Vector4(top, shear, anchor.x, anchor.y));
 
-        ember.AddSlash(_c.shape, _c.size, new Vector4(center.x, center.y, radius, fr), axes, new Vector4(scale, thickness, _c.shape, 0f), new Vector4(anchor.x, anchorY, 0.42f * _c.shear, 0f), slot);
+        int slot = RowSlot(RowOf(anchor, _c.height));
+        if (0 > slot) return;
+        AddQuad(underRows[slot], x - halfX, -(y + halfY), x + halfX, -(y - halfY), d0, d1, d2, new Vector4(code, shear + 10f, anchor.x, anchor.y));
+        AddQuad(rows[slot], x - halfX, -(y + halfY), x + halfX, -(y - halfY), d0, d1, d2, new Vector4(top, shear + 10f, anchor.x, anchor.y));
     }
 
-    private void AddGap(int _size, Vector2 _center, float _radius, float _scale, Vector2 _e1, Vector2 _e2, in Vector4 _axes, float _fr)
+    // 큰 날은 여러 줄에 걸치므로 칸마다 그 아래 땅이 속한 줄(HeavyRow)에 담는다. 띠를 줄 경계(정수 칸)에서 잘라 한 칸이 한 줄에만 그려진다.
+    // _box는 띠의 왼쪽 아래와 오른쪽 위(픽셀, y 위). 벤 자리보다 위의 칸은 뒤쪽 절반, 아래 칸은 앞쪽 절반이다.
+    private void AddHeavyBands(in Vector4 _box, in Vector4 _d0, in Vector4 _d1, in Vector4 _d2, Vector2 _anchor, float _shear, float _height)
     {
-        int frame = (int)_fr;
+        float band = RowHeight * Ppu;
+        float height = Mathf.Round(_height);
+        float split = -_anchor.y;
+        int last = HeavyRow(_box.w - height);
+        for (int row = HeavyRow(_box.y - height); row <= last; row++)
+        {
+            float bottom = Mathf.Max(_box.y, height + row * band);
+            float top = Mathf.Min(_box.w, height + (row + 1) * band);
+            if (top <= bottom) continue;
+            int slot = RowSlot(row);
+            if (0 > slot) continue;
+
+            for (int back = 0; back < 2; back++)
+            {
+                if (0f == _shear && (0 == back ? bottom >= split : top <= split)) continue;
+                float shear = _shear + back * 10f;
+                AddQuad(underRows[slot], _box.x, bottom, _box.z, top, _d0, _d1, _d2, new Vector4(ShapeBloom + BloomHeavy, shear, _anchor.x, _anchor.y));
+                AddQuad(rows[slot], _box.x, bottom, _box.z, top, _d0, _d1, _d2, new Vector4(ShapeBloomTop + BloomHeavy, shear, _anchor.x, _anchor.y));
+            }
+        }
+    }
+
+    // 벤 길대로 벌어지는 틈. 나무에 가려지지 않는다. 좌표는 화면 칸(y 아래)
+    private void AddGap(in Slash _c)
+    {
+        float fr = Mathf.Min(9.5f, _c.t / _c.life * 10f);
+        if (9f <= fr) return;
+
+        float cos = Mathf.Cos(_c.angle);
+        float sin = Mathf.Sin(_c.angle);
+        Vector2 e1 = new Vector2(-_c.side * sin, -_c.side * cos * 0.86f);
+        Vector2 e2 = new Vector2(cos, -sin * 0.86f);
+        float scale = SlashSizes[_c.size];
+        float radius = GapRadius * scale;
+        Vector2 center = new Vector2(Mathf.Floor(_c.x), Mathf.Floor(-_c.y)) + e2 * (-radius + 4f * scale);
+        Vector4 axes = new Vector4(e1.x, e1.y, e2.x, e2.y);
+
+        int frame = (int)fr;
         int early = Mathf.Min(2, frame);
         float grow = 0 == early ? 0.42f : 1 == early ? 0.8f : 1f;
         float span = 0.135f * grow;
-        float thickness = 8f * _scale * (0 == early ? 0.5f : 1 == early ? 0.82f : 1f);
+        float thickness = 8f * scale * (0 == early ? 0.5f : 1 == early ? 0.82f : 1f);
         float phase = -0.0675f + span;
         float x0 = float.MaxValue;
         float y0 = float.MaxValue;
@@ -1625,15 +1637,15 @@ public sealed class VFX_NGPlusAxeDance
             float a = phase - span * i * 0.25f;
             for (int edge = 0; edge < 2; edge++)
             {
-                float r = _radius - thickness * edge;
-                Vector2 p = _center + r * Mathf.Sin(a) * _e1 + r * Mathf.Cos(a) * _e2;
+                float r = radius - thickness * edge;
+                Vector2 p = center + r * Mathf.Sin(a) * e1 + r * Mathf.Cos(a) * e2;
                 x0 = Mathf.Min(x0, p.x);
                 y0 = Mathf.Min(y0, p.y);
                 x1 = Mathf.Max(x1, p.x);
                 y1 = Mathf.Max(y1, p.y);
             }
         }
-        AddQuad(front, x0 - 2f, -(y1 + 2f), x1 + 2f, -(y0 - 2f), new Vector4(_center.x, _center.y, _radius, _fr), _axes,
+        AddQuad(front, x0 - 2f, -(y1 + 2f), x1 + 2f, -(y0 - 2f), new Vector4(center.x, center.y, radius, fr), axes,
             new Vector4(span, thickness, GapClose[frame], phase), new Vector4(ShapeGap, 0f, 0f, 0f));
     }
 
@@ -1646,192 +1658,32 @@ public sealed class VFX_NGPlusAxeDance
         AddVertex(_batch, _x1, _y0, _d0, _d1, _d2, _d3);
     }
 
-    private void AddSwath(int _index)
-    {
-        ref Trail trail = ref trails[_index];
-        Vector4 d1 = new Vector4(trail.width, trail.seed, 0f, 0f);
-        Vector4 d3 = new Vector4(ShapeSwath, 0f, 0f, 0f);
-        for (int n = 1; n < trail.count; n++)
-        {
-            TrailPoint q = trailPoints[_index * TrailPointCapacity + (trail.head + n - 1) % TrailPointCapacity];
-            TrailPoint p = trailPoints[_index * TrailPointCapacity + (trail.head + n) % TrailPointCapacity];
-            float age = (clock - p.t) / trail.life;
-            if (1f <= age) continue;
-            if (front.vertices.Length < front.count + 4) return;
-
-            float before = Mathf.Max(0f, (clock - q.t) / trail.life);
-            age = Mathf.Max(0f, age);
-            float lenQ = Mathf.Sqrt((q.ix - q.ox) * (q.ix - q.ox) + (q.iy - q.oy) * (q.iy - q.oy));
-            float lenP = Mathf.Sqrt((p.ix - p.ox) * (p.ix - p.ox) + (p.iy - p.oy) * (p.iy - p.oy));
-            // 안쪽 끝은 두께 흔들림이 넘칠 수 있어 1.2배까지 넉넉히 편다
-            AddVertex(front, q.ox, q.oy, new Vector4(0f, q.s, before, lenQ), d1, default, d3);
-            AddVertex(front, q.ox + (q.ix - q.ox) * 1.2f, q.oy + (q.iy - q.oy) * 1.2f, new Vector4(lenQ * 1.2f, q.s, before, lenQ), d1, default, d3);
-            AddVertex(front, p.ox + (p.ix - p.ox) * 1.2f, p.oy + (p.iy - p.oy) * 1.2f, new Vector4(lenP * 1.2f, p.s, age, lenP), d1, default, d3);
-            AddVertex(front, p.ox, p.oy, new Vector4(0f, p.s, age, lenP), d1, default, d3);
-        }
-    }
-
-    private void AddCrescent(in Crescent _c)
-    {
-        float k = _c.t / _c.dur;
-        float one = 1f - Mathf.Min(1f, k * 1.25f);
-        float q = (_c.from - _c.side * _c.swing * (1f - one * one * one)) * Mathf.Deg2Rad;
-        float cos = Mathf.Cos(q);
-        float sin = Mathf.Sin(q);
-        float dx = Mathf.Cos(_c.deg * Mathf.Deg2Rad);
-        float dy = Mathf.Sin(_c.deg * Mathf.Deg2Rad);
-        Vector2 e1 = new Vector2(dx * 0.97f, dy * 0.5f);
-        Vector2 e2 = new Vector2((0f <= dy ? 0.38f : -0.38f) + _c.tilt, 0.88f);
-        Vector2 a = cos * e1 + sin * e2;
-        Vector2 b = _c.side * (-sin * e1 + cos * e2);
-        float thickness = _c.thickness * Mathf.Min(1f, 0.5f + k * 6f);
-        float thin = Mathf.Clamp01((k - 0.35f) / 0.68f);
-        if (0.02f > Mathf.Abs(a.x * b.y - a.y * b.x) || 1f <= thin || 0.6f > thickness) return;
-
-        if (0.1f > thin && 7f < thickness) ShedArc(_c.x, _c.y, a, b, _c.half * 0.75f, 1f, _c.half * 1.5f, _c.radius, thickness);
-
-        Vector4 d0 = new Vector4(_c.x, _c.y, _c.radius, _c.half);
-        Vector4 d1 = new Vector4(a.x, a.y, b.x, b.y);
-        Vector4 d2 = new Vector4(thickness, thin, _c.t * 12f, 0.38f);
-        Vector4 d3 = new Vector4(ShapeCrescent, _c.seed, 0f, 0f);
-        const int Segments = 10;
-        float outer = _c.radius + 4f;
-        float inner = Mathf.Max(0f, _c.radius - thickness - 4f);
-        float beforeCos = Mathf.Cos(-_c.half);
-        float beforeSin = Mathf.Sin(-_c.half);
-        for (int i = 1; i <= Segments; i++)
-        {
-            float t = -_c.half + 2f * _c.half * i / Segments;
-            float c = Mathf.Cos(t);
-            float s = Mathf.Sin(t);
-            if (front.vertices.Length < front.count + 4) return;
-            float ax = a.x * beforeCos + b.x * beforeSin;
-            float ay = a.y * beforeCos + b.y * beforeSin;
-            float bx = a.x * c + b.x * s;
-            float by = a.y * c + b.y * s;
-            AddVertex(front, _c.x + ax * inner, _c.y + ay * inner, d0, d1, d2, d3);
-            AddVertex(front, _c.x + ax * outer, _c.y + ay * outer, d0, d1, d2, d3);
-            AddVertex(front, _c.x + bx * outer, _c.y + by * outer, d0, d1, d2, d3);
-            AddVertex(front, _c.x + bx * inner, _c.y + by * inner, d0, d1, d2, d3);
-            beforeCos = c;
-            beforeSin = s;
-        }
-    }
-
-    // 나무를 도는 초승달 세 장과 잔상. 나무 뒤를 지나는 것은 나무 바로 뒤 줄에, 앞을 지나는 것은 맨 앞에 담는다.
-    private void AddOrbit(in Orbit _o)
-    {
-        float gap = Mathf.Lerp(0.021f, 0.0125f, Ease((_o.t - OrbitTime) / _o.rise));
-        int slot = RowSlot(Mathf.FloorToInt((_o.y - 20f) / Ppu / RowHeight + 0.5f));
-        ShapeBatch behind = 0 <= slot ? rows[slot] : null;
-        for (int i = 0; i < OrbitBlades; i++)
-        {
-            for (int j = OrbitGhosts; 0 <= j; j--)
-            {
-                float s = _o.t - j * gap;
-                if (0f <= s) AddOrbitBlade(in _o, i, j, s, behind);
-            }
-        }
-    }
-
-    // 세로 값은 계산하는 동안 아래가 +다(각도 90도가 나무 앞).
-    private void AddOrbitBlade(in Orbit _o, int _blade, int _ghost, float _s, ShapeBatch _behind)
-    {
-        float hit = OrbitTime + _o.rise;
-        float gatherFrom = OrbitTime - OrbitGather;
-        float after = Mathf.Clamp01((_s - hit) / OrbitFade);
-        float late = _s - OrbitTime;
-        float height = (_blade - 1) * 11f;
-        float behindBy = 0f;
-        float scale;
-        if (_o.lead == _blade)
-        {
-            height *= 1f - Ease((_s - gatherFrom) / (hit - gatherFrom));
-            scale = true == _o.bEcho
-                ? 1f + 0.75f * Ease(late / _o.rise)
-                : 1f + 0.4f * Ease((late - _o.rise * 0.35f) / 0.09f) + 0.6f * Ease((late - _o.rise * 0.7f) / 0.09f);
-        }
-        else
-        {
-            // 나머지 두 장은 앞장을 따라붙는다. 세 줄 베기면 바짝 붙어 위아래로 벌어지고, 아니면 겹쳐지며 하나가 된다.
-            behindBy = Mathf.Repeat(_o.side * (_o.lead - _blade) * OrbitThird, Tau);
-            int order = Mathf.PI > behindBy ? 1 : 2;
-            float gatherTo = true == _o.bEcho ? hit + 0.02f : OrbitTime + _o.rise * (1 == order ? 0.6f : 0.95f);
-            float e = Ease((_s - gatherFrom) / (gatherTo - gatherFrom));
-            if (false == _o.bEcho && 1f <= e) return;
-            behindBy = Mathf.Lerp(behindBy, true == _o.bEcho ? 0.4f * order : 0f, e);
-            height = Mathf.Lerp(height, true == _o.bEcho ? (1 == order ? -19f : 17f) : 0f, e);
-            scale = true == _o.bEcho ? Mathf.Lerp(1f, 1 == order ? 1.1f : 0.9f, e) : 1f;
-        }
-        scale *= 1f - Mathf.Pow(Mathf.Clamp01((after - 0.26f) / 0.64f), 1.2f);
-        if (0.05f >= scale) return;
-
-        float angle = _o.lead * OrbitThird + _o.side * (OrbitAngle(in _o, _s) - behindBy);
-        float radius = OrbitRadius(in _o, _s);
-        float length = 1.95f + 0.8f * Ease(late / (_o.rise + 0.03f)) - 1.5f * Ease((after - 0.35f) / 0.6f);
-        float hot = 0.3f * Ease(late / _o.rise) * (1f - after * 1.6f);
-        float tilt = OrbitTilt(in _o, _s);
-        float c = Mathf.Cos(tilt);
-        float n = Mathf.Sin(tilt);
-        float depth = Mathf.Sin(angle);
-        bool bBehind = 0f > depth;
-        ShapeBatch batch = true == bBehind ? _behind : front;
-        if (null == batch || batch.vertices.Length < batch.count + OrbitSegments * 4) return;
-
-        float bladeRadius = radius * 0.74f;
-        float thickness = (12f + 8f * Mathf.Clamp01(_s / (OrbitTime * 0.9f))) * (1f - _ghost * 0.13f) * scale;
-        float px = Mathf.Cos(angle) * radius * 0.3f;
-        float py = height + depth * radius * (0.2f - 0.06f * OrbitFlat);
-        float x = _o.x + px * c - py * n;
-        float y = _o.y - (px * n + py * c);
-        float head = angle + _o.side * length * 0.5f;
-        float heat = 0 < _ghost ? -0.17f * _ghost + hot * 0.5f : (true == bBehind ? 0f : 0.26f) + hot;
-
-        // 맨 앞 잔상(베는 날)의 호에서 불티가 떨어진다
-        if (0 == _ghost && 7f < thickness) ShedArc(x, y, new Vector2(c, -n), new Vector2(-n * OrbitFlat, -c * OrbitFlat), head, _o.side, length, bladeRadius, thickness);
-
-        Vector4 d0 = new Vector4(x, y, bladeRadius, thickness);
-        Vector4 d1 = new Vector4(head, length, _ghost * 0.15f, heat);
-        Vector4 d2 = new Vector4(c, n, _o.side, 0f);
-        Vector4 d3 = new Vector4(ShapeOrbit, _blade * 7f, 0f, 0f);
-        // 칸이 잘리지 않게 조금 넉넉히 감싼다. 안쪽은 꼬리가 말려 드는 만큼(0.2)과 두께 흔들림(1.16배)까지 덮는다.
-        const float Pad = 0.05f;
-        float step = (length + Pad * 2f) / OrbitSegments;
-        float outer = (bladeRadius + 3f) / Mathf.Cos(step * 0.5f);
-        float inner = Mathf.Max(-2f, bladeRadius * 0.8f - thickness * 1.2f - 3f);
-        float t = head + _o.side * Pad;
-        float ex = Mathf.Cos(t);
-        float ey = Mathf.Sin(t) * OrbitFlat;
-        float beforeX = ex * c - ey * n;
-        float beforeY = -(ex * n + ey * c);
-        for (int i = 1; i <= OrbitSegments; i++)
-        {
-            t = head + _o.side * (Pad - step * i);
-            ex = Mathf.Cos(t);
-            ey = Mathf.Sin(t) * OrbitFlat;
-            float nowX = ex * c - ey * n;
-            float nowY = -(ex * n + ey * c);
-            AddVertex(batch, x + beforeX * inner, y + beforeY * inner, d0, d1, d2, d3);
-            AddVertex(batch, x + beforeX * outer, y + beforeY * outer, d0, d1, d2, d3);
-            AddVertex(batch, x + nowX * outer, y + nowY * outer, d0, d1, d2, d3);
-            AddVertex(batch, x + nowX * inner, y + nowY * inner, d0, d1, d2, d3);
-            beforeX = nowX;
-            beforeY = nowY;
-        }
-    }
-
     // // 땅 높이 줄
 
     private void UploadRows()
     {
         for (int i = 0; i < RowCapacity; i++)
         {
-            if (i < rowCount) Upload(rows[i]);
-            else rows[i].renderer.enabled = false;
+            if (i < rowCount)
+            {
+                Upload(rows[i]);
+                Upload(underRows[i]);
+            }
+            else
+            {
+                rows[i].renderer.enabled = underRows[i].renderer.enabled = false;
+            }
         }
     }
 
-    // 땅 높이 줄 하나의 번호(자리가 없으면 -1). 정렬값은 그 줄 가운데에 선 나무와 같고(알갱이), 초승달은 그 바로 위에 둔다
+    // 벤 자리(_anchor, 화면 칸)에서 _height만큼 아래 땅이 속한 줄. 정렬값은 그 줄 가운데에 선 나무와 같다
+    private static int RowOf(Vector2 _anchor, float _height) => Mathf.FloorToInt((-_anchor.y - _height) / Ppu / RowHeight + 0.5f);
+    /// <summary>땅 높이 줄의 정렬값.</summary>
+    public static int RowOrder(int _row) => -Mathf.RoundToInt((_row + 0.5f) * RowHeight * 100f);
+    /// <summary>큰 날의 칸과 불씨를 담는 줄. 줄 r은 땅 높이(_ground, 픽셀) [r, r+1) x RowHeight이고, 정렬값이 줄 가운데에 선 나무와 같다.</summary>
+    public static int HeavyRow(float _ground) => Mathf.FloorToInt(_ground / (RowHeight * Ppu));
+
+    // 땅 높이 줄 하나의 번호(자리가 없으면 -1). 그 줄 가운데에 선 나무의 정렬값을 사이에 두고 초승달의 바탕과 심지를 둔다
     private int RowSlot(int _row)
     {
         for (int i = 0; i < rowCount; i++)
@@ -1842,11 +1694,10 @@ public sealed class VFX_NGPlusAxeDance
 
         int slot = rowCount++;
         rowIds[slot] = _row;
-        rows[slot].count = 0;
-        // 줄에서도 순서는 불 알갱이, 초승달
-        int order = -Mathf.RoundToInt((_row + 0.5f) * RowHeight * 100f);
-        ember.SetRowOrder(slot, order);
+        rows[slot].count = underRows[slot].count = 0;
+        int order = RowOrder(_row);
         rows[slot].renderer.sortingOrder = order + 1;
+        underRows[slot].renderer.sortingOrder = order - 1;
         return slot;
     }
 
@@ -1879,23 +1730,49 @@ public sealed class VFX_NGPlusAxeDance
         return mesh;
     }
 
-    // 색 빼기 사각형 한 장. 재질 사본에 섞는 방식을 정한다
-    private MeshRenderer NewDrain(string _name, Material _source, BlendOp _blendOp, out Material _material)
+    // 숲 색 보정이 어두운·밝은 부분에 다시 넣는 색을 없음으로 덮는 볼륨. 나머지 효과는 건드리지 않는다
+    private Volume NewDrainGrade(out VolumeProfile _profile)
     {
-        _material = new Material(_source);
-        _material.SetFloat(BlendOpId, (float)_blendOp);
-        MeshRenderer renderer = NewRenderer(_name, drainMesh, _material, SortingLayer.NameToID(DrainLayerName), DrainSortingOrder);
-        renderer.enabled = false;
-        return renderer;
+        _profile = ScriptableObject.CreateInstance<VolumeProfile>();
+        _profile.hideFlags = HideFlags.DontSave;
+
+        ShadowsMidtonesHighlights tones = _profile.Add<ShadowsMidtonesHighlights>();
+        tones.hideFlags = HideFlags.DontSave;
+        Vector4 neutral = new Vector4(1f, 1f, 1f, 0f);
+        tones.shadows.Override(neutral);
+        tones.midtones.Override(neutral);
+        tones.highlights.Override(neutral);
+
+        SplitToning split = _profile.Add<SplitToning>();
+        split.hideFlags = HideFlags.DontSave;
+        Color none = new Color(0.5f, 0.5f, 0.5f);
+        split.shadows.Override(none);
+        split.highlights.Override(none);
+        split.balance.Override(0f);
+
+        GameObject child = new GameObject("DrainGrade");
+        child.transform.SetParent(root.transform, false);
+        child.layer = 0;                            // 카메라의 볼륨 마스크는 0번 레이어뿐이다
+        Volume volume = child.AddComponent<Volume>();
+        volume.isGlobal = true;
+        volume.priority = DrainGradePriority;
+        volume.weight = 0f;
+        volume.enabled = false;
+        volume.sharedProfile = _profile;
+        return volume;
     }
 
-    // 가운데에서 상하좌우로 1인 사각형
-    private static Mesh NewQuad()
+    private void DestroyDrainGrade()
     {
-        Mesh mesh = new Mesh { name = "AxeDanceDrain" };
-        mesh.vertices = new Vector3[] { new Vector3(-1f, -1f), new Vector3(-1f, 1f), new Vector3(1f, 1f), new Vector3(1f, -1f) };
-        mesh.triangles = new int[] { 0, 1, 2, 0, 2, 3 };
-        return mesh;
+        if (null != drainGrade)
+        {
+            drainGrade.weight = 0f;
+            drainGrade.enabled = false;
+        }
+        if (null == drainGradeProfile) return;
+
+        for (int i = 0; i < drainGradeProfile.components.Count; i++) Object.Destroy(drainGradeProfile.components[i]);
+        Object.Destroy(drainGradeProfile);
     }
 
     private MeshRenderer NewRenderer(string _name, Mesh _mesh, Material _material, int _layer, int _order)
@@ -1992,11 +1869,6 @@ public sealed class VFX_NGPlusAxeDance
 
     private static bool IsPresent(TreeObj _tree, int _reuse) => null != _tree && _reuse == _tree.ReuseCount && true == _tree.gameObject.activeInHierarchy;
     private static int Level(float _heat) => 0.8f < _heat ? 4 : 0.52f < _heat ? 3 : 0.23f < _heat ? 2 : 1;
-    private static float Ease(float _t)
-    {
-        _t = Mathf.Clamp01(_t);
-        return _t * _t * (3f - 2f * _t);
-    }
 
     private static Color32 Linear(Color _color, byte _glow)
     {

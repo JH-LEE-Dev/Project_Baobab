@@ -7,8 +7,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: M_NGPlusAxeDanceDrain
-  m_Shader: {fileID: 4800000, guid: f017f444723c6d5448181029e2377be6, type: 3}
+  m_Name: M_NGPlusRobotMuzzle
+  m_Shader: {fileID: 4800000, guid: 4cd3a545b5532b54eb63ca9b150c79b9, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -22,11 +22,22 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BlendOp: 3
+    - _CoolTime: 0.55
+    - _GlowMax: 2.6
+    - _Ppu: 32
+    - _SmokeAlpha: 0.42
     m_Colors:
-    - _Tint: {r: 1, g: 1, b: 1, a: 1}
+    - _ColorEmber: {r: 0.75, g: 0.2, b: 0.08, a: 0.1}
+    - _ColorFire: {r: 1, g: 0.5, b: 0.1, a: 0.35}
+    - _ColorHot: {r: 1, g: 0.88, b: 0.3, a: 0.5}
+    - _ColorSmoke: {r: 0.84, g: 0.81, b: 0.75, a: 0}
+    - _ColorWhite: {r: 1, g: 1, b: 0.9, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
