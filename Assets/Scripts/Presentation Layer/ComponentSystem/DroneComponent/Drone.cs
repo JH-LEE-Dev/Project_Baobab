@@ -729,6 +729,7 @@ public class Drone : MonoBehaviour
         UpdateFacingDirection(Time.deltaTime);
         UpdateAnimationFrame(Time.deltaTime);
         UpdateChargingVfxPosition(); // dirIndex가 이번 프레임에 바뀌었을 수 있으므로 UpdateFacingDirection 이후에 위치를 갱신한다
+        if (bPierceMode && bNGPlus) RobotPierceSystem.DriveMuzzle(this, customSortable, GetMuzzlePosition(), dirIndex, isSwinging && !damageAppliedThisSwing && !bDrySwing, GetTimeUntilImpact(), UseBlueCharge());
         if (chargeSoundHandle.IsValid) Sound.UpdateTrackedPosition(chargeSoundHandle, GetMuzzlePosition());
 
         if (isActive)
@@ -1260,6 +1261,7 @@ public class Drone : MonoBehaviour
     // 곧바로 회수해 충전 이펙트가 사라질 수 있다. 그래서 DroneCharging 풀은 진행 중 + 은퇴 + 새 충전 = 3개를 둔다.
     private void PlayChargingVfx()
     {
+        if (bPierceMode && NewGamePlusMode.IsActive) return; // 새 게임+ 벌목 로봇+는 전용 포구 연출(RobotPierceSystem.DriveMuzzle)이 대신한다
         if (vfxComponent == null) return;
 
         // 풀이 먼저 회수했다면 참조만 버린다. 새 인스턴스를 꺼내기 전에 두 슬롯 모두 확인해야 한다 - 회수된 인스턴스가 이번 재생으로

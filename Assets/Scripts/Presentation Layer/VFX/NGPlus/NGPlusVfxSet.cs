@@ -19,24 +19,30 @@ public class NGPlusVfxSet : ScriptableObject
     [Header("벌목 로봇+ (quadSprite는 모든 절차적 연출이 같이 쓴다)")]
     // 셰이더가 그림을 읽지 않는 절차적 쿼드용 바탕(1유닛 정사각, FullRect). 본편 VFX의 Dot 스프라이트를 쓴다.
     public Sprite quadSprite;
-    public Material boltMaterial;
-    public Material boltOverheatMaterial;
-    // 2~4스테이지에서 대신 쓰는 번개(본편 드론 레이저처럼 각지게 꺾이고 짧게 끝난다). 없으면 위 재질로 그린다.
-    public Material boltZigzagMaterial;
-    public Material boltZigzagOverheatMaterial;
-    // 번개 바로 아래 땅을 비추는 빛. 없으면 빛 없이 그린다.
-    public Material boltLightMaterial;
-    public Material boltLightOverheatMaterial;
-    // boltZigzagMaterial 아래 땅 빛(평소·과열 같이 쓴다). 땅 밝기가 스테이지마다 달라 따로 둔다. 순서는 2, 3, 4스테이지.
-    public Material[] boltZigzagLightMaterials;
-    // 번개에서 튀는 불꽃·전기 알갱이(NGPlusRobotBoltSparks 프리팹)와 색별 재질. 없으면 파티클 없이 그린다.
-    public NGPlusRobotBoltSparks boltSparksPrefab;
-    public Material boltSparkMaterial;
-    public Material boltSparkOverheatMaterial;
-    // 번개가 나무를 뚫고 나간 쪽으로 퍼지는 빛알(NGPlusRobotPierceBurst 프리팹)과 색별 재질. 없으면 빛알 없이 그린다.
-    public NGPlusRobotPierceBurst pierceBurstPrefab;
-    public Material pierceDustMaterial;
-    public Material pierceDustOverheatMaterial;
+    // 관통 투사체 "포탄"(탄·포구 화염·항적 연기)
+    public Material shellMaterial;
+    public Material shellOverheatMaterial;
+    // 포탄이 나무를 꿰뚫는 순간의 섬광·충격 고리·불길. 없으면 그 연출만 빠진다.
+    public Material shellImpactMaterial;
+    public Material shellImpactOverheatMaterial;
+    // 포탄 아래 땅의 먼지 물결과 포구 섬광(평소·과열 같이 쓴다). 땅 밝기가 스테이지마다 달라 따로 둔다. 순서는 1, 2, 3, 4스테이지. 없으면 땅 연출 없이 그린다.
+    public Material[] shellGroundMaterials;
+    // 포탄 아래 땅에 지는 그림자(다른 그림자와 같은 스텐실). 없으면 그림자 없이 그린다.
+    public Material shellShadowMaterial;
+    // 불똥·나뭇조각 파티클(NGPlusRobotShellDebris 프리팹)과 재질. 없으면 파티클 없이 그린다.
+    public NGPlusRobotShellDebris shellDebrisPrefab;
+    public Material shellSparkMaterial;
+    public Material shellSparkOverheatMaterial;
+    public Material shellChipMaterial;
+    public Material shellChipOverheatMaterial;
+    public Material shellEmberMaterial;
+    public Material shellEmberOverheatMaterial;
+    // 쓰러진 1스테이지 나무 밑동의 먼지(본편 쓰러짐 이펙트의 흰 원·고리 대신). 없으면 본편 것이 그대로 나온다.
+    public Material shellDustMaterial;
+    public Material shellDustOverheatMaterial;
+    // 드론 포구(장전할 때 달아오르고 쏜 뒤 식는다). 없으면 포구 연출 없이 쏜다.
+    public Material muzzleMaterial;
+    public Material muzzleOverheatMaterial;
     public Material pulseMaterial;
     public Material pulseOverheatMaterial;
 
@@ -45,7 +51,7 @@ public class NGPlusVfxSet : ScriptableObject
     public Material lumiSparkMaterial;
     // 루미 본체(반딧불이: 1 ~ 2픽셀 도트 + 블룸 + 1픽셀 꼬리). 없으면 예전 Dot 스프라이트로 그린다.
     public Material lumiFireflyMaterial;
-    // 루미·루미 화살 머리·벌목 로봇+ 투사체 탄두 아래 땅에 지는 작은 타원 그림자(다른 그림자와 같은 색·스텐실). 없으면 그림자 없이 그린다.
+    // 루미·루미 화살 머리 아래 땅에 지는 작은 타원 그림자(다른 그림자와 같은 색·스텐실). 없으면 그림자 없이 그린다.
     public Material lumiShadowMaterial;
 
     [Header("텔레포트 (꽃잎 + 접히고 펴지는 실루엣 + 빛줄기)")]

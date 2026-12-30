@@ -1525,6 +1525,8 @@ public class InDungeonVFXManager : MonoBehaviour
 
         // [새 게임+] 도끼군무에 맞은 나무는 밑동 이펙트(고리·흰 별) 없이 별가루만 낸다(VFX_NGPlusAxeDance가 대신 그린다).
         if (NewGamePlusMode.IsActive && NGPlusAxeDanceSystem.HidesHitVfx(_visual)) { StageHitSparkles.TryEmit(_visual.GetTopRootPosition()); return; }
+        // [새 게임+] 벌목 로봇+ 포탄에 맞은 나무도 마찬가지다(RobotPierceSystem이 대신 그린다).
+        if (NewGamePlusMode.IsActive && RobotPierceSystem.HidesHitVfx(_visual)) { StageHitSparkles.TryEmit(_visual.GetTopRootPosition()); return; }
 
         ParticleColorSet bottomColor = _visual.GetBottomVfxColor();
         if (sharedTreeHitBottomEmitter != null
@@ -1651,6 +1653,9 @@ public class InDungeonVFXManager : MonoBehaviour
                 null
             ));
         }
+
+        // [새 게임+] 벌목 로봇+에 쓰러진 나무는 밑동의 흰 원·고리 대신 전용 먼지를 낸다. 수관 임팩트(아래 마지막 줄)는 그대로 낸다.
+        if (NewGamePlusMode.IsActive && RobotPierceSystem.TryReplaceStumpVfx(_pose.bottomPosition)) { if (leafTreeDeadImpact.bAvailable && IsLeafTreeType(_treeType)) PlayTreeDeadEffectSet(leafTreeDeadImpact, _pose, false); return; }
 
         ParticleColorSet bottomColor = _pose.bottomColor;
         if (sharedTreeDeadBottomEmitter != null
