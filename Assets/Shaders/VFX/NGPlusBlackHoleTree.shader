@@ -1,9 +1,10 @@
 Shader "Custom/VFX/NGPlusBlackHoleTree"
 {
     // 새 게임+ 블랙홀에 빨려 드는 나무 한 그루. 쓰러뜨린 나무의 수관·밑동 그림을 베껴 그린다(VFX_NGPlusBlackHole이 값을 넘긴다).
-    // 그림의 모든 점이 같은 낙하 법칙 r(t) = (r0^p - S)^(1/p)로 블랙홀에 떨어진다. 가까운 쪽이 먼저 빨라져 나무가 저절로 길게 늘어난다.
+    // 그림의 모든 점이 같은 낙하 법칙으로 블랙홀에 떨어진다(NGPlusBlackHoleFall). 가까운 쪽이 먼저 빨라져 나무가 저절로 길게 늘어난다.
     // 픽셀 격자를 지키려고 거꾸로 계산한다: 화면 픽셀이 처음에 나무의 어디였는지 되돌려 그림을 읽는다.
     // 메쉬의 첫 쿼드가 나무, 나머지 쿼드는 나무에서 뜯겨 나온 잎과 부스러기다(색은 나무 그림에서 그대로 집어 온다).
+    // 보석 나무는 본편 보석 나무와 같은 계산(TreeGem)을 그 나무의 보석 재질 값으로 그대로 해서, 보석 모습인 채로 빨려 든다.
     Properties
     {
         [NoScaleOffset] _TopTex ("Top", 2D) = "black" {}
@@ -21,8 +22,9 @@ Shader "Custom/VFX/NGPlusBlackHoleTree"
         _BotGlowUV ("Bottom Glow UV", Vector) = (0, 0, 1, 1)
         _TopColor ("Top Color", Color) = (1, 1, 1, 1)
         _BotColor ("Bottom Color", Color) = (1, 1, 1, 1)
-        _Hole ("Hole XY, Radius Z, Half Width W (px)", Vector) = (0, 0, 16, 25)
-        _Squash ("Squash Axis XY, Amount", Vector) = (1, 0, 0, 0)
+        _ColBase ("Base", Color) = (0.74, 0.5, 1, 1)
+        _ColHot ("Hot", Color) = (0.97, 0.9, 1, 1)
+        _Hole ("Hole (px) xy, 검은 구 반지름 z", Vector) = (0, 0, 16, 0)
         _Tree ("Tree (px) xy", Vector) = (0, 0, 0, 0)
         // 떨어진 양 S, 기움(px), 번쩍임, 시드
         _Fall ("Fall", Vector) = (0, 0, 0, 0)
@@ -44,7 +46,8 @@ Shader "Custom/VFX/NGPlusBlackHoleTree"
             "IgnoreProjector" = "True"
         }
 
-        Blend One OneMinusSrcAlpha
+        // 보석 나무만 본편처럼 살짝 비친다. 나머지는 알파가 1이라 그대로 덮어쓴다.
+        Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
         ZWrite Off
         ZTest Always
         Cull Off
@@ -69,12 +72,13 @@ Shader "Custom/VFX/NGPlusBlackHoleTree"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "../Include/NGPlusPixelFx.hlsl"
+            #include "../Include/NGPlusBlackHoleFall.hlsl"
+            #include "../Include/TreeGem.hlsl"
 
             #define PPU 32.0
             #define PIXEL_BIAS (1.0 / 300.0)
             #define TREE_HEIGHT 56.0
-            // 낙하 법칙의 지수. 1.5가 실제 자유 낙하이고, 클수록 나무가 더 길게 늘어난다. VFX_NGPlusBlackHole의 FallPower와 같아야 한다.
-            #define FALL_POWER 2.2
+            #define GEM_ROWS 9 // VFX_NGPlusBlackHole의 GemRows와 같아야 한다
 
             TEXTURE2D(_TopTex);
             TEXTURE2D(_BotTex);
@@ -92,13 +96,16 @@ Shader "Custom/VFX/NGPlusBlackHoleTree"
                 float4 _BotGlowUV;
                 float4 _TopColor;
                 float4 _BotColor;
+                float4 _ColBase;
+                float4 _ColHot;
                 float4 _Hole;
-                float4 _Squash;
                 float4 _Tree;
                 float4 _Fall;
                 float4 _Clock;
                 float4 _Box;
-                float _MaskColor;
+                // 보석 재질의 값(수관, 밑동). 첫 줄의 w가 0이면 보석이 아니다. 담는 순서는 VFX_NGPlusBlackHole의 ReadGem과 같다.
+                float4 _TopGem[GEM_ROWS];
+                float4 _BotGem[GEM_ROWS];
             CBUFFER_END
 
             struct Attributes
@@ -122,18 +129,39 @@ Shader "Custom/VFX/NGPlusBlackHoleTree"
                 return SAMPLE_TEXTURE2D_LOD(_tex, _samp, _uv.xy + t * _uv.zw, 0);
             }
 
-            // 낙하 법칙: 처음 거리 _r0이 _s만큼 떨어진 뒤의 거리
-            float FallRadius(float _r0, float _s) { return pow(max(pow(abs(_r0), FALL_POWER) - _s, 0.0), 1.0 / FALL_POWER); }
-
-            // 부스러기 자리: 뜯긴 자리에서 살짝 비껴 뜨다가 블랙홀로 곧게 떨어진다.
-            float2 CrumbPos(float2 _from, float _u, float _bow)
+            // 본편 보석 나무의 색(알파는 비치는 정도). _q는 나무 밑동에서의 자리(px)라, 면이 나무에 붙어 함께 늘어난다.
+            float4 Gem(float3 _color, float2 _q, float4 _g[GEM_ROWS])
             {
-                float2 d = _from - _Hole.xy;
-                float r0 = max(length(d), 1.0);
-                float r = FallRadius(r0, pow(r0, FALL_POWER) * pow(saturate(_u), 1.7));
-                float2 dirOut = d / r0;
-                float2 across = float2(-dirOut.y, dirOut.x);
-                return _Hole.xy + dirOut * r + across * _bow * sin(PI * saturate(_u)) * (r / r0);
+                TreeGemParams p;
+                p.gemColor = _g[0].rgb;
+                p.amount = _g[0].w;
+                p.gemColorB = _g[1].rgb;
+                p.iridescence = _g[1].w;
+                p.rainbowAmount = _g[2].x;
+                p.rainbowHueBase = _g[2].y;
+                p.rainbowHueRange = _g[2].z;
+                p.rainbowSaturation = _g[2].w;
+                p.facetSize = _g[3].x;
+                p.shadeSteps = _g[3].y;
+                p.sweepSpeed = _g[3].z;
+                p.lightFollow = _g[3].w;
+                p.lightHeight = _g[4].x;
+                p.facetRandomness = _g[4].y;
+                p.formBulge = _g[4].z;
+                p.formCenterY = _g[4].w;
+                p.deepShade = _g[5].x;
+                p.whiteness = _g[5].y;
+                p.flashThreshold = _g[5].z;
+                p.flashStrength = _g[5].w;
+                p.facetVariation = _g[6].x;
+                p.lumaInfluence = _g[6].y;
+                p.lumaBias = _g[6].z;
+                p.specStrength = _g[6].w;
+                p.sparkleRatio = _g[7].x;
+                p.sparkleSpeed = _g[7].y;
+                p.sparkleSize = _g[7].z;
+                p.sparkleBrightness = _g[7].w;
+                return float4(ApplyTreeGem(_color, (_Tree.xy + _q) / PPU, _g[8].xy, PPU, p) * _g[8].z, _g[8].w);
             }
 
             Varyings vert(Attributes input)
@@ -167,6 +195,8 @@ Shader "Custom/VFX/NGPlusBlackHoleTree"
                     texel = float4(SAMPLE_TEXTURE2D_LOD(_BotTex, sampler_PointClamp, _BotUV.xy + float2(0.4 + 0.2 * seed.x, 0.5) * _BotUV.zw, 0).rgb * _BotColor.rgb, 1.0);
                     delay = _Clock.y + seed.z * 0.08;
                 }
+                // 보석 나무에서는 보석 조각이 뜯겨 나온다
+                if (_TopGem[0].w > 0.0) texel.rgb = kind < 1.5 ? Gem(texel.rgb, floor(from) + 0.5, _TopGem).rgb : Gem(texel.rgb, floor(from) + 0.5, _BotGem).rgb;
                 float life = _Clock.z * (0.75 + 0.7 * seed.w);
                 float u = (_Clock.x - delay) / life;
                 if (u <= 0.0 || u >= 1.0 || texel.a < 0.5)
@@ -176,153 +206,68 @@ Shader "Custom/VFX/NGPlusBlackHoleTree"
                 }
 
                 float bow = (seed.y * 2.0 - 1.0) * 14.0;
-                float2 a = floor(CrumbPos(_Tree.xy + from, u, bow)) + 0.5;
-                float2 b = floor(CrumbPos(_Tree.xy + from, max(u - 0.022 / life, 0.0), bow)) + 0.5;
+                float2 a = floor(FallCrumb(_Hole.xy, _Tree.xy + from, u, bow)) + 0.5;
+                float2 b = floor(FallCrumb(_Hole.xy, _Tree.xy + from, max(u - 0.022 / life, 0.0), bow)) + 0.5;
                 float2 lo = min(a, b) - 1.5;
                 float2 hi = max(a, b) + 1.5;
                 float2 p = lerp(lo, hi, corner * 0.5 + 0.5);
                 float hot = smoothstep(0.8, 1.0, u);
-                o.color = float4(lerp(texel.rgb, float3(1.2, 1.2, 1.2), hot), 1.0);
+                o.color = float4(lerp(texel.rgb, _ColHot.rgb * 1.2, hot), 1.0);
                 o.seg = float4(a, b);
                 o.world = p / PPU;
                 o.positionHCS = TransformWorldToHClip(float3(o.world, 0.0));
                 return o;
             }
 
-            float4 ReadTree(float2 q)
+            float4 frag(Varyings i) : SV_Target
             {
-                q = floor(q) + 0.5;
-                float4 crown = ReadSprite(TEXTURE2D_ARGS(_TopTex, sampler_PointClamp), q, _TopRect, _TopUV);
-                if (crown.a >= 0.5) return float4(crown.rgb * _TopColor.rgb, crown.a);
-                float4 trunk = ReadSprite(TEXTURE2D_ARGS(_BotTex, sampler_PointClamp), q, _BotRect, _BotUV);
-                return float4(trunk.rgb * _BotColor.rgb, trunk.a);
-            }
+                float2 px = floor(i.world * PPU + PIXEL_BIAS) + 0.5;
+                float2 d = px - _Hole.xy;
+                float r = length(d);
+                if (r < _Hole.z * 0.96) discard;
 
-            // 빛나는 무늬까지 얹은 나무 색
-            float4 ReadTreeLit(float2 q)
-            {
-                float4 c = ReadTree(q);
-                if (c.a < 0.5) return c;
+                if (i.color.a > 0.5)
+                {
+                    if (NGPlusLinePx(px, i.seg.xy, i.seg.zw, 0.5) < 0.0) discard;
+                    return float4(i.color.rgb, 1.0);
+                }
 
+                // 이 픽셀이 떨어지기 전 자리
+                float fallen;
+                float2 q = FallSource(_Hole.xy, d, _Fall.x, _Fall.w, fallen) - _Tree.xy;
+
+                // 버티는 동안 블랙홀 쪽으로 휘는 나무(뿌리는 제자리)
+                float up = saturate(q.y / TREE_HEIGHT);
+                q.x -= _Fall.y * up * up;
                 q = floor(q) + 0.5;
+
+                float4 c = ReadSprite(TEXTURE2D_ARGS(_TopTex, sampler_PointClamp), q, _TopRect, _TopUV) * float4(_TopColor.rgb, 1.0);
+                bool bTop = c.a >= 0.5;
+                if (false == bTop) c = ReadSprite(TEXTURE2D_ARGS(_BotTex, sampler_PointClamp), q, _BotRect, _BotUV) * float4(_BotColor.rgb, 1.0);
+                if (c.a < 0.5) discard;
+
                 float4 pattern = ReadSprite(TEXTURE2D_ARGS(_TopGlowTex, sampler_PointClamp), q, _TopGlowRect, _TopGlowUV);
                 if (pattern.a < 0.5) pattern = ReadSprite(TEXTURE2D_ARGS(_BotGlowTex, sampler_PointClamp), q, _BotGlowRect, _BotGlowUV);
                 if (pattern.a >= 0.5) c.rgb = pattern.rgb * 1.2;
-                return c;
-            }
 
-            // 낙하 법칙을 거꾸로 풀어, 블랙홀 기준 화면 자리에 보이는 점이 처음에 나무의 어디였는지 구한다.
-            float2 SourcePoint(float2 offset)
-            {
-                float radius = max(length(offset), 0.001);
-                float r0 = pow(abs(pow(abs(radius), FALL_POWER) + _Fall.x), 1.0 / FALL_POWER);
-                float fallen = 1.0 - radius / r0;
-                float turn = _Fall.w > 0.5 ? 0.5 : -0.5;
-                float sn, cs;
-                sincos(-turn * fallen * fallen, sn, cs);
-                float2 d0 = float2(offset.x * cs - offset.y * sn, offset.x * sn + offset.y * cs) * (r0 / radius);
-                float2 q = _Hole.xy + d0 - _Tree.xy;
-
-                float up = saturate(q.y / TREE_HEIGHT);
-                q.x -= _Fall.y * up * up;
-                return q;
-            }
-
-            // 블랙홀 빛에 물드는 색
-            float3 Tint(float3 color, float amount, float power)
-            {
-                float value = dot(color, float3(0.3, 0.5, 0.2));
-                float emission = lerp(0.36, 0.94, saturate(value * 1.25)) * (1.0 + power * power * 0.82);
-                return lerp(color, float3(emission, emission, emission), amount);
-            }
-
-            float HaloCoverage(float2 q, float2 x, float2 y, float radius)
-            {
-                float a = max(ReadTree(q + x * radius).a, ReadTree(q - x * radius).a);
-                float b = max(ReadTree(q + y * radius).a, ReadTree(q - y * radius).a);
-                return max(a, b);
-            }
-
-            float ContactFade(float2 delta, float radius)
-            {
-                if (_Clock.x < _Clock.y || _MaskColor < 0.5)
-                    return step(_Hole.z * 0.96, radius);
-                if (_Hole.w <= 0.5) return 1.0;
-
-                float2 parallel = dot(delta, _Squash.xy) * _Squash.xy;
-                float2 local = parallel / (1.0 + _Squash.z) + (delta - parallel) * (1.0 + _Squash.z);
-                float edge = length(local) - _Hole.w;
-                // 테두리를 지난 나무도 본체 앞에 보이고, 더 안으로 들어간 끝만 흐려진다.
-                float depth = clamp(_Hole.w * 0.62, 2.0, 12.0);
-                float ripple = sin(dot(local, float2(0.32, 0.43)) + _Fall.w * TWO_PI) * 0.85;
-                return smoothstep(-depth, -depth * 0.22, edge + ripple);
-            }
-
-            float4 frag(Varyings i) : SV_Target
-            {
-                float2 rawPx = i.world * PPU;
-                float2 px = floor(rawPx + PIXEL_BIAS) + 0.5;
-                float2 d = px - _Hole.xy;
-                float r = length(d);
-                if (i.color.a > 0.5)
+                bool bGem = _TopGem[0].w > 0.0;
+                float alpha = 1.0;
+                [branch]
+                if (bGem)
                 {
-                    float contact = ContactFade(d, r);
-                    clip(contact - 0.001);
-                    if (NGPlusLinePx(px, i.seg.xy, i.seg.zw, 0.5) < 0.0) discard;
-                    return float4(i.color.rgb * contact, contact);
+                    c = bTop ? Gem(c.rgb, q, _TopGem) : Gem(c.rgb, q, _BotGem);
+                    // 늘어나면 뒤가 비치지 않게 꽉 찬다
+                    alpha = lerp(c.a, 1.0, saturate(fallen * 4.0));
                 }
 
-                // 미분은 픽셀 정렬 전 좌표에서 구해, 나무가 늘어난 모습의 주변을 짧게 샘플링한다.
-                float2 sampleDirection = rawPx - _Hole.xy;
-                float sampleRadius = max(length(sampleDirection), 0.001);
-                float fallen = 1.0 - sampleRadius / pow(abs(pow(abs(sampleRadius), FALL_POWER) + _Fall.x), 1.0 / FALL_POWER);
-                float2 q = SourcePoint(sampleDirection);
-                float2 x = ddx(q) / max(length(ddx(rawPx)), 0.001);
-                float2 y = ddy(q) / max(length(ddy(rawPx)), 0.001);
-                float contactFade = ContactFade(d, r);
-                clip(contactFade - 0.001);
-
-                // 실제 수관과 밑동은 원래의 픽셀 중심에서 읽는다.
-                q += x * (px.x - rawPx.x) + y * (px.y - rawPx.y) * sign(ddy(rawPx.y));
-                float4 c = ReadTreeLit(q);
-                float glow = smoothstep(0.18, 0.96, fallen);
-
-                // 빨려 든 픽셀은 빨강·초록·파랑을 안팎으로 벌려 읽는다(최대 3.2칸)
-                if (fallen > 0.12 && _MaskColor > 0.5)
-                {
-                    float spread = 3.2 * fallen / max(r, 1.0);
-                    float4 outer = ReadTreeLit(SourcePoint(d * (1.0 + spread)));
-                    float4 inner = ReadTreeLit(SourcePoint(d * (1.0 - spread)));
-                    bool bOuter = outer.a >= 0.5;
-                    bool bMiddle = c.a >= 0.5;
-                    bool bInner = inner.a >= 0.5;
-                    if (bOuter || bMiddle || bInner)
-                    {
-                        float weight = smoothstep(0.08, 0.94, fallen);
-                        float side = weight * 0.72;
-                        float3 split = float3(
-                            bOuter ? Tint(outer.rgb, side, weight).r : 0.0,
-                            bMiddle ? Tint(c.rgb, side, weight).g : 0.0,
-                            bInner ? Tint(inner.rgb, side, weight).b : 0.0);
-                        split *= 1.0 + _Fall.z * 0.13;
-                        return float4(split * contactFade, contactFade);
-                    }
-                }
-
-                if (c.a < 0.5)
-                {
-                    if (_MaskColor < 0.5 || glow < 0.06) discard;
-                    float nearHalo = HaloCoverage(q, x, y, 1.65);
-                    float farHalo = HaloCoverage(q, (x + y) * 0.7071, (x - y) * 0.7071, 3.5);
-                    float alpha = contactFade * glow * glow * max(nearHalo * 0.48, farHalo * 0.24);
-                    clip(alpha - 0.035);
-                    return float4(float3(1.2, 1.2, 1.2) * alpha, alpha);
-                }
-
-                // 빨려 들며 블랙홀 빛에 물든다
-                float3 color = Tint(c.rgb, smoothstep(0.08, 0.94, glow), glow);
-                color *= 1.0 + _Fall.z * 0.13;
-                return float4(color * contactFade, contactFade);
+                float3 color = c.rgb;
+                // 빨려 들며 블랙홀 빛에 물든다. 보석은 제 색을 끝까지 지킨다.
+                float glow = smoothstep(0.35, 0.95, fallen) * (bGem ? 0.3 : 1.0);
+                float value = dot(c.rgb, float3(0.3, 0.5, 0.2));
+                float3 lit = lerp(_ColBase.rgb, _ColHot.rgb, saturate(value * 1.8)) * (1.0 + glow * 0.5);
+                color = lerp(color, lit, glow);
+                color = lerp(color, _ColHot.rgb * 1.5, _Fall.z);
+                return float4(color, lerp(alpha, 1.0, _Fall.z));
             }
             ENDHLSL
         }

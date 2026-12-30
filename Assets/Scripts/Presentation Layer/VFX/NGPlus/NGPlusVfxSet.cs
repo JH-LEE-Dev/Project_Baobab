@@ -57,6 +57,8 @@ public class NGPlusVfxSet : ScriptableObject
     [Header("블랙홀 (본체·일렁임 / 빨려 드는 나무 / 별가루·빛 꼬리 / 바닥 웅덩이 / 앞에 선 것의 윤곽)")]
     public Material blackHoleMaterial;
     public Material blackHoleTreeMaterial;
+    // 빨려 드는 나무의 체력바. 없으면 체력바는 빨려 들지 않고 그냥 사라진다.
+    public Material blackHoleBarMaterial;
     public Material blackHoleDustMaterial;
     public Material blackHolePoolMaterial;
     // 블랙홀 앞에 선 나무·캐릭터의 윤곽을 찍는 재질(색은 그리지 않는다). 없으면 앞에 선 것도 블랙홀에 가려진다.

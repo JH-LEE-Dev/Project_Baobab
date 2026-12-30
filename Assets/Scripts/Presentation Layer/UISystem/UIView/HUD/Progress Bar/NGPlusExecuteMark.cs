@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using PresentationLayer.DOTweenAnimationSystem;
+using PresentationLayer.VFX;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -21,6 +23,10 @@ public sealed class NGPlusExecuteMark : MonoBehaviour
     private HUD_ShieldHPBar bar;
     private Slider slider;
     private Shape shape;
+    // 체력바를 이루는 그림(화면에 겹친 순서)과 각 그림에 걸린 투명도 묶음. 처음 모습을 베낄 때 한 번 모은다.
+    private Image[] images;
+    private CanvasGroup[][] groups;
+    private static readonly Vector3[] corners = new Vector3[4];
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -84,16 +90,69 @@ public sealed class NGPlusExecuteMark : MonoBehaviour
         if (null != view) view.TreeShieldRecovering(_tree);
     }
 
-    /// <summary>나무의 체력바를 바로 숨긴다(빨려 드는 순간).</summary>
-    public static void HideBar(ITreeObj _tree)
+    /// <summary>
+    /// 나무의 체력바를 치운다(빨려 드는 순간). 떠 있던 모습을 _picture에 베꼈으면 바로 없애고 true를 돌려준다(부른 쪽이 그 그림을 이어 그린다).
+    /// 베끼지 않으면(_picture가 null이거나 이미 사라지는 중) 예전처럼 서서히 사라진다.
+    /// </summary>
+    /// <param name="_gemStage">나무가 삼켜지며 변한 보석 단계. 체력바 색도 이 단계로 맞춘다.</param>
+    public static bool HideBar(ITreeObj _tree, int _gemStage, NGPlusBarPicture _picture)
     {
         for (int i = 0; i < marks.Count; i++)
         {
             if (null == marks[i] || false == ReferenceEquals(marks[i].bar.Owner, _tree) || false == marks[i].gameObject.activeSelf) continue;
 
-            marks[i].bar.OnHide(0f);
-            return;
+            HUD_ShieldHPBar bar = marks[i].bar;
+            bool bTaken = null != _picture && false == bar.IsHiding && true == marks[i].Take(_gemStage, _picture);
+            bar.OnHide(0f);
+            // 사라지는 모션을 끝으로 넘긴다. 끝나면 본편이 체력바를 풀로 돌려준다.
+            if (true == bTaken && true == marks[i].TryGetMotion(out ObjectMotionPlayer motion)) motion.Skip("Show", true);
+            return bTaken;
         }
+        return false;
+    }
+
+    private bool TryGetMotion(out ObjectMotionPlayer _motion)
+    {
+        _motion = GetComponentInChildren<ObjectMotionPlayer>(true);
+        return null != _motion;
+    }
+
+    // 지금 보이는 체력바를 그대로 베낀다
+    private bool Take(int _gemStage, NGPlusBarPicture _picture)
+    {
+        Slider value = bar.Slider;
+        if (null == value || null == value.fillRect) return false;
+
+        if (null == images)
+        {
+            images = GetComponentsInChildren<Image>(true);
+            groups = new CanvasGroup[images.Length][];
+            for (int i = 0; i < images.Length; i++) groups[i] = images[i].GetComponentsInParent<CanvasGroup>(true);
+        }
+        if (images.Length > NGPlusBarPicture.LayerCount) return false;
+
+        bar.SetGradeByGemStage(_gemStage);
+        for (int i = 0; i < NGPlusBarPicture.LayerCount; i++)
+        {
+            Image image = i < images.Length ? images[i] : null;
+            bool bShown = null != image && true == image.enabled && true == image.gameObject.activeInHierarchy;
+            _picture.sprites[i] = bShown ? image.sprite : null;
+            if (false == bShown) continue;
+
+            Color tint = image.color;
+            for (int g = 0; g < groups[i].Length; g++) tint.a *= groups[i][g].alpha;
+            _picture.tints[i] = tint;
+            image.rectTransform.GetWorldCorners(corners);
+            _picture.centers[i] = (corners[0] + corners[2]) * 0.5f;
+            _picture.sizes[i] = corners[2] - corners[0];
+            bool bFilled = Image.Type.Filled == image.type;
+            _picture.fills[i] = new Vector4(bFilled ? image.fillAmount : 1f, image.rectTransform == value.fillRect ? 1f : 0f, 0f, 0f);
+        }
+        _picture.center = transform.position;
+        _picture.value = value.normalizedValue;
+        _picture.limit = ratio > 0f && true == owners.Contains(bar.Owner) ? ratio : 0f;
+        _picture.markColor = Shape.AreaColor;
+        return true;
     }
 
     private static void SetAllEnabled(bool _bEnabled)
@@ -141,7 +200,7 @@ public sealed class NGPlusExecuteMark : MonoBehaviour
     /// <summary>체력바 채움 그림(HpBar_Fill)의 칠해진 칸과 같은 모양. 테두리 한 칸을 비우고, 맨 윗줄과 맨 아랫줄은 양 끝을 한 칸씩 더 비운다.</summary>
     private sealed class Shape : MaskableGraphic
     {
-        private static readonly Color AreaColor = new Color(0.86f, 0.76f, 1f, 1f);
+        public static readonly Color AreaColor = new Color(0.86f, 0.76f, 1f, 1f);
         private static readonly Color LineColor = Color.white;
 
         private float shownLimit = -1f;
