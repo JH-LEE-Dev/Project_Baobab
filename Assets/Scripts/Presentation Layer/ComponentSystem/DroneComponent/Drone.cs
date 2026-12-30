@@ -167,6 +167,7 @@ public class Drone : MonoBehaviour
     private float followSpeedVelocity; // Mathf.SmoothDamp가 내부적으로 쓰는 속도 상태(가감속 곡선을 자연스럽게 만든다)
     private Vector3 lastFollowTargetPos; // 직전 프레임의 followTarget 위치. 한 프레임 이동량으로 순간이동을 감지하는 데 쓴다
     private NGPlusDroneTeleportFollow ngPlusTeleportFollow; // 새 게임+ 텔레포트 뒤 있던 자리에서 날아와 따라붙기(일반 모드는 부르지 않는다)
+    private NGPlusDroneShotCooldown ngPlusShotCooldown; // 새 게임+ 드론이 새 나무를 물어도 직전 발사의 남은 공격 간격을 지키게 하기(일반 모드는 부르지 않는다)
     private bool bSnapToSlotPending; // 다음 UpdateFollowMovement에서 슬롯 위치로 즉시 스냅해야 하는지(소환 직후/순간이동 직후)
     private float bobPhase; // 드론마다 다른 위상에서 시작해 여러 대가 똑같이 맞춰서 둥둥 뜨지 않게 한다
 
@@ -277,6 +278,7 @@ public class Drone : MonoBehaviour
         followSpeedVelocity = 0f;
         lastFollowTargetPos = _followTarget != null ? _followTarget.position : _position;
         if (NewGamePlusMode.IsActive) ngPlusTeleportFollow.Reset(transform, _followTarget);
+        if (NewGamePlusMode.IsActive) ngPlusShotCooldown.Reset();
         // 소환 시점의 캐릭터 위치는 아직 던전 시작 위치가 아닐 수 있다(SetWhereIsCharacter → SpawnDrones가
         // DungeonStartSignal → SetCharacterPos보다 먼저 실행된다). Character가 SetFollowOffset으로 슬롯을
         // 배정한 뒤 첫 Update에서 슬롯 위치에 바로 놓이도록 스냅을 예약해, 엉뚱한 좌표에서 쫓아오지 않게 한다.
@@ -554,6 +556,7 @@ public class Drone : MonoBehaviour
         float delay = Mathf.Max(firstShotDelay, 0f)
                     + Mathf.Max(attackPhaseOffset, 0f)
                     + Random.Range(0f, Mathf.Max(attackStaggerJitter, 0f));
+        if (NewGamePlusMode.IsActive) return ngPlusShotCooldown.LimitFirstShotTick(Mathf.Max(damageInterval - delay, 0f)); // 새 게임+는 남은 공격 간격을 지킨다
         return Mathf.Max(damageInterval - delay, 0f);
     }
 
@@ -717,6 +720,7 @@ public class Drone : MonoBehaviour
         UpdateSpawnScale(Time.deltaTime);
         UpdateTargetRangeCheck();
         bool bNGPlus = NewGamePlusMode.IsActive;
+        if (bNGPlus) ngPlusShotCooldown.Tick(Time.deltaTime);
         if (bNGPlus) ngPlusTeleportFollow.BeforeFollow(transform, followTarget.position, ref lastFollowTargetPos, bSnapToSlotPending, teleportSnapDistance);
         UpdateFollowMovement(Time.deltaTime);
         if (bNGPlus) ngPlusTeleportFollow.AfterFollow(transform, varFollowMul, Time.deltaTime, faceMoveSpeedThreshold, ref lastMoveDir, ref characterAimDir);
@@ -1181,6 +1185,8 @@ public class Drone : MonoBehaviour
 
         // 치명타는 이 발사에 대해 한 번만 굴린다. 이어지는 연쇄도 이 결과를 쓴다.
         bLastShotCritical = bCriticalEnabled && UnityEngine.Random.value < criticalChance;
+
+        if (NewGamePlusMode.IsActive) ngPlusShotCooldown.OnFired(swingTimer);
 
         // 새 게임+ 벌목 로봇+: 관통 투사체로 넘긴다(일반 드론은 bPierceMode가 늘 false라 아래 원래 처리 그대로).
         if (bPierceMode)
