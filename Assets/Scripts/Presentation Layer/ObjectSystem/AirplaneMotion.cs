@@ -33,6 +33,8 @@ public sealed class AirplaneMotion : MonoBehaviour
     private const double StopFadeDuration = 1.3;
     // 끈 뒤 가장 오래 남는 입자(배기 연기, 최대 1.9초)가 사라지는 시간
     private const double StopTailDuration = 2.0;
+    // 이미 돌던 상태로 켤 때의 시동 시각. 콜록·펑의 연기와 기수 쏠림이 모두 끝난 뒤다.
+    private const double RunningStartTime = 8.0;
     private const float PixelsPerUnit = 32.0f;
     // 몸체 회전·크기의 중심(그림 75, 88)과 바퀴를 누르는 기준(그림 75, 93)
     private static readonly Vector3 bodyPivot = new Vector3(3f / PixelsPerUnit, -4f / PixelsPerUnit, 0f);
@@ -110,6 +112,28 @@ public sealed class AirplaneMotion : MonoBehaviour
             airplaneFx.BeginEngine();
 
         Refresh();
+    }
+
+    /// <summary>
+    /// 시동 과정 없이 이미 돌던 상태(잔떨림·바닥 먼지만)로 시작한다. AirplaneEngine이 부른다.
+    /// </summary>
+    public void OnEngineAlreadyRunning()
+    {
+        OnEngineStarted();
+        if (false == isEnginePlaying)
+            return;
+
+        engineTime = RunningStartTime;
+        Refresh();
+    }
+
+    /// <summary>
+    /// 프로펠러 바람에 이는 바닥 먼지를 그만 낸다(이미 난 먼지는 제 시간에 사라진다). 땅에서 떨어질 때 부른다.
+    /// </summary>
+    public void StopWash()
+    {
+        if (true == isEnginePlaying && null != airplaneFx)
+            airplaneFx.StopWash(engineTime);
     }
 
     /// <summary>

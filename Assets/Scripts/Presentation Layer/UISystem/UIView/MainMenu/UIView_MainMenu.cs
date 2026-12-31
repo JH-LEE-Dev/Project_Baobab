@@ -575,6 +575,7 @@ public class UIView_MainMenu : UIView
         currentEnterCompleteAction = _onComplete;
         rootRectTransform.DOKill();
 
+        if (NewGamePlusMode.IsActive) NGPlusMainMenuDescent.Apply(rootRectTransform, restAnchoredPosition, exitMoveDistance);
         rootRectTransform.DOAnchorPos(restAnchoredPosition, exitMoveDuration)
             .SetEase(exitMoveEase)
             .OnComplete(onEnterAnimationCompleteCallback);

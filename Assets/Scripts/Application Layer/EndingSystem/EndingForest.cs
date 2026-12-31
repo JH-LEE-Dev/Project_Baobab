@@ -29,7 +29,7 @@ using PresentationLayer.VFX;
 /// 오브젝트 위치는 본편과 같이 셀 중심에서 반 칸 위(TileMapGenerator.worldPosMap), 정렬은 -y × 100이다.
 /// 같은 셀은 언제 만들어도 같은 모습이 되도록 셀 좌표 해시로 무작위를 정한다(바위·나비 종류는 본편 생성기가 고른다).
 /// </summary>
-public class EndingForest : MonoBehaviour
+public partial class EndingForest : MonoBehaviour
 {
     [SerializeField] private Grid grid;
     [SerializeField] private Tilemap groundTilemap;

@@ -32,7 +32,7 @@ using UnityEngine.Rendering;
 /// 차·숲·카메라 타깃의 움직임은 모두 Update에서 정한다. CinemachineBrain이 LateUpdate에서 타깃을 따라가므로
 /// 같은 프레임 안에서 차와 카메라 타깃이 어긋나지 않는다.
 /// </summary>
-public class EndingDirector : MonoBehaviour
+public partial class EndingDirector : MonoBehaviour
 {
     [Header("참조")]
     [SerializeField] private EndingForest forest;
@@ -118,6 +118,7 @@ public class EndingDirector : MonoBehaviour
 
     private void Start()
     {
+        if (NewGamePlusMode.IsActive) PrepareNGPlus(); // [새 게임+ 전용] 감사 티켓 엔딩이면 차 대신 프로펠러기(EndingDirector.NGPlus.cs)
         if (null == virtualCamera) virtualCamera = FindAnyObjectByType<CinemachineCamera>();
         if (null == worldCamera) worldCamera = Camera.main;
         cameraTarget = new GameObject("EndingCameraTarget").transform;
@@ -163,6 +164,7 @@ public class EndingDirector : MonoBehaviour
         }
         UpdateCarAndCamera(0f, true);
 
+        if (NewGamePlusMode.IsActive && TryRunNGPlus()) return;
         StartCoroutine(Run());
     }
 

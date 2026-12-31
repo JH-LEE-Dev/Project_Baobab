@@ -100,4 +100,7 @@ public class NGPlusVfxSet : ScriptableObject
     // 전리품 상세보기 창(HUD_LootReveal)의 큰 비석과 떠 있는 돌파편. 돌파편 순서는 본편 시트(RockParticle)와 같다. 없으면 본편 그림 그대로 둔다.
     public Sprite lootDetailPillarSprite;
     public Sprite[] lootDetailRockSprites;
+
+    [Header("새 게임+ 엔딩 (감사 티켓 / 프로펠러기 / 오솔길 / 하늘). 없으면 감사 티켓이 있어도 본편 오프로드 그대로다.")]
+    public NGPlusEndingSet endingSet;
 }

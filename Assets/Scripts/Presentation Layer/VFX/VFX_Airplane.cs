@@ -166,6 +166,7 @@ namespace PresentationLayer.VFX
         private int frontVertexCount = -1;
         private ulong backHash;
         private ulong frontHash;
+        private double washStopTime = double.PositiveInfinity;
 
         /// <summary>
         /// 탑승 연출을 새로 시작한다. 첫 재생은 시안과 같은 씨앗이고 그다음부터 씨앗이 바뀐다.
@@ -184,7 +185,16 @@ namespace PresentationLayer.VFX
         {
             engineSeed = unchecked(enginePlayCount * SeedStride);
             enginePlayCount++;
+            washStopTime = double.PositiveInfinity;
             RestartClock();
+        }
+
+        /// <summary>
+        /// 이 시각(시동 시작 기준) 뒤에는 바닥 먼지를 새로 내지 않는다. 다음 시동에서 풀린다.
+        /// </summary>
+        public void StopWash(double _engineTime)
+        {
+            washStopTime = Math.Min(washStopTime, _engineTime);
         }
 
         /// <summary>
@@ -211,6 +221,8 @@ namespace PresentationLayer.VFX
 
             double limit = 0.0 <= _engineStopTime ? _engineStopTime : double.PositiveInfinity;
 
+            double washLimit = Math.Min(limit, washStopTime);
+
             backBuffer.Clear();
             frontBuffer.Clear();
 
@@ -219,7 +231,7 @@ namespace PresentationLayer.VFX
                 DrawBoardingDust(backBuffer, _boardTime, false);
 
             if (0.0 <= _engineTime)
-                DrawWashDust(backBuffer, _engineTime, limit, false);
+                DrawWashDust(backBuffer, _engineTime, washLimit, false);
 
             // 앞: 앞바퀴 먼지 -> 바닥 먼지 -> 배기 연기와 펑 -> 불꽃
             if (0.0 <= _boardTime)
@@ -227,7 +239,7 @@ namespace PresentationLayer.VFX
 
             if (0.0 <= _engineTime)
             {
-                DrawWashDust(frontBuffer, _engineTime, limit, true);
+                DrawWashDust(frontBuffer, _engineTime, washLimit, true);
                 AddCoughs(_engineTime, limit);
                 AddBang(_engineTime, limit);
                 DrawCloud(frontBuffer);

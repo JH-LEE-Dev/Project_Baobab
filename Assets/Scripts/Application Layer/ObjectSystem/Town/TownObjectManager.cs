@@ -132,6 +132,7 @@ public class TownObjectManager : MonoBehaviour, ITownObjSystemCH
         bTentUIOpen = false;
         bPicnicBasketRevealPending = false;
         offroadVehicle.SetPicnicBasket(bHasPicnicBasket);
+        if (NewGamePlusMode.IsActive) NGPlusTownAirplane.Of(this).TownReady();
         
         if (treeRoot == null)
         {
@@ -452,6 +453,12 @@ public class TownObjectManager : MonoBehaviour, ITownObjSystemCH
             offroadVehicle.SetCanTravel(bCanTravel);
     }
 
+    /// <summary>[새 게임+ 전용] 감사 티켓(엔딩 특성). 오프로드가 프로펠러기로 바뀐다.</summary>
+    public void SetAppreciationTicket(bool _bTicket)
+    {
+        if (NewGamePlusMode.IsActive) NGPlusTownAirplane.Of(this).SetTicket(_bTicket);
+    }
+
     public void SetPicnicBasket(bool _bPicnicBasket)
     {
         bool bNewlyAcquired = _bPicnicBasket && false == bHasPicnicBasket;
@@ -473,6 +480,7 @@ public class TownObjectManager : MonoBehaviour, ITownObjSystemCH
     public void SetTentUIOpen(bool _bOpen)
     {
         bTentUIOpen = _bOpen;
+        if (NewGamePlusMode.IsActive) NGPlusTownAirplane.Of(this).SetTentUIOpen(_bOpen);
         if (true == _bOpen || false == bPicnicBasketRevealPending) return;
 
         bPicnicBasketRevealPending = false;

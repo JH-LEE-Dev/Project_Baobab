@@ -688,11 +688,15 @@ public class TownSystem : MonoBehaviour
     public void SetEndingSeen(bool _bEndingSeen)
     {
         bEndingSeen = _bEndingSeen;
+        if (NewGamePlusMode.IsActive) NGPlusTownAirplane.Of(townObjectManager).SetEndingSeen(_bEndingSeen);
     }
 
     // 엔딩은 정식판 본편에서만, 소풍 바구니(엔딩 특성)를 가진 채 아직 엔딩을 보지 않았을 때 시작된다.
     private bool CanStartEnding()
     {
+        // [새 게임+ 전용] 감사 티켓으로 바뀐 프로펠러기에 타면 새 게임+ 엔딩이 시작된다(나머지 조건은 본편과 같다).
+        if (NewGamePlusMode.IsActive && NGPlusTownAirplane.CanStartEnding(townObjectManager, bEndingDeparture || bTutorialAxeUpgradePending || false == bCurrentlyTownScene)) return true;
+
         return true == BuildInfo.IsFullRelease
             && false == bEndingSeen
             && false == bEndingDeparture

@@ -1031,6 +1031,7 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         _drop.Add(SoundID.BlackHoleStart); _drop.Add(SoundID.BlackHoleLoop); _drop.Add(SoundID.BlackHoleInhale); _drop.Add(SoundID.BlackHoleEnd);
         _drop.Add(SoundID.LumiHit); _drop.Add(SoundID.LumiShot); _drop.Add(SoundID.ShockWaveSmallExplosion00); _drop.Add(SoundID.ShockWaveSmallExplosion01);
         _drop.Add(SoundID.FireWoosh); _drop.Add(SoundID.FireWoosh2); _drop.Add(SoundID.FireSteam); _drop.Add(SoundID.FireImpact); _drop.Add(SoundID.FireImpact2);
+        _drop.Add(SoundID.AirplaneStartup); _drop.Add(SoundID.AirplanePropellerLoop);
 
         if (0 == _drop.Count) return 0;
 

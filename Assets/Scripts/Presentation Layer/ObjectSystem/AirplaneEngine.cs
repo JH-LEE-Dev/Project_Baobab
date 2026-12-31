@@ -14,6 +14,7 @@ public sealed class AirplaneEngine : MonoBehaviour
     }
 
     private static readonly int runningHash = Animator.StringToHash("bRunning");
+    private static readonly int fastStateHash = Animator.StringToHash("Fast");
 
     //외부 의존성
     [SerializeField] private Animator propellerAnimator;
@@ -41,6 +42,7 @@ public sealed class AirplaneEngine : MonoBehaviour
     private bool isLoopStarted;
     private bool isLoopRampDone;
     private Vector3 lastSoundPosition;
+    private float volumeScale = 1f;
 
     public bool IsRunning => EngineState.Running == state;
 
@@ -61,10 +63,51 @@ public sealed class AirplaneEngine : MonoBehaviour
         isLoopStarted = false;
         isLoopRampDone = false;
         lastSoundPosition = transform.position;
-        startupHandle = Sound.PlayTracked(SoundID.AirplaneStartup, lastSoundPosition);
+        startupHandle = Sound.PlayTracked(SoundID.AirplaneStartup, lastSoundPosition, volumeScale);
 
         if (null != motion)
             motion.OnEngineStarted();
+    }
+
+    /// <summary>
+    /// 이미 시동이 걸려 돌던 상태로 바로 켠다(시동음·콜록거림·펑 없음). 엔딩 씬처럼 날아온 비행기가 나타날 때 쓴다.
+    /// </summary>
+    public void StartEngineRunning()
+    {
+        if (EngineState.Running == state || false == isActiveAndEnabled)
+            return;
+
+        if (EngineState.Stopping == state)
+            StopSounds();
+
+        state = EngineState.Running;
+        elapsedTime = loopStartDelay + Mathf.Max(loopFadeInDuration, loopPitchRampDuration);
+        loopVolume = 1f;
+        loopPitch = 1f;
+        isLoopStarted = true;
+        isLoopRampDone = true;
+        lastSoundPosition = transform.position;
+        loopHandle = Sound.PlayTracked(SoundID.AirplanePropellerLoop, lastSoundPosition, volumeScale, true, 1f);
+
+        SetPropellerSpin(true);
+        if (null != propellerAnimator && true == propellerAnimator.isActiveAndEnabled)
+            propellerAnimator.Play(fastStateHash);
+
+        if (null != motion)
+            motion.OnEngineAlreadyRunning();
+    }
+
+    /// <summary>
+    /// 시동음·반복음에 곱하는 음량(기본 1). 재생 중이면 바로 반영한다.
+    /// </summary>
+    public void SetVolumeScale(float _volumeScale)
+    {
+        volumeScale = Mathf.Max(0f, _volumeScale);
+        if (EngineState.Running != state)
+            return;
+
+        Sound.SetTrackedVolume(startupHandle, volumeScale);
+        Sound.SetTrackedVolume(loopHandle, loopVolume * volumeScale);
     }
 
     public void StopEngine()
@@ -105,7 +148,7 @@ public sealed class AirplaneEngine : MonoBehaviour
 
         loopVolume = volumeRatio;
         loopPitch = Mathf.Lerp(loopStartPitch, 1f, pitchRatio);
-        Sound.SetTrackedVolume(loopHandle, loopVolume);
+        Sound.SetTrackedVolume(loopHandle, loopVolume * volumeScale);
         Sound.SetTrackedPitch(loopHandle, loopPitch);
 
         isLoopRampDone = 1f <= volumeRatio && 1f <= pitchRatio;
@@ -121,8 +164,8 @@ public sealed class AirplaneEngine : MonoBehaviour
             return;
         }
 
-        Sound.SetTrackedVolume(startupHandle, 1f - ratio);
-        Sound.SetTrackedVolume(loopHandle, Mathf.Lerp(stopStartVolume, 0f, ratio));
+        Sound.SetTrackedVolume(startupHandle, (1f - ratio) * volumeScale);
+        Sound.SetTrackedVolume(loopHandle, Mathf.Lerp(stopStartVolume, 0f, ratio) * volumeScale);
         Sound.SetTrackedPitch(loopHandle, Mathf.Lerp(stopStartPitch, stopPitch, ratio));
     }
 

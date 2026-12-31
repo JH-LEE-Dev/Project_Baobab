@@ -5,7 +5,7 @@ using UnityEngine;
 /// 새 게임+ 전용 특성 명령을 본편 프리팹(GameInstaller의 SkillDispatcher.skillCommands) 없이 등록한다.
 /// SkillDispatcher.Initialize가 새 게임+일 때만 부른다(모드는 GameInstaller가 만들어지기 전에 메인 메뉴에서 정해진다).
 /// 명령은 에셋이 아니라 실행 중에 만든 인스턴스다. 정적 변수에 들고 있지 않고 SkillDispatcher의 사전만 참조하므로,
-/// GameInstaller가 사라지면(메인 메뉴로 나가면) 다음 씬 정리 때 함께 정리된다(GameInstaller마다 3개).
+/// GameInstaller가 사라지면(메인 메뉴로 나가면) 다음 씬 정리 때 함께 정리된다(GameInstaller마다 4개).
 /// </summary>
 public static class NGPlusSkillCommands
 {
@@ -14,6 +14,7 @@ public static class NGPlusSkillCommands
         SkillCommandType.BoomerangPlusOrbitDuration,
         SkillCommandType.BoomerangPlusOrbitSpeed,
         SkillCommandType.BoomerangPlusPermanentOrbit,
+        SkillCommandType.AppreciationTicket,
     };
 
     public static void Register(Dictionary<SkillCommandType, SkillCommand> _skillDic, Dictionary<SkillCommandType, float> _accumulatedAmounts)
@@ -47,6 +48,7 @@ public static class NGPlusSkillCommands
             case SkillCommandType.BoomerangPlusOrbitDuration: command = ScriptableObject.CreateInstance<SC_BoomerangPlusOrbitDuration>(); break;
             case SkillCommandType.BoomerangPlusOrbitSpeed: command = ScriptableObject.CreateInstance<SC_BoomerangPlusOrbitSpeed>(); break;
             case SkillCommandType.BoomerangPlusPermanentOrbit: command = ScriptableObject.CreateInstance<SC_BoomerangPlusPermanentOrbit>(); break;
+            case SkillCommandType.AppreciationTicket: command = ScriptableObject.CreateInstance<SC_AppreciationTicket>(); break;
             default: return null;
         }
 

@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-public class TownProductionManager : MonoBehaviour
+public partial class TownProductionManager : MonoBehaviour
 {
     public event Action OffroadDriveEndEvent;
     public event Action CharacterRideEndEvent;
@@ -205,6 +205,9 @@ public class TownProductionManager : MonoBehaviour
 
         if (endingDepartureCoroutine != null)
             StopCoroutine(endingDepartureCoroutine);
+
+        // [새 게임+ 전용] 감사 티켓이 있으면 프로펠러기로 떠난다(TownProductionManager.NGPlusEnding.cs).
+        if (NewGamePlusMode.IsActive && StartNGPlusEndingDeparture(_puppyManager)) return true;
 
         endingDepartureCoroutine = StartCoroutine(EndingDepartureRoutine(_puppyManager));
         return true;

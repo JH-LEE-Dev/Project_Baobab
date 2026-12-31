@@ -589,6 +589,7 @@ public enum SkillCommandType
     BoomerangPlusOrbitDuration, // 부메랑+ 지속 시간 증가 (새 게임+, 나타나서 사라지기까지 시간 N% 증가)
     BoomerangPlusOrbitSpeed, // 부메랑+ 회전 속도 증가 (새 게임+, 회전 속도 N% 증가)
     BoomerangPlusPermanentOrbit, // 부메랑+ 상시 회전 (새 게임+, 처음 한 번 나와 몸으로 들어가지 않고 계속 돈다)
+    AppreciationTicket, // 감사 티켓 (새 게임+ 엔딩 특성, 마을 오프로드가 프로펠러기로 바뀌고 타면 새 게임+ 엔딩이 시작된다)
 }
 
 public enum AbilityLevelUpRejectReason
