@@ -5,7 +5,7 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
     // - 섬광·불티: 불티는 맺히는 동안 바깥에서 한 점으로 모여든다. 섬광은 열릴 때 빛줄기가 찢겨 날아가는 모양이다.
     // - 빛 꼬리: 끝날 때 가는 빛 몇 가닥이 튀어 나가 휘며 떨어지고, 지나간 자리에 가루를 흘린다.
     // - 풀려난 별가루: 끝날 때 고운 알갱이가 한 점에서 부드럽게 퍼졌다가 흔들리며 내려앉는다. 빨려 들던 별가루와 같은 크기와 색이다.
-    // - 땅: 블랙홀 바로 아래의 그림자와, 번개가 꽂힌 자리에서 땅이 밝아지는 빛이다(곱하기 섞기를 쓰는 다른 재질로 그린다). 범위 전체를 어둡게 하지는 않는다.
+    // - 땅: 번개가 꽂힌 자리에서 땅이 밝아지는 빛이다(곱하기 섞기를 쓰는 다른 재질로 그린다). 블랙홀 아래의 그림자는 NGPlusBlackHoleShadow가 따로 그린다.
     // 조각의 움직임은 전부 정점 셰이더가 시간만으로 계산한다. CPU는 값 몇 개만 넘긴다.
     Properties
     {
@@ -14,8 +14,6 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
         _ColDeep ("Deep", Color) = (0.42, 0.22, 0.85, 1)
         _ColBase ("Base", Color) = (0.74, 0.5, 1, 1)
         _ColHot ("Hot", Color) = (0.97, 0.9, 1, 1)
-        // 블랙홀 바로 아래 땅에 지는 그림자(곱하는 색)
-        _ColShade ("Shade (곱하는 색)", Color) = (0.42, 0.38, 0.6, 1)
         // 번개가 비춘 땅에 도는 색
         _ColBolt ("Bolt Light", Color) = (0.75, 0.6, 1, 1)
         _Hole ("Hole (px) xy, 검은 구 반지름 z", Vector) = (0, 0, 16, 0)
@@ -75,7 +73,6 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
                 float4 _ColDeep;
                 float4 _ColBase;
                 float4 _ColHot;
-                float4 _ColShade;
                 float4 _ColBolt;
                 float4 _Hole;
                 float4 _Ground;
@@ -378,15 +375,6 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
                 if (i.color.a < 0.1)
                 {
                     float dither = NGPlusChecker(floor(px)) ? 0.07 : -0.07;
-                    float3 tint = 1.0;
-                    if (_Hole.z > 0.5)
-                    {
-                        // 떠 있는 자리를 땅에 붙들어 매는 그림자: 본체 바로 아래(떨림을 따라 옆으로만 움직인다)가 가장 짙고 바깥으로 두 겹으로 풀린다
-                        float shade = length((px - float2(floor(_Hole.x) + 0.5, _Ground.y)) * float2(1.0, 2.0)) / _Hole.z;
-                        if (shade + dither < 0.86) tint = _ColShade.rgb;
-                        else if (shade + dither < 1.1) tint = lerp(_ColShade.rgb, 1.0, 0.5);
-                    }
-
                     // 번개가 꽂힌 자리의 땅이 밝아진다. 거리는 땅 위에서 재므로 2:1로 눕고, 멀어질수록 계단으로 옅어진다.
                     float light = 0.0;
                     [loop]
@@ -398,9 +386,8 @@ Shader "Custom/VFX/NGPlusBlackHoleDust"
                         light += left * left * _BoltLight[k].w;
                     }
                     light = floor(light * 7.0 + 0.5 + dither * 4.0) / 7.0;
-                    if (light > 0.0) tint = tint * (1.0 + light) + _ColBolt.rgb * light * 0.12;
-                    if (all(tint == 1.0)) discard;
-                    return float4(tint, 1.0);
+                    if (light <= 0.0) discard;
+                    return float4(1.0 + light + _ColBolt.rgb * light * 0.12, 1.0);
                 }
 
                 if (length(px - _Hole.xy) < _Hole.z * 0.96) discard;

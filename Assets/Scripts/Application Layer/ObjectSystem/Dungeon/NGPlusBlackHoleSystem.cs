@@ -154,7 +154,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         system.front.SetMaterial(null != _vfx ? _vfx.blackHoleFrontMaskMaterial : null, null != _vfx ? _vfx.quadSprite : null);
         system.treeLayerMask = _treeLayerMask;
 
-        if (null != _vfx) VFX_NGPlusBlackHole.Prepare(_vfx.blackHoleMaterial, _vfx.blackHoleTreeMaterial, _vfx.blackHoleDustMaterial, _vfx.blackHolePoolMaterial, _vfx.blackHoleBarMaterial);
+        if (null != _vfx) VFX_NGPlusBlackHole.Prepare(_vfx.blackHoleMaterial, _vfx.blackHoleTreeMaterial, _vfx.blackHoleDustMaterial, _vfx.blackHolePoolMaterial, _vfx.blackHoleShadowMaterial, _vfx.blackHoleBarMaterial);
         NGPlusExecuteMark.Prepare();
     }
 

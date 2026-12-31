@@ -21,7 +21,7 @@ namespace PresentationLayer.VFX
     /// 단계 차이: 색은 한 계열씩(하늘 / 분홍·보라 / 금), 점멸은 모양, 세기, 구에 대한 비율이 모두 같다. 번개는 한 줄기 / 끝에서 갈라짐 / 뿌리처럼 퍼짐.
     ///     열리고 닫힐 때 1단계는 섬광과 흔들림이 작고, 2단계는 크게 부풀며 튀어나오고 별가루가 살랑이고, 3단계는 땅이 먼저 울린다.
     ///
-    /// 층: 그림자와 번개가 비춘 빛은 바닥(ShockWave 레이어, 나무·캐릭터 뒤), 나머지는 공중(FlyingItem 레이어). 본체는 Objects 레이어까지 그린 화면을 휘어 보여 주므로
+    /// 층: 그림자는 나무 그림자와 같은 바닥(TreeShadow 레이어), 번개가 비춘 빛은 그 위 바닥(ShockWave 레이어, 나무·캐릭터 뒤), 나머지는 공중(FlyingItem 레이어). 본체는 Objects 레이어까지 그린 화면을 휘어 보여 주므로
     /// 떠 있는 동안 SortingLayerTextureGate에 사용자로 등록한다. 번개는 구 뒤와 앞을 두 렌더러로 나눠 그린다.
     /// 성능: 메쉬는 처음 한 번만 만든다. 재생 중 매 프레임 하는 일은 렌더러마다 값 몇 개 넘기기뿐이다.
     /// </summary>
@@ -86,12 +86,12 @@ namespace PresentationLayer.VFX
         public static Vector3 Mouth => null != driver ? driver.Mouth : Vector3.zero;
 
         /// <summary>드라이버를 미리 만든다(숲 입장 때). 씬이 내려가면 함께 사라진다. 재질이 없으면 아무것도 하지 않는다.</summary>
-        public static void Prepare(Material _body, Material _tree, Material _dust, Material _pool, Material _bar)
+        public static void Prepare(Material _body, Material _tree, Material _dust, Material _pool, Material _shadow, Material _bar)
         {
             if (null == _body || null == _tree || null == _dust || null == _pool) return;
 
             if (null == driver) driver = CreateDriver();
-            driver.SetMaterials(_body, _tree, _dust, _pool, _bar);
+            driver.SetMaterials(_body, _tree, _dust, _pool, _shadow, _bar);
         }
 
         /// <summary>블랙홀을 연다. _duration은 자라는 시간을 포함해 오그라들기까지의 시간(초).</summary>
@@ -164,6 +164,7 @@ namespace PresentationLayer.VFX
             private const float PixelsPerUnit = 32f;
 
             private const string GroundSortingLayer = "ShockWave";
+            private const string ShadowSortingLayer = "TreeShadow"; // 나무·드론·부메랑·운석 그림자와 같은 층
             private const string AirSortingLayer = "FlyingItem";
             private const string ObjectSortingLayer = "Objects";
             private const int BodySortingOrder = -61;
@@ -328,6 +329,7 @@ namespace PresentationLayer.VFX
             private static readonly int ColHotID = Shader.PropertyToID("_ColHot");
             private static readonly int CenterID = Shader.PropertyToID("_Center");
             private static readonly int StateID = Shader.PropertyToID("_State");
+            private static readonly int ShadowID = Shader.PropertyToID("_Shadow");
             private static readonly int HoleID = Shader.PropertyToID("_Hole");
             private static readonly int SquashID = Shader.PropertyToID("_Squash");
             private static readonly int FlashID = Shader.PropertyToID("_Flash");
@@ -409,6 +411,7 @@ namespace PresentationLayer.VFX
             private MeshRenderer bodyRenderer;
             private MeshRenderer dustRenderer;
             private MeshRenderer poolRenderer;
+            private MeshRenderer shadowRenderer;
             private MeshRenderer waveRenderer;
             private MeshRenderer backBoltRenderer;
             private MeshRenderer frontBoltRenderer;
@@ -416,6 +419,7 @@ namespace PresentationLayer.VFX
             private Material treeMaskMaterial;
             private MaterialPropertyBlock bodyBlock;
             private MaterialPropertyBlock dustBlock;
+            private MaterialPropertyBlock shadowBlock;
             private MaterialPropertyBlock backBoltBlock;
             private MaterialPropertyBlock frontBoltBlock;
             private readonly NGPlusBlackHoleBolts bolts = new NGPlusBlackHoleBolts();
@@ -446,6 +450,7 @@ namespace PresentationLayer.VFX
             private Action onBurst;
             private Vector2 groundPx;
             private float radiusPx;
+            private float shadowPx; // 지금 그리는 땅 그림자의 가로 반지름(짝수 px)
             private Vector2 mouthPx;
             private float spring;
             private float springSpeed;
@@ -488,6 +493,7 @@ namespace PresentationLayer.VFX
             {
                 bodyBlock = new MaterialPropertyBlock();
                 dustBlock = new MaterialPropertyBlock();
+                shadowBlock = new MaterialPropertyBlock();
                 backBoltBlock = new MaterialPropertyBlock();
                 frontBoltBlock = new MaterialPropertyBlock();
                 readBlock = new MaterialPropertyBlock();
@@ -525,6 +531,7 @@ namespace PresentationLayer.VFX
                 for (int i = 0; i < NGPlusBlackHoleBars.Drops; i++) writer.Quad(KindLeaf, new Vector4((i + 0.5f) / NGPlusBlackHoleBars.Drops, Next(), Next(), Next()));
                 barMesh = writer.Build("NGPlusBlackHoleBar");
 
+                shadowRenderer = CreateRenderer("Shadow", poolMesh, ShadowSortingLayer, 0);
                 poolRenderer = CreateRenderer("Pool", poolMesh, GroundSortingLayer, -2);
                 waveRenderer = CreateRenderer("Wave", waveMesh, AirSortingLayer, BodySortingOrder - 1);
                 bodyRenderer = CreateRenderer("Body", bodyMesh, AirSortingLayer, BodySortingOrder);
@@ -572,7 +579,7 @@ namespace PresentationLayer.VFX
                 else DestroyImmediate(_object);
             }
 
-            public void SetMaterials(Material _body, Material _tree, Material _dust, Material _pool, Material _bar)
+            public void SetMaterials(Material _body, Material _tree, Material _dust, Material _pool, Material _shadow, Material _bar)
             {
                 bars.SetMaterial(_bar);
                 bodyRenderer.sharedMaterial = _body;
@@ -581,6 +588,7 @@ namespace PresentationLayer.VFX
                 frontBoltRenderer.sharedMaterial = _body;
                 dustRenderer.sharedMaterial = _dust;
                 poolRenderer.sharedMaterial = _pool;
+                shadowRenderer.sharedMaterial = _shadow;
                 if (treeMaterial == _tree) return;
 
                 treeMaterial = _tree;
@@ -602,6 +610,7 @@ namespace PresentationLayer.VFX
                 bodyRenderer.enabled = false;
                 dustRenderer.enabled = false;
                 poolRenderer.enabled = false;
+                shadowRenderer.enabled = false;
                 waveRenderer.enabled = false;
                 backBoltRenderer.enabled = false;
                 frontBoltRenderer.enabled = false;
@@ -633,6 +642,7 @@ namespace PresentationLayer.VFX
                 bPlaying = true;
                 bBurst = false;
                 bPopped = false;
+                shadowPx = 0f;
                 nextRumble = 0f;
                 startTime = _now;
                 startFrame = _frame;
@@ -673,12 +683,12 @@ namespace PresentationLayer.VFX
                 bodyRenderer.bounds = bounds;
                 dustRenderer.bounds = bounds;
                 poolRenderer.bounds = bounds;
+                shadowRenderer.bounds = bounds;
                 waveRenderer.bounds = bounds;
                 backBoltRenderer.bounds = bounds;
                 frontBoltRenderer.bounds = bounds;
                 bodyRenderer.enabled = true;
                 dustRenderer.enabled = true;
-                poolRenderer.enabled = true;
                 SetCapturing(true);
                 Draw(_now, 0f);
             }
@@ -833,9 +843,21 @@ namespace PresentationLayer.VFX
                 backBoltRenderer.enabled = bBolts;
                 frontBoltRenderer.enabled = bBolts;
 
-                // 땅: 구 아래의 그림자와 번개가 비춘 빛. 쿼드는 늘 범위 전체를 덮는다.
-                poolRenderer.enabled = bBody || bBolts;
-                if (poolRenderer.enabled)
+                // 땅 그림자: 구 바로 아래의 타원. 떨림을 따라 옆으로만 움직인다.
+                // 가로 반지름을 짝수로 맞춰야 위아래 끝줄이 한두 픽셀로 뾰족해지지 않고, 숨 쉬듯 부푸는 동안 테두리가 자글거리지 않는다.
+                // 경계값에서 몇 프레임만 커졌다 돌아오지 않게 1.3px 넘게 벌어졌을 때만 바꾼다.
+                if (Mathf.Abs(blackRadius - shadowPx) > 1.3f) shadowPx = 2f * Mathf.Round(blackRadius * 0.5f);
+                bool bShadow = bBody && shadowPx > 0f && null != shadowRenderer.sharedMaterial;
+                shadowRenderer.enabled = bShadow;
+                if (bShadow)
+                {
+                    shadowBlock.SetVector(ShadowID, new Vector4(Mathf.Floor(mouth.x) + 0.5f, groundPx.y, shadowPx, 0f));
+                    shadowRenderer.SetPropertyBlock(shadowBlock);
+                }
+
+                // 번개가 비춘 땅. 쿼드는 늘 범위 전체를 덮는다.
+                poolRenderer.enabled = bBolts;
+                if (bBolts)
                 {
                     dustBlock.SetVector(GroundID, new Vector4(groundPx.x, groundPx.y, radiusPx + 70f, 0f));
                     bolts.ApplyLights(dustBlock, groundPx, age);
