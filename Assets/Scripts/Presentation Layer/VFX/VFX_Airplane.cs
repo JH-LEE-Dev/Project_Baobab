@@ -8,8 +8,9 @@ namespace PresentationLayer.VFX
     /// 프로펠러기의 탑승 먼지, 배기 연기, 불꽃, 바닥 먼지를 32 PPU 픽셀 칸으로 그린다.
     /// 모든 그림은 시각만으로 정해지는 식이라 상태를 쌓지 않는다. 시각은 AirplaneMotion이 넘긴다.
     ///
-    /// 수치와 식은 Docs/Roguelike/_Work/AirplaneFx/sim.js와 같다. 좌표는 시안의 화면 칸(비행기 그림 왼쪽 위 = 151, 49)으로
-    /// 계산해 같은 자리에서 반올림한 뒤 게임 칸(x = 그림 x - 72, y = 84 - 그림 y)으로 옮긴다. 난수 씨앗이 0이면 시안과 같은 칸이 나온다.
+    /// 움직이는 수치와 식은 Docs/Roguelike/_Work/AirplaneFx/sim.js, 덩어리 모양은 같은 폴더의 sim_dust_shape.js와 같다.
+    /// 좌표는 시안의 화면 칸(비행기 그림 왼쪽 위 = 151, 49)으로 계산해 같은 자리에서 반올림한 뒤
+    /// 게임 칸(x = 그림 x - 72, y = 84 - 그림 y)으로 옮긴다. 난수 씨앗이 0이면 시안과 같은 칸이 나온다.
     ///
     /// 메쉬는 비행기 뒤(FxBack)와 앞(FxFront) 두 개다. 한 메쉬 안에서는 정점 순서가 그리는 순서다.
     /// 색은 정점 색에, 발광 세기는 정점 알파에 싣는다(BrandWrapGlow). 불꽃의 밝은 두 색만 빛난다.
@@ -24,14 +25,13 @@ namespace PresentationLayer.VFX
             Wash
         }
 
-        // 연기·먼지 덩어리 하나(시안 화면 칸). lowTone은 밑색, highTone은 왼쪽 위에 얹는 밝은 면이다.
+        // 연기·먼지 동그라미 하나(시안 화면 칸). lowTone은 동그라미의 한 가지 색이다.
         private struct Puff
         {
             public double x;
             public double y;
-            public double radius;
+            public int diameter;
             public int lowTone;
-            public int highTone;
         }
 
         // 덩어리가 나이에 따라 지나가는 길. 종류에 따라 쓰는 값이 다르다.
@@ -97,20 +97,25 @@ namespace PresentationLayer.VFX
         private const double WashFlowInterval = 0.036 / 3.2;
         private const double WashFlowScale = 1.45;
 
+        // 배기 연기, 펑, 바닥 먼지 덩어리에 곱하는 크기. 탑승 먼지에는 곱하지 않는다.
+        private const double ClumpScale = 1.25;
+        // 동그라미 지름의 최대. 식의 상한은 콜록 12, 펑 14, 바닥 먼지 13, 탑승 먼지 8칸이라 여유를 둔다.
+        private const int MaxDiameter = 16;
+
         private const int SeedStride = 100003;
-        // 한 번에 모으는 덩어리의 최대 수: 바닥 먼지 한쪽 (큰 것 46 + 흐름 85) x 6 = 786, 배기 연기와 펑 (37 + 26) x 6 = 378.
-        private const int PuffCapacity = 1024;
-        // 씨앗 12개로 40초를 그렸을 때 최대 쿼드 수는 뒤 763, 앞 1275였다.
+        // 한 번에 모으는 동그라미의 최대 수: 바닥 먼지 한쪽 (큰 것 46 + 흐름 85) x 3 = 393, 배기 연기와 펑 (37 + 26) x 3 = 189.
+        private const int PuffCapacity = 512;
+        // 씨앗 12개로 40초를 그렸을 때 최대 쿼드 수는 뒤 572, 앞 907이었다.
         private const int BackQuadBudget = 1536;
         private const int FrontQuadBudget = 2560;
 
         // ---------- 색 ----------
 
         private const int DustTone = 0;
-        private const int LightTone = 2;
-        private const int MidTone = 4;
-        private const int DarkTone = 6;
-        private const int FlameTone = 8;
+        private const int LightTone = 1;
+        private const int MidTone = 2;
+        private const int DarkTone = 3;
+        private const int FlameTone = 4;
 
         // 불꽃의 발광 세기(정점 알파). 재질의 GlowMin 1 / GlowMax 2.2 기준으로 금색은 1.3배, 주황은 1.8배다.
         // 더 올리면 초록 성분까지 가득 차서 시안의 금색이 레몬색으로 뭉개진다.
@@ -119,12 +124,17 @@ namespace PresentationLayer.VFX
 
         private static readonly int[] ToneColors =
         {
-            0xcfc4a2, 0xefe6c9,     // 먼지
-            0xc9c6bd, 0xefece2,     // 옅은 연기
-            0x8f8b84, 0xb5b1a8,     // 중간 연기
-            0x4b4742, 0x6b665f,     // 검은 연기
+            0xffffff,     // 먼지
+            0xefece2,     // 옅은 연기
+            0x8f8b84,     // 중간 연기
+            0x4b4742,     // 검은 연기
             0xf5be4b, 0xe1690c, 0x781c06    // 불꽃
         };
+
+        // 나이 단계(0~4)별 동그라미 크기 배율
+        private static readonly double[] StageScales = { 1.0, 0.75, 0.375, 0.2, 0.1 };
+        // [지름][줄] = 모서리를 깎으려고 그 줄의 양끝에서 비우는 칸 수
+        private static readonly int[][] DiscInsets = BuildDiscInsets();
 
         private static readonly PixelQuadBuffer backBuffer = new PixelQuadBuffer(BackQuadBudget);
         private static readonly PixelQuadBuffer frontBuffer = new PixelQuadBuffer(FrontQuadBudget);
@@ -378,8 +388,8 @@ namespace PresentationLayer.VFX
                 double distance = (5.0 + Rnd(index, 92) * 15.0) * _power * (1.0 - Math.Exp(-8.0 * age));
                 double x = _x + direction * distance;
                 double y = _y + (Rnd(index, 93) - 0.5) * 4.0 - 3.0 * distance * 0.12 - 5.0 * age;
-                double radius = (1.2 + Rnd(index, 94) * 2.3) * _power * (1.0 - Math.Pow(ratio, 1.8));
-                AddPuff(x, y, radius, DustTone, DustTone + 1);
+                double radius = (1.2 + Rnd(index, 94) * 2.3) * _power;
+                AddRound(index, x, y, radius, ratio, DustTone);
             }
         }
 
@@ -419,8 +429,7 @@ namespace PresentationLayer.VFX
                         continue;
 
                     double ratio = age / life;
-                    double radius = (1.2 + power * (1.6 + Rnd(index, 4) * 2.6) * Math.Sqrt(Clamp01(age / 0.35)))
-                        * (1.0 - Math.Pow(ratio, 3.0)) * (1.0 - gone * 0.7);
+                    double radius = (1.2 + power * (1.6 + Rnd(index, 4) * 2.6) * Math.Sqrt(Clamp01(age / 0.35))) * 0.86;
 
                     Path path = new Path
                     {
@@ -435,7 +444,7 @@ namespace PresentationLayer.VFX
                         phase = number
                     };
 
-                    AddClump(index, in path, age, radius * 0.86, 0 != k % 2 ? LightTone : MidTone, 6.0 < wind);
+                    AddClump(index, in path, age, radius, Math.Max(ratio, gone), 0 != k % 2 ? LightTone : MidTone);
                 }
             }
         }
@@ -462,7 +471,7 @@ namespace PresentationLayer.VFX
                 double angle = (Rnd(index, 34) - 0.5) * 0.62;
                 double cos = Math.Cos(angle);
                 double sin = Math.Sin(angle);
-                double radius = (2.2 + Rnd(index, 35) * 4.6) * Math.Sqrt(Clamp01(age / 0.12)) * (1.0 - Math.Pow(ratio, 2.4));
+                double radius = (2.2 + Rnd(index, 35) * 4.6) * Math.Sqrt(Clamp01(age / 0.12)) * 0.85;
 
                 Path path = new Path
                 {
@@ -473,7 +482,7 @@ namespace PresentationLayer.VFX
                 };
 
                 int tone = 2 > i % 5 ? DarkTone : 4 > i % 5 ? MidTone : LightTone;
-                AddClump(unchecked(i + 900 + engineSeed), in path, age, radius * 0.85, tone, true);
+                AddClump(unchecked(i + 900 + engineSeed), in path, age, radius, ratio, tone);
             }
         }
 
@@ -558,9 +567,9 @@ namespace PresentationLayer.VFX
             };
 
             double radius = ((true == _bBig ? 1.8 : 1.1) + Rnd(index, 66) * (true == _bBig ? 3.4 : 2.2))
-                * Math.Sqrt(Clamp01(age / 0.1)) * (1.0 - Math.Pow(ratio, 2.2)) * (true == _bBig ? 1.0 : WashFlowScale);
+                * (true == _bBig ? 1.0 : WashFlowScale) * Math.Sqrt(Clamp01(age / 0.1));
 
-            AddClump(unchecked(_number + 1500 + engineSeed), in path, age, radius * 0.9, DustTone, true);
+            AddClump(unchecked(_number + 1500 + engineSeed), in path, age, radius, ratio, DustTone);
         }
 
         // ---------- 덩어리 ----------
@@ -591,89 +600,99 @@ namespace PresentationLayer.VFX
             }
         }
 
-        // 덩어리 하나: (바람에 실렸으면) 지나온 자리의 꼬리 3개, 옆에 붙는 혹 2개, 본체
-        private static void AddClump(int _index, in Path _path, double _age, double _radius, int _tone, bool _bWind)
+        // 덩어리 하나: 길 위의 지금 자리에 뭉친 동그라미들
+        private static void AddClump(int _index, in Path _path, double _age, double _radius, double _fade, int _tone)
         {
             PathPosition(in _path, _age, out double x, out double y);
-            if (0.5 > _radius)
-                return;
-
-            if (true == _bWind && 1.3 < _radius)
-            {
-                for (int k = 3; 0 < k; k--)
-                {
-                    PathPosition(in _path, Math.Max(0.0, _age - 0.022 * k), out double trailX, out double trailY);
-                    AddPuff(trailX, trailY, _radius * (1.0 - 0.24 * k), _tone, _tone);
-                }
-            }
-
-            if (2.0 < _radius)
-            {
-                for (int k = 0; k < 2; k++)
-                {
-                    double angle = Rnd(_index, 120 + k) * 6.28;
-                    AddPuff(x + Math.Cos(angle) * _radius * 0.75, y + Math.Sin(angle) * _radius * 0.55,
-                        _radius * (0.5 + Rnd(_index, 122 + k) * 0.25), _tone, _tone + 1);
-                }
-            }
-
-            AddPuff(x, y, _radius, _tone, _tone + 1);
+            AddRound(_index, x, y, _radius * ClumpScale, _fade, _tone);
         }
 
-        private static void AddPuff(double _x, double _y, double _radius, int _lowTone, int _highTone)
+        // 가운데 하나와 옆에 붙는 둘. _fade(0~1)가 커질수록 5단계로 작아지고, 1이 되면 사라진다.
+        private static void AddRound(int _index, double _x, double _y, double _radius, double _fade, int _tone)
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                double angle = Rnd(_index, 130 + k) * 6.28;
+                double fade = 0 == k ? _fade : _fade * (0.85 + Rnd(_index, 133 + k) * 0.4);
+                if (1.0 <= fade)
+                    continue;
+
+                int stage = (int)Math.Floor(fade * 5.0);
+                double width = 0 == k ? 1.0 : 0.5 + Rnd(_index, 136 + k) * 0.4;
+                double offset = 0 == k ? 0.0 : _radius * (0.7 + Rnd(_index, 139 + k) * 0.6);
+                int minDiameter = 2 > stage ? 3 : 4 > stage ? 2 : 1;
+                int diameter = Math.Max(RoundCell(2.0 * _radius * width * StageScales[stage]), minDiameter);
+
+                AddPuff(_x + Math.Cos(angle) * offset, _y + Math.Sin(angle) * offset * 0.7, Math.Min(diameter, MaxDiameter), _tone);
+            }
+        }
+
+        private static void AddPuff(double _x, double _y, int _diameter, int _lowTone)
         {
             ref Puff puff = ref puffs[puffCount];
             puff.x = _x;
             puff.y = _y;
-            puff.radius = _radius;
+            puff.diameter = _diameter;
             puff.lowTone = _lowTone;
-            puff.highTone = _highTone;
             puffCount++;
         }
 
-        // 밑색을 모두 칠한 뒤 밝은 면을 왼쪽 위로 얹어 한 덩어리로 보이게 한다. 그린 뒤 목록을 비운다.
+        // 모은 순서대로 칠한다. 그린 뒤 목록을 비운다.
         private void DrawCloud(PixelQuadBuffer _buffer)
         {
             for (int i = 0; i < puffCount; i++)
-                AddDisc(_buffer, puffs[i].x, puffs[i].y, puffs[i].radius, puffs[i].lowTone);
-
-            for (int i = 0; i < puffCount; i++)
-            {
-                if (2.6 <= puffs[i].radius && puffs[i].highTone != puffs[i].lowTone)
-                    AddDisc(_buffer, puffs[i].x - 1.0, puffs[i].y - 1.0, puffs[i].radius - 1.3, puffs[i].highTone);
-            }
+                AddBall(_buffer, puffs[i].x, puffs[i].y, puffs[i].diameter, puffs[i].lowTone);
 
             puffCount = 0;
         }
 
         // ---------- 픽셀 ----------
 
-        private void AddDisc(PixelQuadBuffer _buffer, double _x, double _y, double _radius, int _tone)
+        // 지름이 정수 칸이고 모서리를 깎은 동그라미
+        private void AddBall(PixelQuadBuffer _buffer, double _x, double _y, int _diameter, int _tone)
         {
-            if (0.5 > _radius)
-                return;
+            int x = RoundCell(_x - _diameter / 2.0);
+            int y = RoundCell(_y - _diameter / 2.0);
+            int[] insets = DiscInsets[_diameter];
 
-            int x = RoundCell(_x);
-            int y = RoundCell(_y);
-
-            if (1.0 > _radius)
+            for (int j = 0; j < _diameter; j++)
             {
-                AddCells(_buffer, x, y, 1, 1, _tone);
-                return;
+                int width = _diameter - 2 * insets[j];
+                if (0 < width)
+                    AddCells(_buffer, x + insets[j], y + j, width, 1, _tone);
+            }
+        }
+
+        private static int[][] BuildDiscInsets()
+        {
+            int[][] table = new int[MaxDiameter + 1][];
+
+            for (int diameter = 0; diameter <= MaxDiameter; diameter++)
+            {
+                table[diameter] = new int[diameter];
+
+                double half = diameter / 2.0;
+                double limit = half - (3 == diameter ? 0.2 : 0.05);
+
+                for (int j = 0; j < diameter; j++)
+                {
+                    double offsetY = j + 0.5 - half;
+                    int inset = 0;
+
+                    while (half > inset)
+                    {
+                        double offsetX = inset + 0.5 - half;
+                        if (Math.Sqrt(offsetX * offsetX + offsetY * offsetY) <= limit)
+                            break;
+
+                        inset++;
+                    }
+
+                    table[diameter][j] = inset;
+                }
             }
 
-            if (1.5 > _radius)
-            {
-                AddCells(_buffer, x, y, 2, 2, _tone);
-                return;
-            }
-
-            int rows = (int)Math.Floor(_radius);
-            for (int d = -rows; d <= rows; d++)
-            {
-                int halfWidth = (int)Math.Floor(Math.Sqrt(_radius * _radius - d * d) + 0.3);
-                AddCells(_buffer, x - halfWidth, y + d, 2 * halfWidth + 1, 1, _tone);
-            }
+            return table;
         }
 
         private void AddPixels(PixelQuadBuffer _buffer, double _x, double _y, int _width, int _height, int _tone)
