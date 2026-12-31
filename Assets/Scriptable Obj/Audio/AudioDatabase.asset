@@ -1718,6 +1718,28 @@ MonoBehaviour:
     maxConcurrentVoices: 1
     polyphonyAttenuationStrength: 0
     priority: 64
+  - id: -67179393
+    mixerId: 1999992957
+    clip: {fileID: 8300000, guid: ef71564334c91e848b4dcfe13c7a30d9, type: 3}
+    cueData: {fileID: 0}
+    mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
+    defaultVolume: 0.08
+    is3D: 1
+    loop: 1
+    maxConcurrentVoices: 0
+    polyphonyAttenuationStrength: 0
+    priority: 64
+  - id: 1070954169
+    mixerId: 1999992957
+    clip: {fileID: 8300000, guid: d39cd27358a14cb438fce833765217ae, type: 3}
+    cueData: {fileID: 0}
+    mixerGroup: {fileID: 24300200, guid: 865ed13951834138be11bea38be7fea0, type: 2}
+    defaultVolume: 0.1
+    is3D: 1
+    loop: 0
+    maxConcurrentVoices: 0
+    polyphonyAttenuationStrength: 0
+    priority: 128
   mixers:
   - id: -235980376
     group: {fileID: 24300002, guid: 865ed13951834138be11bea38be7fea0, type: 2}

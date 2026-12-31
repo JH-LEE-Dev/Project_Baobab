@@ -93,4 +93,11 @@ public class NGPlusVfxSet : ScriptableObject
     public Material meteorChunkMaterial;
     public Material meteorShadowMaterial;
     public Material meteorLightMaterial;
+
+    [Header("마을 전리품 비석 (흰 대리석 + 금 받침)")]
+    // 본편 비석(PillarGrassVer)과 외곽·흙·피벗이 같은 그림. 없으면 본편 비석 그대로 둔다.
+    public Sprite lootPillarSprite;
+    // 전리품 상세보기 창(HUD_LootReveal)의 큰 비석과 떠 있는 돌파편. 돌파편 순서는 본편 시트(RockParticle)와 같다. 없으면 본편 그림 그대로 둔다.
+    public Sprite lootDetailPillarSprite;
+    public Sprite[] lootDetailRockSprites;
 }

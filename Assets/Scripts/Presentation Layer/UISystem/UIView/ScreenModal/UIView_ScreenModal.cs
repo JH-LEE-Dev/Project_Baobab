@@ -75,6 +75,12 @@ public class UIView_ScreenModal : UIView
         }
     }
 
+    /// <summary>[새 게임+ 전용] 전리품 화면의 비석 그림을 새 게임+ 그림으로 바꾼다. 윗단이 창을 만든 직후 모드 확인 뒤에 한 번 부른다.</summary>
+    public void SetNGPlusPillar(NGPlusVfxSet _vfxSet)
+    {
+        if (null != hudLootReveal) hudLootReveal.SetNGPlusPillar(_vfxSet);
+    }
+
     protected override void Awake()
     {
         base.Awake();

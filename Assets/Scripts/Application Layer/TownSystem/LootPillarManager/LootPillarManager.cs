@@ -111,6 +111,7 @@ public class LootPillarManager : MonoBehaviour
             pillar.SetLootDisplay(DisplayOrder[i]);
             pillar.SetGrowthTier(_inDungeonObjectManager.GetLootGrowthTier(DisplayOrder[i]));
             pillar.Initialize(inputManager);
+            if (NewGamePlusMode.IsActive) NGPlusLootPillar.Apply(pillar, _inDungeonObjectManager.NGPlusVfx);
 
             pillar.FocusCandidateChangedEvent -= RefreshFocus;
             pillar.FocusCandidateChangedEvent += RefreshFocus;

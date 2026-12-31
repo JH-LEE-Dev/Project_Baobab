@@ -8,6 +8,8 @@ public enum SoundID
     Stage3BGM = 810045223,
     Stage4BGM = 1193126774,
     TownBGM = 1052300792,
+    AirplanePropellerLoop = -67179393,
+    AirplaneStartup = 1070954169,
     AnvilHit = 1898433613,
     AnvilEnd = 1098512767,
     AnvilStart = -828210772,

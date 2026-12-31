@@ -113,3 +113,10 @@ MonoBehaviour:
   meteorChunkMaterial: {fileID: 2100000, guid: 42e1a094e5dc22140b649436e0d7c851, type: 2}
   meteorShadowMaterial: {fileID: 2100000, guid: 70f0a358f73244b4ea3cb75314c7ce01, type: 2}
   meteorLightMaterial: {fileID: 2100000, guid: ebaa0afc81de100409542021a921078c, type: 2}
+  lootPillarSprite: {fileID: 21300000, guid: 88aef9dc94a048bd8e5c135c2ee8471d, type: 3}
+  lootDetailPillarSprite: {fileID: 21300000, guid: 904fd54978e54df38fd5f6de2597d6af, type: 3}
+  lootDetailRockSprites:
+  - {fileID: -6550583376976960023, guid: 94b47a790e404138a7150af59249f893, type: 3}
+  - {fileID: -4235624603699095006, guid: 94b47a790e404138a7150af59249f893, type: 3}
+  - {fileID: 8149749248583680634, guid: 94b47a790e404138a7150af59249f893, type: 3}
+  - {fileID: 3400665767064131381, guid: 94b47a790e404138a7150af59249f893, type: 3}

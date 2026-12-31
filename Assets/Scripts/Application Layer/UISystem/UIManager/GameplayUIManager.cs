@@ -58,6 +58,8 @@ public class GameplayUIManager : UIManager
 
             // 인벤토리 키 홀드(성장 증가량 미리보기). 가방 열기 이벤트는 기존 잠금이 막는다.
             if (null != viewCtx.inputManager) screenModalUI.SetGrowthPreviewSource(viewCtx.inputManager.GetInventoryKeyHeld);
+
+            if (NewGamePlusMode.IsActive && inDungeonObjProvider is InDungeonObjectManager objectManager) screenModalUI.SetNGPlusPillar(objectManager.NGPlusVfx);
         }
 
         if (view is UIView_MenuPopup menuPopupUI)
