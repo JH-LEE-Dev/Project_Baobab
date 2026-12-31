@@ -988,8 +988,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         bObsidianCharmSpawnedThisRun = false;
         obsidianCharmTreeKillCount = 0;
         obsidianCharmTierThisRun = GetLootGrowthTier(LootType.ObsidianCharm);
-        // [새 게임+] 지진 대신 도끼군무를 쓴다. 도끼를 미리 만들어 숨겨 두고, 움직일 수 있게 되는 순간(NotifyCharacterActivatedForQuake) 나온다.
-        if (NewGamePlusMode.IsActive && 0 < obsidianCharmTierThisRun) NGPlusAxeDanceSystem.Prepare(this, obsidianCharmTierThisRun, treeLayerForExplosion.value, ngPlusVfx);
+        // [새 게임+] 지진 대신 운석이 떨어진다(폭발한 자리에서 지진이 퍼진다). 첫 발동 전에 만들어 둔다.
+        if (NewGamePlusMode.IsActive && 0 < obsidianCharmTierThisRun) NGPlusMeteorSystem.Prepare(this, ngPlusVfx, currentMapType);
         BeginQuakeVisit();
 
         // 구제 임계값 - 이번 런에 구제 대상인 것만, 오래된 지역 것부터 "앞 전리품 뒤 다시 min~max그루"씩
@@ -1725,7 +1725,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         NGPlusSporeFieldSystem.StopAll();
         // 새 게임+ 블랙홀도 마찬가지다(아직 쏟지 않은 원목도 버린다).
         NGPlusBlackHoleSystem.StopAll();
-        // 새 게임+ 도끼군무의 도끼도 거둔다.
+        // 새 게임+ 운석과 도끼군무의 도끼도 거둔다.
+        NGPlusMeteorSystem.StopAll();
         NGPlusAxeDanceSystem.StopAll();
         // 퍼지던 지진("흑요 부적" 효과)도 더 때리지 않는다. 바닥 물결 연출은 EnvironmentSystem이 맵을 바꿀 때 멈춘다.
         quakeVersion++;
@@ -3692,8 +3693,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     public void PrewarmQuakeRipple()
     {
         if (0 >= obsidianCharmTierThisRun) return;
-        // [새 게임+] 지진이 일어나지 않으므로(도끼군무) 준비하지 않는다.
-        if (NewGamePlusMode.IsActive) return;
 
         environmentProvider.PrewarmQuakeRipple(GetPlayerStartPos(), HasQuakeCrackFlame(obsidianCharmTierThisRun));
     }
@@ -4021,8 +4020,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         bQuakeWaitingCooldown = false;
         quakeCooldownRemaining = Mathf.Max(0f, quakeCooldown);
         QuakeTriggeredEvent?.Invoke();
-        // [새 게임+] 지진 대신 도끼군무의 필살 일격이 나간다.
-        if (NewGamePlusMode.IsActive) { NGPlusAxeDanceSystem.Ultimate(); return; }
+        // [새 게임+] 지진 대신 운석이 떨어지고, 그 자리에서 지진이 퍼진다.
+        if (NewGamePlusMode.IsActive) { NGPlusMeteorSystem.Begin(_tier, character); return; }
         StartCoroutine(QuakeRoutine(_tier));
     }
 
@@ -4044,8 +4043,6 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     public void NotifyCharacterActivatedForQuake()
     {
         bQuakeCharacterActivated = true;
-        // [새 게임+] 도끼군무의 도끼들이 나온다. 전리품이 없으면 아무 일도 없다.
-        if (NewGamePlusMode.IsActive) NGPlusAxeDanceSystem.Begin(character);
     }
 
     // 지진이 발동하는 스택. 버프 HUD 숫자·게이지 기준이다.
@@ -4152,8 +4149,8 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
         }
     }
 
-    // 이 단계의 지진이 틈에서 솟는 불길을 쓰는지. 본편 씨앗 지진(I)만 쓰지 않는다.
-    private static bool HasQuakeCrackFlame(int _tier) => 3 == _tier || NewGamePlusMode.IsActive;
+    // 이 단계의 지진이 틈에서 솟는 불길을 쓰는지. 씨앗 지진(I)은 쓰지 않는다(새 게임+ 운석의 지진도 같다).
+    private static bool HasQuakeCrackFlame(int _tier) => 3 == _tier;
 
     // [본편 씨앗 지진(I)] 용암 분출 개수와, 진원에서 이 바닥 평면 거리 안쪽은 고르지 않는 거리(캐릭터 발밑에서 터지지 않게).
     private const int QuakeEruptionCount = 12;
@@ -4204,7 +4201,7 @@ public class InDungeonObjectManager : MonoBehaviour, IInDungeonObjProvider, IInD
     // 진원 기준 등각 타원 띠(_inner 초과 ~ _outer 이하, 바닥 평면 거리) 가운데 _strikeRect(화면 전체 피해 범위) 안의 나무를 때린다.
     // _range는 앞머리가 가는 거리 전체(쓰러진 나무가 튀어 오르는 높이를 진원 거리로 정할 때만 쓴다).
     // 피해는 나무마다 맞는 순간의 최대 체력 × _maxHpRatio다. _bOverheatBurn(새 게임+ 과열 지진)이면 맞은 나무에 과열 화상도 건다.
-    private void ApplyQuakeDamage(Vector3 _origin, float _inner, float _outer, float _maxHpRatio, float _range, Rect _strikeRect, bool _bOverheatBurn)
+    internal void ApplyQuakeDamage(Vector3 _origin, float _inner, float _outer, float _maxHpRatio, float _range, Rect _strikeRect, bool _bOverheatBurn)
     {
         if (CollisionSystem.Instance == null || _outer <= _inner) return;
 

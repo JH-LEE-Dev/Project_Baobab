@@ -224,6 +224,8 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
             PostProcessSettingsApplier.Instance?.PlayQuakeDarken(quakeRippleSettings.buildUpDarkenExposure, seconds);
             Rumble.Play(EHapticEvent.QuakeBuildUp);
             if (bQuakeHitStop) quakeCharge.PlayAbsorb(quakeCenter);
+            // [새 게임+] 하늘에서 운석이 떨어지는 중이라 땅으로 기운이 모이는 그림은 내지 않는다.
+            if (NewGamePlusMode.IsActive) quakeCharge.Stop();
         }
 
         if (quakeRippleSettings.buildUpShakeIntensity <= 0f) return;
@@ -275,6 +277,8 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
         // 앞의 지진 연출(전조 어두워짐·여진·왜곡·흙먼지)이 남아 있으면 끊고 새로 시작한다.
         StopQuakeEffects();
         bQuakeOverheat = NewGamePlusMode.IsActive;
+        // [새 게임+] 운석이 일으키는 지진은 운석의 불과 같은 색이다.
+        if (NewGamePlusMode.IsActive) bQuakeOverheat = NGPlusTuning.bMeteorQuakeBlue;
         quakeRipple.SetOverheat(bQuakeOverheat, _bCrackFlame);
         quakeCharge.SetOverheat(bQuakeOverheat);
         if (false == quakeRipple.Begin(grid, quakeFloorLayers, quakeWaterLayers, quakeShoreLayers, _center, viewRect, _strikeRadius, _bReachIsStrike)) return false;
@@ -307,6 +311,8 @@ public class EnvironmentSystem : MonoBehaviour, IEnvironmentProvider
         _center.z = 0f;
         Rect viewRect = new Rect(_center.x - halfWidth, _center.y - halfHeight, halfWidth * 2f, halfHeight * 2f);
         quakeRipple.SetOverheat(NewGamePlusMode.IsActive, _bCrackFlame);
+        // [새 게임+] 실제로 낼 운석 지진과 같은 색으로 준비한다.
+        if (NewGamePlusMode.IsActive) quakeRipple.SetOverheat(NGPlusTuning.bMeteorQuakeBlue, _bCrackFlame);
         quakeRipple.Prewarm(quakeFloorLayers[0].layoutGrid, quakeFloorLayers, quakeWaterLayers, quakeShoreLayers, _center, viewRect);
         StartCoroutine(EndQuakeGlowWarmDraw());
     }

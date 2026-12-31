@@ -85,4 +85,12 @@ public class NGPlusVfxSet : ScriptableObject
     public Material axeDanceEmberMaterial;
     // 액티브 동안 화면을 흑백으로 바꾸는 재질(NGPlusAxeDanceGrayPass). 없으면 흑백만 빠진다.
     public Material axeDanceGrayMaterial;
+
+    [Header("운석 (낙하 / 폭발 / 땅의 불먼지·그을음 / 불티·돌·흙 / 땅 그림자 / 둘레를 비추는 불빛). 하나가 없으면 그 그림만 빠진다.")]
+    public Material meteorFallMaterial;
+    public Material meteorBlastMaterial;
+    public Material meteorGroundMaterial;
+    public Material meteorChunkMaterial;
+    public Material meteorShadowMaterial;
+    public Material meteorLightMaterial;
 }

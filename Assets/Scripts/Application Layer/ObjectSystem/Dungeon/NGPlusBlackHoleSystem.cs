@@ -80,7 +80,6 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
     private readonly Stack<Pulled> pulledPool = new Stack<Pulled>(64);
     private readonly HashSet<TreeObj> tracked = new HashSet<TreeObj>();
     private readonly List<IStaticCollidable> scanResults = new List<IStaticCollidable>(128);
-    private readonly List<Vector2> densePositions = new List<Vector2>(256);
     private readonly List<Drop> commonDrops = new List<Drop>(256);
     private readonly List<Drop> rareDrops = new List<Drop>(64);
     private readonly List<Vector3> eatenPositions = new List<Vector3>(64);
@@ -226,7 +225,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         tier = _tier;
         radius = NGPlusTuning.BlackHoleRadius(_tier);
         duration = NGPlusTuning.BlackHoleDuration(_tier);
-        center = FindDenseCenter(_characterPosition);
+        center = NGPlusDenseSpot.Find(manager, _characterPosition);
         startTime = Time.time;
         nextScanAt = 0f;
         phase = Phase.Open;
@@ -240,62 +239,6 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         Sound.SetTrackedVolume(loopSound, 0f);
         Sound.RampTrackedVolume(loopSound, 1f, NGPlusTuning.BlackHoleLoopFadeIn);
         return duration;
-    }
-
-    // // 자리 고르기
-
-    // 화면 안에서 캐릭터에게 가장 가까운 밀집한 나무들의 가운데. 둘레에 나무가 가장 많은 곳의 BlackHoleDenseRatio 이상이면 밀집했다고 본다.
-    private Vector3 FindDenseCenter(Vector3 _characterPosition)
-    {
-        densePositions.Clear();
-        Camera camera = null != CameraFinder.Instance ? CameraFinder.Instance.PPMainCamera : null;
-        IReadOnlyList<TreeObj> trees = null != manager ? manager.ActiveTrees : null;
-        if (null == camera || null == trees) return _characterPosition;
-
-        for (int i = 0; i < trees.Count; i++)
-        {
-            TreeObj tree = trees[i];
-            if (null == tree || false == tree.bCanApplyDamage) continue;
-
-            Vector3 position = tree.transform.position;
-            Vector3 view = camera.WorldToViewportPoint(position);
-            // 떠 있는 본체까지 화면에 들어오게 위쪽을 조금 더 비운다
-            if (view.x < 0.06f || 0.94f < view.x || view.y < 0.06f || 0.8f < view.y) continue;
-
-            densePositions.Add(position);
-        }
-        if (0 == densePositions.Count) return _characterPosition;
-
-        int most = 0;
-        for (int i = 0; i < densePositions.Count; i++) most = Mathf.Max(most, CountAround(densePositions[i], out _));
-
-        float need = most * NGPlusTuning.BlackHoleDenseRatio;
-        Vector2 best = _characterPosition;
-        float bestDistance = float.MaxValue;
-        for (int i = 0; i < densePositions.Count; i++)
-        {
-            float distance = IsoDistance(densePositions[i], _characterPosition);
-            if (bestDistance <= distance || CountAround(densePositions[i], out Vector2 middle) < need) continue;
-
-            bestDistance = distance;
-            best = middle;
-        }
-        return new Vector3(best.x, best.y, 0f);
-    }
-
-    private int CountAround(Vector2 _position, out Vector2 _middle)
-    {
-        int count = 0;
-        Vector2 sum = Vector2.zero;
-        for (int i = 0; i < densePositions.Count; i++)
-        {
-            if (NGPlusTuning.BlackHoleDenseRadius < IsoDistance(densePositions[i], _position)) continue;
-
-            count++;
-            sum += densePositions[i];
-        }
-        _middle = 0 < count ? sum / count : _position;
-        return count;
     }
 
     private static float IsoDistance(Vector2 _a, Vector2 _b)

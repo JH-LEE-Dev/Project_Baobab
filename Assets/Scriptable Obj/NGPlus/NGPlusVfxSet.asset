@@ -107,3 +107,9 @@ MonoBehaviour:
   axeDanceLightMaterial: {fileID: 2100000, guid: e6f22205e52a974419035eff13aead11, type: 2}
   axeDanceEmberMaterial: {fileID: 2100000, guid: ef58058fce784f7439add7f1cd6563ac, type: 2}
   axeDanceGrayMaterial: {fileID: 2100000, guid: fb156bb0c76f33e4b871bb33a6a940e5, type: 2}
+  meteorFallMaterial: {fileID: 2100000, guid: 3f9b16afe83bf8d46a67e378b31e4250, type: 2}
+  meteorBlastMaterial: {fileID: 2100000, guid: 5d83768d3c45dc343a2a39c433af4589, type: 2}
+  meteorGroundMaterial: {fileID: 2100000, guid: 8bd5a1a56b3ebf74ab150294842bc943, type: 2}
+  meteorChunkMaterial: {fileID: 2100000, guid: 42e1a094e5dc22140b649436e0d7c851, type: 2}
+  meteorShadowMaterial: {fileID: 2100000, guid: 70f0a358f73244b4ea3cb75314c7ce01, type: 2}
+  meteorLightMaterial: {fileID: 2100000, guid: ebaa0afc81de100409542021a921078c, type: 2}

@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_NGPlusMeteorFall
+  m_Shader: {fileID: 4800000, guid: bb565f232620fcd499dce29af2accd75, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _FallTime: 1
+    - _GlowMax: 2.4
+    - _Ppu: 32
+    - _RadiusPx: 32
+    - _Seed: 1
+    - _SmokeAlpha: 0.7
+    - _T: 0
+    m_Colors:
+    - _ColorEmber: {r: 0.68, g: 0.15999997, b: 0.079999976, a: 0.08}
+    - _ColorFire: {r: 1, g: 0.42999998, b: 0.09999997, a: 0.32}
+    - _ColorHot: {r: 1, g: 0.8, b: 0.27999997, a: 0.5}
+    - _ColorRock: {r: 0.35999998, g: 0.24999997, b: 0.24999997, a: 0}
+    - _ColorRockDark: {r: 0.19999996, g: 0.12999997, b: 0.15999997, a: 0}
+    - _ColorRockLight: {r: 0.52, g: 0.36999997, b: 0.32999998, a: 0}
+    - _ColorSmoke: {r: 0.41999996, g: 0.33999997, b: 0.33999997, a: 0}
+    - _ColorWhite: {r: 1, g: 0.97999996, b: 0.86, a: 1}
+    - _EndPx: {r: 0, g: 0, b: 0, a: 0}
+    - _StartPx: {r: 0, g: 0, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

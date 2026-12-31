@@ -156,7 +156,28 @@ public static class NGPlusTuning
     // 다 자란 블랙홀의 빛 고리 끝까지다(화면에서 잰 고리의 가로 반지름). 자라는 동안에는 보이는 크기에 맞춰 함께 커진다.
     public static float BlackHoleTouchRadius(int _tier) => (3 == _tier) ? 2.1f : (2 == _tier) ? 1.7f : 1.4f;
 
-    // ── 용암 씨앗+/나무+ (4스테이지 전리품 - 도끼군무, 꽃 단계 없음) ──
+    // ── 용암 씨앗+/나무+ (4스테이지 전리품 - 운석, 꽃 단계 없음) ──
+    // 게이지·불씨 충전량·쿨타임·획득·성장은 아래 도끼군무 때의 값(AxeDanceGauge…, AxeDanceUltimateCooldown, AxeDanceDrop…)을 그대로 쓴다.
+    // 피해 범위: 떨어진 칸에서 가로세로로 몇 칸까지 맞는지(1 = 3x3칸, 2 = 5x5칸)와 피해(최대 체력 비율)
+    public static int MeteorTileReach(int _tier) => (3 == _tier) ? 2 : 1;
+    public static float MeteorDamageRatio(int _tier) => (3 == _tier) ? 1f : 0.5f;
+    // 보이는 폭발의 크기(등각 반지름). 그림에만 쓴다
+    public static float MeteorBlastRadius(int _tier) => (3 == _tier) ? 5f : 3.5f;
+    // 보이는 바위의 반지름(월드)
+    public static float MeteorRockRadius(int _tier) => (3 == _tier) ? 1.45f : 1.05f;
+    // 지진은 연출뿐이고 피해가 없다. 씨앗+가 퍼지는 거리(등각 반지름). 나무+는 기준 화면 전체로 퍼진다
+    public const float MeteorQuakeRadius = 8f;
+    // 지진이 터지는 순간의 화면 섬광 세기 배율(폭발 자체가 번쩍이므로 본편 지진 0.5 / 0.35보다 약하게)
+    public static float MeteorQuakeFlash(int _tier) => (3 == _tier) ? 0.4f : 0.3f;
+    // 부딪칠 때 화면을 찍는 거리(월드)와 흔들림 세기. 본편 지진은 0.45 / 4.5다.
+    public static float MeteorKickDistance(int _tier) => (3 == _tier) ? 0.85f : 0.6f;
+    public static float MeteorShake(int _tier) => (3 == _tier) ? 7f : 5.5f;
+    // 운석 불빛이 둘레를 비추는 세기의 숲별 배율. 바닥이 밝은 숲은 낮춰야 하얗게 날아가지 않는다.
+    public static float MeteorLightScale(MapType _mapType) => (MapType.FluffySporeForest == _mapType) ? 0.25f : (MapType.MagmaForest == _mapType) ? 1f : 0.6f;
+    // 지진의 색. false면 운석의 불과 같은 용암빛, true면 예전 과열 지진의 푸른 불꽃
+    public const bool bMeteorQuakeBlue = false;
+
+    // ── 도끼군무 (운석으로 바뀌기 전의 4스테이지 전리품. 지금은 부르지 않는다) ──
     // 필살 일격의 게이지·불씨 1개당 충전량·발동 쿨타임(본편 지진에서 복사). 성장 시점은 아래 "전리품 획득·성장"에 있다.
     public const int AxeDanceGaugeMax = 100;
     public const int AxeDanceChargePerEmberMin = 1;
