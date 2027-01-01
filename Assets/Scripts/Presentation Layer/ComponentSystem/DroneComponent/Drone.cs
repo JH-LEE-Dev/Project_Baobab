@@ -985,14 +985,15 @@ public class Drone : MonoBehaviour
         shadowSpriteRenderer.transform.localScale = scale;
     }
 
-    // 새 게임+ 벌목 로봇+가 대상을 볼 방향. 투사체는 떠 있는 총구에서 나무 윗점으로 나가므로(Character.OnDronePierceAttack)
+    // 드론이 대상을 볼 방향. 레이저(Character.OnDroneChainAttack)와 벌목 로봇+ 투사체(Character.OnDronePierceAttack)는 떠 있는 총구에서 나무 윗점으로 나가므로
     // 몸체도 땅 위치 → 밑동이 아니라 떠 있는 몸체 → 윗점으로 본다. 밑동을 보면 가까운 나무에서 몸과 발사 방향이 크게 어긋난다.
-    private Vector2 GetPierceFacingDir()
+    private Vector2 GetTargetFacingDir()
     {
         Vector2 aim = currentTarget is TreeObj tree && null != tree.treeVisualComponent
-            ? tree.treeVisualComponent.GetTopRootPosition()
+            ? tree.treeVisualComponent.GetTopRootRestPosition()
             : currentTarget.GetTransform().position;
-        Vector2 body = null != spriteRenderer ? (Vector2)spriteRenderer.transform.position - recoilOffset : (Vector2)transform.position;
+        // 나무의 피격 흔들림, 드론이 둥둥 뜨는 흔들림(UpdateBob), 발사 반동은 넣지 않는다. 넣으면 가까운 나무에서 방향 그림이 흔들림에 맞춰 왔다 갔다 한다.
+        Vector2 body = (Vector2)transform.position + new Vector2(0f, hoverHeight);
         return aim - body;
     }
 
@@ -1017,7 +1018,7 @@ public class Drone : MonoBehaviour
             Vector2 dir;
             if (lookAtTarget)
             {
-                dir = bPierceMode && NewGamePlusMode.IsActive ? GetPierceFacingDir() : (Vector2)currentTarget.GetTransform().position - (Vector2)transform.position;
+                dir = GetTargetFacingDir();
             }
             else if (currentFollowSpeed >= faceMoveSpeedThreshold)
             {

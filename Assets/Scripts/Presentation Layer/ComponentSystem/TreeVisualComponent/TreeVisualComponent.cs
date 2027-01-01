@@ -1865,6 +1865,16 @@ public class TreeVisualComponent : MonoBehaviour
     // VFX 재생에 필요한 위치/회전/색상 데이터를 외부(InDungeonVFXManager)에 제공한다.
     public Vector3 GetTopRootPosition() => topRoot != null ? topRoot.position : transform.position;
 
+    /// <summary>피격 흔들림(PlayHitFeedback이 visualRoot에 거는 옆 이동)을 뺀 윗부분 위치. 드론이 바라볼 방향처럼 흔들림을 따라가면 안 되는 곳에 쓴다.</summary>
+    public Vector3 GetTopRootRestPosition()
+    {
+        if (topRoot == null || visualRoot == null) return GetTopRootPosition();
+
+        Transform parent = visualRoot.parent;
+        Vector3 shake = visualRoot.localPosition; // 흔들리지 않을 때는 0
+        return topRoot.position - (parent != null ? parent.TransformVector(shake) : shake);
+    }
+
     /// <summary>윗부분 그림의 위 끝 높이(월드 y). 그림이 없으면 윗부분 루트 높이. 나무 위에 띄우는 안내 화살표 자리용.</summary>
     public float GetTopSpriteTopWorldY()
     {
