@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 using UnityEngine.InputSystem;
+using DG.Tweening;
 
 /// <summary>
 /// 언어, 화면 모드 등 좌우 버튼으로 단순 선택지를 바꾸는 옵션 항목의 UI입니다.
@@ -37,6 +38,14 @@ public class UI_OptionSelector : Selectable, IMoveHandler
     private ICursorBoxUI cursorBoxUI;
     private InputManager inputManager;
     private UI_CustomScroll customScroll;
+
+    // rowVisual이 없는 선택기(첫 실행 언어 선택 창)의 화살표 밀기에만 쓴다.
+    private RectTransform leftArrowRect;
+    private RectTransform rightArrowRect;
+    private Vector2 leftArrowBasePosition;
+    private Vector2 rightArrowBasePosition;
+    private const float ArrowNudgeDistance = 3f;
+    private const float ArrowNudgeSeconds = 0.1f;
 
     // 줄 오른쪽 끝에서 왼쪽 화살표 칸까지(163)와 제목 칸 사이 간격(4)
     private const float TitleReserve = 167f;
@@ -89,6 +98,7 @@ public class UI_OptionSelector : Selectable, IMoveHandler
         // 화살표 콜백을 감싸 입력 방향을 기록한다. 콜백 안에서 UpdateValue가 불리면 그 방향으로 연출한다.
         if (null == cachedHandleLeft) cachedHandleLeft = HandleLeftClicked;
         if (null == cachedHandleRight) cachedHandleRight = HandleRightClicked;
+        CacheArrowBasePositions();
         if (null != leftArrowButton)
         {
             leftArrowButton.Initialize(cachedHandleLeft);
@@ -146,10 +156,53 @@ public class UI_OptionSelector : Selectable, IMoveHandler
     {
         pendingDirection = _direction;
         if (null != rowVisual) rowVisual.PlayArrowNudge(_direction);
+        else PlayArrowNudge(_direction);
 
         _callback?.Invoke();
 
         pendingDirection = 0;
+    }
+
+    private void CacheArrowBasePositions()
+    {
+        if (null != rowVisual) return;
+
+        if (null == leftArrowRect && null != leftArrowButton)
+        {
+            leftArrowRect = leftArrowButton.transform as RectTransform;
+            leftArrowBasePosition = leftArrowRect.anchoredPosition;
+        }
+        if (null == rightArrowRect && null != rightArrowButton)
+        {
+            rightArrowRect = rightArrowButton.transform as RectTransform;
+            rightArrowBasePosition = rightArrowRect.anchoredPosition;
+        }
+    }
+
+    /// <summary>누른 쪽 화살표가 바깥으로 밀렸다 돌아옵니다. rowVisual이 있는 줄은 rowVisual이 같은 연출을 맡습니다.</summary>
+    private void PlayArrowNudge(int _direction)
+    {
+        RectTransform _arrow = (0 < _direction) ? rightArrowRect : leftArrowRect;
+        if (null == _arrow || false == _arrow.gameObject.activeInHierarchy) return;
+
+        _arrow.DOKill();
+        Vector2 _base = (0 < _direction) ? rightArrowBasePosition : leftArrowBasePosition;
+        _arrow.anchoredPosition = new Vector2(_base.x + _direction * ArrowNudgeDistance, _base.y);
+        _arrow.DOAnchorPosX(_base.x, ArrowNudgeSeconds, true).SetEase(Ease.OutQuad).SetUpdate(true);
+    }
+
+    private void ResetArrowNudge()
+    {
+        if (null != leftArrowRect)
+        {
+            leftArrowRect.DOKill();
+            leftArrowRect.anchoredPosition = leftArrowBasePosition;
+        }
+        if (null != rightArrowRect)
+        {
+            rightArrowRect.DOKill();
+            rightArrowRect.anchoredPosition = rightArrowBasePosition;
+        }
     }
 
     public new bool IsInteractable => interactable && ((null != leftArrowButton && true == leftArrowButton.IsInteractable) || (null != rightArrowButton && true == rightArrowButton.IsInteractable));
@@ -294,6 +347,7 @@ public class UI_OptionSelector : Selectable, IMoveHandler
     protected override void OnDisable()
     {
         base.OnDisable();
+        ResetArrowNudge();
         ApplyFocusVisual(false);
         HideCursor();
     }
