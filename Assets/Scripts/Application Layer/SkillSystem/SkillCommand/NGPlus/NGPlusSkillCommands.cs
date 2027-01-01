@@ -37,7 +37,7 @@ public static class NGPlusSkillCommands
     /// <summary>특성창 툴팁에서 수치 대신 해금 표시로 보여줄 명령(켜짐/꺼짐형).</summary>
     public static bool ShowsUnlockValue(SkillCommandType _type)
     {
-        return _type == SkillCommandType.BoomerangPlusPermanentOrbit;
+        return _type == SkillCommandType.BoomerangPlusPermanentOrbit || _type == SkillCommandType.AppreciationTicket;
     }
 
     private static SkillCommand Create(SkillCommandType _type)

@@ -437,6 +437,7 @@ public enum SkillType
     BoomerangPlusOrbitDuration1,
     BoomerangPlusPermanentOrbit,
     BoomerangPlusOrbitSpeed2,
+    AppreciationTicket, // 감사 티켓 (새 게임+ 엔딩 특성)
     MAX
 }
 
