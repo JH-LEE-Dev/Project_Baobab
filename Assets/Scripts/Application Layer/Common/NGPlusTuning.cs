@@ -234,17 +234,7 @@ public static class NGPlusTuning
     public const int AxeDancePityMaxKills = 5;
     public const int AxeDanceTier3Prestige = 11;
 
-    // ── 프레스티지 레벨업에 필요한 경험치 (2027-01-01 본편에서 복사 - GameInstaller 프리팹의 SkillManager) ──
-    // 특성을 한 번 찍을 때마다 경험치가 1 오른다. 줄 순서대로 지금 레벨 0~11에서 다음 레벨로 가는 데 드는 양이다.
-    private static readonly int[] prestigeExpToLevelUp =
-    {
-        40, 40, 60,  // 0→1, 1→2, 2→3
-        60, 65, 70,  // 3→4, 4→5, 5→6
-        70, 70, 70,  // 6→7, 7→8, 8→9
-        80, 80, 140, // 9→10, 10→11, 11→12
-    };
-    // 최대 레벨(12)에서는 마지막 값을 쓴다(본편과 같음).
-    public static int PrestigeExpLimit(int _prestigeLevel) => prestigeExpToLevelUp[Mathf.Clamp(_prestigeLevel, 0, prestigeExpToLevelUp.Length - 1)];
+    // 프레스티지 레벨업에 필요한 경험치는 여기가 아니라 Assets/Scriptable Obj/NGPlus/PrestigeExpData_NGPlus 에셋에서 고친다.
 
     // ── 스테이지 기믹: 포자막 폭발 (본편에서 복사 - InDungeonObjectManager) ──
     public const float ShieldExplosionBaseDamage = 8f; // 폭발 한 번의 총 피해. 연타 수로 나눠 들어간다

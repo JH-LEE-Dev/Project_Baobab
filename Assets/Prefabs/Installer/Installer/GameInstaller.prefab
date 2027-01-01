@@ -1822,6 +1822,7 @@ MonoBehaviour:
   prestigeLevel: 0
   skillExperience: 0
   experienceToLevelUp: 28000000280000003c0000003c000000410000004600000046000000460000004600000050000000500000008c000000
+  ngPlusPrestigeExpData: {fileID: 11400000, guid: 16736bfbd60a4426b612414fef78e30b, type: 2}
 --- !u!1 &5075027738427714103
 GameObject:
   m_ObjectHideFlags: 0

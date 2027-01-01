@@ -87,6 +87,8 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
     [SerializeField] private int skillExperience = 0;
     [Tooltip("프레스티지 레벨 구간별 필요 경험치 (0-1, 1-2 등). 인덱스 초과 시 마지막 값을 사용합니다.")]
     [SerializeField] private int[] experienceToLevelUp = new int[] { 40 };
+    // 새 게임+ 전용 필요 경험치. 새 게임+일 때만 읽고, 비어 있으면 위의 일반 모드 값을 쓴다.
+    [SerializeField] private NGPlusPrestigeExpData ngPlusPrestigeExpData;
 
     // 프레스티지 최대 레벨. 여기서 더 오르지 않고, 경험치도 초기화하지 않는다(HUD는 MAX로 표기).
     public const int MaxPrestigeLevel = 12;
@@ -516,7 +518,7 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
 
     private int GetPrestigeExpLimit(int _prestigeLevel)
     {
-        if (NewGamePlusMode.IsActive) return NGPlusTuning.PrestigeExpLimit(_prestigeLevel);
+        if (NewGamePlusMode.IsActive && null != ngPlusPrestigeExpData && ngPlusPrestigeExpData.HasValues) return ngPlusPrestigeExpData.GetLimit(_prestigeLevel);
 
         if (experienceToLevelUp == null || experienceToLevelUp.Length == 0) return 40;
         int index = Mathf.Clamp(_prestigeLevel, 0, experienceToLevelUp.Length - 1);
