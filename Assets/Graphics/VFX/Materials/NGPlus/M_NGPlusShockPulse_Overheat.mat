@@ -22,28 +22,14 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs:
-    - _MainTex:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
+    m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Duration: 0.36
-    - _Glow: 2.4
-    - _GlowMax: 3
-    - _GlowMin: 1
-    - _Overheat: 1
-    - _Ppu: 32
-    - _QuadPad: 1.25
+    - _Glow: 1.75
     m_Colors:
-    - _ColorAccent: {r: 0.4706, g: 0.3608, b: 1, a: 1}
-    - _ColorBody: {r: 0, g: 0.502, b: 1, a: 1}
-    - _ColorCore: {r: 0.85, g: 0.97, b: 1, a: 1}
-    - _ColorDark: {r: 0.1725, g: 0.4706, b: 1, a: 1}
-    - _ColorEdge: {r: 0.1, g: 0.25, b: 0.9, a: 1}
-    - _ColorLight: {r: 0.4706, g: 1, b: 0.9255, a: 1}
-    - _ColorMid: {r: 0.3608, g: 0.7843, b: 1, a: 1}
-    - _ColorWhite: {r: 1, g: 1, b: 0.92, a: 1}
+    - _O: {r: 0.196078, g: 0.627451, b: 1, a: 1}
+    - _R: {r: 0.156863, g: 0.329412, b: 0.862745, a: 1}
+    - _W: {r: 1, g: 1, b: 1, a: 1}
+    - _Y: {r: 0.588235, g: 0.941176, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

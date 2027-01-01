@@ -76,13 +76,6 @@ public class RobotPierceSystem : MonoBehaviour
         public readonly HashSet<TreeObj> pulseHit = new HashSet<TreeObj>();
     }
 
-    private struct PulseFx
-    {
-        public SpriteRenderer renderer;
-        public float startTime;
-        public float seed;
-    }
-
     private struct ImpactFx
     {
         public SpriteRenderer renderer;
@@ -101,11 +94,7 @@ public class RobotPierceSystem : MonoBehaviour
     private const float TreeTopFallback = 0.75f;    // 나무 윗점(topRoot)이 없을 때 밑동에서 위로
     private const float KnockHeight = 0.25f;        // 감전 파동에만 맞은 나무에서 조각이 튀는 높이(밑동 위)
     private const float TreeQueryHeight = 1.25f;    // 후보 찾기 여유: 윗점(밑동 위 0.75)까지 닿는 나무가 빠지지 않게 나무 높이 + 여유
-    private const float PulseDuration = 0.36f;      // 셰이더 _Duration과 같게
-    private const float PulseQuadPad = 1.25f;       // 셰이더 _QuadPad와 같게(쿼드 가로 = 반지름 x 2 x 값)
-    private const float PulseQuadExtraHeight = 0.6f; // 위로 튀는 불꽃·방전 기둥 여유(월드)
     private const float PixelsPerUnit = 32f;
-    private const int MaxPulseFx = 48;              // 넘치면 연출만 건너뛴다(피해는 그대로)
     private const float MinPulseSoundInterval = 0.05f;
     private const float PulseSoundVolume = 0.45f;
     private const float ShellShadowLength = 2.6f;   // 포탄 그림자 길이(월드, 탄 앞 끝 → 가늘게 빠지는 꼬리 끝)
@@ -128,8 +117,7 @@ public class RobotPierceSystem : MonoBehaviour
     private bool bStrikingOverheat;
     private readonly List<ImpactFx> impacts = new List<ImpactFx>(16);
     private readonly Stack<SpriteRenderer> freeImpacts = new Stack<SpriteRenderer>(16);
-    private readonly List<PulseFx> pulses = new List<PulseFx>(16);
-    private readonly Stack<SpriteRenderer> freePulses = new Stack<SpriteRenderer>(16);
+    private VFX_NGPlusShockPulse pulse;   // 감전 파동(재질이 없으면 null)
     private readonly List<IStaticCollidable> query = new List<IStaticCollidable>(64);
     private uint rng = 0x6C8E9CF5u;
     private float lastPulseSoundTime = float.NegativeInfinity;
@@ -146,6 +134,7 @@ public class RobotPierceSystem : MonoBehaviour
         instance.shellLayerId = SortingLayer.NameToID(ShellSortingLayer);
         instance.pulseLayerId = SortingLayer.NameToID(PulseSortingLayer);
         if (null != _vfx && null != _vfx.railMaterial) instance.rail = new VFX_NGPlusRobotRail(_vfx, go.transform, instance.pulseLayerId, instance.shellLayerId);
+        if (null != _vfx && null != _vfx.pulseMaterial) instance.pulse = new VFX_NGPlusShockPulse(_vfx, go.transform, instance.pulseLayerId, instance.shellLayerId);
         return instance;
     }
 
@@ -302,13 +291,14 @@ public class RobotPierceSystem : MonoBehaviour
     {
         if (instance == this) instance = null;
         rail?.Dispose();
+        pulse?.Dispose();
         muzzle?.Dispose();
     }
 
     private void OnActiveSceneChanged(Scene _from, Scene _to)
     {
         for (int i = shots.Count - 1; i >= 0; i--) ReleaseShot(i);
-        for (int i = pulses.Count - 1; i >= 0; i--) ReleasePulse(i);
+        pulse?.Clear();
         for (int i = impacts.Count - 1; i >= 0; i--) ReleaseImpact(i);
         muzzle.Clear();
         rail?.Clear();
@@ -318,6 +308,7 @@ public class RobotPierceSystem : MonoBehaviour
     {
         float dt = Time.deltaTime;
         rail?.Advance(dt);
+        pulse?.Advance(dt);
 
         if (shots.Count > 0)
         {
@@ -365,7 +356,6 @@ public class RobotPierceSystem : MonoBehaviour
             }
         }
 
-        UpdatePulses();
         UpdateImpacts();
         muzzle.Tick();
     }
@@ -374,6 +364,7 @@ public class RobotPierceSystem : MonoBehaviour
     private void LateUpdate()
     {
         rail?.Render();
+        pulse?.Render();
     }
 
     // 시안 좌표: 화면 칸(32칸 = 1유닛, y 아래). 칸 격자에 맞춘다.
@@ -434,7 +425,7 @@ public class RobotPierceSystem : MonoBehaviour
         float radius = _shot.p.pulseIsoRadius;
         if (radius <= 0f) return;
 
-        SpawnPulse(_centerPos, radius, _shot.p.bOverheat);
+        pulse?.Play(ToCell(_centerPos), radius * PixelsPerUnit, _shot.p.bOverheat);
 
         float now = Time.time;
         if (now - lastPulseSoundTime >= MinPulseSoundInterval)
@@ -461,6 +452,8 @@ public class RobotPierceSystem : MonoBehaviour
             if (!_shot.pulseHit.Add(tree)) continue; // 이 발에서 이미 파동에 맞았다
 
             DamageTree(tree, _shot.p);
+
+            pulse?.Link(ToCell(_centerPos), ToCell(tp + new Vector2(0f, KnockHeight)), radius * PixelsPerUnit);
 
             if (null != rail)
             {
@@ -632,49 +625,6 @@ public class RobotPierceSystem : MonoBehaviour
         tr.localScale = new Vector3(Mathf.Max(along.magnitude, 0.03f) / Mathf.Max(size.x, 0.0001f), ShellShadowWidth / Mathf.Max(size.y, 0.0001f), 1f);
     }
 
-    private void SpawnPulse(Vector2 _center, float _isoRadius, bool _bOverheat)
-    {
-        if (pulses.Count >= MaxPulseFx || null == vfx || null == vfx.quadSprite || null == vfx.pulseMaterial) return;
-
-        SpriteRenderer sr = freePulses.Count > 0 ? freePulses.Pop() : CreateRenderer("Pulse", pulseLayerId);
-        Material mat = _bOverheat && null != vfx.pulseOverheatMaterial ? vfx.pulseOverheatMaterial : vfx.pulseMaterial;
-        if (sr.sharedMaterial != mat) sr.sharedMaterial = mat;
-        sr.sprite = vfx.quadSprite;
-        sr.sortingOrder = 0;
-
-        // 등각 반지름 R = 월드 가로 반지름 R, 세로 반지름 R/2. 셰이더는 쿼드 가로 / (2 x PulseQuadPad)를 판정 반지름으로 읽는다(고리 = 판정 반지름).
-        // 세로는 위로 튀는 불꽃·방전 기둥이 잘리지 않게 여유를 더한다. 중심은 픽셀 격자(1/32)에 맞춰 셰이더가 같은 격자에 찍게 한다.
-        Vector2 size = vfx.quadSprite.bounds.size;
-        float width = _isoRadius * 2f * PulseQuadPad;
-        float height = _isoRadius * PulseQuadPad + PulseQuadExtraHeight;
-        Transform tr = sr.transform;
-        tr.position = new Vector3(Mathf.Round(_center.x * PixelsPerUnit) / PixelsPerUnit, Mathf.Round(_center.y * PixelsPerUnit) / PixelsPerUnit, 0f);
-        tr.rotation = Quaternion.identity;
-        tr.localScale = new Vector3(width / Mathf.Max(size.x, 0.0001f), height / Mathf.Max(size.y, 0.0001f), 1f);
-        float seed = NextRandom01();
-        sr.color = new Color(0f, seed, 0f, 1f);
-        sr.enabled = true;
-
-        pulses.Add(new PulseFx { renderer = sr, startTime = Time.time, seed = seed });
-    }
-
-    private void UpdatePulses()
-    {
-        if (0 == pulses.Count) return;
-        float now = Time.time;
-        for (int i = pulses.Count - 1; i >= 0; i--)
-        {
-            PulseFx fx = pulses[i];
-            float prog = (now - fx.startTime) / PulseDuration;
-            if (prog >= 1f)
-            {
-                ReleasePulse(i);
-                continue;
-            }
-            fx.renderer.color = new Color(prog, fx.seed, 0f, 1f);
-        }
-    }
-
     private SpriteRenderer CreateRenderer(string _name, int _layerId)
     {
         GameObject go = new GameObject(_name);
@@ -708,17 +658,6 @@ public class RobotPierceSystem : MonoBehaviour
         shot.hits.Clear();
         shot.pulseHit.Clear();
         freeShots.Push(shot);
-    }
-
-    private void ReleasePulse(int _index)
-    {
-        PulseFx fx = pulses[_index];
-        int last = pulses.Count - 1;
-        pulses[_index] = pulses[last];
-        pulses.RemoveAt(last);
-        if (null == fx.renderer) return;
-        fx.renderer.enabled = false;
-        freePulses.Push(fx.renderer);
     }
 
     private void ReleaseImpact(int _index)
