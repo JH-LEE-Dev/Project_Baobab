@@ -349,10 +349,10 @@
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
             "gridX": 15,
-            "gridY": -8,
+            "gridY": -12,
             "parents": [
                 {
-                    "skillType": "LogProcessingSpeed5",
+                    "skillType": "LogProcessingSpeed6",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -366,10 +366,10 @@
             "levelBadge": "M",
             "requiredPrestigeLevel": 0,
             "gridX": 15,
-            "gridY": -10,
+            "gridY": -8,
             "parents": [
                 {
-                    "skillType": "LogProcessingSpeed5",
+                    "skillType": "LogProcessingSpeed6",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
@@ -3606,6 +3606,23 @@
             "parents": [
                 {
                     "skillType": "BoomerangPlusCooldownReduction2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
+        },
+        {
+            "skillType": "LogProcessingSpeed6",
+            "nameLocId": 328,
+            "descriptionLocId": 0,
+            "levelBadge": "VI",
+            "requiredPrestigeLevel": 0,
+            "gridX": 15,
+            "gridY": -10,
+            "parents": [
+                {
+                    "skillType": "LogProcessingSpeed5",
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0

@@ -270,6 +270,9 @@ public static class LocKeys
         public const int shockWavePlusExplosionName = 4194708;
         public const int shockWavePlusExplosionDensityName = 4194709;
         public const int baseAttackIncreaseName = 4194710;
+        public const int boomerangPlusOrbitSpeed1Name = 4194711;
+        public const int boomerangPlusOrbitDuration1Name = 4194712;
+        public const int boomerangPlusPermanentOrbitName = 4194713;
         public const int commonLevel = 4203304;
         public const int commonFree = 4203305;
         public const int commonMaxLevel = 4203306;
@@ -280,6 +283,11 @@ public static class LocKeys
         public const int keyGuideZoom = 4203311;
         public const int keyGuideMove = 4203312;
         public const int keyGuideExit = 4203313;
+        public const int boomerangPlusOrbitSpeed2Name = 4203314;
+        public const int newGamePlusConstellationDamage2Name = 4203315;
+        public const int appreciationTicketName = 4203316;
+        public const int lumiBoomerangPlusName = 4203317;
+        public const int lumiDronePlusName = 4203318;
         public const int abilityDescriptionInventoryExpansion = 4203404;
         public const int abilityDescriptionLogCapacityIncrease = 4203405;
         public const int abilityDescriptionSawmillLogStorageExpansion = 4203406;
@@ -407,6 +415,13 @@ public static class LocKeys
         public const int abilityDescriptionLegendaryLumberjack = 4203528;
         public const int regionGateRequirement = 4203529;
         public const int regionGateRequirementComplete = 4203530;
+        public const int abilityDescriptionBoomerangPlusOrbitSpeed = 4203531;
+        public const int abilityDescriptionDronePlusDetectionRange = 4203532;
+        public const int abilityDescriptionAppreciationTicket = 4203533;
+        public const int abilityDescriptionLumiBoomerangPlus = 4203534;
+        public const int abilityDescriptionLumiDronePlus = 4203535;
+        public const int abilityDescriptionBoomerangPlusOrbitDuration = 4203536;
+        public const int abilityDescriptionBoomerangPlusPermanentOrbit = 4203537;
     }
 
     public static class DemoNoticeUI
@@ -476,6 +491,27 @@ public static class LocKeys
         public const int growthChangeMeteorDuration = 20971558;
         public const int growthChangeQuakeRange = 20971559;
         public const int growthChangeQuakeDamage = 20971560;
+        public const int growthLevelLabel = 20971561;
+        public const int nameLostandfoundboxNgplusT1 = 20971562;
+        public const int descLostandfoundboxNgplusT1 = 20971563;
+        public const int nameLostandfoundboxNgplusT2 = 20971564;
+        public const int descLostandfoundboxNgplusT2 = 20971565;
+        public const int nameLostandfoundboxNgplusT3 = 20971566;
+        public const int descLostandfoundboxNgplusT3 = 20971567;
+        public const int growthChangeTeleportChargesNgplus = 20971568;
+        public const int nameSporepotionNgplusT1 = 20971569;
+        public const int descSporepotionNgplusT1 = 20971570;
+        public const int nameSporepotionNgplusT2 = 20971571;
+        public const int descSporepotionNgplusT2 = 20971572;
+        public const int nameSporepotionNgplusT3 = 20971573;
+        public const int descSporepotionNgplusT3 = 20971574;
+        public const int nameStarcompassNgplusT1 = 20971575;
+        public const int descStarcompassNgplusT1 = 20971576;
+        public const int nameStarcompassNgplusT2 = 20971577;
+        public const int descStarcompassNgplusT2 = 20971578;
+        public const int nameStarcompassNgplusT3 = 20971579;
+        public const int descStarcompassNgplusT3 = 20971580;
+        public const int growthChangeBlackholeExecuteNgplus = 20971581;
     }
 
     public static class MainMenuUI
@@ -490,6 +526,7 @@ public static class LocKeys
         public const int dotText = 16777223;
         public const int newGamePlus = 16777224;
         public const int newGamePlusWarning = 16777225;
+        public const int newGamePlusComingSoon = 16777226;
         public const int languageSelectTitle = 16777316;
         public const int consentTitle = 16777317;
         public const int consentDesc = 16777318;
