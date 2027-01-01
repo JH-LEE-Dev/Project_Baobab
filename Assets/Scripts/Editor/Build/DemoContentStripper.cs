@@ -1133,6 +1133,8 @@ public class DemoContentStripper : IPreprocessBuildWithReport, IPostprocessBuild
         // 새 게임+ 나무 등급 확률·등급 배율·원목 드랍 수.
         _n += EditComponents(_root, "InDungeonObjectManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeBalanceData"));
         _n += EditComponents(_root, "LogItemController", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusTreeBalanceData"));
+        // 새 게임+ 프레스티지 필요 경험치.
+        _n += EditComponents(_root, "SkillManager", INSTALLER_PREFAB_PATH, _so => ClearRef(_so, "ngPlusPrestigeExpData"));
 
         _n += EditComponents(_root, "SkillDispatcher", INSTALLER_PREFAB_PATH, _so =>
         {
