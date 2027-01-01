@@ -102,6 +102,8 @@ public class RobotPierceSystem : MonoBehaviour
     private const string ShellSortingLayer = "FlyingItem";
     private const string PulseSortingLayer = "ShockWave"; // 충격파와 같은 바닥 층(나무 밑)
 
+    private const string MainMenuSceneName = "MainMenuScene";
+
     private static RobotPierceSystem instance;
 
     private NGPlusVfxSet vfx;
@@ -302,6 +304,9 @@ public class RobotPierceSystem : MonoBehaviour
         for (int i = impacts.Count - 1; i >= 0; i--) ReleaseImpact(i);
         muzzle.Clear();
         rail?.Clear();
+
+        // 메인 메뉴로 나가면 지운다. 남겨 두면 이어서 시작한 본편에서도 앱을 끌 때까지 매 프레임 돈다. 다시 필요하면 GetOrCreate가 만든다.
+        if (MainMenuSceneName == _to.name) Destroy(gameObject);
     }
 
     private void Update()

@@ -63,6 +63,8 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
     private const float DebrisSize = 56f / 32f; // 흙덩이 가장자리까지 포함. NGPlusBlastDebris의 기준 폭과 동일
     private const float PixelsPerUnit = 32f;
 
+    private const string MainMenuSceneName = "MainMenuScene";
+
     private static ShockWavePlusExplosionSystem instance;
 
     private NGPlusVfxSet vfx;
@@ -127,6 +129,9 @@ public class ShockWavePlusExplosionSystem : MonoBehaviour
         pending.Clear();
         nextSoundTime = float.NegativeInfinity;
         for (int i = activeFx.Count - 1; i >= 0; i--) ReleaseFx(i);
+
+        // 메인 메뉴로 나가면 지운다. 남겨 두면 이어서 시작한 본편에서도 앱을 끌 때까지 매 프레임 돈다. 다시 필요하면 GetOrCreate가 만든다.
+        if (MainMenuSceneName == _to.name) Destroy(gameObject);
     }
 
     private void Update()
