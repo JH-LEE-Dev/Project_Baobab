@@ -51,13 +51,15 @@ public class NGPlusVfxSet : ScriptableObject
     // 건너가는 빛줄기와 발밑 고리(정점 알파 = 발광 세기)
     public Material teleportLightMaterial;
 
-    [Header("블랙홀 (본체·일렁임 / 빨려 드는 나무 / 별가루·빛 꼬리 / 바닥 웅덩이 / 앞에 선 것의 윤곽)")]
+    [Header("블랙홀 (본체·일렁임 / 빨려 드는 나무 / 별가루·빛 꼬리 / 번개가 비춘 땅 / 땅 그림자 / 앞에 선 것의 윤곽)")]
     public Material blackHoleMaterial;
     public Material blackHoleTreeMaterial;
     // 빨려 드는 나무의 체력바. 없으면 체력바는 빨려 들지 않고 그냥 사라진다.
     public Material blackHoleBarMaterial;
     public Material blackHoleDustMaterial;
     public Material blackHolePoolMaterial;
+    // 블랙홀 바로 아래 땅에 지는 타원 그림자(다른 그림자와 같은 색·스텐실). 없으면 그림자 없이 그린다.
+    public Material blackHoleShadowMaterial;
     // 블랙홀 앞에 선 나무·캐릭터의 윤곽을 찍는 재질(색은 그리지 않는다). 없으면 앞에 선 것도 블랙홀에 가려진다.
     public Material blackHoleFrontMaskMaterial;
     // 떨리는 바닥 장식의 사본 재질(제 박자로 밝아지는 장식에만 쓴다). 없으면 본편 재질을 그대로 베껴 쓴다.

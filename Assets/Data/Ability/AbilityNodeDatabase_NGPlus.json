@@ -816,6 +816,12 @@
                     "usePivot": false,
                     "pivotX": 0,
                     "pivotY": 0
+                },
+                {
+                    "skillType": "PickupRange2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
                 }
             ]
         },

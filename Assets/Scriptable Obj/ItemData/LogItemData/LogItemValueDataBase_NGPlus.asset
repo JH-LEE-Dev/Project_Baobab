@@ -32,11 +32,11 @@ MonoBehaviour:
   - treeType: 9
     value: 220000
   - treeType: 10
-    value: 1000000
+    value: 3000000
   - treeType: 11
-    value: 10000000
+    value: 30000000
   - treeType: 12
-    value: 100000000
+    value: 500000000
   stateValueDatas:
   - logState: 2
     valueMultiplier: 1
