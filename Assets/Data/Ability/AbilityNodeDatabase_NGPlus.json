@@ -3594,6 +3594,23 @@
             "gridX": 0,
             "gridY": 0,
             "parents": []
+        },
+        {
+            "skillType": "BoomerangPlusOrbitDuration1",
+            "nameLocId": 408,
+            "descriptionLocId": 0,
+            "levelBadge": "None",
+            "requiredPrestigeLevel": 0,
+            "gridX": -12,
+            "gridY": 17,
+            "parents": [
+                {
+                    "skillType": "BoomerangPlusCooldownReduction2",
+                    "usePivot": false,
+                    "pivotX": 0,
+                    "pivotY": 0
+                }
+            ]
         }
     ]
 }
