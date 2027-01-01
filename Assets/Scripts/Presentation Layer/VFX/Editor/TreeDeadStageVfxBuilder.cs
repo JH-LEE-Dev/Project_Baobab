@@ -21,7 +21,7 @@ using UnityEngine;
 ///          주황 -> 빨강 -> 검붉게 식고, 그을음과 1px 불티가 피어오른다.
 ///    밑동: 끊어진 불고리가 바닥에 번지며 식고, 달아오른 숯 부스러기가 튀고, 그을음이 낮게 깔린다.
 ///    바닥 불씨 아이템(빛나는 구슬)과 헷갈리지 않도록 빛나는 것은 모두 1~2px 크기이고 1초 안에 식어 사라진다.
-///    용암 계열에는 큰 폭발 한 쌍(VFX_TreeDead_MagmaBlast_*, 시트·머티리얼 따로)을 더해 함께 재생한다. BuildMagmaBlastSpec 참고.
+///    용암 계열에는 큰 폭발 한 쌍(VFX_TreeDead_MagmaBlast_*, 머티리얼 따로)을 더해 함께 재생한다. BuildMagmaBlastSpec 참고.
 ///  - 세 계열 공통: 밑동에는 기존 밑동 폭발(VFX_TreeExplosion)의 큰 연기 덩이(VFX_ExplosionSmokes)를 원본 그대로 복사해 함께 낸다.
 ///  - 임팩트(1~4스테이지 공통 구조, 색만 계열별): 수관 자리에서 큰 섬광(꽉 찬 원 -> 고리), 방사 충격선, 한 박자 늦은 반짝 팝이 터진다.
 ///    1스테이지(Leaf)는 기존 잎 폭발·밑동 폭발 위에 이 임팩트만 더한다(VFX_TreeDead_Leaf_Top, 밑동 프리팹 없음).
@@ -30,10 +30,11 @@ using UnityEngine;
 ///    재생한다. 보석 조각·임팩트·큰 반짝이 별·보석 가루 분수 + 보석 부스러기·충격파 고리·큰 연기 덩이. 색은 덮어쓰지 않는다.
 ///
 /// 그림 규칙(픽셀 아트)
-///  - 입자는 전부 32 PPU 격자의 정수 픽셀 도트다. 입자 크기 = 시트 칸 크기로 고정하고, 크기 변화는 시트 프레임을 계단식으로 넘겨서 낸다
-///    (6px -> 5px -> 4px -> 3px...). 셰이더(PixelParticleGlow)가 쿼드 꼭짓점을 격자에 맞춘다.
+///  - 입자는 전부 32 PPU 격자의 정수 픽셀 도트다. 입자 크기 = 칸 크기로 고정하고, 크기 변화는 모양 프레임을 계단식으로 넘겨서 낸다
+///    (6px -> 5px -> 4px -> 3px...). 셰이더(PixelParticleShape)가 쿼드 꼭짓점을 격자에 맞춘다.
+///  - 그림(텍스처)은 없다. 여기서는 프레임마다 모양 번호만 정하고, 픽셀은 셰이더가 도형 식(원·마름모·십자·타원 고리·방사선)으로 계산한다.
 ///  - 반투명 페이드 없음. 사라짐은 모양이 줄어들거나 깜빡이며 꺼지는 것으로만 낸다.
-///  - 입자 하나는 몸통 한 색 + 명암 4단(W/L/M/D)이고, 시트의 강조 픽셀(A)만 머티리얼의 고정 색으로 그린다(별점, 달아오른 모서리, 포자 갓).
+///  - 입자 하나는 몸통 한 색 + 명암 4단이고, 강조 픽셀만 머티리얼의 고정 색으로 그린다(별점, 달아오른 모서리, 포자 갓).
 ///  - 발광은 정점 알파(BrandWrapGlow와 같은 규약)라 빛나는 요소(포자 갓, 별, 용암)만 블룸을 받는다.
 ///  - 각 프리팹의 루트(수관 조각 / 밑동 부스러기)는 실행 중에 나무별 이펙트 색(TreeVisualData.topVfxColor / bottomVfxColor)으로 덮어써
 ///    나무 종류마다 색이 다르다. 자식 시스템은 계열 고유의 색을 쓴다.
@@ -43,16 +44,14 @@ using UnityEngine;
 /// 그루당 입자 수는 수관+밑동 합쳐 40~52개(연기 덩이 3개 포함)로, 기존 한 쌍(잎 폭발 130개 + 밑동 폭발 209개)보다 훨씬 적다.
 ///
 /// 생성물
-///  1) Assets/Graphics/VFX/TreeDead/TreeDead_Sheet.png: 모든 계열이 같이 쓰는 도트 모양 시트 하나(같은 모양 블록은 한 번만, Point/무압축)
-///  2) Assets/Graphics/VFX/Materials/TreeDead/M_TreeDead_*.mat: PixelParticleGlow 머티리얼. 속성(시트 영역·강조색 등)이 같은 시스템끼리 공유한다
-///  3) Assets/Prefabs/VFX/TreeDead/VFX_TreeDead_{계열}_{Top,Bottom}.prefab
-///  4) GameInstaller.prefab: 기존 나무 사망 이펙트가 등록된 VFXComponent 풀에 태그를 등록한다(프리팹 값만, 미리 만들 인스턴스 0개)
-///  이 빌드가 쓰지 않는 시트·머티리얼은 1), 2) 폴더에서 지운다(이 빌더 전용 폴더).
+///  1) Assets/Graphics/VFX/Materials/TreeDead/M_TreeDead_*.mat: PixelParticleShape 머티리얼. 속성(모양 번호표·강조색 등)이 같은 시스템끼리 공유한다
+///  2) Assets/Prefabs/VFX/TreeDead/VFX_TreeDead_{계열}_{Top,Bottom}.prefab
+///  3) GameInstaller.prefab: 기존 나무 사망 이펙트가 등록된 VFXComponent 풀에 태그를 등록한다(프리팹 값만, 미리 만들 인스턴스 0개)
+///  이 빌드가 쓰지 않는 머티리얼은 1) 폴더에서 지운다(이 빌더 전용 폴더).
 /// </summary>
 public static class TreeDeadStageVfxBuilder
 {
-    private const string ShaderName = "Custom/VFX/PixelParticleGlow";
-    private const string TextureFolder = "Assets/Graphics/VFX/TreeDead";
+    private const string ShaderName = "Custom/VFX/PixelParticleShape";
     private const string MaterialFolder = "Assets/Graphics/VFX/Materials/TreeDead";
     private const string PrefabFolder = "Assets/Prefabs/VFX/TreeDead";
     private const string ReferenceTopPrefabPath = "Assets/Prefabs/VFX/Basic/Impact/VFX_LeafExplosion.prefab";
@@ -66,12 +65,6 @@ public static class TreeDeadStageVfxBuilder
     private const float PixelsPerUnit = 32.0f;
     private const float GlowMax = 2.6f;
 
-    // 시트 명암 단계(sRGB 회색). 입자 색에 곱해진다. 강조 픽셀은 노란색(R=1, B=0)으로 칠해 셰이더가 구분한다.
-    private const byte ShadeW = 255;
-    private const byte ShadeL = 219;
-    private const byte ShadeM = 184;
-    private const byte ShadeD = 143;
-
     // 렌더 순서(기존 잎 폭발 렌더러 순서 + 이 값): 뒤 티끌/그을음 < 몸통 조각 < 빛나는 요소 < 섬광
     private const int OrderBack = 0;
     private const int OrderBody = 1;
@@ -82,7 +75,8 @@ public static class TreeDeadStageVfxBuilder
     {
         public string name;
         public int cellPx = 8;
-        public string[][][] rows;          // rows[행][프레임] = 모양(위 -> 아래 줄)
+        public int[][] rows;               // rows[행][프레임] = 모양 번호(아래 "모양" 참고)
+        public bool twoTone;               // 몸통 명암을 밝은 쪽·조금 어두운 쪽 두 단으로만 칠한다
         public float[] frameStarts;        // 프레임별 시작 시점(수명 비율). null이면 균등
         public int count;
         public Vector2 lifetime;
@@ -145,7 +139,6 @@ public static class TreeDeadStageVfxBuilder
             return;
         }
 
-        EnsureFolder(TextureFolder);
         EnsureFolder(MaterialFolder);
         EnsureFolder(PrefabFolder);
 
@@ -161,8 +154,8 @@ public static class TreeDeadStageVfxBuilder
         System.Collections.Generic.List<string> tags = new System.Collections.Generic.List<string>(stages.Length * 2);
         System.Collections.Generic.List<ParticleSystem> prefabs = new System.Collections.Generic.List<ParticleSystem>(stages.Length * 2);
 
-        // 모든 계열의 시스템을 한 줄로 모은다(계열 순서대로 수관 -> 밑동). 시트는 하나로 합치고 같은 모양 블록은 한 번만 그리며,
-        // 속성이 모두 같은 머티리얼은 하나를 같이 쓴다(임팩트·보석 조각 등). 그려지는 결과는 계열별 시트일 때와 같다.
+        // 모든 계열의 시스템을 한 줄로 모은다(계열 순서대로 수관 -> 밑동).
+        // 속성이 모두 같은 머티리얼은 하나를 같이 쓴다(임팩트·보석 조각 등).
         System.Collections.Generic.List<SystemSpec> allSystems = new System.Collections.Generic.List<SystemSpec>(64);
         System.Collections.Generic.List<string> ownerKeys = new System.Collections.Generic.List<string>(64);
         for (int i = 0; i < stages.Length; i++)
@@ -171,10 +164,7 @@ public static class TreeDeadStageVfxBuilder
             foreach (SystemSpec spec in stages[i].bottom) { allSystems.Add(spec); ownerKeys.Add(stages[i].key); }
         }
 
-        Vector4[] allRegions;
-        Texture2D atlas = BuildAtlas(allSystems, ownerKeys, out allRegions, TextureFolder, AtlasName);
-        if (null == atlas) return;
-        Material[] allMaterials = BuildMaterials(allSystems, ownerKeys, shader, atlas, allRegions, MaterialFolder);
+        Material[] allMaterials = BuildMaterials(allSystems, ownerKeys, shader, MaterialFolder);
 
         int systemCursor = 0;
         for (int i = 0; i < stages.Length; i++)
@@ -202,16 +192,16 @@ public static class TreeDeadStageVfxBuilder
         }
 
         // AssetDatabase.SaveAssets()는 에디터에 열려 있는 다른 에셋(UI 프리팹 등)의 변경까지 저장하므로 쓰지 않는다.
-        // 머티리얼은 만들 때 각각 저장하고, 텍스처·프리팹은 쓰는 즉시 디스크에 기록된다.
+        // 머티리얼은 만들 때 각각 저장하고, 프리팹은 쓰는 즉시 디스크에 기록된다.
         if (false == WireInstaller(tags.ToArray(), prefabs.ToArray())) return;
 
-        // 예전 시트·합쳐진 머티리얼은 새 프리팹과 풀 연결이 모두 끝난 뒤에 지운다.
+        // 쓰지 않게 된 머티리얼은 새 프리팹과 풀 연결이 모두 끝난 뒤에 지운다.
         // 도중에 실패하면 지우지 않고 남겨, 이전 프리팹이 머티리얼을 잃지 않게 한다.
-        DeleteStaleAssets(atlas, allMaterials, TextureFolder, MaterialFolder);
+        DeleteStaleMaterials(allMaterials, MaterialFolder);
 
         Debug.Log("[TreeDeadStageVfxBuilder] 완료: " + PrefabFolder + " / " + InstallerPrefabPath);
 
-        // 용암 계열에 더해 터지는 폭발 한 쌍도 같이 맞춘다(시트·머티리얼 폴더가 따로라 위 정리와 서로 건드리지 않는다).
+        // 용암 계열에 더해 터지는 폭발 한 쌍도 같이 맞춘다(머티리얼 폴더가 따로라 위 정리와 서로 건드리지 않는다).
         BuildMagmaBlast();
     }
 
@@ -223,11 +213,9 @@ public static class TreeDeadStageVfxBuilder
 //  가벼움: 그루당 입자 34개·시스템 6개, 노이즈 모듈 없음. 범위 공격으로 한꺼번에 쓰러질 때는 재생 쪽(InDungeonVFXManager)이 개수를 제한한다.
     //  빛나는 것은 모두 허공에서 1초 안에 식어 사라진다(바닥 불씨 아이템과 헷갈리지 않게 바닥에 남는 빛은 없다).
     //  색은 실행 중에 덮어쓰지 않는다(나무 색 대신 이 폭발의 고정 색).
-    // 시트·머티리얼은 계열 시트와 따로 둔다. 이 폭발만 고쳐 다시 구워도 기존 계열 시트·머티리얼·프리팹은 바뀌지 않는다.
+    // 머티리얼은 계열 것과 따로 둔다. 이 폭발만 고쳐 다시 구워도 기존 계열 머티리얼·프리팹은 바뀌지 않는다.
     private const string BlastKey = "MagmaBlast";
-    private const string BlastTextureFolder = "Assets/Graphics/VFX/TreeDeadBlast";
     private const string BlastMaterialFolder = "Assets/Graphics/VFX/Materials/TreeDeadBlast";
-    private const string BlastAtlasName = "TreeDead_MagmaBlast_Sheet";
     private const int BlastFireballCell = 33;
     private const int BlastRingCell = 53;
 
@@ -242,7 +230,6 @@ public static class TreeDeadStageVfxBuilder
             return;
         }
 
-        EnsureFolder(BlastTextureFolder);
         EnsureFolder(BlastMaterialFolder);
         EnsureFolder(PrefabFolder);
 
@@ -252,10 +239,7 @@ public static class TreeDeadStageVfxBuilder
         foreach (SystemSpec spec in blast.top) { systems.Add(spec); owners.Add(blast.key); }
         foreach (SystemSpec spec in blast.bottom) { systems.Add(spec); owners.Add(blast.key); }
 
-        Vector4[] regions;
-        Texture2D atlas = BuildAtlas(systems, owners, out regions, BlastTextureFolder, BlastAtlasName);
-        if (null == atlas) return;
-        Material[] materials = BuildMaterials(systems, owners, shader, atlas, regions, BlastMaterialFolder);
+        Material[] materials = BuildMaterials(systems, owners, shader, BlastMaterialFolder);
 
         Material[] topMaterials = new Material[blast.top.Length];
         Material[] bottomMaterials = new Material[blast.bottom.Length];
@@ -268,7 +252,7 @@ public static class TreeDeadStageVfxBuilder
         if (null == bottomPrefab) return;
 
         if (false == WireInstaller(new[] { TopTag(blast.key), BottomTag(blast.key) }, new[] { topPrefab, bottomPrefab })) return;
-        DeleteStaleAssets(atlas, materials, BlastTextureFolder, BlastMaterialFolder);
+        DeleteStaleMaterials(materials, BlastMaterialFolder);
 
         Debug.Log("[TreeDeadStageVfxBuilder] 용암 폭발 완료: " + PrefabFolder + "/VFX_TreeDead_" + blast.key + "_{Top,Bottom}");
     }
@@ -283,8 +267,8 @@ public static class TreeDeadStageVfxBuilder
             cellPx = BlastFireballCell,
             rows = new[]
             {
-                new[] { BuildFireball(7, 0.5f, 0.0f, 0.0f, 11), BuildFireball(11, 0.32f, 0.0f, 0.0f, 12), BuildFireball(13, 0.0f, 0.1f, 0.0f, 13), BuildFireball(14, 0.0f, 0.35f, 0.2f, 14), BuildFireball(14, 0.0f, 0.65f, 0.45f, 15) },
-                new[] { BuildFireball(7, 0.5f, 0.0f, 0.0f, 21), BuildFireball(11, 0.32f, 0.0f, 0.0f, 22), BuildFireball(13, 0.0f, 0.1f, 0.0f, 23), BuildFireball(14, 0.0f, 0.35f, 0.2f, 24), BuildFireball(14, 0.0f, 0.65f, 0.45f, 25) },
+                Frames(FireballA, 5),
+                Frames(FireballB, 5),
             },
             frameStarts = new[] { 0.0f, 0.1f, 0.28f, 0.52f, 0.76f },
             count = 1,
@@ -396,25 +380,11 @@ public static class TreeDeadStageVfxBuilder
         // ── 밑동 ──
         // 바닥 불고리(루트, 시스템 하나): 밑동 둘레 바닥이 한 번 환하게 번쩍인 뒤, 번쩍임이 성글게 풀리는 동안 굵은 고리가
         // 계열 고리(가로 19px)보다 멀리(26px) 번지며 식는다. 번쩍임과 고리를 한 입자의 프레임에 같이 그려 시스템·드로우를 하나로 줄였다.
-        int[] ringRadii = { 0, 15, 21, 26 };
-        string[][] ringFrames = new string[ringRadii.Length][];
-        ringFrames[0] = BuildFilledEllipse(10, 0.0f);
-        for (int i = 1; i < ringRadii.Length; i++)
-        {
-            int sparse = (ringRadii.Length - 1 == i) ? 1 : 0;
-            ringFrames[i] = BuildRing(ringRadii[i], ERingStyle.Solid, sparse);
-            if (0 == sparse) ringFrames[i] = OverlayCentered(ringFrames[i], BuildRing(ringRadii[i] - 1, ERingStyle.Solid, 0));
-        }
-
-        // 번쩍임이 풀리는 모습을 고리 안쪽에 겹친다(고리 픽셀이 앞선다).
-        ringFrames[1] = OverlayCentered(ringFrames[1], BuildFilledEllipse(13, 0.45f));
-        ringFrames[2] = OverlayCentered(ringFrames[2], BuildFilledEllipse(14, 0.8f));
-
         SystemSpec ring = new SystemSpec
         {
             name = "BottomBlastRing",
             cellPx = BlastRingCell,
-            rows = new[] { ringFrames },
+            rows = new[] { Frames(BlastRing, 4) },
             frameStarts = new[] { 0.0f, 0.16f, 0.4f, 0.7f },
             count = 1,
             lifetime = new Vector2(0.36f, 0.36f),
@@ -434,282 +404,101 @@ public static class TreeDeadStageVfxBuilder
         };
     }
 
-    // 불덩이 한 프레임(가로세로 2r+5). 둘레가 울퉁불퉁하고, 안쪽부터 A(흰빛 심, _core 비율까지) -> W -> L -> M -> D로 어두워진다.
-    // _holes: 픽셀이 빠지는 정도(바깥일수록 더 빠진다), _dim: 0이면 그대로, 클수록 명암을 한두 단계 어둡게 민다(식는 프레임). _seed: 모양 갈래.
-    private static string[] BuildFireball(int _r, float _core, float _holes, float _dim, int _seed)
-    {
-        int half = _r + 2;
-        int size = 2 * half + 1;
-        const int Lobes = 14;
-        string[] lines = new string[size];
-        for (int y = 0; y < size; y++)
-        {
-            char[] row = new char[size];
-            for (int x = 0; x < size; x++)
-            {
-                float dx = x - half;
-                float dy = half - y;
-                float d = Mathf.Sqrt(dx * dx + dy * dy);
-
-                // 둘레를 Lobes 토막으로 나눠 토막마다 반지름을 흔들고, 토막 사이는 이어 붙여 불길처럼 울퉁불퉁하게 한다.
-                float around = (Mathf.Atan2(dy, dx) + Mathf.PI) / (2.0f * Mathf.PI) * Lobes;
-                int lobe = Mathf.FloorToInt(around) % Lobes;
-                float blend = around - Mathf.Floor(around);
-                float wobble = Mathf.Lerp(BlastHash01(lobe, _seed, 1), BlastHash01((lobe + 1) % Lobes, _seed, 1), blend);
-                float edge = _r + (wobble - 0.5f) * 2.4f;
-
-                char c = '.';
-                if (d <= edge)
-                {
-                    float t = d / Mathf.Max(edge, 0.5f) + _dim;
-                    if (t < _core) c = 'A';
-                    else if (t < 0.55f) c = 'W';
-                    else if (t < 0.78f) c = 'L';
-                    else if (t < 0.93f) c = 'M';
-                    else c = 'D';
-
-                    if (0.0f < _holes && BlastHash01(x, y, _seed * 7 + 3) < _holes * (0.35f + t))
-                    {
-                        c = '.';
-                    }
-                }
-
-                row[x] = c;
-            }
-
-            lines[y] = new string(row);
-        }
-
-        return lines;
-    }
-
-    // 바닥에 누운 꽉 찬 타원(가로 반지름 a, 세로 a/2, 가로 2a+1). 가운데는 W, 가장자리 한 줄은 L. _holes만큼 픽셀이 빠진다.
-    private static string[] BuildFilledEllipse(int _a, float _holes)
-    {
-        int b = _a / 2;
-        int w = 2 * _a + 1;
-        int h = 2 * b + 1;
-        string[] lines = new string[h];
-        for (int y = 0; y < h; y++)
-        {
-            char[] row = new char[w];
-            for (int x = 0; x < w; x++)
-            {
-                float nx = (x - _a) / (_a + 0.5f);
-                float ny = (y - b) / (b + 0.5f);
-                float d = Mathf.Sqrt(nx * nx + ny * ny);
-                char c = d > 1.0f ? '.' : (d > 0.8f ? 'L' : 'W');
-                if ('.' != c && 0.0f < _holes && BlastHash01(x, y, 91) < _holes * (0.5f + d)) c = '.';
-                row[x] = c;
-            }
-
-            lines[y] = new string(row);
-        }
-
-        return lines;
-    }
-
-    // 정수 둘과 갈래 번호로 0~1 값(같은 입력이면 늘 같은 값이라 빌드할 때마다 모양이 같다).
-    private static float BlastHash01(int _x, int _y, int _channel)
-    {
-        unchecked
-        {
-            uint h = (uint)_x * 374761393u + (uint)_y * 668265263u + (uint)_channel * 2246822519u;
-            h = (h ^ (h >> 13)) * 1274126177u;
-            h ^= h >> 16;
-            return (h & 0xFFFFFFu) / 16777216f;
-        }
-    }
-
     // ───────────────────────── 모양 ─────────────────────────
-    // 문자: '.' 빈칸, W/L/M/D 몸통 명암(밝음 -> 어두움), A 강조 픽셀(머티리얼 고정 색)
+    // 모양은 번호로만 적는다. 번호마다의 도형 식은 셰이더 PixelParticleShape의 SmallShape(50 미만) / BigShape(50 이상)에 있다.
+    // 번호에 Darker를 더하면 명암이 한 단계 어두워지고, Accent를 더하면 통째로 강조색이 된다.
+    private const int Darker = 200;
+    private const int Accent = 600;
 
-    private static readonly string[] Empty = { "." };
-    private static readonly string[] Dot = { "W" };
-    private static readonly string[] DotL = { "L" };
-    private static readonly string[] DotM = { "M" };
-    private static readonly string[] DotA = { "A" };
-    private static readonly string[] Block2 = { "WL", "LM" };
-    private static readonly string[] Block2Dark = { "LM", "MD" };
-    private static readonly string[] Plus3 = { ".W.", "WWW", ".W." };
-    private static readonly string[] Plus3Soft = { ".L.", "LWL", ".L." };
-    private static readonly string[] Diamond3 = { ".W.", "WLW", ".W." };
+    private const int Empty = 0;
+    private const int Dot = 1;
+    private const int DotL = Dot + Darker;
+    private const int DotM = Dot + Darker * 2;
+    private const int DotA = Dot + Accent;
+    private const int Block2 = 2;
+    private const int Block2Dark = Block2 + Darker;
 
-    // 보석 조각(깎인 면 명암 + 왼쪽 위 반짝임 한 칸 A)
-    private static readonly string[] GemL = { "...A...", "..AWL..", ".WWLLM.", "WLLLMMD", ".LLMMD.", "..MMD..", "...D..." };
-    private static readonly string[] GemA = { "..A..", ".WLL.", "WLLMM", ".LMD.", "..D.." };
-    private static readonly string[] GemB = { "AW..", "WLM.", ".LMD", "..MD" };
-    private static readonly string[] GemC = { "..A..", ".WLM.", "WLLMD" };
-    private static readonly string[] Gem3 = { ".A.", "WLM", ".D." };
-    private static readonly string[] Gem2 = { "AL", "MD" };
-
-    // 포자 솜뭉치(왼쪽 위가 밝고 오른쪽 아래가 어둡다). Cap 붙은 것은 나무처럼 민트빛 갓을 얹고 있다.
-    private static readonly string[] PuffCap6 =
-    {
-        ".AAA..",
-        "AAAALM",
-        "WWLLLM",
-        "LLLLMM",
-        "LLMMMD",
-        ".MMMD.",
-    };
-    private static readonly string[] PuffCap5 =
-    {
-        ".AAA.",
-        "AAALM",
-        "WLLLM",
-        "LLMMD",
-        ".MMD.",
-    };
-    private static readonly string[] Puff6 =
-    {
-        ".WWLL.",
-        "WWWLLM",
-        "WWLLLM",
-        "LLLLMM",
-        "LLMMMD",
-        ".MMMD.",
-    };
-    private static readonly string[] Puff5 =
-    {
-        ".WWL.",
-        "WWLLM",
-        "WLLLM",
-        "LLMMD",
-        ".MMD.",
-    };
-    private static readonly string[] Puff4 =
-    {
-        ".WL.",
-        "WWLM",
-        "LLMD",
-        ".MD.",
-    };
-    private static readonly string[] Puff3 =
-    {
-        ".W.",
-        "WLM",
-        ".M.",
-    };
-    private static readonly string[] Cluster7 =
-    {
-        ".WL.WL.",
-        "WWLWLLM",
-        "WLLLLLM",
-        "LLMMMMD",
-        ".MD.MD.",
-    };
+    // 포자 솜뭉치(왼쪽 위가 밝고 오른쪽 아래가 어둡다). Cap 붙은 것은 나무처럼 민트빛 갓을 얹고 있다. 숫자는 지름(px)
+    private const int Puff3 = 3;
+    private const int Puff4 = 4;
+    private const int Puff5 = 5;
+    private const int Puff6 = 6;
+    private const int Cluster7 = 7;
+    private const int PuffCap5 = 8;
+    private const int PuffCap6 = 9;
 
     // 포자 갓(나무 위 민트빛 덩이)
-    private static readonly string[] Cap5 =
-    {
-        ".WWW.",
-        "WWWWL",
-        "LWWLL",
-        ".LLM.",
-    };
-    private static readonly string[] Cap4 =
-    {
-        ".WW.",
-        "WWWL",
-        ".LM.",
-    };
-    private static readonly string[] Cap3 =
-    {
-        "WWL",
-        ".L.",
-    };
+    private const int Cap5 = 10;
+    private const int Cap4 = 11;
+    private const int Cap3 = 12;
 
-    // 나무껍질 부스러기
-    private static readonly string[] Chip2 = { "WL", "LM" };
-    private static readonly string[] Chip21 = { "WL" };
-    private static readonly string[] Chip12 = { "W", "M" };
-    private static readonly string[] HotChip2 = { "AL", "LM" };
-    private static readonly string[] HotChip21 = { "AL" };
-    private static readonly string[] HotChip12 = { "A", "M" };
+    // 별·섬광
+    private const int Plus3 = 13;
+    private const int Plus5 = 14;
+    private const int Star5 = 15;
+    private const int Star7 = 16;
+    private const int Star9 = 17;
+    private const int Plus3Soft = 18;
+    private const int Diamond3 = 19;
+    private const int Diamond5 = 20;
+    private const int Burst7 = 21;
+    private const int Crescent = 42;
+    private const int CrescentSmall = 43;
+
+    // 나무껍질 부스러기(Hot은 왼쪽 위 한 픽셀이 달아올라 있다)
+    private const int Chip2 = Block2;
+    private const int Chip21 = 22;
+    private const int Chip12 = 23;
+    private const int HotChip2 = 24;
+    private const int HotChip21 = 25;
+    private const int HotChip12 = 26;
 
     // 밤하늘 수관 조각(가운데 별점)
-    private static readonly string[] Shard3 = { "WL.", "LAM", ".MD" };
-    private static readonly string[] Shard32 = { "WAL", ".MD" };
-    private static readonly string[] Shard23 = { "W.", "LA", "MD" };
-    private static readonly string[] ShardSmall = { "AL", "LM" };
+    private const int ShardSmall = HotChip2;
+    private const int Shard3 = 27;
+    private const int Shard32 = 28;
+    private const int Shard23 = 29;
 
-    // 별
-    private static readonly string[] Star9 =
-    {
-        "....L....",
-        "....W....",
-        "....W....",
-        "...WWW...",
-        "LWWWWWWWL",
-        "...WWW...",
-        "....W....",
-        "....W....",
-        "....L....",
-    };
-    private static readonly string[] Star7 =
-    {
-        "...L...",
-        "...W...",
-        "..WWW..",
-        "LWWWWWL",
-        "..WWW..",
-        "...W...",
-        "...L...",
-    };
-    private static readonly string[] Plus5 =
-    {
-        "..W..",
-        "..W..",
-        "WWWWW",
-        "..W..",
-        "..W..",
-    };
-    private static readonly string[] Star5 =
-    {
-        "..L..",
-        "..W..",
-        "LWWWL",
-        "..W..",
-        "..L..",
-    };
-    private static readonly string[] Crescent =
-    {
-        ".WW",
-        "WL.",
-        "WL.",
-        ".WW",
-    };
-    private static readonly string[] CrescentSmall = { ".W", "W.", ".W" };
+    // 용암 숲 결정 조각(왼쪽 위 모서리가 달아올라 있다)·용암 방울·그을음
+    private const int CrystalA = 30;
+    private const int CrystalA2 = 31;
+    private const int CrystalB = 32;
+    private const int CrystalB2 = 33;
+    private const int CrystalC = 34;
+    private const int Teardrop = 35;
+    private const int Ash4 = 44;
 
-    // 용암 숲 결정 조각(왼쪽 위 모서리가 달아올라 있다)
-    private static readonly string[] CrystalA = { ".A.", "ALM", "LLM", "LMD", ".D." };
-    private static readonly string[] CrystalA2 = { "AL", "LM", "MD" };
-    private static readonly string[] CrystalB = { "AA..", "LLA.", "LMMD" };
-    private static readonly string[] CrystalB2 = { "AL.", "LMD" };
-    private static readonly string[] CrystalC = { "A.", "AL", "LM", ".D" };
-    private static readonly string[] Teardrop = { "W.", "WL", "LM" };
-    private static readonly string[] Burst7 =
-    {
-        "...W...",
-        ".W.W.W.",
-        "..WWW..",
-        "WWWWWWW",
-        "..WWW..",
-        ".W.W.W.",
-        "...W...",
-    };
-    private static readonly string[] Diamond5 =
-    {
-        "..W..",
-        ".WWW.",
-        "WWWWW",
-        ".WWW.",
-        "..W..",
-    };
-    private static readonly string[] Ash4 = { ".LL.", "LWLM", "LLMM", ".MM." };
+    // 보석 조각(깎인 면 명암 + 위쪽 반짝임)
+    private const int GemL = 36;
+    private const int GemA = 37;
+    private const int GemB = 38;
+    private const int GemC = 39;
+    private const int Gem3 = 40;
+    private const int Gem2 = 41;
 
-    // 바닥 고리: 등각 2:1 타원(가로 반지름 a, 세로 반지름 a/2). 칸 26px에 a=12까지 들어간다.
+    // 큰 모양: 첫 프레임 번호. 뒤 프레임은 번호가 하나씩 이어진다(Frames).
+    private const int ImpactFlash = 50;  // 4프레임
+    private const int ImpactLinesA = 60; // 5프레임
+    private const int ImpactLinesB = 65; // 5프레임
+    private const int GroundRing = 70;   // 6프레임 x ERingStyle 순서
+    private const int GroundRingFrames = 6;
+    private const int FireballA = 90;    // 5프레임
+    private const int FireballB = 95;    // 5프레임
+    private const int BlastRing = 100;   // 4프레임
+
+    // 셰이더가 받는 번호표 크기(_Row0A ~ _Row3B)
+    private const int MaxShapeRows = 4;
+    private const int MaxShapeFrames = 8;
+
+    // 번호가 이어지는 프레임 줄
+    private static int[] Frames(int _first, int _count)
+    {
+        int[] frames = new int[_count];
+        for (int i = 0; i < _count; i++) frames[i] = _first + i;
+        return frames;
+    }
+
+    // 바닥 고리: 등각 2:1 타원(가로 반지름 a, 세로 반지름 a/2). 순서는 셰이더의 고리 번호 순서와 같다.
     private const int RingCell = 41;
     private enum ERingStyle { Solid, Dotted, Broken }
 
@@ -750,7 +539,7 @@ public static class TreeDeadStageVfxBuilder
         {
             name = "ImpactFlash",
             cellPx = ImpactFlashCell,
-            rows = new[] { new[] { BuildDisc(10), BuildCircle(12, 3, false), BuildCircle(13, 2, false), BuildCircle(13, 1, true) } },
+            rows = new[] { Frames(ImpactFlash, 4) },
             frameStarts = new[] { 0.0f, 0.22f, 0.5f, 0.78f },
             count = 1,
             lifetime = new Vector2(0.16f, 0.16f),
@@ -760,32 +549,11 @@ public static class TreeDeadStageVfxBuilder
             sortingOffset = OrderFlash,
         };
 
-        float[][] lineAngles =
-        {
-            new[] { 8.0f, 52.0f, 97.0f, 141.0f, 188.0f, 232.0f, 276.0f, 322.0f },
-            new[] { 25.0f, 70.0f, 116.0f, 160.0f, 205.0f, 250.0f, 296.0f, 340.0f },
-        };
-        float[][] lineLengths =
-        {
-            new[] { 1.0f, 0.7f, 1.0f, 0.8f, 1.0f, 0.65f, 0.95f, 0.75f },
-            new[] { 0.75f, 1.0f, 0.7f, 1.0f, 0.8f, 1.0f, 0.65f, 0.95f },
-        };
-        Vector2[] lineSpans = { new Vector2(7, 14), new Vector2(10, 19), new Vector2(14, 23), new Vector2(19, 24), new Vector2(23, 24) };
-        string[][][] lineRows = new string[lineAngles.Length][][];
-        for (int r = 0; r < lineAngles.Length; r++)
-        {
-            lineRows[r] = new string[lineSpans.Length][];
-            for (int f = 0; f < lineSpans.Length; f++)
-            {
-                lineRows[r][f] = BuildImpactLines(lineAngles[r], lineLengths[r], lineSpans[f].x, lineSpans[f].y, f == lineSpans.Length - 1);
-            }
-        }
-
         SystemSpec lines = new SystemSpec
         {
             name = "ImpactLines",
             cellPx = ImpactLineCell,
-            rows = lineRows,
+            rows = new[] { Frames(ImpactLinesA, 5), Frames(ImpactLinesB, 5) },
             frameStarts = new[] { 0.0f, 0.16f, 0.36f, 0.6f, 0.82f },
             count = 1,
             lifetime = new Vector2(0.22f, 0.22f),
@@ -818,80 +586,6 @@ public static class TreeDeadStageVfxBuilder
         };
 
         return new[] { flash, lines, sparkle };
-    }
-
-    // 꽉 찬 원(지름 2r+1). 가장자리 한 줄은 L로 살짝 어둡게.
-    private static string[] BuildDisc(int _r)
-    {
-        int size = 2 * _r + 1;
-        string[] lines = new string[size];
-        for (int y = 0; y < size; y++)
-        {
-            char[] row = new char[size];
-            for (int x = 0; x < size; x++)
-            {
-                float d = Mathf.Sqrt((x - _r) * (x - _r) + (y - _r) * (y - _r));
-                row[x] = d > _r + 0.5f ? '.' : (d > _r - 0.7f ? 'L' : 'W');
-            }
-
-            lines[y] = new string(row);
-        }
-
-        return lines;
-    }
-
-    // 굵기 _thick인 원 고리(지름 2r+1). _sparse면 한 칸 건너 하나만 남긴다.
-    private static string[] BuildCircle(int _r, int _thick, bool _sparse)
-    {
-        int size = 2 * _r + 1;
-        string[] lines = new string[size];
-        for (int y = 0; y < size; y++)
-        {
-            char[] row = new char[size];
-            for (int x = 0; x < size; x++)
-            {
-                float d = Mathf.Sqrt((x - _r) * (x - _r) + (y - _r) * (y - _r));
-                bool keep = d <= _r + 0.5f && d > _r + 0.5f - _thick;
-                if (keep && _sparse) keep = 0 == (x + y) % 2;
-                row[x] = keep ? 'W' : '.';
-            }
-
-            lines[y] = new string(row);
-        }
-
-        return lines;
-    }
-
-    // 방사 충격선: 각도마다 반지름 _rIn -> (_rIn + (_rOut - _rIn) * 길이 비율)까지 1px 선을 긋는다(바깥 끝 한 칸은 L).
-    // _tipOnly면 바깥 끝점만 남긴다(사라지는 프레임).
-    private static string[] BuildImpactLines(float[] _angles, float[] _lengths, float _rIn, float _rOut, bool _tipOnly)
-    {
-        int c = ImpactLineCell / 2;
-        char[][] grid = new char[ImpactLineCell][];
-        for (int y = 0; y < ImpactLineCell; y++)
-        {
-            grid[y] = new char[ImpactLineCell];
-            for (int x = 0; x < ImpactLineCell; x++) grid[y][x] = '.';
-        }
-
-        for (int i = 0; i < _angles.Length; i++)
-        {
-            float rad = _angles[i] * Mathf.Deg2Rad;
-            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
-            float end = Mathf.Min(_rIn + (_rOut - _rIn) * _lengths[i], c);
-            float start = _tipOnly ? end : Mathf.Min(_rIn * (0.6f + 0.4f * _lengths[i]), end);
-            for (float t = start; t <= end + 0.01f; t += 0.5f)
-            {
-                int x = c + Mathf.RoundToInt(dir.x * t);
-                int y = c - Mathf.RoundToInt(dir.y * t); // 줄 0이 맨 위
-                if (x < 0 || y < 0 || x >= ImpactLineCell || y >= ImpactLineCell) continue;
-                grid[y][x] = (end - t < 1.0f) ? 'L' : 'W';
-            }
-        }
-
-        string[] lines = new string[ImpactLineCell];
-        for (int y = 0; y < ImpactLineCell; y++) lines[y] = new string(grid[y]);
-        return lines;
     }
 
     // ───────────────────────── 계열별 구성 ─────────────────────────
@@ -1114,10 +808,10 @@ public static class TreeDeadStageVfxBuilder
             sortingOffset = OrderBody,
         };
 
-        // 솜뭉치·갓·솜먼지는 명암을 밝은 쪽(W)·조금 어두운 쪽(L) 두 단으로만 칠해 그라데이션을 줄인다(같은 모양을 쓰는 용암 계열은 그대로).
-        puff.rows = TwoTone(puff.rows);
-        cap.rows = TwoTone(cap.rows);
-        dust.rows = TwoTone(dust.rows);
+        // 솜뭉치·갓·솜먼지는 명암을 밝은 쪽·조금 어두운 쪽 두 단으로만 칠해 그라데이션을 줄인다(같은 모양을 쓰는 용암 계열은 그대로).
+        puff.twoTone = true;
+        cap.twoTone = true;
+        dust.twoTone = true;
 
         // 3) 바닥 고리: 민트빛 실선 고리가 번지다가 마지막에 점선으로 풀린다.
         SystemSpec ring = BuildRingSpec(ERingStyle.Solid, 0.32f, Grad(new[] { Key(0.0f, "E9FFFA"), Key(1.0f, "A6E6DA") }, new[] { Alpha(0.0f, 0.9f), Alpha(1.0f, 0.0f) }));
@@ -1128,25 +822,6 @@ public static class TreeDeadStageVfxBuilder
             top = Concat(new[] { puff, cap, mote }, BuildImpactSpecs("DFFFF8", "F4EEFF", "A6E6DA", "C9FFF6", "B9A6F0")),
             bottom = new[] { chip, dust, ring },
         };
-    }
-
-    // 모양의 명암 4단을 차이가 작은 두 단으로 합친다(W·L -> W, M·D -> L). 강조 픽셀 A는 그대로 둔다.
-    private static string[][][] TwoTone(string[][][] _rows)
-    {
-        string[][][] result = new string[_rows.Length][][];
-        for (int r = 0; r < _rows.Length; r++)
-        {
-            result[r] = new string[_rows[r].Length][];
-            for (int f = 0; f < _rows[r].Length; f++)
-            {
-                string[] shape = _rows[r][f];
-                string[] merged = new string[shape.Length];
-                for (int y = 0; y < shape.Length; y++) merged[y] = shape[y].Replace('L', 'W').Replace('M', 'L').Replace('D', 'L');
-                result[r][f] = merged;
-            }
-        }
-
-        return result;
     }
 
     private static StageSpec BuildStarSpec()
@@ -1478,21 +1153,11 @@ public static class TreeDeadStageVfxBuilder
     // 앞 세 프레임은 2px 굵기로 묵직하게 터지고, 마지막 두 프레임은 성글게 풀린다.
     private static SystemSpec BuildRingSpec(ERingStyle _style, float _lifetime, Gradient _overLifetime)
     {
-        int[] radii = { 5, 9, 13, 16, 18, 19 };
-        string[][] frames = new string[radii.Length][];
-        for (int i = 0; i < radii.Length; i++)
-        {
-            // 마지막 두 프레임은 한 단계 더 성글게(실선 -> 점선, 점선/끊김 -> 더 성긴 점) 풀어서 사라지게 한다.
-            int sparse = (i >= radii.Length - 2) ? (i - (radii.Length - 3)) : 0;
-            frames[i] = BuildRing(radii[i], _style, sparse);
-            if (i < 3) frames[i] = OverlayCentered(frames[i], BuildRing(radii[i] - 1, _style, sparse));
-        }
-
         return new SystemSpec
         {
             name = "BottomRing",
             cellPx = RingCell,
-            rows = new[] { frames },
+            rows = new[] { Frames(GroundRing + GroundRingFrames * (int)_style, GroundRingFrames) },
             frameStarts = new[] { 0.0f, 0.1f, 0.24f, 0.42f, 0.64f, 0.84f },
             count = 1,
             lifetime = new Vector2(_lifetime, _lifetime),
@@ -1503,336 +1168,18 @@ public static class TreeDeadStageVfxBuilder
         };
     }
 
-    // _over를 _base 가운데에 겹친다(_base의 빈 칸에만 칠한다). 둘 다 가로·세로가 홀수라 정확히 가운데에 놓인다.
-    private static string[] OverlayCentered(string[] _base, string[] _over)
-    {
-        int offsetX = (_base[0].Length - _over[0].Length) / 2;
-        int offsetY = (_base.Length - _over.Length) / 2;
-        string[] result = new string[_base.Length];
-        for (int y = 0; y < _base.Length; y++)
-        {
-            char[] row = _base[y].ToCharArray();
-            int oy = y - offsetY;
-            if (0 <= oy && oy < _over.Length)
-            {
-                for (int x = 0; x < _over[oy].Length; x++)
-                {
-                    if ('.' != _over[oy][x] && '.' == row[offsetX + x]) row[offsetX + x] = _over[oy][x];
-                }
-            }
-
-            result[y] = new string(row);
-        }
-
-        return result;
-    }
-
-    // 중점 알고리즘으로 가로 반지름 a, 세로 반지름 a/2인 1px 타원을 그린다(가로 2a+1, 세로 a+1 홀수 크기).
-    // 앞쪽(아래) 반은 W, 뒤쪽(위) 반은 M으로 칠해 바닥에 누운 고리처럼 보이게 한다.
-    // _sparse: 0 그대로, 1 이상이면 픽셀을 그만큼 더 건너뛴다(사라지는 프레임).
-    private static string[] BuildRing(int _a, ERingStyle _style, int _sparse)
-    {
-        int b = _a / 2;
-        int w = 2 * _a + 1;
-        int h = 2 * b + 1;
-        char[][] grid = new char[h][];
-        for (int y = 0; y < h; y++)
-        {
-            grid[y] = new char[w];
-            for (int x = 0; x < w; x++) grid[y][x] = '.';
-        }
-
-        // 1사분면 점을 모은 뒤 네 방향으로 찍는다
-        System.Collections.Generic.List<Vector2Int> quadrant = new System.Collections.Generic.List<Vector2Int>(64);
-        long a2 = (long)_a * _a;
-        long b2 = (long)b * b;
-        int px = 0;
-        int py = b;
-        double d1 = b2 - a2 * b + 0.25 * a2;
-        long dx = 2 * b2 * px;
-        long dy = 2 * a2 * py;
-        while (dx < dy)
-        {
-            quadrant.Add(new Vector2Int(px, py));
-            if (d1 < 0)
-            {
-                px++;
-                dx += 2 * b2;
-                d1 += dx + b2;
-            }
-            else
-            {
-                px++;
-                py--;
-                dx += 2 * b2;
-                dy -= 2 * a2;
-                d1 += dx - dy + b2;
-            }
-        }
-
-        double d2 = b2 * (px + 0.5) * (px + 0.5) + a2 * (py - 1) * (py - 1) - a2 * b2;
-        while (py >= 0)
-        {
-            quadrant.Add(new Vector2Int(px, py));
-            if (d2 > 0)
-            {
-                py--;
-                dy -= 2 * a2;
-                d2 += a2 - dy;
-            }
-            else
-            {
-                py--;
-                px++;
-                dx += 2 * b2;
-                dy -= 2 * a2;
-                d2 += dx - dy + a2;
-            }
-        }
-
-        for (int i = 0; i < quadrant.Count; i++)
-        {
-            Vector2Int q = quadrant[i];
-            for (int sx = -1; sx <= 1; sx += 2)
-            {
-                for (int sy = -1; sy <= 1; sy += 2)
-                {
-                    int x = _a + sx * q.x;
-                    int yUp = sy * q.y; // 위가 +
-                    if (false == KeepRingPixel(sx * q.x, yUp, _a, _style, _sparse)) continue;
-
-                    int row = b - yUp; // 줄 0이 맨 위
-                    grid[row][x] = yUp > 0 ? 'M' : 'W';
-                }
-            }
-        }
-
-        string[] lines = new string[h];
-        for (int y = 0; y < h; y++) lines[y] = new string(grid[y]);
-        return lines;
-    }
-
-    private static bool KeepRingPixel(int _x, int _y, int _a, ERingStyle _style, int _sparse)
-    {
-        int parity = ((_x + _y) % 2 + 2) % 2;
-        switch (_style)
-        {
-            case ERingStyle.Dotted:
-                // 한 칸 건너 하나, 풀릴 때는 네 칸에 하나
-                if (0 != parity) return false;
-                return 0 == _sparse || 0 == (((_x + _a) / 2) % (_sparse + 1));
-            case ERingStyle.Broken:
-            {
-                // 둘레를 12토막으로 나눠 세 토막마다 한 토막을 비운다(풀릴 때는 남은 토막도 점선으로)
-                float angle = Mathf.Atan2(_y * 2.0f, _x) + Mathf.PI;
-                int segment = Mathf.FloorToInt(angle / (2.0f * Mathf.PI) * 12.0f) % 12;
-                if (2 == segment % 3) return false;
-                return 0 == _sparse || 0 == parity;
-            }
-            default:
-                return 0 == _sparse || (1 == _sparse ? 0 == parity : 0 == parity && 0 == (((_x + _a) / 2) % 2));
-        }
-    }
-
-    // ───────────────────────── 아틀라스 ─────────────────────────
-
-    private const int AtlasWidth = 256;
-    private const string AtlasName = "TreeDead_Sheet";
-
-    // 모든 계열이 같이 쓰는 시트 하나. 시스템마다 (프레임 수 × 칸) x (행 수 × 칸) 블록을 만들되, 모양이 똑같은 블록
-    // (계열마다 같은 임팩트, 보석 3종의 같은 조각 등)은 한 번만 그린다. 블록은 높이 순으로 선반(가로 줄)에 채운다.
-    // 블록 안에서 0행이 맨 위다(텍스처 시트 애니메이션 규약). 영역은 (가로 비율, 세로 비율, 시작 u, 시작 v)로 셰이더 _Region에 들어간다.
-    // 블록은 정수 픽셀 위치에 놓이므로 계열별 시트일 때와 같은 텍셀을 읽는다.
-    private static Texture2D BuildAtlas(System.Collections.Generic.List<SystemSpec> _systems, System.Collections.Generic.List<string> _owners, out Vector4[] _regions, string _folder, string _atlasName)
-    {
-        int count = _systems.Count;
-        int[] blockOf = new int[count];
-        System.Collections.Generic.List<int> uniqueSystems = new System.Collections.Generic.List<int>(count);
-        System.Collections.Generic.Dictionary<string, int> blockByShape = new System.Collections.Generic.Dictionary<string, int>(count);
-        for (int i = 0; i < count; i++)
-        {
-            string shapeKey = ShapeKey(_systems[i]);
-            int block;
-            if (false == blockByShape.TryGetValue(shapeKey, out block))
-            {
-                block = uniqueSystems.Count;
-                blockByShape.Add(shapeKey, block);
-                uniqueSystems.Add(i);
-            }
-
-            blockOf[i] = block;
-        }
-
-        // 선반 채우기: 높이가 큰 블록부터 왼쪽 -> 오른쪽으로 놓고, 폭이 넘치면 아래 선반으로 내린다.
-        int blockCount = uniqueSystems.Count;
-        int[] blockW = new int[blockCount];
-        int[] blockH = new int[blockCount];
-        int[] order = new int[blockCount];
-        for (int b = 0; b < blockCount; b++)
-        {
-            SystemSpec spec = _systems[uniqueSystems[b]];
-            blockW[b] = FrameCount(spec) * spec.cellPx;
-            blockH[b] = spec.rows.Length * spec.cellPx;
-            order[b] = b;
-            if (blockW[b] > AtlasWidth)
-            {
-                Debug.LogError("[TreeDeadStageVfxBuilder] 블록이 시트 폭보다 넓습니다: " + _owners[uniqueSystems[b]] + "/" + spec.name);
-                _regions = null;
-                return null;
-            }
-        }
-
-        System.Array.Sort(order, (x, y) => blockH[y] != blockH[x] ? blockH[y].CompareTo(blockH[x]) : x.CompareTo(y));
-        int[] blockX = new int[blockCount];
-        int[] blockY = new int[blockCount]; // 위에서부터 잰 블록 위쪽 경계
-        int shelfX = 0;
-        int shelfY = 0;
-        int shelfH = 0;
-        for (int k = 0; k < blockCount; k++)
-        {
-            int b = order[k];
-            if (shelfX + blockW[b] > AtlasWidth)
-            {
-                shelfY += shelfH;
-                shelfX = 0;
-                shelfH = 0;
-            }
-
-            blockX[b] = shelfX;
-            blockY[b] = shelfY;
-            shelfX += blockW[b];
-            shelfH = Mathf.Max(shelfH, blockH[b]);
-        }
-
-        int height = shelfY + shelfH;
-        Color32[] pixels = new Color32[AtlasWidth * height];
-        for (int b = 0; b < blockCount; b++)
-        {
-            SystemSpec s = _systems[uniqueSystems[b]];
-            int frames = FrameCount(s);
-            int blockTop = height - blockY[b]; // 텍스처 y는 아래가 0
-            for (int r = 0; r < s.rows.Length; r++)
-            {
-                for (int f = 0; f < frames; f++)
-                {
-                    // 행마다 프레임 수가 다르면 마지막 프레임을 이어 쓴다
-                    string[] shape = s.rows[r][Mathf.Min(f, s.rows[r].Length - 1)];
-                    if (false == PaintShape(pixels, AtlasWidth, shape, blockX[b] + f * s.cellPx, blockTop - r * s.cellPx, s.cellPx, _owners[uniqueSystems[b]] + "/" + s.name))
-                    {
-                        // 그리지 못한 프레임이 빈칸으로 남은 채 프리팹·풀까지 연결되지 않게 여기서 멈춘다
-                        _regions = null;
-                        return null;
-                    }
-                }
-            }
-        }
-
-        _regions = new Vector4[count];
-        for (int i = 0; i < count; i++)
-        {
-            int b = blockOf[i];
-            int blockBottom = height - blockY[b] - blockH[b];
-            _regions[i] = new Vector4((float)blockW[b] / AtlasWidth, (float)blockH[b] / height, (float)blockX[b] / AtlasWidth, (float)blockBottom / height);
-        }
-
-        Texture2D texture = new Texture2D(AtlasWidth, height, TextureFormat.RGBA32, false);
-        texture.SetPixels32(pixels);
-        texture.Apply();
-
-        string path = _folder + "/" + _atlasName + ".png";
-        File.WriteAllBytes(path, texture.EncodeToPNG());
-        Object.DestroyImmediate(texture);
-
-        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
-        TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(path);
-        importer.textureType = TextureImporterType.Default;
-        importer.filterMode = FilterMode.Point;
-        importer.mipmapEnabled = false;
-        importer.wrapMode = TextureWrapMode.Clamp;
-        importer.textureCompression = TextureImporterCompression.Uncompressed;
-        importer.alphaIsTransparency = false;
-        importer.sRGBTexture = true;
-        importer.npotScale = TextureImporterNPOTScale.None;
-        importer.isReadable = false;
-        importer.SaveAndReimport();
-
-        Debug.Log("[TreeDeadStageVfxBuilder] 시트 " + AtlasWidth + "x" + height + ", 시스템 " + count + "개 중 고유 모양 블록 " + blockCount + "개");
-        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-    }
-
-    // 시스템의 모양 블록을 그대로 나타내는 키(칸 크기 + 행·프레임별 모양). 키가 같으면 시트에 그려지는 픽셀이 같다.
-    private static string ShapeKey(SystemSpec _spec)
-    {
-        System.Text.StringBuilder sb = new System.Text.StringBuilder(256);
-        sb.Append(_spec.cellPx).Append('#');
-        int frames = FrameCount(_spec);
-        for (int r = 0; r < _spec.rows.Length; r++)
-        {
-            for (int f = 0; f < frames; f++)
-            {
-                string[] shape = _spec.rows[r][Mathf.Min(f, _spec.rows[r].Length - 1)];
-                sb.Append(string.Join("/", shape)).Append('|');
-            }
-
-            sb.Append(';');
-        }
-
-        return sb.ToString();
-    }
-
-    // _cellTop: 이 칸의 위쪽 경계(텍스처 y, 제외). 모양은 칸 가운데에 놓는다. 모양이 칸보다 크면 false.
-    private static bool PaintShape(Color32[] _pixels, int _width, string[] _shape, int _cellLeft, int _cellTop, int _cellPx, string _owner)
-    {
-        int h = _shape.Length;
-        int w = 0;
-        for (int i = 0; i < h; i++) w = Mathf.Max(w, _shape[i].Length);
-
-        if (w > _cellPx || h > _cellPx)
-        {
-            Debug.LogError("[TreeDeadStageVfxBuilder] 모양이 칸보다 큽니다: " + _owner + " (" + w + "x" + h + " > " + _cellPx + ")");
-            return false;
-        }
-
-        int offsetX = (_cellPx - w) / 2;
-        int offsetY = (_cellPx - h) / 2;
-
-        for (int line = 0; line < h; line++)
-        {
-            string row = _shape[line];
-            int y = _cellTop - 1 - offsetY - line;
-            for (int x = 0; x < row.Length; x++)
-            {
-                Color32 color;
-                switch (row[x])
-                {
-                    case 'W': color = new Color32(ShadeW, ShadeW, ShadeW, 255); break;
-                    case 'L': color = new Color32(ShadeL, ShadeL, ShadeL, 255); break;
-                    case 'M': color = new Color32(ShadeM, ShadeM, ShadeM, 255); break;
-                    case 'D': color = new Color32(ShadeD, ShadeD, ShadeD, 255); break;
-                    case 'A': color = new Color32(255, 255, 0, 255); break;
-                    default: continue;
-                }
-
-                _pixels[y * _width + _cellLeft + offsetX + x] = color;
-            }
-        }
-
-        return true;
-    }
-
     // ───────────────────────── 머티리얼 ─────────────────────────
 
-    // 시스템별 머티리얼. 속성(시트 영역·몸통 발광·강조색·강조 발광)이 모두 같은 시스템끼리는 머티리얼 하나를 같이 쓴다
+    // 시스템별 머티리얼. 속성(칸 크기·모양 번호표·명암 단·몸통 발광·강조색·강조 발광)이 모두 같은 시스템끼리는 머티리얼 하나를 같이 쓴다
     // (이름은 처음 쓰는 계열·시스템 이름을 따른다). 반환 배열은 _systems와 같은 순서다.
-    private static Material[] BuildMaterials(System.Collections.Generic.List<SystemSpec> _systems, System.Collections.Generic.List<string> _owners, Shader _shader, Texture2D _atlas, Vector4[] _regions, string _folder)
+    private static Material[] BuildMaterials(System.Collections.Generic.List<SystemSpec> _systems, System.Collections.Generic.List<string> _owners, Shader _shader, string _folder)
     {
         Material[] materials = new Material[_systems.Count];
         System.Collections.Generic.Dictionary<string, Material> byProps = new System.Collections.Generic.Dictionary<string, Material>(_systems.Count);
         for (int i = 0; i < _systems.Count; i++)
         {
             SystemSpec s = _systems[i];
-            Vector4 region = _regions[i];
-            string propsKey = region.x.ToString("R") + "," + region.y.ToString("R") + "," + region.z.ToString("R") + "," + region.w.ToString("R")
+            string propsKey = ShapeKey(s)
                 + "|" + (s.bodyGlow ? 1 : 0)
                 + "|" + ColorUtility.ToHtmlStringRGBA(s.accentColor)
                 + "|" + s.accentGlow.x.ToString("R") + "," + s.accentGlow.y.ToString("R");
@@ -1856,8 +1203,7 @@ public static class TreeDeadStageVfxBuilder
                 material.shader = _shader;
             }
 
-            material.SetTexture("_MainTex", _atlas);
-            material.SetVector("_Region", region);
+            SetShapeTable(material, s);
             material.SetFloat("_GlowMin", 1.0f);
             material.SetFloat("_GlowMax", GlowMax);
             material.SetFloat("_BodyGlow", s.bodyGlow ? 1.0f : 0.0f);
@@ -1865,6 +1211,7 @@ public static class TreeDeadStageVfxBuilder
             material.SetFloat("_AccentGlowMin", s.accentGlow.x);
             material.SetFloat("_AccentGlowMax", s.accentGlow.y);
             material.SetFloat("_PixelsPerUnit", PixelsPerUnit);
+            RemoveStaleProperties(material);
             EditorUtility.SetDirty(material);
             AssetDatabase.SaveAssetIfDirty(material);
             byProps.Add(propsKey, material);
@@ -1874,15 +1221,81 @@ public static class TreeDeadStageVfxBuilder
         return materials;
     }
 
-    // 이 빌더 전용 폴더에서 이번 빌드가 쓰지 않는 시트·머티리얼(예전 계열별 시트, 합쳐진 머티리얼)을 지운다.
-    private static void DeleteStaleAssets(Texture2D _atlas, Material[] _materials, string _textureFolder, string _materialFolder)
+    // 행마다 프레임 수가 다르면 마지막 프레임을 이어 쓴다.
+    private static int ShapeAt(SystemSpec _spec, int _row, int _frame)
+    {
+        int[] row = _spec.rows[_row];
+        return row[Mathf.Min(_frame, row.Length - 1)];
+    }
+
+    // 셰이더가 읽는 모양 번호표(행 r의 프레임 0~3은 _Row{r}A, 4~7은 _Row{r}B)를 넣는다.
+    private static void SetShapeTable(Material _material, SystemSpec _spec)
+    {
+        int frames = FrameCount(_spec);
+        if (_spec.rows.Length > MaxShapeRows || frames > MaxShapeFrames)
+        {
+            Debug.LogError("[TreeDeadStageVfxBuilder] 모양 번호표가 셰이더가 받는 크기보다 큽니다: " + _spec.name + " (" + _spec.rows.Length + "행 x " + frames + "프레임)");
+        }
+
+        _material.SetFloat("_CellPx", _spec.cellPx);
+        _material.SetVector("_Grid", new Vector4(frames, _spec.rows.Length, 0.0f, 0.0f));
+        _material.SetFloat("_TwoTone", _spec.twoTone ? 1.0f : 0.0f);
+        for (int r = 0; r < MaxShapeRows; r++)
+        {
+            Vector4 a = Vector4.zero;
+            Vector4 b = Vector4.zero;
+            for (int f = 0; r < _spec.rows.Length && f < Mathf.Min(frames, MaxShapeFrames); f++)
+            {
+                if (f < 4) a[f] = ShapeAt(_spec, r, f);
+                else b[f - 4] = ShapeAt(_spec, r, f);
+            }
+
+            _material.SetVector("_Row" + r + "A", a);
+            _material.SetVector("_Row" + r + "B", b);
+        }
+    }
+
+    // 시스템의 모양을 그대로 나타내는 키(칸 크기 + 명암 단 + 행·프레임별 모양 번호). 키가 같으면 그려지는 픽셀이 같다.
+    private static string ShapeKey(SystemSpec _spec)
+    {
+        System.Text.StringBuilder sb = new System.Text.StringBuilder(128);
+        sb.Append(_spec.cellPx).Append(_spec.twoTone ? "t#" : "#");
+        int frames = FrameCount(_spec);
+        for (int r = 0; r < _spec.rows.Length; r++)
+        {
+            for (int f = 0; f < frames; f++) sb.Append(ShapeAt(_spec, r, f)).Append('|');
+            sb.Append(';');
+        }
+
+        return sb.ToString();
+    }
+
+    // 지금 셰이더에 없는 저장 값을 지운다. 셰이더를 바꿔도 예전 셰이더의 값(텍스처 참조 등)은 에셋에 남아 그 텍스처가 빌드에 딸려 들어간다.
+    // 값을 모두 넣은 뒤에 부른다(먼저 비우면 바로 다음에 넣는 값이 저장되지 않는다).
+    private static void RemoveStaleProperties(Material _material)
+    {
+        SerializedObject serialized = new SerializedObject(_material);
+        SerializedProperty saved = serialized.FindProperty("m_SavedProperties");
+        foreach (string listName in new[] { "m_TexEnvs", "m_Floats", "m_Colors" })
+        {
+            SerializedProperty list = saved.FindPropertyRelative(listName);
+            for (int i = list.arraySize - 1; i >= 0; i--)
+            {
+                string propertyName = list.GetArrayElementAtIndex(i).FindPropertyRelative("first").stringValue;
+                if (_material.shader.FindPropertyIndex(propertyName) < 0) list.DeleteArrayElementAtIndex(i);
+            }
+        }
+
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // 이 빌더 전용 폴더에서 이번 빌드가 쓰지 않는 머티리얼을 지운다.
+    private static void DeleteStaleMaterials(Material[] _materials, string _materialFolder)
     {
         System.Collections.Generic.HashSet<string> keep = new System.Collections.Generic.HashSet<string>();
-        keep.Add(AssetDatabase.GetAssetPath(_atlas));
         for (int i = 0; i < _materials.Length; i++) keep.Add(AssetDatabase.GetAssetPath(_materials[i]));
 
-        string[] folders = { _textureFolder, _materialFolder };
-        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D t:Material", folders))
+        foreach (string guid in AssetDatabase.FindAssets("t:Material", new[] { _materialFolder }))
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
             if (keep.Contains(path)) continue;
@@ -1972,7 +1385,7 @@ public static class TreeDeadStageVfxBuilder
         main.startLifetime = new ParticleSystem.MinMaxCurve(_spec.lifetime.x, _spec.lifetime.y);
         main.startSpeed = new ParticleSystem.MinMaxCurve(_spec.speed.x, _spec.speed.y);
         main.startSize3D = false;
-        main.startSize = _spec.cellPx / PixelsPerUnit; // 입자 크기 = 시트 칸 크기(정수 픽셀)
+        main.startSize = _spec.cellPx / PixelsPerUnit; // 입자 크기 = 칸 크기(정수 픽셀)
         main.startRotation3D = false;
         main.startRotation = 0.0f;
         main.flipRotation = 0.0f;
