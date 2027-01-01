@@ -675,6 +675,14 @@ public class AbilityHUD : MonoBehaviour
                 levelLabel == null)
                 return;
 
+#if UNITY_EDITOR
+            // 프리팹 원본에는 만들지 않는다(플레이 중 OnValidate 등). 원본에 붙으면 복제본마다 "Lv1"이 딸려 와 겹쳐 보인다.
+            if (EditorUtility.IsPersistent(this))
+                return;
+#endif
+
+            RemoveLeftoverLevelDisplays();
+
             var display = new GameObject("Prestige Level Display", typeof(RectTransform), typeof(AbilityPrestigeLevelDisplay));
             display.layer = gameObject.layer;
             display.transform.SetParent(levelDisplayParent, false);
@@ -688,6 +696,27 @@ public class AbilityHUD : MonoBehaviour
         Vector3 edge = bar.TransformPoint(new Vector3(bar.rect.xMax - levelRightInset, bar.rect.center.y, 0f));
         prestigeLevelDisplay.SetPosition(levelDisplayParent.InverseTransformPoint(edge));
         prestigeLevelDisplay.SetLevel(prestigeLevel, false);
+    }
+
+    // 표시가 이미 붙은 HUD를 복제하면 참조는 비고 오브젝트만 남는다. 갱신되지 않는 표시이므로 새로 만들기 전에 지운다.
+    private void RemoveLeftoverLevelDisplays()
+    {
+        for (int i = levelDisplayParent.childCount - 1; i >= 0; i--)
+        {
+            if (!levelDisplayParent.GetChild(i).TryGetComponent(out AbilityPrestigeLevelDisplay leftover))
+                continue;
+
+            if (Application.isPlaying)
+            {
+                // Destroy는 프레임 끝에 지워지므로 그 전에 먼저 숨긴다.
+                leftover.gameObject.SetActive(false);
+                Destroy(leftover.gameObject);
+            }
+            else
+            {
+                DestroyImmediate(leftover.gameObject);
+            }
+        }
     }
 
     private void PlayPrestigeSlide()
