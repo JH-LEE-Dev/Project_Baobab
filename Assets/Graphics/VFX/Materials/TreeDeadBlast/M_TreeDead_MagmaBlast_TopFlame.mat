@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_TreeDead_MagmaBlast_TopFlame
-  m_Shader: {fileID: 4800000, guid: f0931c79bd835b04a855c5035ca5308b, type: 3}
+  m_Shader: {fileID: 4800000, guid: 520d1bb631b639d45801a5d7f4045a42, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -22,21 +22,27 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs:
-    - _MainTex:
-        m_Texture: {fileID: 2800000, guid: 3806729e543824042beb98ba602be40e, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
+    m_TexEnvs: []
     m_Ints: []
     m_Floats:
     - _AccentGlowMax: 1
     - _AccentGlowMin: 1
     - _BodyGlow: 1
+    - _CellPx: 8
     - _GlowMax: 2.6
     - _GlowMin: 1
     - _PixelsPerUnit: 32
+    - _TwoTone: 0
     m_Colors:
     - _AccentColor: {r: 1, g: 1, b: 1, a: 1}
-    - _Region: {r: 0.15625, g: 0.10958904, b: 0.28125, a: 0.07534247}
+    - _Grid: {r: 5, g: 2, b: 0, a: 0}
+    - _Row0A: {r: 6, g: 5, b: 4, a: 3}
+    - _Row0B: {r: 202, g: 0, b: 0, a: 0}
+    - _Row1A: {r: 5, g: 5, b: 4, a: 3}
+    - _Row1B: {r: 401, g: 0, b: 0, a: 0}
+    - _Row2A: {r: 0, g: 0, b: 0, a: 0}
+    - _Row2B: {r: 0, g: 0, b: 0, a: 0}
+    - _Row3A: {r: 0, g: 0, b: 0, a: 0}
+    - _Row3B: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

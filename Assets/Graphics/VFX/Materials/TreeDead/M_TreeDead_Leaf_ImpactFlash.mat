@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_TreeDead_Leaf_ImpactFlash
-  m_Shader: {fileID: 4800000, guid: f0931c79bd835b04a855c5035ca5308b, type: 3}
+  m_Shader: {fileID: 4800000, guid: 520d1bb631b639d45801a5d7f4045a42, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -22,21 +22,27 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs:
-    - _MainTex:
-        m_Texture: {fileID: 2800000, guid: ae7764552ae1a8e49b91bed0bec59063, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
+    m_TexEnvs: []
     m_Ints: []
     m_Floats:
     - _AccentGlowMax: 1
     - _AccentGlowMin: 1
     - _BodyGlow: 1
+    - _CellPx: 27
     - _GlowMax: 2.6
     - _GlowMin: 1
     - _PixelsPerUnit: 32
+    - _TwoTone: 0
     m_Colors:
     - _AccentColor: {r: 1, g: 1, b: 1, a: 1}
-    - _Region: {r: 0.421875, g: 0.086538464, b: 0.3125, a: 0.20512821}
+    - _Grid: {r: 4, g: 1, b: 0, a: 0}
+    - _Row0A: {r: 50, g: 51, b: 52, a: 53}
+    - _Row0B: {r: 0, g: 0, b: 0, a: 0}
+    - _Row1A: {r: 0, g: 0, b: 0, a: 0}
+    - _Row1B: {r: 0, g: 0, b: 0, a: 0}
+    - _Row2A: {r: 0, g: 0, b: 0, a: 0}
+    - _Row2B: {r: 0, g: 0, b: 0, a: 0}
+    - _Row3A: {r: 0, g: 0, b: 0, a: 0}
+    - _Row3B: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
