@@ -516,6 +516,8 @@ public class SkillManager : MonoBehaviour, ISkillSystemProvider
 
     private int GetPrestigeExpLimit(int _prestigeLevel)
     {
+        if (NewGamePlusMode.IsActive) return NGPlusTuning.PrestigeExpLimit(_prestigeLevel);
+
         if (experienceToLevelUp == null || experienceToLevelUp.Length == 0) return 40;
         int index = Mathf.Clamp(_prestigeLevel, 0, experienceToLevelUp.Length - 1);
         return experienceToLevelUp[index];
