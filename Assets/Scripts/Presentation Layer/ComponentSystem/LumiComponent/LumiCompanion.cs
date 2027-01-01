@@ -9,8 +9,11 @@ using UnityEngine;
 /// 루미는 그 나무를 타겟으로 예약해 두었다가(최대 MaxReservations = 40개, 같은 나무 중복 가능, 꽉 차면 새 예약은 버린다)
 /// 예약 순서대로 한 발씩 쏜다. 한 발마다 ShotCooldown(0.04초) 쿨타임이 있고, 화살은 strikeDelay 뒤 꽂히며
 /// 그 피해의 statComponent.lumiDamageRatio(20 = 20%)만큼 때린다(비율은 예약할 때 정한다).
+/// 부메랑+·벌목 로봇+가 부른 예약은 따로 줄을 선다: 도끼·충격파 예약을 모두 쏜 뒤에 쏘고, 두 줄을 합쳐 40개가 꽉 차면
+/// 도끼·충격파 예약이 들어올 때마다 가장 늦게 들어온 무기 예약을 버려 자리를 낸다(무기 타격이 많아도 도끼 몫이 밀리지 않게).
 /// 쏠 차례나 꽂힐 때 나무가 쓰러졌거나 풀로 돌아갔으면 그 발은 건너뛴다(쏠 차례에 건너뛰면 쿨타임도 쓰지 않는다).
-/// 다른 공격(부메랑·드론·화상 등)에는 발동하지 않는다.
+/// 부메랑+·벌목 로봇+(관통·감전 파동)는 "루미 : 부메랑+"·"루미 : 벌목 로봇+" 특성이 있을 때만 발동한다(NGPlusLumiTrigger).
+/// 다른 공격(화상·전리품 등)에는 발동하지 않는다.
 /// 루미의 타격은 나무 타격음·진동 없이 피해만 주고(TreeObj.TakeLumiDamage), 소리는 루미 전용 발사음(Lumi_Shot, 피치 ±1반음 랜덤)과
 /// 적중음(Lumi_Hit)만 낸다. 같은 프레임에 여러 발이 겹치면(낮은 프레임에서 밀린 발을 한꺼번에 처리할 때) 소리는 한 번만 낸다.
 /// [성능] 예약은 고정 크기 고리 버퍼, 날아가는 화살은 미리 잡은 목록이라 매 프레임 할당이 없고, 한 프레임 처리량은 예약 수(40)로 묶인다.
@@ -39,6 +42,49 @@ public class LumiCompanion : MonoBehaviour
         // 예약할 때의 나무 재사용 횟수. 그 사이 나무가 쓰러져 풀로 돌아갔다가 다른 자리에 다시 나왔으면 값이 달라져 치지 않는다.
         public int reuseCount;
         public float damage;
+    }
+
+    // 예약 고리 버퍼(앞에서 꺼내고 뒤에 넣는다). 개수 한도는 두 줄을 합쳐 Enqueue가 지키므로 넘치지 않는다.
+    private sealed class ReservationQueue
+    {
+        private readonly Reservation[] items = new Reservation[MaxReservations];
+        private int head;
+        public int Count { get; private set; }
+
+        public void Push(in Reservation _r)
+        {
+            int tail = head + Count;
+            if (tail >= MaxReservations) tail -= MaxReservations;
+            items[tail] = _r;
+            Count++;
+        }
+
+        public Reservation Pop()
+        {
+            Reservation r = items[head];
+            items[head].tree = null;
+            head++;
+            if (head >= MaxReservations) head = 0;
+            Count--;
+            return r;
+        }
+
+        /// <summary>가장 늦게 들어온 예약을 버린다.</summary>
+        public void DropLast()
+        {
+            Count--;
+            int last = head + Count;
+            if (last >= MaxReservations) last -= MaxReservations;
+            items[last].tree = null;
+        }
+
+        // 나무 참조를 붙들고 있지 않게 비운다(크기 40이라 통째로 지워도 싸다).
+        public void Clear()
+        {
+            System.Array.Clear(items, 0, MaxReservations);
+            head = 0;
+            Count = 0;
+        }
     }
 
     // 쏘아서 날아가는 중인 화살. dueTime에 꽂힌다.
@@ -75,7 +121,7 @@ public class LumiCompanion : MonoBehaviour
 
     // ── 공격 규칙 고정 값(기획) ──
     private const float ShotCooldown = 0.04f;       // 한 발 쏠 때마다의 쿨타임(초)
-    private const int MaxReservations = 40;         // 예약할 수 있는 타겟 수(같은 나무 중복 가능). 넘치면 더 예약하지 않는다.
+    private const int MaxReservations = 40;         // 예약할 수 있는 타겟 수(같은 나무 중복 가능, 도끼·충격파와 무기 줄을 합친 수). 넘치면 더 예약하지 않는다.
     private const float ShotPitchSemitones = 1f;    // 발사음 피치를 ±1반음 안에서 살짝 흔든다
 
     // ── 타격 연출 고정 값 ──
@@ -152,10 +198,10 @@ public class LumiCompanion : MonoBehaviour
     private SpriteRenderer dotRenderer;
     private StatComponent stat;
     private CharacterVisualComponent characterVisual;
-    // 예약 고리 버퍼(앞 = reserveHead). 날아가는 화살은 쏜 순서 = 꽂히는 순서라 앞에서부터 꺼낸다.
-    private readonly Reservation[] reservations = new Reservation[MaxReservations];
-    private int reserveHead;
-    private int reserveCount;
+    // 예약 줄 둘. 도끼·충격파 줄을 늘 먼저 쏜다. 날아가는 화살은 쏜 순서 = 꽂히는 순서라 앞에서부터 꺼낸다.
+    private readonly ReservationQueue axeReservations = new ReservationQueue();
+    private readonly ReservationQueue weaponReservations = new ReservationQueue();
+    private int ReserveCount => axeReservations.Count + weaponReservations.Count;
     private readonly List<Flight> flights = new List<Flight>(16);
     private float nextShotTime;
     private int lastShotSoundFrame = -1;
@@ -208,11 +254,21 @@ public class LumiCompanion : MonoBehaviour
     private Material shadowMaterial;
     private readonly Stack<SpriteRenderer> freeTracerShadows = new Stack<SpriteRenderer>(16);
 
+    /// <summary>지금 활동 중인 루미의 스탯. 루미가 없으면 null(NGPlusLumiTrigger가 특성을 읽는다).</summary>
+    public static StatComponent ActiveStat => null != active ? active.stat : null;
+
     /// <summary>평타·회전베기·충격파가 나무에 피해를 준 직후 부른다. 루미가 없거나 비율이 0이면 아무 일도 없다.</summary>
     public static void ReportHit(TreeObj _tree, float _damage)
     {
         if (null == active || null == _tree || _damage <= 0f) return;
-        active.Enqueue(_tree, _damage);
+        active.Enqueue(_tree, _damage, false);
+    }
+
+    /// <summary>부메랑+·벌목 로봇+가 나무에 피해를 준 직후 부른다(특성 확인은 NGPlusLumiTrigger). 도끼·충격파 예약보다 뒤에 쏘고, 꽉 차면 먼저 버린다.</summary>
+    public static void ReportWeaponHit(TreeObj _tree, float _damage)
+    {
+        if (null == active || null == _tree || _damage <= 0f) return;
+        active.Enqueue(_tree, _damage, true);
     }
 
     /// <summary>Character가 처음 한 번 만든다. _dotSprite는 본편 VFX의 Dot 스프라이트. _vfx가 없으면(체험판) 타격 연출만 빠진다.</summary>
@@ -329,48 +385,47 @@ public class LumiCompanion : MonoBehaviour
 
     private void ClearStrikes()
     {
-        // 나무 참조를 붙들고 있지 않게 비운다(고리 버퍼는 크기 40이라 통째로 지워도 싸다).
-        System.Array.Clear(reservations, 0, MaxReservations);
-        reserveHead = 0;
-        reserveCount = 0;
+        axeReservations.Clear();
+        weaponReservations.Clear();
         flights.Clear();
         nextShotTime = 0f;
     }
 
-    private void Enqueue(TreeObj _tree, float _damage)
+    private void Enqueue(TreeObj _tree, float _damage, bool _bWeapon)
     {
         float ratio = null != stat ? stat.lumiDamageRatio : 0f;
         if (ratio <= 0f) return;
 
-        // 예약은 최대 40그루까지. 넘치면 이 타격은 루미 타겟으로 예약하지 않는다.
-        if (reserveCount >= MaxReservations) return;
         // 이 타격으로 이미 쓰러진 나무(막타는 TakeDamage가 bDead를 먼저 세운 뒤 알려 온다)는 예약 자리를 차지하지 않게 받지 않는다.
         if (false == CanStrike(_tree, _tree.ReuseCount)) return;
+
+        // 예약은 두 줄을 합쳐 최대 40그루까지. 넘치면 이 타격은 루미 타겟으로 예약하지 않는다.
+        // 단 도끼·충격파 타격이면 가장 늦게 들어온 무기 예약을 버리고 그 자리에 넣는다.
+        if (ReserveCount >= MaxReservations)
+        {
+            if (_bWeapon || 0 == weaponReservations.Count) return;
+            weaponReservations.DropLast();
+        }
 
         float now = Time.time;
         // 쉬다가 새로 예약이 들어오면 지금부터 쏜다(쉬는 동안 지난 쿨타임을 몰아 쏘지 않게).
         // 쏘는 중(예약이 남아 있음)이면 앞 발의 쿨타임 순서를 그대로 잇는다.
-        if (0 == reserveCount && nextShotTime < now) nextShotTime = now;
+        if (0 == ReserveCount && nextShotTime < now) nextShotTime = now;
 
-        int tail = reserveHead + reserveCount;
-        if (tail >= MaxReservations) tail -= MaxReservations;
-        reservations[tail] = new Reservation { tree = _tree, reuseCount = _tree.ReuseCount, damage = _damage * ratio };
-        reserveCount++;
+        Reservation reservation = new Reservation { tree = _tree, reuseCount = _tree.ReuseCount, damage = _damage * ratio };
+        if (_bWeapon) weaponReservations.Push(reservation);
+        else axeReservations.Push(reservation);
 
         // 쿨타임이 끝나 있으면 이 프레임에 바로 쏜다(루미 Update보다 늦게 들어온 타격도 한 프레임 밀리지 않게).
         FireReady(now);
     }
 
-    // 쿨타임이 찬 만큼 예약을 앞에서부터 쏜다. 반복은 남은 예약 수(최대 40)로 끝난다.
+    // 쿨타임이 찬 만큼 예약을 앞에서부터 쏜다. 도끼·충격파 줄이 빌 때만 무기 줄을 쏜다. 반복은 남은 예약 수(최대 40)로 끝난다.
     private void FireReady(float _now)
     {
-        while (reserveCount > 0 && nextShotTime <= _now)
+        while (ReserveCount > 0 && nextShotTime <= _now)
         {
-            Reservation r = reservations[reserveHead];
-            reservations[reserveHead].tree = null;
-            reserveHead++;
-            if (reserveHead >= MaxReservations) reserveHead = 0;
-            reserveCount--;
+            Reservation r = axeReservations.Count > 0 ? axeReservations.Pop() : weaponReservations.Pop();
 
             // 그 사이 쓰러진 나무는 쏘지 않고 다음 예약으로 넘어간다(쿨타임도 쓰지 않는다).
             if (false == CanStrike(r.tree, r.reuseCount)) continue;

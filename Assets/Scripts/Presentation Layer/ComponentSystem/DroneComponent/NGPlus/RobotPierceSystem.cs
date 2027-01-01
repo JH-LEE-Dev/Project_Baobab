@@ -12,6 +12,7 @@ using UnityEngine.SceneManagement;
 /// - 감전 파동(특성): 투사체에 맞은 나무 둘레 바닥에 타원 파동이 터져, 반지름 안 나무에 드론 피해를 준다.
 ///   한 발에 나무당 한 번만 맞는다: 투사체(관통)에 맞는 나무는 파동에서 빠지고, 여러 파동에 걸린 나무도 한 번만 맞는다. 반지름 = NGPlusTuning.RobotPulseIsoRadius x 범위 특성 배율(과열이면 x (1 + 과열 x 0.01)).
 /// - 과열 드론이면 투사체·파동 모두 화상을 건다(일반 드론과 같은 화상).
+/// - "루미 : 벌목 로봇+" 특성이 있으면 투사체·파동에 맞은 나무마다 루미가 발동한다(NGPlusLumiTrigger).
 ///
 /// [레일포] 투사체는 이어진 광선이 아니라 날아가는 레일구 한 발이다. 레일구와 지나간 자리의 잔상은 한 몸이다(NGPlusRobotShell 재질).
 /// 발사할 때 포구 섬광·뭉게구름·발밑 먼지·잔불이, 나무를 꿰뚫을 때마다 섬광·연기·입자가 나온다(VFX_NGPlusRobotRail).
@@ -419,6 +420,7 @@ public class RobotPierceSystem : MonoBehaviour
         {
             strikingVisual = null;
         }
+        NGPlusLumiTrigger.ReportDronePlusHit(_tree, damage);
         if (_p.bOverheat)
         {
             _tree.ApplyOverheatBurn(_p.burnRatio, _p.burnTickCount, _p.burnTickInterval, false);

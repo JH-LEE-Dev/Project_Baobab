@@ -438,6 +438,8 @@ public enum SkillType
     BoomerangPlusPermanentOrbit,
     BoomerangPlusOrbitSpeed2,
     AppreciationTicket, // 감사 티켓 (새 게임+ 엔딩 특성)
+    LumiBoomerangPlus, // 루미 : 부메랑+ (새 게임+)
+    LumiDronePlus, // 루미 : 벌목 로봇+ (새 게임+)
     MAX
 }
 
@@ -591,6 +593,8 @@ public enum SkillCommandType
     BoomerangPlusOrbitSpeed, // 부메랑+ 회전 속도 증가 (새 게임+, 회전 속도 N% 증가)
     BoomerangPlusPermanentOrbit, // 부메랑+ 상시 회전 (새 게임+, 처음 한 번 나와 몸으로 들어가지 않고 계속 돈다)
     AppreciationTicket, // 감사 티켓 (새 게임+ 엔딩 특성, 마을 오프로드가 프로펠러기로 바뀌고 타면 새 게임+ 엔딩이 시작된다)
+    LumiBoomerangPlus, // 루미 : 부메랑+ (새 게임+, 부메랑+가 나무에 준 피해에도 루미가 추가 타격)
+    LumiDronePlus, // 루미 : 벌목 로봇+ (새 게임+, 벌목 로봇+의 관통·감전 파동이 나무에 준 피해에도 루미가 추가 타격)
 }
 
 public enum AbilityLevelUpRejectReason

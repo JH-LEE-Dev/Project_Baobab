@@ -66,6 +66,9 @@ public interface ICharacterStatCH
     public void IncreaseBoomerangPlusOrbitDuration(float _amount);
     public void IncreaseBoomerangPlusOrbitSpeed(float _amount);
     public void ActivateBoomerangPlusPermanentOrbit(bool _boolean);
+    // 새 게임+ 루미 발동 대상 확장(SkillCommandType 146~147)
+    public void ActivateLumiBoomerangPlus(bool _boolean);
+    public void ActivateLumiDronePlus(bool _boolean);
     public void IncreaseDroneRange(float _amount);
     public void IncreaseDroneAttackSpeed(float _amount);
     public void IncreaseDroneChainCount(int _amount);

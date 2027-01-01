@@ -181,6 +181,7 @@ public sealed class NGPlusBoomerangContact
                     float hitDamage = FinalAttackRule.ApplyToSkillDamage(treeObj, tickDamage, finalAttackHealthRatio, bCritical ? criticalDamageMul : 1f);
                     treeObj.TakeDamage(hitDamage, false, bCritical);
                     bHitAny = true;
+                    NGPlusLumiTrigger.ReportBoomerangPlusHit(treeObj, hitDamage);
 
                     if (null != burnStat)
                     {

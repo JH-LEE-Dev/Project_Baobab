@@ -174,6 +174,9 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     public float boomerangPlusOrbitSpeed { get; private set; } = 1.0f;
     private PercentAccumulator boomerangPlusOrbitSpeedAccum;
     public bool bBoomerangPlusPermanentOrbit { get; private set; } = false;
+    // 루미 발동 대상 확장(SkillCommandType 146~147). 부메랑+ / 벌목 로봇+(관통·감전 파동)의 타격에도 루미가 발동한다. 판단은 NGPlusLumiTrigger.
+    public bool bLumiBoomerangPlus { get; private set; } = false;
+    public bool bLumiDronePlus { get; private set; } = false;
 
     [Header("Axe - Drone")]
     public int droneCount = 0; // "드론" 스킬 레벨 = 던전 입장 시 캐릭터를 따라다니는 드론 개수 (0이면 미해금 상태로 소환되지 않음)
@@ -936,6 +939,8 @@ public class StatComponent : PComponent, IStatComponent, ICharacterStatCH, IChar
     }
 
     public void ActivateBoomerangPlusPermanentOrbit(bool _boolean) { bBoomerangPlusPermanentOrbit = _boolean; }
+    public void ActivateLumiBoomerangPlus(bool _boolean) { bLumiBoomerangPlus = _boolean; }
+    public void ActivateLumiDronePlus(bool _boolean) { bLumiDronePlus = _boolean; }
 
     public void IncreaseDroneRange(float _amount)
     {
