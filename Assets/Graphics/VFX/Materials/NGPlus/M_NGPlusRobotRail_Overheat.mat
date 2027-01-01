@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_NGPlusRobotRail_Overheat
+  m_Shader: {fileID: 4800000, guid: c4b6498a28ab099498ca41e6c34ea289, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats: []
+    m_Colors:
+    - _A: {r: 0.3764706, g: 0.80784315, b: 1, a: 1}
+    - _Dust0: {r: 0.933333, g: 0.894118, b: 0.807843, a: 1}
+    - _Dust1: {r: 0.839216, g: 0.784314, b: 0.690196, a: 1}
+    - _Dust2: {r: 0.721569, g: 0.666667, b: 0.5960779, a: 1}
+    - _KeyA: {r: 0.984314, g: 0.8, b: 0.21176496, a: 1}
+    - _KeyR: {r: 0.741176, g: 0.29803896, b: 0.08235299, a: 1}
+    - _KeyV: {r: 0.984314, g: 0.505882, b: 0.21176496, a: 1}
+    - _KeyW: {r: 1, g: 1, b: 1, a: 1}
+    - _KeyY: {r: 1, g: 0.956863, b: 0.37647098, a: 1}
+    - _O: {r: 0.19607843, g: 0.627451, b: 1, a: 1}
+    - _R: {r: 0.15686275, g: 0.32941177, b: 0.8627451, a: 1}
+    - _V: {r: 0.17254902, g: 0.4862745, b: 1, a: 1}
+    - _W: {r: 1, g: 1, b: 1, a: 1}
+    - _Y: {r: 0.5882353, g: 0.9411765, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

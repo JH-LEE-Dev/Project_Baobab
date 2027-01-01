@@ -2240,6 +2240,7 @@ public class Character : MonoBehaviour, ITeleportable, ICharacter, IStaticCollid
             bPulse = statComponent.bDronePlusShockPulse,
             pulseIsoRadius = pulseRadius,
             treeLayerMask = treeLayer.value,
+            attackInterval = statComponent.droneDamageInterval,
         };
 
         system.Fire(_drone, _primaryTarget, _drone.GetMuzzlePosition(), GetTreeTopPosition(_primaryTarget), shot);

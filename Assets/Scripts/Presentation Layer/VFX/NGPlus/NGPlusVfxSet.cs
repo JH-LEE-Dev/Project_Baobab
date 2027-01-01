@@ -19,30 +19,21 @@ public class NGPlusVfxSet : ScriptableObject
     [Header("벌목 로봇+ (quadSprite는 모든 절차적 연출이 같이 쓴다)")]
     // 셰이더가 그림을 읽지 않는 절차적 쿼드용 바탕(1유닛 정사각, FullRect). 본편 VFX의 Dot 스프라이트를 쓴다.
     public Sprite quadSprite;
-    // 관통 투사체 "포탄"(탄·포구 화염·항적 연기)
+    // 관통 투사체: 레일구와 잔상
     public Material shellMaterial;
     public Material shellOverheatMaterial;
-    // 포탄이 나무를 꿰뚫는 순간의 섬광·충격 고리·불길. 없으면 그 연출만 빠진다.
-    public Material shellImpactMaterial;
-    public Material shellImpactOverheatMaterial;
-    // 포탄 아래 땅의 먼지 물결과 포구 섬광(평소·과열 같이 쓴다). 땅 밝기가 스테이지마다 달라 따로 둔다. 순서는 1, 2, 3, 4스테이지. 없으면 땅 연출 없이 그린다.
-    public Material[] shellGroundMaterials;
     // 포탄 아래 땅에 지는 그림자(다른 그림자와 같은 스텐실). 없으면 그림자 없이 그린다.
     public Material shellShadowMaterial;
-    // 불똥·나뭇조각 파티클(NGPlusRobotShellDebris 프리팹)과 재질. 없으면 파티클 없이 그린다.
-    public NGPlusRobotShellDebris shellDebrisPrefab;
-    public Material shellSparkMaterial;
-    public Material shellSparkOverheatMaterial;
-    public Material shellChipMaterial;
-    public Material shellChipOverheatMaterial;
-    public Material shellEmberMaterial;
-    public Material shellEmberOverheatMaterial;
     // 쓰러진 1스테이지 나무 밑동의 먼지(본편 쓰러짐 이펙트의 흰 원·고리 대신). 없으면 본편 것이 그대로 나온다.
     public Material shellDustMaterial;
     public Material shellDustOverheatMaterial;
-    // 드론 포구(장전할 때 달아오르고 쏜 뒤 식는다). 없으면 포구 연출 없이 쏜다.
-    public Material muzzleMaterial;
-    public Material muzzleOverheatMaterial;
+    // 레일포 입자·연기·장전·섬광(VFX_NGPlusRobotRail). 없으면 이 연출들 없이 쏜다.
+    public Material railMaterial;
+    public Material railOverheatMaterial;
+    // 섬광 시트(48칸). 나무 7칸 x 3종, 포구 6칸 x 5방향, 빛 덩어리 6칸 x 2. 왼쪽 위부터 줄 순서.
+    public Sprite[] railHitFrames;
+    public Sprite[] railMuzzleFrames;
+    public Sprite[] railOrbFrames;
     public Material pulseMaterial;
     public Material pulseOverheatMaterial;
 
