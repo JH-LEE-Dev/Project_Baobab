@@ -171,6 +171,14 @@ public class Drone : MonoBehaviour
     private bool bSnapToSlotPending; // 다음 UpdateFollowMovement에서 슬롯 위치로 즉시 스냅해야 하는지(소환 직후/순간이동 직후)
     private float bobPhase; // 드론마다 다른 위상에서 시작해 여러 대가 똑같이 맞춰서 둥둥 뜨지 않게 한다
 
+    // 새 게임+ 벌목 로봇+ 발사 반동. 본체 그림(Visual)만 쏜 반대쪽으로 밀었다가 되돌린다(Recoil).
+    private const float RecoilDuration = 0.3f;
+    private const float RecoilPixels = 6f;
+    private float recoilTime = RecoilDuration; // 발사 뒤 지난 시간. RecoilDuration 이상이면 반동 없음
+    private Vector2 recoilDir;
+    private Vector2 recoilOffset;              // 지금 본체 그림에 더해 둔 값(총구 위치에서는 뺀다)
+    private float visualBaseX;
+
     // 타겟을 잃는 그 프레임에 동기적으로 대체 타겟을 요청하는 콜백(Character가 소환 시 등록).
     // 드론끼리 같은 나무를 동시에 물지 않도록 하는 조율은 Character가 계속 담당하되, 응답은
     // 다음 프레임까지 기다리지 않고 즉시 오므로 스윙 애니메이션이 끊기지 않는다.
@@ -293,6 +301,7 @@ public class Drone : MonoBehaviour
         isOverheat = false;
         bPierceMode = false; // 새 게임+ 벌목 로봇+ 표시는 소환할 때마다 Character가 다시 정한다
         pierceAttack = null;
+        ResetRecoil();
         SetLaserTint(PresentationLayer.VFX.EDroneLaserTint.Default); // 풀로 돌아왔다 다시 소환될 때 이전 조합 색이 남지 않게 한다
 
         isActive = false;
@@ -357,6 +366,7 @@ public class Drone : MonoBehaviour
         if (muzzle == null) return transform.position;
 
         Vector3 localPos = transform.InverseTransformPoint(muzzle.position);
+        localPos -= (Vector3)recoilOffset; // 총구 마커는 본체 그림의 자식이라 반동만큼을 되돌린다
         if (flipX) localPos.x = -localPos.x;
         return transform.TransformPoint(localPos);
     }
@@ -704,6 +714,7 @@ public class Drone : MonoBehaviour
         }
 
         chainZap?.SetColor(chainZapNormalColor, chainZapIntensity);
+        if (null != spriteRenderer) visualBaseX = spriteRenderer.transform.localPosition.x;
 
         // 그림자 원래 크기를 기억해둔다 - 고도에 따라 줄였다 늘렸다 해도 이 값을 넘지 않는다(부호는 뒤집기용이라 절댓값만)
         if (shadowSpriteRenderer != null)
@@ -725,6 +736,7 @@ public class Drone : MonoBehaviour
         UpdateFollowMovement(Time.deltaTime);
         if (bNGPlus) ngPlusTeleportFollow.AfterFollow(transform, varFollowMul, Time.deltaTime, faceMoveSpeedThreshold, ref lastMoveDir, ref characterAimDir);
         UpdateBob(Time.deltaTime);
+        if (RecoilDuration > recoilTime) UpdateRecoil(Time.deltaTime); // UpdateBob이 y를 새로 쓴 뒤에 더한다
         UpdateSwingTimer(Time.deltaTime); // isSwinging이 이번 프레임에 자연 종료될 수 있으므로 UpdateFacingDirection보다 먼저 실행한다
         UpdateFacingDirection(Time.deltaTime);
         UpdateAnimationFrame(Time.deltaTime);
@@ -923,6 +935,41 @@ public class Drone : MonoBehaviour
         currentAltitude = Mathf.Max(bobY, 0f); // 실제 그림자 스케일 적용은 같은 프레임 뒤에 오는 ApplyFrame이 한 번만 한다
     }
 
+    /// <summary>새 게임+ 벌목 로봇+가 쏜 순간 RobotPierceSystem이 부른다. _dir = 발사 방향(월드 단위 벡터).</summary>
+    public void Recoil(Vector2 _dir)
+    {
+        recoilDir = _dir;
+        recoilTime = 0f;
+    }
+
+    // 6칸 밀렸다가 0.3초에 걸쳐 돌아온다. 칸 단위로만 움직인다. 그림자·총구·판정 위치는 그대로다.
+    private void UpdateRecoil(float _deltaTime)
+    {
+        if (null == spriteRenderer) return;
+
+        recoilTime += _deltaTime;
+        float left = Mathf.Max(1f - recoilTime / RecoilDuration, 0f);
+        float cells = Mathf.Floor(RecoilPixels * left * left + 0.5f);
+        recoilOffset = new Vector2(Mathf.Floor(-recoilDir.x * cells + 0.5f), Mathf.Floor(-recoilDir.y * cells + 0.5f)) / 32f;
+
+        Transform visualTransform = spriteRenderer.transform;
+        Vector3 localPos = visualTransform.localPosition;
+        localPos.x = visualBaseX + recoilOffset.x;
+        localPos.y += recoilOffset.y;
+        visualTransform.localPosition = localPos;
+    }
+
+    private void ResetRecoil()
+    {
+        recoilTime = RecoilDuration;
+        recoilOffset = Vector2.zero;
+        if (null == spriteRenderer) return;
+        Transform visualTransform = spriteRenderer.transform;
+        Vector3 localPos = visualTransform.localPosition;
+        localPos.x = visualBaseX;
+        visualTransform.localPosition = localPos;
+    }
+
     // 본체가 높이 떠 있을수록 그림자를 작게 그린다(바닥 = 원래 크기, shadowShrinkAltitude 이상 = shadowMinScale).
     // 호버 높이가 높은 꼭짓점 드론은 그림자가 작고, 사망으로 전원이 약해져 고도가 내려오면 그림자가 다시 커진다.
     // 좌우 반전(shadowFlipX)은 x 스케일 부호로 함께 처리한다.
@@ -936,6 +983,17 @@ public class Drone : MonoBehaviour
         Vector3 scale = shadowBaseScale * scaleMul;
         scale.x = shadowFlipX ? -scale.x : scale.x;
         shadowSpriteRenderer.transform.localScale = scale;
+    }
+
+    // 새 게임+ 벌목 로봇+가 대상을 볼 방향. 투사체는 떠 있는 총구에서 나무 윗점으로 나가므로(Character.OnDronePierceAttack)
+    // 몸체도 땅 위치 → 밑동이 아니라 떠 있는 몸체 → 윗점으로 본다. 밑동을 보면 가까운 나무에서 몸과 발사 방향이 크게 어긋난다.
+    private Vector2 GetPierceFacingDir()
+    {
+        Vector2 aim = currentTarget is TreeObj tree && null != tree.treeVisualComponent
+            ? tree.treeVisualComponent.GetTopRootPosition()
+            : currentTarget.GetTransform().position;
+        Vector2 body = null != spriteRenderer ? (Vector2)spriteRenderer.transform.position - recoilOffset : (Vector2)transform.position;
+        return aim - body;
     }
 
     // 활성 상태(지속시간 안)에서 유효한 공격 대상이 있으면 스윙 중이 아니어도 계속 그 대상을 바라본다.
@@ -959,7 +1017,7 @@ public class Drone : MonoBehaviour
             Vector2 dir;
             if (lookAtTarget)
             {
-                dir = (Vector2)currentTarget.GetTransform().position - (Vector2)transform.position;
+                dir = bPierceMode && NewGamePlusMode.IsActive ? GetPierceFacingDir() : (Vector2)currentTarget.GetTransform().position - (Vector2)transform.position;
             }
             else if (currentFollowSpeed >= faceMoveSpeedThreshold)
             {

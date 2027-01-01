@@ -30,17 +30,14 @@ Material:
     m_Ints: []
     m_Floats:
     - _FadeTime: 0.6
-    - _GlowMax: 2.6
-    - _PadPx: 64
+    - _PadPx: 32
     - _Ppu: 32
-    - _SmokeAlpha: 0.72
     - _Speed: 48
+    - _TailLife: 0.144
     m_Colors:
-    - _ColorEmber: {r: 0.13, g: 0.22, b: 0.8, a: 0.12}
-    - _ColorFire: {r: 0.12, g: 0.56, b: 1, a: 0.4}
-    - _ColorHot: {r: 0.45, g: 0.92, b: 1, a: 0.5}
-    - _ColorSmoke: {r: 0.74, g: 0.82, b: 0.9, a: 0}
-    - _ColorSmokeDark: {r: 0.52, g: 0.6, b: 0.72, a: 0}
-    - _ColorWhite: {r: 0.9, g: 1, b: 1, a: 1}
+    - _A: {r: 0.3764706, g: 0.80784315, b: 1, a: 1}
+    - _O: {r: 0.19607843, g: 0.627451, b: 1, a: 1}
+    - _W: {r: 1, g: 1, b: 1, a: 1}
+    - _Y: {r: 0.5882353, g: 0.9411765, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
