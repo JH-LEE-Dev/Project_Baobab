@@ -449,6 +449,30 @@ MonoBehaviour:
     enumValueName: BaseAttackIncrease
     enumIntValue: 133
     compositeKey: 4203527
+  - enumTypeName: SkillCommandType
+    enumValueName: BoomerangPlusOrbitSpeed
+    enumIntValue: 143
+    compositeKey: 4203531
+  - enumTypeName: SkillCommandType
+    enumValueName: AppreciationTicket
+    enumIntValue: 145
+    compositeKey: 4203533
+  - enumTypeName: SkillCommandType
+    enumValueName: LumiBoomerangPlus
+    enumIntValue: 146
+    compositeKey: 4203534
+  - enumTypeName: SkillCommandType
+    enumValueName: LumiDronePlus
+    enumIntValue: 147
+    compositeKey: 4203535
+  - enumTypeName: SkillCommandType
+    enumValueName: BoomerangPlusOrbitDuration
+    enumIntValue: 142
+    compositeKey: 4203536
+  - enumTypeName: SkillCommandType
+    enumValueName: BoomerangPlusPermanentOrbit
+    enumIntValue: 144
+    compositeKey: 4203537
   - enumTypeName: MapType
     enumValueName: None
     enumIntValue: 0
