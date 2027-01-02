@@ -141,6 +141,9 @@ public class ItemManager : MonoBehaviour
 
     public void SpawnEmberDrop(Vector3 _treePosition)
     {
+        // [새 게임+] 블랙홀이 삼킨 나무의 불씨는 나무가 뽑혀 빨려 들기 시작할 때 나온다.
+        if (NewGamePlusMode.IsActive && NGPlusBlackHoleSystem.TryKeepEmbers(_treePosition)) return;
+
         emberItemController?.SpawnDropEmbers(_treePosition);
     }
 

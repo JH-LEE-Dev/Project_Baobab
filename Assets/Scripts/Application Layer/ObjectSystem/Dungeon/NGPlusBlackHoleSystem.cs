@@ -13,6 +13,7 @@ using UnityEngine;
 ///    나무가 차례로 뒤따른다. 떠 있는 동안 그 자리에 새로 다 자란 나무도 같다.
 ///  - 땅: 범위 안의 바닥 타일이 칸마다 덜덜 떨린다(NGPlusTileTremble). 보이는 것만 움직이고 판정은 그대로다.
 ///  - 희귀나무: 회생하지 않고 지금 모습 그대로 빨려 들고, 남은 단계의 원목과 4스테이지 불씨까지 전부 나온다.
+///  - 불씨: 원목과 달리 블랙홀이 닫힐 때까지 기다리지 않고, 그 나무가 뽑혀 빨려 들기 시작하는 순간 서 있던 자리에서 튀어나온다.
 ///  - 삼켜진 나무는 쓰러진 나무와 똑같이 처리된다(벌목 수·성장·별자리 등). 쓰러지는 이펙트와 원목 드랍만 여기로 돌린다.
 ///
 /// 숲에 들어올 때 새 게임+이고 전리품이 있을 때만 만들어지고(Prepare), 씬이 내려가면 함께 사라진다. 할 일이 없으면 Update가 바로 끝난다.
@@ -73,6 +74,13 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         public int stage; // 0 일반, 1 황금, 2 다이아, 3 무지개
     }
 
+    // 나무가 뽑히기를 기다리는 불씨(벌목 한 번 몫)
+    private struct EmberDrop
+    {
+        public Vector3 position;
+        public float releaseAt;
+    }
+
     private static NGPlusBlackHoleSystem instance;
     private static bool bSwallowing;
 
@@ -82,6 +90,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
     private readonly List<IStaticCollidable> scanResults = new List<IStaticCollidable>(128);
     private readonly List<Drop> commonDrops = new List<Drop>(256);
     private readonly List<Drop> rareDrops = new List<Drop>(64);
+    private readonly List<EmberDrop> emberDrops = new List<EmberDrop>(64);
     private readonly List<Vector3> eatenPositions = new List<Vector3>(64);
     private readonly List<LogItem> flying = new List<LogItem>(64);
     private readonly List<LogItem> trailBuffer = new List<LogItem>(1);
@@ -106,6 +115,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
 
     private AudioHandle loopSound = AudioHandle.Invalid;
     private TreeObj swallowingTree;
+    private float uprootTime; // 지금 삼키는 나무가 버티다 뽑힐 때까지 걸리는 시간(초)
     private bool bSwallowedOrdinaryTree;
     private readonly NGPlusBarPicture barPicture = new NGPlusBarPicture();
     private float duration;
@@ -175,10 +185,23 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         return true;
     }
 
-    /// <summary>떠 있는 블랙홀과 아직 쏟지 않은 원목을 모두 지운다(던전 정리).</summary>
+    /// <summary>지금 블랙홀이 삼키는 나무의 4스테이지 불씨면 바로 떨어뜨리지 않고, 그 나무가 뽑혀 빨려 들기 시작하는 순간으로 미루고 true.</summary>
+    public static bool TryKeepEmbers(Vector3 _treePosition)
+    {
+        if (false == bSwallowing || null == instance || null == instance.swallowingTree || instance.swallowingTree.transform.position != _treePosition) return false;
+
+        instance.emberDrops.Add(new EmberDrop { position = _treePosition, releaseAt = Time.time + instance.uprootTime });
+        return true;
+    }
+
+    /// <summary>떠 있는 블랙홀과 아직 쏟지 않은 원목·불씨를 모두 지운다(던전 정리).</summary>
     public static void StopAll()
     {
-        if (null != instance) instance.Clear();
+        if (null != instance)
+        {
+            instance.Clear();
+            instance.emberDrops.Clear();
+        }
         VFX_NGPlusBlackHole.StopAll();
     }
 
@@ -364,7 +387,9 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         // 보석으로 변할 나무는 중간 단계를 거치지 않고 마지막 단계의 보석으로 바로 변한 뒤 빨려 든다(원목도 그 단계까지 나온다, KeepLogs)
         int lastStage = Mathf.Max(tree.gemStage, Mathf.Clamp((int)tree.treeData.grade - (int)TreeGrade.Normal, 0, 3));
         TreeGrade turnTo = lastStage > tree.gemStage ? (TreeGrade)((int)TreeGrade.Normal + lastStage) : TreeGrade.None;
-        if (VFX_NGPlusBlackHole.Swallow(tree.treeVisualComponent, position, NGPlusTreeRide.LiftOf(tree), IsInFront(position), turnTo) <= 0f && true == VFX_NGPlusBlackHole.IsOpen) return false;
+        float swallowTime = VFX_NGPlusBlackHole.Swallow(tree.treeVisualComponent, position, NGPlusTreeRide.LiftOf(tree), IsInFront(position), turnTo);
+        if (swallowTime <= 0f && true == VFX_NGPlusBlackHole.IsOpen) return false;
+        uprootTime = 0f < swallowTime ? VFX_NGPlusBlackHole.HoldTimeOfLast : 0f;
 
         if (true == NGPlusExecuteMark.HideBar(tree, lastStage, VFX_NGPlusBlackHole.CanSwallowBar ? barPicture : null)) VFX_NGPlusBlackHole.SwallowBar(barPicture);
         ReleaseAt(_index);
@@ -417,7 +442,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
     // 단계마다 본편이 그 단계 나무에서 떨어뜨리는 수(LogItemController.SpawnLogItem)와 같은 식으로 센다
     private void KeepLogs(TreeObj _tree, int _fromStage, int _toStage)
     {
-        // 4스테이지 불씨는 단계가 바뀔 때마다 한 번, 쓰러질 때 한 번 떨어진다. 마지막 몫은 본편(OnTreeDead)이 떨어뜨리므로 건너뛴 단계 몫만 낸다.
+        // 4스테이지 불씨는 단계가 바뀔 때마다 한 번, 쓰러질 때 한 번 떨어진다. 마지막 몫은 본편(OnTreeDead)이 내므로 건너뛴 단계 몫만 낸다(둘 다 TryKeepEmbers가 받아 둔다).
         for (int stage = _fromStage; stage < _toStage; stage++) manager.itemManager?.SpawnEmberDrop(_tree.transform.position);
 
         if (null == logs) return;
@@ -443,10 +468,28 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         }
     }
 
+    // 뽑혀 빨려 들기 시작한 나무의 불씨를 그 나무가 서 있던 자리에서 튀긴다
+    private void ReleaseEmbers()
+    {
+        // 귀환 경고창이 떠 있는 동안에는 불씨가 나오지 못하고 버려지므로(InDungeonObjectManager.CanSpawnMoreEmbers), 닫힐 때까지 들고 있는다
+        if (null == manager || true == manager.bStarGazeSuspendedByGameEnd) return;
+
+        float now = Time.time;
+        int waiting = 0;
+        for (int i = 0; i < emberDrops.Count; i++)
+        {
+            EmberDrop drop = emberDrops[i];
+            if (now < drop.releaseAt) emberDrops[waiting++] = drop;
+            else manager.itemManager?.SpawnEmberDrop(drop.position);
+        }
+        emberDrops.RemoveRange(waiting, emberDrops.Count - waiting);
+    }
+
     // 이펙트(LateUpdate)가 같은 프레임에 터진 다음에 쏟는다(실행 순서 100)
     private void LateUpdate()
     {
         tremble.Tick(Time.time, Time.deltaTime);
+        if (0 < emberDrops.Count) ReleaseEmbers();
         if (Phase.Idle == phase) return;
 
         if (Phase.Open == phase)

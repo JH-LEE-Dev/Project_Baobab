@@ -111,6 +111,9 @@ namespace PresentationLayer.VFX
             return null != driver ? driver.Swallow(_visual, _treePosition, _lift, _bFront, _gemGrade, Time.time) : 0f;
         }
 
+        /// <summary>방금 Swallow로 삼킨 나무가 버티다 뿌리째 뽑혀 빨려 들기 시작할 때까지의 시간(초).</summary>
+        public static float HoldTimeOfLast => null != driver ? driver.HoldTimeOfLast : 0f;
+
         /// <summary>체력바를 빨아들일 수 있는지(재질이 없으면 부른 쪽이 체력바를 그냥 숨긴다).</summary>
         public static bool CanSwallowBar => null != driver && driver.CanSwallowBar;
 
@@ -1284,6 +1287,8 @@ namespace PresentationLayer.VFX
                 _rows[GemRows - 1] = new Vector4(pivot.x, pivot.y + _lift / PixelsPerUnit, hdr, gem.GetFloat(GemAlphaID));
                 return true;
             }
+
+            public float HoldTimeOfLast => null != lastMeal ? lastMeal.holdTime : 0f;
 
             public bool CanSwallowBar => bars.IsReady;
 
