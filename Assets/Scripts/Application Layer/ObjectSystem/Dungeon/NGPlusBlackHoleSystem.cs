@@ -13,6 +13,7 @@ using UnityEngine;
 ///    나무가 차례로 뒤따른다. 떠 있는 동안 그 자리에 새로 다 자란 나무도 같다.
 ///  - 땅: 범위 안의 바닥 타일이 칸마다 덜덜 떨린다(NGPlusTileTremble). 보이는 것만 움직이고 판정은 그대로다.
 ///  - 희귀나무: 회생하지 않고 지금 모습 그대로 빨려 들고, 남은 단계의 원목과 4스테이지 불씨까지 전부 나온다.
+///    보석으로 변할 나무는 마지막 단계로 바로 변하고, 그 단계의 변신 이펙트·소리·진동을 본편과 똑같이 한 번만 낸다(중간 단계는 건너뛴다).
 ///  - 불씨: 원목과 달리 블랙홀이 닫힐 때까지 기다리지 않고, 그 나무가 뽑혀 빨려 들기 시작하는 순간 서 있던 자리에서 튀어나온다.
 ///  - 삼켜진 나무는 쓰러진 나무와 똑같이 처리된다(벌목 수·성장·별자리 등). 쓰러지는 이펙트와 원목 드랍만 여기로 돌린다.
 ///
@@ -48,6 +49,14 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
     private const float RareTimeMax = 1.6f;
     private const float RareHeight = 2.4f;
     private const int LandingTries = 8;
+
+    // 보석으로 변하는 이펙트를 그리는 순서(FlyingItem 레이어). 본편은 나무가 선 높이로 정해 지도 위쪽일수록 뒤로 가는데, 그러면 숲을 휘어 다시 그리는
+    // 블랙홀 본체에 덮이고 뽑힌 나무 뒤로 숨는다. 빨려 드는 나무(-50)보다 앞, 별가루(-40)와 체력바(-36)보다 뒤에 둔다.
+    private const int GemBurstSortingOrder = -42;
+    // PlayTreeTransformVFX가 더하는 값. 그 이펙트는 나무 꼭대기보다 0.25 낮은 자리의 높이로 순서를 정하므로(InDungeonVFXManager.treeTransformVfxYOffset) 결과가 -45가 된다.
+    private const int GemFlashSortingOffset = -70;
+    private const int SortingPerUnit = 100;
+    private const int GemBurstPrewarm = 4;
 
     private enum Phase
     {
@@ -91,6 +100,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
     private readonly List<Drop> commonDrops = new List<Drop>(256);
     private readonly List<Drop> rareDrops = new List<Drop>(64);
     private readonly List<EmberDrop> emberDrops = new List<EmberDrop>(64);
+    private readonly List<VFX_GemTierBurst> gemBursts = new List<VFX_GemTierBurst>(GemBurstPrewarm);
     private readonly List<Vector3> eatenPositions = new List<Vector3>(64);
     private readonly List<LogItem> flying = new List<LogItem>(64);
     private readonly List<LogItem> trailBuffer = new List<LogItem>(1);
@@ -166,6 +176,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
 
         if (null != _vfx) VFX_NGPlusBlackHole.Prepare(_vfx.blackHoleMaterial, _vfx.blackHoleTreeMaterial, _vfx.blackHoleDustMaterial, _vfx.blackHolePoolMaterial, _vfx.blackHoleShadowMaterial, _vfx.blackHoleBarMaterial);
         NGPlusExecuteMark.Prepare();
+        for (int i = system.gemBursts.Count; i < GemBurstPrewarm; i++) system.AddGemBurst();
     }
 
     /// <summary>블랙홀을 연다. 떠 있는 시간(초)을 돌려준다. 판정은 벌목 판정 루프 밖(다음 Update부터)에서 일어난다.</summary>
@@ -201,6 +212,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         {
             instance.Clear();
             instance.emberDrops.Clear();
+            for (int i = 0; i < instance.gemBursts.Count; i++) instance.gemBursts[i].StopImmediate();
         }
         VFX_NGPlusBlackHole.StopAll();
     }
@@ -390,6 +402,7 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
         float swallowTime = VFX_NGPlusBlackHole.Swallow(tree.treeVisualComponent, position, NGPlusTreeRide.LiftOf(tree), IsInFront(position), turnTo);
         if (swallowTime <= 0f && true == VFX_NGPlusBlackHole.IsOpen) return false;
         uprootTime = 0f < swallowTime ? VFX_NGPlusBlackHole.HoldTimeOfLast : 0f;
+        if (TreeGrade.None != turnTo && 0f < swallowTime) PlayGemTransform(tree, lastStage, position);
 
         if (true == NGPlusExecuteMark.HideBar(tree, lastStage, VFX_NGPlusBlackHole.CanSwallowBar ? barPicture : null)) VFX_NGPlusBlackHole.SwallowBar(barPicture);
         ReleaseAt(_index);
@@ -409,6 +422,39 @@ public sealed class NGPlusBlackHoleSystem : MonoBehaviour
             swallowingTree = null;
         }
         return true;
+    }
+
+    // 본편에서 보석 나무로 변하는 순간(TreeObj.TreeIsDead → InDungeonObjectManager.OnTreeGemTransformed)의 이펙트·소리·진동.
+    // 그 신호를 그대로 쏘면 직전 단계 원목과 불씨가 또 나오므로 연출만 부른다.
+    private void PlayGemTransform(TreeObj _tree, int _stage, Vector3 _position)
+    {
+        TreeVisualComponent visual = _tree.treeVisualComponent;
+        Vector3 top = visual.GetTopRootPosition();
+        VFX_GemTierBurst burst = TakeGemBurst();
+        if (null != burst)
+        {
+            burst.Play(VFX_GemTierBurst.ModeTransform, _stage, top, visual.GetBottomRootPosition());
+            burst.GetComponent<MeshRenderer>().sortingOrder = GemBurstSortingOrder;
+        }
+        if (null != vfxManager) vfxManager.PlayTreeTransformVFX(visual, _stage, Mathf.RoundToInt(top.y * SortingPerUnit) + GemFlashSortingOffset);
+        Sound.Play(SoundID.TreeTransformation, _position);
+        Rumble.Play(3 <= _stage ? EHapticEvent.GemTransformRainbow : 2 == _stage ? EHapticEvent.GemTransformDiamond : EHapticEvent.GemTransformGold);
+    }
+
+    private VFX_GemTierBurst TakeGemBurst()
+    {
+        for (int i = 0; i < gemBursts.Count; i++)
+        {
+            if (false == gemBursts[i].IsPlaying) return gemBursts[i];
+        }
+        return AddGemBurst();
+    }
+
+    private VFX_GemTierBurst AddGemBurst()
+    {
+        VFX_GemTierBurst burst = VFX_GemTierBurst.Create(transform);
+        if (null != burst) gemBursts.Add(burst);
+        return burst;
     }
 
     private void ReleaseAt(int _index)
